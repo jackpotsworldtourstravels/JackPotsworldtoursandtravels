@@ -62,6 +62,13 @@ class BookingSupplier(BaseModel):
     status: str | None = None
 
 
+class BookingFlight(BaseModel):
+    """Flight-only identifiers — None for hotels and packages."""
+    airline: str | None = None
+    flight_number: str | None = None
+    pnr: str | None = None
+
+
 class BookingTimelineEvent(BaseModel):
     label: str
     when: dt.datetime | None = None
@@ -83,6 +90,7 @@ class BookingDetail(BaseModel):
     #: reference and a status timeline. All optional so existing rows validate.
     breakdown: BookingBreakdown | None = None
     supplier: BookingSupplier | None = None
+    flight: BookingFlight | None = None
     timeline: list[BookingTimelineEvent] = []
 
 

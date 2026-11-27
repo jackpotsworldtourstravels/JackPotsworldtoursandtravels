@@ -221,6 +221,17 @@ function renderBookingDetail(d) {
         `<li>${escapeHtml(e.label)} <span class="cell-sub">${e.when ? escapeHtml(fmtDateTime(e.when)) : ''}</span></li>`).join('')}</ul>`
     : '';
 
+  /* Flight-only identifiers (airline / flight number / PNR), shown for flight
+     bookings and omitted for hotels and packages. */
+  const fl = d.flight;
+  const flightHtml = fl
+    ? `<h4 class="cp-events-title">Flight details</h4>
+      <div class="detail-grid">
+        ${fl.airline ? bkgInfoItem('Airline', escapeHtml(fl.airline)) : ''}
+        ${fl.flight_number ? bkgInfoItem('Flight no.', escapeHtml(fl.flight_number)) : ''}
+        ${fl.pnr ? bkgInfoItem('PNR', `<span class="mono">${escapeHtml(fl.pnr)}</span>`) : ''}
+      </div>` : '';
+
   body.innerHTML = `
     <div class="modal-head"><h3>${escapeHtml(d.booking_id)} <span class="cell-sub">(${escapeHtml(d.service_type)})</span></h3>
       <button type="button" class="modal-close" data-bkg-close aria-label="Close">&times;</button></div>
@@ -239,6 +250,7 @@ function renderBookingDetail(d) {
         ${bkgInfoItem('Travel Date', bkgDate(d.travel_date))}
         ${bkgInfoItem('Booked On', fmtDateTime(d.created_at))}
       </div>
+      ${flightHtml}
       <p class="cp-events-title" style="margin-bottom:6px;">Passengers</p>
       ${passengers}
 

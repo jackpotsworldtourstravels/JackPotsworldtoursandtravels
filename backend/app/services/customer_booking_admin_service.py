@@ -281,9 +281,16 @@ def get_booking(db: Session, booking_ref: str) -> dict[str, Any] | None:
         "reference": (
             getattr(booking, "supplier_reference", None)
             or getattr(booking, "supplier_booking_id", None)
-            or getattr(booking, "pnr", None)
         ),
     }
+    # Flight-specific identifiers (airline / flight number / PNR). Only flight
+    # bookings carry these columns; getattr keeps hotels/packages at None so the
+    # section is omitted for them.
+    airline = getattr(booking, "airline", None)
+    flight_number = getattr(booking, "flight_number", None)
+    pnr = getattr(booking, "pnr", None)
+    flight = {"airline": airline, "flight_number": flight_number, "pnr": pnr} \
+        if (airline or flight_number or pnr) else None
     timeline = [{"label": "Booked", "when": booking.created_at}]
     cancelled_at = getattr(booking, "cancelled_at", None)
     if cancelled_at:
@@ -313,6 +320,7 @@ def get_booking(db: Session, booking_ref: str) -> dict[str, Any] | None:
         },
         "breakdown": breakdown,
         "supplier": supplier,
+        "flight": flight,
         "timeline": timeline,
     }
 
