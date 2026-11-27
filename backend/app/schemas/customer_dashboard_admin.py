@@ -28,6 +28,39 @@ class DashboardBookings(BaseModel):
     #: Sum of payments that were captured, all time (INR) — money actually in,
     #: including payments later refunded in full (status ``refunded``).
     collected: str
+    #: Sum of payments in status ``refunded`` (INR) — money returned to
+    #: customers in the period.
+    refunded: str
+    #: ESTIMATED gross profit on booked value (INR). Derived from the configured
+    #: per-service markup (Commission & Markup): for each service,
+    #: ``booked − booked / (1 + markup%)``. Zero where no markup is configured —
+    #: it is an estimate from configuration, never a stored ledger figure.
+    estimated_profit: str
+
+
+class DashboardAlerts(BaseModel):
+    """Live "needs attention" counts the dashboard turns into clickable alerts."""
+    #: Customer payments in status ``failed`` (period-windowed).
+    failed_payments: int
+    #: Non-cancelled flight bookings whose supplier returned a failure status
+    #: (period-windowed). 0 while no supplier (TBO) is connected.
+    supplier_issues: int
+    #: Open cancellation/refund requests awaiting the desk (current state).
+    pending_refunds: int
+
+
+class DashboardActivity(BaseModel):
+    #: ISO 8601 timestamp the admin action was recorded at.
+    when: str
+    #: Acting admin's display name (snapshot), or ``System``.
+    admin: str
+    role: str | None = None
+    #: The action performed (e.g. ``customer.block``).
+    action: str
+    #: ``entity_type entity_id`` when the action targeted a record, else None.
+    entity: str | None = None
+    #: ``success`` / ``partial`` / ``failure``.
+    outcome: str
 
 
 class DashboardReviews(BaseModel):
@@ -53,3 +86,7 @@ class B2CDashboardSummary(BaseModel):
     bookings: DashboardBookings
     reviews: DashboardReviews
     support: DashboardSupport
+    #: Live "needs attention" counts (failed payments, supplier issues, pending refunds).
+    alerts: DashboardAlerts
+    #: The most recent administrator actions on B2C data (newest first).
+    recent_activity: list[DashboardActivity]
