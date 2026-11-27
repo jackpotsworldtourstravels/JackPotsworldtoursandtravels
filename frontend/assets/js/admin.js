@@ -239,6 +239,18 @@ function navigateToSection(name, onArrive) {
      group have no parent body and leave the accordion as it is. */
   const parentMode = navModeForSection(name);
   if (parentMode) setNavMode(parentMode);
+  /* If the item lives inside a module sub-navigation group (e.g. Customer
+     Management, Payments & Finance), reveal that group and mark its toggle open
+     so a restored route or a programmatic jump lands with the active item
+     visible rather than hidden inside a collapsed sub-tree. Items not in a
+     subgroup leave every sub-tree as it is. */
+  const activeLink = document.querySelector(`.nav-item[data-section="${name}"]`);
+  const parentSub = activeLink && activeLink.closest('.nav-subgroup');
+  if (parentSub) {
+    parentSub.hidden = false;
+    const tog = document.querySelector(`.nav-subtoggle[data-subtoggle="${parentSub.dataset.subgroup}"]`);
+    if (tog) tog.setAttribute('aria-expanded', 'true');
+  }
   /* Remember the last section so a refresh returns to it (applyInitialNav reads
      this at boot). Presentation only — no route is defined or changed; the SPA
      still has no URL hash and the server is never told. */
