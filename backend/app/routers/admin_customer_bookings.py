@@ -13,6 +13,8 @@ never refunds anything and never creates or captures a payment.
 """
 from __future__ import annotations
 
+import datetime as dt
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
@@ -50,6 +52,9 @@ def list_bookings(
     search: str | None = Query(None, max_length=120),
     service_type: str | None = Query(None),
     status_: str | None = Query(None, alias="status"),
+    payment_status: str | None = Query(None, description="captured | pending | failed | refunded | no_payment"),
+    travel_from: dt.date | None = Query(None, description="Travel date on/after (YYYY-MM-DD)"),
+    travel_to: dt.date | None = Query(None, description="Travel date on/before (YYYY-MM-DD)"),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
 ):
@@ -63,8 +68,11 @@ def list_bookings(
             status.HTTP_400_BAD_REQUEST,
             f"Unknown status {status_!r}. Use one of {service.BOOKING_STATUSES}.",
         )
+    if travel_from and travel_to and travel_to < travel_from:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "travel_to cannot be before travel_from.")
     return service.list_bookings(
         db, search=search, service_type=service_type, booking_status=status_,
+        payment_status=payment_status, travel_from=travel_from, travel_to=travel_to,
         page=page, page_size=page_size,
     )
 

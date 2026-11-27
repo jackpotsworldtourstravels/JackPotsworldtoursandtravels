@@ -45,7 +45,7 @@ const BKG_PAYMENT_TONE = {
   REFUNDED: 'refunded', NO_PAYMENT: 'pending',
 };
 
-const bkgState = { service: '', status: '', search: '', page: 1 };
+const bkgState = { service: '', status: '', search: '', payment: '', travelFrom: '', travelTo: '', page: 1 };
 let bkgWired = false;
 
 function bkgPill(value, toneMap) {
@@ -80,6 +80,19 @@ async function initB2CBookings() {
       loadB2CBookings();
     });
 
+    /* Payment-status and travel-date filters (Phase 2 — Booking Management). */
+    const bindFilter = (id, key) => {
+      const el = document.getElementById(id);
+      if (el) el.addEventListener('change', e => {
+        bkgState[key] = e.target.value;
+        bkgState.page = 1;
+        loadB2CBookings();
+      });
+    };
+    bindFilter('bkgPaymentFilter', 'payment');
+    bindFilter('bkgTravelFrom', 'travelFrom');
+    bindFilter('bkgTravelTo', 'travelTo');
+
     const search = document.getElementById('bkgSearch');
     let timer = null;
     search.addEventListener('input', () => {
@@ -110,6 +123,9 @@ async function loadB2CBookings(page = bkgState.page) {
         search: bkgState.search || undefined,
         service_type: bkgState.service || undefined,
         status: bkgState.status || undefined,
+        payment_status: bkgState.payment || undefined,
+        travel_from: bkgState.travelFrom || undefined,
+        travel_to: bkgState.travelTo || undefined,
         page, page_size: PAGE_SIZE,
       },
     });
@@ -122,7 +138,7 @@ async function loadB2CBookings(page = bkgState.page) {
       const msg = bkgState.service === 'gaming'
         ? 'Gaming Packages has no bookings — it is a call-back enquiry, tracked on the Gaming Tour Packages screen.'
         : 'No bookings match this filter.';
-      tbody.innerHTML = `<tr><td colspan="8" class="empty-state">${escapeHtml(msg)}</td></tr>`;
+      tbody.innerHTML = `<tr><td colspan="9" class="empty-state">${escapeHtml(msg)}</td></tr>`;
     } else {
       tbody.innerHTML = data.items.map(b => `
         <tr>
@@ -133,12 +149,13 @@ async function loadB2CBookings(page = bkgState.page) {
           <td>${bkgDate(b.travel_date)}</td>
           <td class="num">${moneyStr(b.amount)}</td>
           <td>${bkgPill(b.booking_status, BKG_STATUS_TONE)}</td>
+          <td>${bkgPill(b.payment_status, BKG_PAYMENT_TONE)}</td>
           <td><button type="button" class="btn btn-ghost btn-sm" data-bkg-open="${escapeHtml(b.booking_id)}">View</button></td>
         </tr>`).join('');
     }
     renderPagination('bkgPagination', data.page, data.total_pages, data.total, loadB2CBookings);
   } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="8" class="empty-state">Failed to load bookings.</td></tr>`;
+    tbody.innerHTML = `<tr><td colspan="9" class="empty-state">Failed to load bookings.</td></tr>`;
   }
 }
 
@@ -178,6 +195,32 @@ function renderBookingDetail(d) {
         `<li>${escapeHtml(p.name)} <span class="cell-sub">(${escapeHtml(p.type)})</span></li>`).join('')}</ul>`
     : '<p class="empty-state">No traveller details recorded.</p>';
 
+  /* Phase 2 — price breakdown, supplier reference and timeline. Each section is
+     shown only when there is something to show (flights carry a base fare and
+     supplier cost; hotels/packages carry only the total). */
+  const bd = d.breakdown || {};
+  const fareRows = [];
+  if (bd.base_fare != null && Number(bd.base_fare) > 0) fareRows.push(['Base fare', moneyStr(bd.base_fare)]);
+  if (bd.supplier_cost != null) fareRows.push(['Supplier cost', moneyStr(bd.supplier_cost)]);
+  fareRows.push(['Total', `${moneyStr(bd.total != null ? bd.total : d.amount)} ${escapeHtml(d.currency)}`]);
+  const fareHtml = `<h4 class="cp-events-title">Fare breakdown</h4>
+      <div class="detail-grid">${fareRows.map(([l, v]) => bkgInfoItem(l, v)).join('')}</div>`;
+
+  const sup = d.supplier || {};
+  const supHtml = (sup.reference || sup.status)
+    ? `<h4 class="cp-events-title">Supplier</h4>
+      <div class="detail-grid">
+        ${sup.reference ? bkgInfoItem('Reference', `<span class="mono">${escapeHtml(sup.reference)}</span>`) : ''}
+        ${sup.status ? bkgInfoItem('Supplier status', escapeHtml(sup.status)) : ''}
+      </div>` : '';
+
+  const tl = d.timeline || [];
+  const tlHtml = tl.length
+    ? `<h4 class="cp-events-title">Timeline</h4>
+      <ul class="ge-side-list">${tl.map(e =>
+        `<li>${escapeHtml(e.label)} <span class="cell-sub">${e.when ? escapeHtml(fmtDateTime(e.when)) : ''}</span></li>`).join('')}</ul>`
+    : '';
+
   body.innerHTML = `
     <div class="modal-head"><h3>${escapeHtml(d.booking_id)} <span class="cell-sub">(${escapeHtml(d.service_type)})</span></h3>
       <button type="button" class="modal-close" data-bkg-close aria-label="Close">&times;</button></div>
@@ -206,6 +249,10 @@ function renderBookingDetail(d) {
         ${bkgInfoItem('Method', d.payment.method ? escapeHtml(d.payment.method) : '—')}
         ${bkgInfoItem('Payment Status', bkgPill(d.payment.status, BKG_PAYMENT_TONE))}
       </div>
+
+      ${fareHtml}
+      ${supHtml}
+      ${tlHtml}
 
       <div id="bkgStatusArea"></div>
       <div class="msg" id="bkgSaveMsg"></div>

@@ -48,6 +48,25 @@ class BookingPaymentInfo(BaseModel):
     amount: Decimal | None
 
 
+class BookingBreakdown(BaseModel):
+    """Price breakdown — only the fields a product actually stores are set
+    (flights carry a base fare and supplier cost; hotels/packages carry only
+    the total)."""
+    base_fare: Decimal | None = None
+    supplier_cost: Decimal | None = None
+    total: Decimal
+
+
+class BookingSupplier(BaseModel):
+    reference: str | None = None
+    status: str | None = None
+
+
+class BookingTimelineEvent(BaseModel):
+    label: str
+    when: dt.datetime | None = None
+
+
 class BookingDetail(BaseModel):
     booking_id: str
     customer: BookingCustomerRef
@@ -60,6 +79,11 @@ class BookingDetail(BaseModel):
     booking_status: str
     created_at: dt.datetime
     payment: BookingPaymentInfo
+    #: Added in Phase 2 (Booking Management): price breakdown, supplier
+    #: reference and a status timeline. All optional so existing rows validate.
+    breakdown: BookingBreakdown | None = None
+    supplier: BookingSupplier | None = None
+    timeline: list[BookingTimelineEvent] = []
 
 
 class BookingStatusUpdate(BaseModel):
