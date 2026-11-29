@@ -41,6 +41,7 @@ from app.models_customer import (
     CustomerHotelRoom,
     CustomerLocation,
 )
+from app import hotel_attributes as attrs
 from app.services import catalogue_images
 from app.services.catalogue_common import blank_to_none, clean_list
 
@@ -110,6 +111,7 @@ def _room_dict(r: CustomerHotelRoom) -> dict:
         "meal_plan": r.meal_plan, "cancellation_policy": r.cancellation_policy,
         "perks": list(r.perks or []), "total_inventory": r.total_inventory,
         "is_active": r.is_active,
+        "room_view": r.room_view, "room_amenities": list(r.room_amenities or []),
     }
 
 
@@ -127,6 +129,10 @@ def _detail(db: Session, h: CustomerHotel) -> dict:
         "image_key": h.image_key, "images": list(h.images or []),
         "cancellation_policy": h.cancellation_policy, "is_active": h.is_active,
         "source": h.source, "sync_owned": h.source != "seed",
+        "property_type": h.property_type,
+        "house_rules": list(h.house_rules or []),
+        "booking_preferences": list(h.booking_preferences or []),
+        "highlights": list(h.highlights or []),
         "destination_id": h.destination_id,
         "destination_name": _destination_names(db, {h.destination_id}).get(h.destination_id),
         "location_id": h.location_id, "location_name": location_name,
@@ -190,6 +196,25 @@ def update_hotel(db: Session, hotel_id: int, changes: dict) -> tuple[dict, list[
                 keys.append(k)
         values["images"] = keys
 
+    # -- Structured attributes (0105). NOT in SYNC_OWNED, so editable on a
+    #    supplier-synced hotel too — the sync never writes them. Each value is
+    #    canonicalised against its vocabulary; an unsupported one is a 422.
+    #    ``highlights`` is free editorial text (dedup/strip only, no vocab). ---
+    try:
+        if "property_type" in changes:
+            values["property_type"] = attrs.clean_scalar(
+                changes["property_type"], attrs.PROPERTY_TYPES, field="Property type")
+        if "house_rules" in changes:
+            values["house_rules"] = attrs.clean_list(
+                changes["house_rules"], attrs.HOUSE_RULES, field="House rules")
+        if "booking_preferences" in changes:
+            values["booking_preferences"] = attrs.clean_list(
+                changes["booking_preferences"], attrs.BOOKING_PREFERENCES, field="Booking preferences")
+    except attrs.HotelAttributeError as exc:
+        raise _unprocessable(str(exc)) from exc
+    if "highlights" in changes:
+        values["highlights"] = clean_list(changes["highlights"], label="highlight", max_len=160)
+
     # -- Geography: the location must sit inside the destination ------------
     if "destination_id" in changes or "location_id" in changes:
         dest_id = changes["destination_id"] if "destination_id" in changes else h.destination_id
@@ -246,6 +271,11 @@ def create_room(db: Session, hotel_id: int, data: dict) -> tuple[dict, dict] | N
         raise _unprocessable("Room code must contain letters or numbers.")
     if any(r.code == code for r in h.rooms):
         raise HTTPException(status.HTTP_409_CONFLICT, f"This hotel already has a room with code {code!r}.")
+    try:
+        room_view = attrs.clean_scalar(data.get("room_view"), attrs.ROOM_VIEWS, field="Room view")
+        room_amenities = attrs.clean_list(data.get("room_amenities"), attrs.ROOM_AMENITIES, field="Room amenities")
+    except attrs.HotelAttributeError as exc:
+        raise _unprocessable(str(exc)) from exc
     room = CustomerHotelRoom(
         hotel_id=h.customer_hotel_id, code=code, name=data["name"].strip(),
         description=blank_to_none(data.get("description")), bed_type=blank_to_none(data.get("bed_type")),
@@ -254,6 +284,7 @@ def create_room(db: Session, hotel_id: int, data: dict) -> tuple[dict, dict] | N
         cancellation_policy=blank_to_none(data.get("cancellation_policy")),
         perks=clean_list(data.get("perks"), label="perk", max_len=60),
         total_inventory=data["total_inventory"], is_active=data["is_active"],
+        room_view=room_view, room_amenities=room_amenities,
     )
     db.add(room)
     db.flush()
@@ -289,6 +320,15 @@ def update_room(db: Session, hotel_id: int, room_id: int, changes: dict) -> tupl
             values[f] = changes[f]
     if "perks" in changes:
         values["perks"] = clean_list(changes["perks"], label="perk", max_len=60)
+    try:
+        if "room_view" in changes:
+            values["room_view"] = attrs.clean_scalar(
+                changes["room_view"], attrs.ROOM_VIEWS, field="Room view")
+        if "room_amenities" in changes:
+            values["room_amenities"] = attrs.clean_list(
+                changes["room_amenities"], attrs.ROOM_AMENITIES, field="Room amenities")
+    except attrs.HotelAttributeError as exc:
+        raise _unprocessable(str(exc)) from exc
     for k, v in values.items():
         setattr(room, k, v)
     db.flush()

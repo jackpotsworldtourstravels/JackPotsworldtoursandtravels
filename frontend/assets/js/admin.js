@@ -190,11 +190,13 @@ const sectionTitles = {
   'manual-request': 'Manual Booking',
   /* ---- B2C Management (2026-09-29) ---- */
   'b2c-customers': 'Customers', 'b2c-bookings': 'Bookings',
-  'b2c-refunds': 'Cancellations & Refunds', 'b2c-reviews': 'Reviews & Ratings',
+  'b2c-refunds': 'Cancellations & Refunds', 'b2c-reschedules': 'Reschedules', 'b2c-reviews': 'Reviews & Ratings',
   'b2c-communication': 'Communication', 'b2c-activity': 'User Activity',
   'b2c-reconciliation': 'Payment Reconciliation',
   'b2c-cat-flights': 'Flights', 'b2c-cat-hotels': 'Hotels', 'b2c-cat-packages': 'Tour Packages',
   'b2c-cat-destinations': 'Destinations',
+  'b2c-flight-products': 'Flight Products',
+  'b2c-fare-alerts': 'Fare Alerts',
   'b2c-reports': 'B2C Reports', 'b2c-analytics': 'B2C Analytics',
   'b2c-dashboard': 'B2C Dashboard',
   'b2c-coupons': 'Offers & Coupons', 'b2c-suppliers': 'Suppliers & Pricing',
@@ -227,7 +229,7 @@ const loadedSections = new Set();
    own "wired" flag, so calling one again only refetches. (Customer Payments is
    left on load-once: its init re-attaches its own handlers on every call.) */
 const B2C_RELOAD_ON_VISIT = new Set([
-  'b2c-customers', 'b2c-bookings', 'b2c-refunds', 'b2c-reconciliation', 'b2c-reviews',
+  'b2c-customers', 'b2c-bookings', 'b2c-refunds', 'b2c-reschedules', 'b2c-flight-products', 'b2c-fare-alerts', 'b2c-reconciliation', 'b2c-reviews',
   'b2c-communication', 'b2c-activity', 'b2c-cat-flights', 'b2c-cat-hotels', 'b2c-cat-packages',
   'b2c-cat-destinations', 'b2c-reports', 'b2c-analytics', 'b2c-dashboard',
   'b2c-coupons', 'b2c-suppliers', 'b2c-services',
@@ -395,6 +397,13 @@ function loadSection(name) {
   /* Phase 3. Defined in admin-b2c-refunds.js, loaded after this file.
      Read + the approve/reject/refund state machine. */
   if (name === 'b2c-refunds') return initB2CRefunds();
+  /* Phase 3C. Defined in admin-b2c-reschedules.js, loaded after this file.
+     Read + approve/reject (approve rewrites the booking's date). */
+  if (name === 'b2c-reschedules') return initB2CReschedules();
+  /* Phase 5. Defined in admin-b2c-flight-products.js, loaded after this file.
+     Config (enable/fee/duration/policy) + read-only holds desk + audit. */
+  if (name === 'b2c-flight-products') return initB2CFlightProducts();
+  if (name === 'b2c-fare-alerts') return initB2CFareAlerts();
   /* Phase 4. Defined in admin-b2c-reconciliation.js, loaded after this file.
      Read + one live, unstored action (Verify). */
   if (name === 'b2c-reconciliation') return initB2CReconciliation();

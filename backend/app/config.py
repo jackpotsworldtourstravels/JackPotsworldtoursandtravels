@@ -334,6 +334,30 @@ class Settings(BaseSettings):
     refund_stale_hours: int = 24
 
     # -----------------------------------------------------------------------
+    # DEMO flight cancellation policy (flight_cancellation_policy.py).
+    # -----------------------------------------------------------------------
+    # The configurable rules behind the customer cancellation QUOTE in demo
+    # supplier mode. They decide how much of the base fare the airline keeps as a
+    # cancellation charge by how far ahead of departure the cancellation is made,
+    # and which components come back. They compute an ESTIMATE only — no money
+    # moves here; the real refund is customer_refund_service's job and is capped
+    # at the captured amount. A live supplier (TBO) returns its own charges
+    # through its adapter and never consults these.
+    flight_cancel_far_days: int = 7          # >= this many days before departure: cheapest slab
+    flight_cancel_mid_days: int = 2          # mid slab applies between mid and far days
+    flight_cancel_base_pct_far: float = 25   # % of base fare kept as the charge, far slab
+    flight_cancel_base_pct_mid: float = 50
+    flight_cancel_base_pct_near: float = 100  # inside mid_days: base fare forfeited
+    flight_cancel_taxes_refundable: bool = True
+    flight_cancel_service_fee: float = 0      # flat platform fee kept from the refund
+
+    # DEMO flight RESCHEDULE policy (flight_reschedule_policy.py). The flat change
+    # fee kept on a date change; the fare difference (new - original, never
+    # negative into the payable) is added on top. A reschedule is payable, never a
+    # refund. A live supplier prices a reissue from its own offer instead.
+    flight_reschedule_change_fee: float = 1500
+
+    # -----------------------------------------------------------------------
     # TrustBrick partner payments.
     #
     # TrustBrick holds the Razorpay merchant account; this platform does not.

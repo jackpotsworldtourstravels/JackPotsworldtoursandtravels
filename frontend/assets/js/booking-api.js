@@ -151,6 +151,11 @@ const BookingApi = (function () {
 
   const paymentMethods = () => get('/api/customer/payment-methods');
 
+  /* Product D — the honest, mode-aware Special Fares category availability.
+     The booking flow uses it only to decide which categories to SHOW; the
+     server stays authoritative for eligibility and price. */
+  const specialFareCategories = () => get('/api/customer/special-fares/categories');
+
   /* ---------------------------------------------------------------------
      Pricing
      --------------------------------------------------------------------- */
@@ -253,6 +258,45 @@ const BookingApi = (function () {
 
   const cancelBooking = (ref) =>
     post(`/api/customer/bookings/${encodeURIComponent(ref)}/cancel`, {});
+
+  /* Phase 3 — the reviewed cancellation path: a DEMO estimate before you ask,
+     a desk-reviewed request (not an instant cancel), then tracking. */
+  const cancellationQuote = (ref) =>
+    get(`/api/customer/bookings/${encodeURIComponent(ref)}/cancellation-quote`);
+  const requestCancellation = (ref, reason) =>
+    post('/api/customer/cancellation-requests', { booking_ref: ref, reason: reason || null });
+  const listCancellationRequests = () =>
+    get('/api/customer/cancellation-requests');
+
+  /* Phase 3B — flight rescheduling (date change): priced DEMO alternatives,
+     a desk-reviewed request, then tracking. A reschedule is payable, never a refund. */
+  const rescheduleOptions = (ref, date) =>
+    get(`/api/customer/bookings/${encodeURIComponent(ref)}/reschedule-options`, date ? { date } : undefined);
+  const requestReschedule = (ref, flightNumber, newDate, reason) =>
+    post('/api/customer/reschedule-requests', {
+      booking_ref: ref, new_flight_number: flightNumber, new_travel_date: newDate, reason: reason || null,
+    });
+  const listRescheduleRequests = () =>
+    get('/api/customer/reschedule-requests');
+
+  /* Phase 3C — Contact support from a booking. Reuses the existing customer
+     support-ticket system (POST /api/customer/support-tickets); the booking reference and
+     issue category are carried in the subject/description, since that endpoint
+     has no dedicated fields for them. */
+  /* Download the tax-invoice PDF for one of the customer's own bookings.
+     Reuses the same auth headers as every other call; a 409 means the booking
+     has no captured payment yet (no invoice), surfaced to the caller as
+     ``err.status`` so it can show an honest message rather than a failure. */
+  const downloadInvoice = async (ref) => {
+    const res = await fetch(`${base()}/api/customer/bookings/${encodeURIComponent(ref)}/invoice`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) { const e = new Error('invoice ' + res.status); e.status = res.status; throw e; }
+    return { blob: await res.blob(), filename: `invoice-${ref}.pdf` };
+  };
+
+  const createSupportTicket = (subject, description) =>
+    post('/api/customer/support-tickets', { subject, description, priority: 'normal' });
 
   /* ---------------------------------------------------------------------
      Hotels — its own path, its own table, its own reference series (JPH######).
@@ -544,10 +588,14 @@ const BookingApi = (function () {
 
   return {
     isLive, isSignedIn, errorText,
-    seatMap, addons, reference, paymentMethods,
+    seatMap, addons, reference, paymentMethods, specialFareCategories,
     quote, validateCoupon, coupons,
     travellers, profile, lookupPassport, saveTraveller, ocrAvailability, extractPassport,
     createBooking, createMultiSegmentBooking, listBookings, getBooking, payBooking, cancelBooking,
+    cancellationQuote, requestCancellation, listCancellationRequests,
+    rescheduleOptions, requestReschedule, listRescheduleRequests,
+    createSupportTicket,
+    downloadInvoice,
     flightPayload, flightPayloadFor, seatPayload, addonPayload,
     seatPayloadForLeg, addonPayloadForLeg, seatsForLeg, addonsForLeg, passengerTypes,
     isInternational, durationMinutes,

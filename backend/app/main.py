@@ -28,6 +28,10 @@ from app.routers import (
     customer_account,
     admin_cancellations,
     admin_b2c_dashboard,
+    admin_price_drop_claims,
+    admin_price_drop_notifications,
+    admin_price_drop_protections,
+    admin_zero_cancellation_claims,
     admin_b2c_reports,
     admin_catalogue,
     admin_catalogue_destinations,
@@ -36,14 +40,22 @@ from app.routers import (
     admin_communication,
     admin_coupons,
     admin_customer_bookings,
+    admin_fare_alerts,
+    admin_flight_products,
     admin_pricing,
     admin_reconciliation,
+    admin_reschedules,
     admin_reviews,
     admin_services,
     admin_user_activity,
     b2c_audit,
     customer_admin,
     customer_cancellations,
+    customer_price_drop_claims,
+    customer_price_drop_protections,
+    customer_special_fares,
+    customer_fare_alerts,
+    customer_reschedules,
     customer_assistant,
     customer_auth,
     customer_bookings,
@@ -413,7 +425,15 @@ app.include_router(customer_payment_admin.router)
 app.include_router(customer_admin.router)
 app.include_router(admin_customer_bookings.router)
 app.include_router(admin_cancellations.router)
+app.include_router(admin_price_drop_claims.router)
+app.include_router(admin_price_drop_notifications.router)
+app.include_router(admin_price_drop_protections.router)
+app.include_router(admin_zero_cancellation_claims.router)
 app.include_router(customer_cancellations.router)
+app.include_router(admin_reschedules.router)
+app.include_router(admin_flight_products.router)
+app.include_router(admin_fare_alerts.router)
+app.include_router(customer_reschedules.router)
 app.include_router(admin_reconciliation.router)
 # B2C Reviews & Ratings (Phase 6): moderation, admin reply, rating analytics.
 app.include_router(admin_reviews.router)
@@ -496,6 +516,10 @@ app.include_router(customer_hotel_bookings.router)
 # the catalogue routes (`/packages`, `/packages/{id}`, `/packages/departures`,
 # `/packages/addons`) are public for the same reason the hotel ones are.
 app.include_router(customer_package_bookings.router)
+app.include_router(customer_price_drop_claims.router)
+app.include_router(customer_price_drop_protections.router)
+app.include_router(customer_special_fares.router)
+app.include_router(customer_fare_alerts.router)
 # The landing page's contact form. Deliberately last and unauthenticated —
 # see routers/public.py.
 app.include_router(public.router)

@@ -1,0 +1,202 @@
+/* Phase 5 Product B — Price Drop Protection. Premium black / metallic-gold / cream,
+   matching the flights results surface. Scoped to .fpd* so it touches nothing else. */
+
+.fpd,
+.fpd-card,
+.fpd-list {
+  --fpd-gold: #c9a227;
+  --fpd-gold-soft: #e9d79a;
+  --fpd-ink: #0d0f14;
+  --fpd-cream: #f6f1e7;
+  --fpd-line: rgba(201, 162, 39, 0.28);
+  font-family: inherit;
+  color: var(--fpd-ink);
+}
+
+.fpd {
+  border: 1px solid var(--fpd-line);
+  border-radius: 14px;
+  padding: 16px 18px;
+  background: linear-gradient(180deg, #fffdf8 0%, var(--fpd-cream) 100%);
+  box-shadow: 0 6px 20px rgba(13, 15, 20, 0.06);
+}
+
+.fpd--off {
+  background: #faf7f0;
+  color: #6b6456;
+}
+
+.fpd--loading {
+  background: #faf7f0;
+  color: #6b6456;
+  text-align: center;
+  padding: 24px;
+}
+
+.fpd-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 6px;
+}
+
+.fpd-ttl {
+  font-weight: 700;
+  letter-spacing: 0.02em;
+  font-size: 15px;
+}
+
+.fpd-chip {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: #7a5c00;
+  background: var(--fpd-gold-soft);
+  border-radius: 999px;
+  padding: 2px 9px;
+}
+
+.fpd-lead {
+  margin: 4px 0 10px;
+  font-size: 14px;
+}
+
+.fpd-terms {
+  margin: 0 0 10px;
+  padding-left: 18px;
+  font-size: 12.5px;
+  line-height: 1.55;
+  color: #4a4636;
+}
+
+.fpd-terms li { margin: 2px 0; }
+
+.fpd-demo,
+.fpd-msg,
+.fpd-note,
+.fpd-empty {
+  font-size: 12.5px;
+  color: #6b6456;
+  margin: 6px 0 0;
+}
+
+.fpd-note--ok { color: #2f7a2f; }
+.fpd-note--warn { color: #a24a4a; }
+
+.fpd-btn {
+  appearance: none;
+  border: 0;
+  cursor: pointer;
+  border-radius: 10px;
+  padding: 10px 16px;
+  font-weight: 700;
+  font-size: 13.5px;
+  color: var(--fpd-ink);
+  background: linear-gradient(180deg, var(--fpd-gold-soft), var(--fpd-gold));
+  box-shadow: 0 2px 8px rgba(201, 162, 39, 0.3);
+}
+
+.fpd-btn:disabled { opacity: 0.6; cursor: default; }
+
+.fpd-btn--ghost {
+  background: transparent;
+  border: 1px solid var(--fpd-line);
+  box-shadow: none;
+  color: #6b6456;
+}
+
+.fpd-actions { display: flex; gap: 8px; margin-top: 10px; }
+
+/* Protection & claim cards */
+.fpd-list-ttl {
+  font-size: 15px;
+  font-weight: 700;
+  margin: 0 0 10px;
+}
+
+.fpd-card {
+  border: 1px solid var(--fpd-line);
+  border-radius: 12px;
+  padding: 12px 14px;
+  margin-bottom: 10px;
+  background: #fffdf8;
+}
+
+.fpd-card-top {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+}
+
+.fpd-route { font-weight: 700; }
+
+.fpd-state {
+  font-size: 11px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  border-radius: 999px;
+  padding: 2px 9px;
+  background: #efe9db;
+  color: #6b6456;
+}
+
+.fpd-state--active { background: #e4f3e4; color: #2f7a2f; }
+.fpd-state--claimed { background: var(--fpd-gold-soft); color: #7a5c00; }
+.fpd-state--paid { background: var(--fpd-gold-soft); color: #7a5c00; }
+.fpd-state--pending { background: #fdf4d7; color: #7a5c00; }
+.fpd-state--expired { background: #f1e3e3; color: #a24a4a; }
+.fpd-state--cancelled { background: #f1e3e3; color: #a24a4a; }
+
+.fpd-card-body {
+  display: flex;
+  align-items: baseline;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.fpd-price { font-size: 20px; font-weight: 800; }
+.fpd-meta { font-size: 12px; color: #6b6456; }
+
+/* Claim history rows */
+.fpd-history { margin-top: 10px; }
+.fpd-history-ttl {
+  font-size: 12px;
+  font-weight: 700;
+  text-transform: uppercase;
+  letter-spacing: 0.05em;
+  color: #6b6456;
+  margin: 0 0 6px;
+}
+.fpd-history-row {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 4px 0;
+  border-top: 1px solid var(--fpd-line);
+  font-size: 12.5px;
+}
+.fpd-history-num { font-weight: 700; min-width: 28px; }
+
+@media (prefers-color-scheme: dark) {
+  .fpd,
+  .fpd-card {
+    background: #14161c;
+    color: var(--fpd-cream);
+    border-color: rgba(201, 162, 39, 0.35);
+  }
+  .fpd-terms,
+  .fpd-meta,
+  .fpd-note,
+  .fpd-msg,
+  .fpd-demo,
+  .fpd-empty { color: #cfc6ae; }
+  .fpd-note--ok { color: #9fd39f; }
+  .fpd-note--warn { color: #e09090; }
+  .fpd-state--active { background: rgba(47, 122, 47, 0.18); color: #9fd39f; }
+  .fpd-state--claimed,
+  .fpd-state--paid { background: rgba(201, 162, 39, 0.18); color: var(--fpd-cream); }
+  .fpd-state--pending { background: rgba(201, 162, 39, 0.12); color: #e9d79a; }
+}

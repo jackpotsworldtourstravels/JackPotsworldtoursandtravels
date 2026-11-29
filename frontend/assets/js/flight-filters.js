@@ -350,6 +350,11 @@ const FlightFilters = (function () {
       available: rows => rows.some(f => durationOf(f) != null) },
     { id: 'dep-asc', label: 'Earliest departure', key: f => n(minutesOf(f.departure), Infinity) },
     { id: 'dep-desc', label: 'Latest departure', key: f => -n(minutesOf(f.departure), -Infinity) },
+    /* Phase 4 Feature G: non-stop flights first, then by the shared departure
+       tiebreak. Reads the same stopsOf() the Stops filter uses, so a row with no
+       stops field is treated as unknown (sorted last) rather than assumed direct. */
+    { id: 'nonstop-first', label: 'Non-stop first', key: f => n(stopsOf(f), Infinity),
+      available: rows => rows.some(f => stopsOf(f) != null) },
     { id: 'arr-asc', label: 'Earliest arrival', key: f => n(minutesOf(f.arrival), Infinity),
       available: rows => rows.some(f => minutesOf(f.arrival) != null) },
     { id: 'arr-desc', label: 'Latest arrival', key: f => -n(minutesOf(f.arrival), -Infinity),

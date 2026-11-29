@@ -51,7 +51,8 @@ const HotelDetails = (function () {
   /* Panels are only offered when the property has something to put in them,
      so a tab is never a dead end. `has` is evaluated per hotel. */
   const TABS = [
-    { id: 'overview',  label: 'Overview',  has: d => !!d.description || (d.amenities || []).length },
+    { id: 'overview',  label: 'Overview',  has: d => !!d.description || (d.amenities || []).length
+        || (d.highlights || []).length || (d.house_rules || []).length || (d.booking_preferences || []).length },
     { id: 'rooms',     label: 'Rooms',     has: d => (d.rooms || []).length > 0 },
     { id: 'amenities', label: 'Amenities', has: d => (d.amenities || []).length > 0 },
     { id: 'policies',  label: 'Policies',  has: d => !!d.cancellation_policy },
@@ -179,10 +180,21 @@ const HotelDetails = (function () {
      --------------------------------------------------------------------- */
   function overviewPanel() {
     const meals = [...new Set((detail.rooms || []).map(r => r.meal_plan).filter(Boolean))];
+    /* Structured attributes (Phase 2.1). Each section renders only when the
+       property actually carries that data — an empty array shows nothing,
+       never an empty heading. */
+    const highlights = (detail.highlights || []);
+    const houseRules = (detail.house_rules || []);
+    const bookingPrefs = (detail.booking_preferences || []);
     return `
       ${detail.description ? `
         <h3 class="hr-panel-title">About this property</h3>
         <p class="hr-prose">${esc(detail.description)}</p>` : ''}
+      ${highlights.length ? `
+        <h3 class="hr-panel-title">Property highlights</h3>
+        <ul class="hr-amenity-grid">
+          ${highlights.map(hl => `<li>${icon('check')} ${esc(hl)}</li>`).join('')}
+        </ul>` : ''}
       ${(detail.amenities || []).length ? `
         <h3 class="hr-panel-title">Popular amenities</h3>
         <ul class="hr-amenity-grid">
@@ -192,6 +204,16 @@ const HotelDetails = (function () {
         <h3 class="hr-panel-title">Meal plans available</h3>
         <ul class="hr-amenity-grid">
           ${meals.map(m => `<li>${icon('check')} ${esc(m)}</li>`).join('')}
+        </ul>` : ''}
+      ${houseRules.length ? `
+        <h3 class="hr-panel-title">House rules</h3>
+        <ul class="hr-amenity-grid">
+          ${houseRules.map(hr => `<li>${icon('check')} ${esc(hr)}</li>`).join('')}
+        </ul>` : ''}
+      ${bookingPrefs.length ? `
+        <h3 class="hr-panel-title">Booking preferences</h3>
+        <ul class="hr-amenity-grid">
+          ${bookingPrefs.map(bp => `<li>${icon('check')} ${esc(bp)}</li>`).join('')}
         </ul>` : ''}`;
   }
 
@@ -213,7 +235,10 @@ const HotelDetails = (function () {
                 ${r.bed_type ? `<span>${icon('bed')} ${esc(r.bed_type)}</span>` : ''}
                 ${r.max_guests ? `<span>${icon('person')} Up to ${esc(r.max_guests)} guests</span>` : ''}
                 ${r.size_label ? `<span>${esc(r.size_label)}</span>` : ''}
+                ${r.room_view ? `<span>${esc(r.room_view)} view</span>` : ''}
               </div>
+              ${(r.room_amenities || []).length ? `<div class="hr-roomrow-perks">${
+                r.room_amenities.map(a => `<i>${esc(a)}</i>`).join('')}</div>` : ''}
               ${perks.length ? `<div class="hr-roomrow-perks">${
                 perks.map(p => `<i>${esc(p)}</i>`).join('')}</div>` : ''}
               ${r.meal_plan ? `<span class="${isInclusion(r.meal_plan) ? 'hr-note-ok' : 'hr-note-plain'}">

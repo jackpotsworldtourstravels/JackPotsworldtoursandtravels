@@ -105,6 +105,12 @@ class PassengerInput(TravellerBase):
 
     #: Exactly one passenger on a booking carries the contact details.
     is_contact: bool = False
+    #: Product D (Special Fares) — the passenger's OPTIONAL special-fare category
+    #: selection (e.g. "student", "senior"). Only the category name is accepted;
+    #: the server derives eligibility, availability and price itself and never
+    #: reads a client-supplied price, discount, supplier reference or eligibility
+    #: decision. Omitted / null means an ordinary fare (unchanged behaviour).
+    special_fare_category: str | None = Field(default=None, max_length=20)
 
 
 class SeatSelection(BaseModel):
@@ -447,6 +453,13 @@ class BookingResponse(BaseModel):
     #: Business-invoice (GST) details, present only when the traveller supplied
     #: them. Null for a personal booking.
     gst: GstResponse | None = None
+
+    #: Whether a genuinely-paid e-ticket exists (eticket_service). The My
+    #: Bookings view shows a Download-ticket action only when true; the ticket
+    #: endpoint re-checks independently, so this is a display hint, not the gate.
+    eticket_eligible: bool = False
+    #: Whether a tax invoice can be downloaded — i.e. money was really captured.
+    invoice_available: bool = False
 
     cancelled_at: dt.datetime | None
     created_at: dt.datetime

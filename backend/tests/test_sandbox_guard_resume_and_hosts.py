@@ -35,6 +35,7 @@ from app.models_customer import (
     Customer,
     CustomerAuditLog,
     CustomerBooking,
+    CustomerBookingPassenger,
     CustomerBookingPayment,
     CustomerBookingStatus,
     CustomerHotelBooking,
@@ -80,6 +81,7 @@ def resume_case(request):
                            connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine, tables=[
         Customer.__table__, CustomerBooking.__table__, CustomerBookingPayment.__table__,
+        CustomerBookingPassenger.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
         CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
         CustomerNotification.__table__, CustomerAuditLog.__table__,

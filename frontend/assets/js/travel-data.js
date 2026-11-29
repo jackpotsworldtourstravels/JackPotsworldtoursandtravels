@@ -426,6 +426,22 @@ const TravelData = (function () {
          "not known" and omits — it never guesses a meal plan. */
       mealPlans: Array.isArray(h.meal_plans) ? h.meal_plans.slice() : undefined,
       freeCancellation: typeof h.free_cancellation === 'boolean' ? h.free_cancellation : undefined,
+      /* Structured attributes (Phase 2.1). The filter rail (hotel-filters.js)
+         already reads these exact keys; a scalar is undefined and an array is
+         undefined-when-empty so the engine treats such a row as "cannot answer
+         this filter" rather than inventing an option. The arrays are display
+         strings, so they need no label table. */
+      propertyType: h.property_type || undefined,
+      houseRules: Array.isArray(h.house_rules) && h.house_rules.length ? h.house_rules.slice() : undefined,
+      bookingPreferences: Array.isArray(h.booking_preferences) && h.booking_preferences.length ? h.booking_preferences.slice() : undefined,
+      roomViews: Array.isArray(h.room_views) && h.room_views.length ? h.room_views.slice() : undefined,
+      roomAmenities: Array.isArray(h.room_amenities) && h.room_amenities.length ? h.room_amenities.slice() : undefined,
+      /* Room type + bed type facets. Derived server-side from the active
+         rooms' existing name/bed_type; undefined-when-empty so the engine
+         enables each facet only once a row actually supplies it. */
+      roomTypes: Array.isArray(h.room_types) && h.room_types.length ? h.room_types.slice() : undefined,
+      bedTypes: Array.isArray(h.bed_types) && h.bed_types.length ? h.bed_types.slice() : undefined,
+      highlights: Array.isArray(h.highlights) && h.highlights.length ? h.highlights.slice() : undefined,
       /* Provider identity + imagery, forwarded verbatim for HotelPhoto's
          provider tier (hotel-image-map.js). Undefined on the sample rows, so
          the resolver simply falls through to the curated/placeholder tiers. */

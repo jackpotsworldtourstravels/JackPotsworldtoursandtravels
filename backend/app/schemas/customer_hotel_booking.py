@@ -97,6 +97,12 @@ class RoomOption(BaseModel):
     cancellation_policy: str | None
     perks: list[str]
     left: int = Field(validation_alias="total_inventory")
+    #: Structured room attributes (0105). ``room_view`` is one of
+    #: ``hotel_attributes.ROOM_VIEWS`` or null; ``room_amenities`` a subset of
+    #: ``hotel_attributes.ROOM_AMENITIES``. Both default empty so a room that
+    #: predates them serialises unchanged.
+    room_view: str | None = None
+    room_amenities: list[str] = []
 
 
 class HotelSearchResult(BaseModel):
@@ -121,6 +127,25 @@ class HotelSearchResult(BaseModel):
     #: every property's rooms to find out.
     meal_plans: list[str] = []
     free_cancellation: bool = False
+    # -- Structured attributes (0105, Phase 2.1) -----------------------------
+    # Sent on the results row so the advanced filter rail (hotel-filters.js)
+    # can offer these facets without fetching every property's rooms. Scalars
+    # are null and arrays empty when not recorded — the filter engine treats
+    # those rows as "cannot answer this filter" and never counts them.
+    #: One of hotel_attributes.PROPERTY_TYPES, or null.
+    property_type: str | None = None
+    house_rules: list[str] = []
+    booking_preferences: list[str] = []
+    #: Derived from the property's active rooms — see the CustomerHotel
+    #: properties of the same names.
+    room_views: list[str] = []
+    room_amenities: list[str] = []
+    #: Also derived from the active rooms (existing columns, no migration):
+    #: ``room_types`` are the room display names, ``bed_types`` the recorded
+    #: bed types. Both power a search facet (hotel-filters.js) without the
+    #: browser fetching every property's rooms.
+    room_types: list[str] = []
+    bed_types: list[str] = []
     # -- Provider identity + imagery (0072 fields; dormant until a sync runs) --
     #: 'seed' | 'hotelbeds'. The frontend trusts provider imagery only when this
     #: (or ``hotelbeds_code``) proves the row has a real supplier identity.
@@ -158,6 +183,12 @@ class HotelDetail(BaseModel):
     amenities: list[str]
     cancellation_policy: str | None
     rooms: list[RoomOption]
+    # -- Structured attributes (0105, Phase 2.1). ``highlights`` is editorial
+    #    copy for the details page, kept separate from ``description``. --------
+    property_type: str | None = None
+    house_rules: list[str] = []
+    booking_preferences: list[str] = []
+    highlights: list[str] = []
     # -- Provider identity + imagery: see HotelSearchResult above. ``images``
     #    (raw paths) is deliberately no longer serialised; the gallery reads
     #    ``provider_images`` (complete URLs) and the curated tier on the client.

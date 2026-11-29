@@ -107,6 +107,11 @@ def get_hotel_rooms(hotel: int = Query(..., description="The hotel's id."), db: 
             "mealPlan": r.meal_plan,
             "cancellationPolicy": r.cancellation_policy,
             "description": r.description,
+            # Structured room attributes (0105): the Room Selection step shows
+            # the view and room-level amenities. Empty/None on rooms that
+            # predate them, which the renderer treats as "not shown".
+            "view": r.room_view,
+            "roomAmenities": list(r.room_amenities or []),
         }
         for r in property_.rooms
     ]

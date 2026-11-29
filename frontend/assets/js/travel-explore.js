@@ -657,6 +657,115 @@ const TravelExplore = (function () {
   }
 
   /* =====================================================================
+     PHASE 4 - FLEXIBLE DATES (live-supplier gated fare calendar)
+     =====================================================================
+     A "Flexible dates" toggle on the flights results page. When on, it asks the
+     fare-calendar API for the lowest fare per nearby date using the CURRENT
+     search context (route, passengers, cabin, trip, return date). Under the demo
+     supplier the API returns the honest gated message; under a live supplier the
+     FlightFareCalendar component draws the real per-date fares. Selecting a date
+     runs the SAME goToDate() the date-strip cells use, so filters, sorting, the
+     summary and the booking handoff stay the existing ones - never a second
+     search system. A re-mount on a route/passenger change is stale-guarded by
+     the component, so an older response can never overwrite a newer search. */
+  let flexOpen = false;
+  let flexSig = null;
+  let flexInited = false;
+
+  function flexAvailable() {
+    return typeof FlightFareCalendar !== 'undefined' && state.trip !== 'multi';
+  }
+  function flexSignature() {
+    return [state.from, state.to, state.trip, state.cabin,
+            state.pax.adults, state.pax.children, state.pax.infants].join('|');
+  }
+  function flexParams() {
+    const p = {
+      from: state.from, to: state.to, date: effectiveDate(), span: 3,
+      cabin: state.cabin, adults: state.pax.adults,
+      children: state.pax.children, infants: state.pax.infants,
+      trip_type: state.trip === 'round' ? 'round_trip' : 'one_way',
+    };
+    if (state.trip === 'round' && state.ret) p.return_date = state.ret;
+    return p;
+  }
+  function renderFlexControl() {
+    const bar = $('fxFlex');
+    const panel = $('fxFlexPanel');
+    if (!bar) return;
+    if (!flexAvailable()) { bar.innerHTML = ''; if (panel) { panel.hidden = true; panel.innerHTML = ''; } return; }
+    bar.innerHTML = '<div class="fx-flex-bar">'
+      + '<button type="button" class="fx-flex-toggle' + (flexOpen ? ' is-on' : '') + '" data-fx-flex'
+      + ' aria-pressed="' + flexOpen + '">'
+      + (flexOpen ? 'Hide flexible dates' : 'Flexible dates')
+      + '</button></div>';
+    if (panel) panel.hidden = !flexOpen;
+  }
+  function loadFlexCalendar() {
+    const panel = $('fxFlexPanel');
+    if (!panel || !flexAvailable()) return;
+    flexSig = flexSignature();
+    FlightFareCalendar.mount(panel, flexParams(), {
+      onSelectDate: function (iso) { goToDate(iso); },
+    });
+  }
+  /* =====================================================================
+     PHASE 5 - INTERNAL PRICE HOLD (results page, capability-gated)
+     =====================================================================
+     Offers "hold this fare" for the cheapest shown one-way/round-trip fare. The
+     component calls the backend; when the product is unavailable (the default,
+     and demo-not-enabled) it renders NOTHING, so the page is never cluttered. A
+     signature guard avoids re-POSTing on every filter change. Multi-city is out
+     of scope for the hold (one price to hold does not describe four legs). */
+  let phSig = null;
+  function priceHoldContext() {
+    const rows = searchable().filter(f => f && f.total != null);
+    if (!rows.length) return null;
+    const cheapest = rows.reduce((a, b) => (Number(b.total) < Number(a.total) ? b : a));
+    const ctx = {
+      from: state.from, to: state.to, date: effectiveDate(),
+      trip_type: state.trip === 'round' ? 'round_trip' : 'one_way',
+      cabin: state.cabin, adults: state.pax.adults,
+      children: state.pax.children, infants: state.pax.infants,
+      airline: cheapest.airline, flight_number: cheapest.flightNumber,
+      flight_key: cheapest.flight_key || cheapest.id,
+      price_minor: Math.round(Number(cheapest.total) * 100),
+    };
+    if (state.trip === 'round' && state.ret) ctx.return_date = state.ret;
+    return ctx;
+  }
+  function renderPriceHold() {
+    const host = $('fxPriceHold');
+    if (!host) return;
+    if (typeof FlightPriceHold === 'undefined' || state.trip === 'multi') {
+      host.innerHTML = ''; phSig = null; return;
+    }
+    const ctx = priceHoldContext();
+    if (!ctx) { host.innerHTML = ''; phSig = null; return; }
+    const sig = [ctx.from, ctx.to, ctx.date, ctx.trip_type, ctx.cabin,
+                 ctx.price_minor, ctx.adults, ctx.children, ctx.infants].join('|');
+    if (sig === phSig) return;                 // nothing material changed -> no re-POST
+    phSig = sig;
+    FlightPriceHold.mount(host, ctx, {});
+  }
+  function syncFlex() {
+    renderPriceHold();
+    renderFlexControl();
+    if (!flexOpen || !flexAvailable()) { flexSig = null; return; }
+    if (flexSignature() !== flexSig) loadFlexCalendar();   // route/pax/trip changed -> refetch
+  }
+  function initFlex() {
+    if (flexInited) return;
+    flexInited = true;
+    document.addEventListener('click', function (e) {
+      if (!e.target.closest('[data-fx-flex]')) return;
+      flexOpen = !flexOpen;
+      renderFlexControl();
+      if (flexOpen) loadFlexCalendar();
+    });
+  }
+
+  /* =====================================================================
      MULTI-CITY: ONE LEG AT A TIME
      =====================================================================
      A multi-city search is several one-way sectors, and the sample/supplier search can answer
@@ -2196,6 +2305,7 @@ const TravelExplore = (function () {
        panel has just been given. The non-stop toggle repaints inside
        renderFilters itself, which is every path that redraws the sidebar. */
     renderDateStrip();
+    syncFlex();          // Phase 4: keep the flexible-dates panel in step with the search
   }
 
   /** The Packages panel.
@@ -3672,7 +3782,7 @@ const TravelExplore = (function () {
        the schedule is — one less thing that arrives late. The offers strip is
        deliberately NOT awaited: it is a network call for a decoration, and a
        slow coupon table must not hold up the flights. */
-    if (service === 'flights') { renderDateStrip(); renderOffers(); }
+    if (service === 'flights') { initFlex(); renderDateStrip(); renderFlexControl(); renderOffers(); }
     await loadCatalogue(service);
   }
 

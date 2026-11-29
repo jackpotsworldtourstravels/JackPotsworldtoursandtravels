@@ -30,6 +30,7 @@ GROUPS: dict[str, str] = {
     "token_refresh": "30/minute",   # the refresh token is the credential; no reason to hammer it
     "coupon_check": "20/minute",    # guessing codes
     "flight_search": "30/minute",   # each call can spend supplier quota
+    "flight_fare_calendar": "10/minute",  # fans out to one supplier search PER date
     "price_quote": "60/minute",     # re-read on every seat / add-on change
     "catalogue": "180/minute",      # cheap reads: destinations, hotels, packages, reference data
 }
@@ -44,6 +45,7 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("POST", r"/api/customer/auth/refresh", "token_refresh"),
         ("POST", r"/api/customer/coupons/validate", "coupon_check"),
         ("GET", r"/api/customer/flights/search", "flight_search"),
+        ("GET", r"/api/customer/flights/fare-calendar", "flight_fare_calendar"),
         ("GET", r"/api/customer/flights/seatmap", "flight_search"),
         ("POST", r"/api/customer/bookings/quote", "price_quote"),
         ("POST", r"/api/customer/hotel-bookings/quote", "price_quote"),
@@ -68,6 +70,8 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("GET", r"/api/customer/packages", "catalogue"),
         ("GET", r"/api/customer/packages/(addons|departures|facets|trip-types)", "catalogue"),
         ("GET", rf"/api/customer/packages/{_SEG}", "catalogue"),
+        ("GET", r"/api/customer/price-drop-protections/quote", "price_quote"),
+        ("GET", r"/api/customer/price-drop-protections/terms", "catalogue"),
     ]
 ]
 

@@ -28,8 +28,33 @@ let htlCurrent = null;     // the hotel detail open in the modal
 let htlTab = 'details';
 let htlDestinations = [];  // for the destination <select>
 
-const HTL_TABS = [['details', 'Details'], ['rooms', 'Rooms'], ['amenities', 'Amenities'], ['images', 'Images']];
+const HTL_TABS = [['details', 'Details'], ['rooms', 'Rooms'], ['attributes', 'Attributes'], ['amenities', 'Amenities'], ['images', 'Images']];
 const HTL_MEAL_PLANS = ['Room only', 'Breakfast included', 'Half board', 'Full board'];
+
+/* Structured-attribute vocabularies (Phase 2.1). These MUST match
+   backend/app/hotel_attributes.py — the API validates against the same list, so
+   a value offered here that is not in that module is a 422. Stored and shown as
+   display strings, the same as amenities. */
+const HTL_PROPERTY_TYPES = ['Hotel', 'Apartment', 'Villa', 'Resort', 'Homestay'];
+const HTL_HOUSE_RULES = ['Self check-in', 'Smoking allowed', 'All-male groups allowed',
+  'Unmarried couples allowed', 'Alcohol allowed', 'Pets allowed'];
+const HTL_BOOKING_PREFS = ['Caretaker', 'Instant Book', 'Entire property', 'Star Host'];
+const HTL_ROOM_VIEWS = ['Garden', 'City', 'Sea', 'Pool'];
+const HTL_ROOM_AMENITIES = ['Air conditioning', 'TV', 'Minibar', 'Balcony', 'Bathtub', 'Jacuzzi',
+  'Kitchenette', 'Fireplace', 'Private pool', 'Coffee maker', 'Safe', 'Workspace'];
+
+/* A multi-select as a checkbox grid — the fixed-vocabulary counterpart of the
+   one-per-line textarea used for free-text arrays (amenities, perks). */
+function htlCheckGroup(name, options, selected) {
+  const chosen = new Set((selected || []).map(String));
+  return `<div class="htl-chk-grid" data-htl-group="${name}" style="display:flex; flex-wrap:wrap; gap:8px 18px;">${
+    options.map(o => `<label style="display:inline-flex; gap:6px; align-items:center; font-weight:400;">
+      <input type="checkbox" data-htl-chk="${name}" value="${escapeHtml(o)}"${chosen.has(o) ? ' checked' : ''}>
+      <span>${escapeHtml(o)}</span></label>`).join('')}</div>`;
+}
+function htlCheckedValues(root, name) {
+  return [...(root || document).querySelectorAll(`[data-htl-chk="${name}"]:checked`)].map(i => i.value);
+}
 
 async function initB2CHotels() {
   if (!htlWired) {
@@ -95,7 +120,8 @@ async function renderHotel() {
   const syncNote = h.sync_owned
     ? `<p class="cp-readonly-note">This hotel is synced from its supplier. Its name, description, amenities, location and active flag are rewritten on every sync, so they are locked here.</p>` : '';
   const panel = await ({
-    details: htlDetailsPanel, rooms: htlRoomsPanel, amenities: htlAmenitiesPanel, images: htlImagesPanel,
+    details: htlDetailsPanel, rooms: htlRoomsPanel, attributes: htlAttributesPanel,
+    amenities: htlAmenitiesPanel, images: htlImagesPanel,
   }[htlTab])(h);
   const body = catOpenModal(`
     <div class="ops-modal-head"><h2>${escapeHtml(h.name)} ${catPill(h.is_active)}</h2>
@@ -164,6 +190,22 @@ function htlRoomsPanel(h) {
     </tr></thead><tbody>${rows || '<tr><td colspan="7" class="empty-state">No rooms yet.</td></tr>'}</tbody></table></div>
     <div class="cat-actions"><button type="button" class="btn btn-navy" data-htl-room="new">Add room</button></div>
     <div id="htlRoomForm"></div>`;
+}
+
+function htlAttributesPanel(h) {
+  const typeOpts = [['', '— not set —'], ...HTL_PROPERTY_TYPES.map(t => [t, t])];
+  return `
+    <p class="cell-sub" style="margin:0 0 12px;">These power the advanced hotel filters and the details page. The
+      supplier sync does not touch them, so they stay saved even on a synced hotel.</p>
+    ${catField('Property type', catSelect('htlPropertyType', typeOpts, h.property_type || ''),
+      'Hotel, Apartment, Villa, Resort or Homestay. Drives the Property type filter.')}
+    ${catField('House rules', htlCheckGroup('houseRules', HTL_HOUSE_RULES, h.house_rules))}
+    ${catField('Booking preferences', htlCheckGroup('bookingPreferences', HTL_BOOKING_PREFS, h.booking_preferences))}
+    ${catField('Highlights', catTextarea('htlHighlights', catLinesOf(h.highlights), 5),
+      'One per line, e.g. "Private beach access". Shown on the details page; kept separate from the description.')}
+    <div class="cat-actions">
+      <button type="button" class="btn btn-navy" id="htlSaveAttributes">Save attributes</button>
+    </div>`;
 }
 
 function htlAmenitiesPanel(h) {
@@ -239,6 +281,15 @@ function htlWirePanel(root) {
     });
   }
 
+  if (htlTab === 'attributes') {
+    on('htlSaveAttributes', btn => htlPatch(btn, {
+      property_type: catVal('htlPropertyType') || null,
+      house_rules: htlCheckedValues(root, 'houseRules'),
+      booking_preferences: htlCheckedValues(root, 'bookingPreferences'),
+      highlights: catListFrom('htlHighlights'),
+    }, 'Attributes saved.'));
+  }
+
   if (htlTab === 'amenities') {
     on('htlSaveAmenities', btn => htlPatch(btn, { amenities: catListFrom('htlAmenities') }, 'Amenities saved.'));
   }
@@ -263,7 +314,8 @@ function htlWirePanel(root) {
 function htlRoomForm(room) {
   const isNew = !room;
   const r = room || { code: '', name: '', description: '', bed_type: '', size_label: '', max_guests: 2,
-    base_price_per_night: '', meal_plan: 'Room only', cancellation_policy: '', perks: [], total_inventory: 5, is_active: true };
+    base_price_per_night: '', meal_plan: 'Room only', cancellation_policy: '', perks: [], total_inventory: 5,
+    is_active: true, room_view: '', room_amenities: [] };
   const plans = HTL_MEAL_PLANS.includes(r.meal_plan) ? HTL_MEAL_PLANS : [...HTL_MEAL_PLANS, r.meal_plan];
   const host = document.getElementById('htlRoomForm');
   host.innerHTML = `
@@ -282,6 +334,9 @@ function htlRoomForm(room) {
     ${catField('Description', catInput('rmDesc', r.description, { attrs: 'maxlength="400"' }))}
     ${catField('Room cancellation policy', catInput('rmPolicy', r.cancellation_policy, { attrs: 'maxlength="255"' }))}
     ${catField('Perks', catTextarea('rmPerks', catLinesOf(r.perks), 3), 'One per line.')}
+    ${catField('Room view', catSelect('rmView', [['', '— not set —'], ...HTL_ROOM_VIEWS.map(v => [v, v])], r.room_view || ''))}
+    ${catField('Room amenities', htlCheckGroup('roomAmenities', HTL_ROOM_AMENITIES, r.room_amenities),
+      'Room-level only — the property\'s own amenities are on the Amenities tab.')}
     ${catCheck('rmActive', r.is_active, 'Offered to customers')}
     <div class="cat-actions">
       <button type="button" class="btn btn-navy" id="rmSave">${isNew ? 'Add room' : 'Save room'}</button>
@@ -292,6 +347,7 @@ function htlRoomForm(room) {
       max_guests: Number(catVal('rmGuests')), total_inventory: Number(catVal('rmInventory')),
       bed_type: catNullable('rmBed'), size_label: catNullable('rmSize'), description: catNullable('rmDesc'),
       cancellation_policy: catNullable('rmPolicy'), perks: catListFrom('rmPerks'), is_active: catChecked('rmActive'),
+      room_view: catVal('rmView') || null, room_amenities: htlCheckedValues(document, 'roomAmenities'),
     };
     if (isNew) data.code = catTrim('rmCode');
     if (!isNew && r.is_active && !data.is_active &&

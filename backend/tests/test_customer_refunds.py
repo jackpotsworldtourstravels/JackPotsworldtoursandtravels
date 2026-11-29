@@ -33,6 +33,8 @@ from app.models_customer import (
     CustomerPackageBookingPayment,
     CustomerPaymentStatus,
     CustomerRefundAttempt,
+    CustomerZeroCancellationClaim,
+    CustomerZeroCancellationProtection,
 )
 from app.models_v2 import UserRole
 from app.services import customer_refund_service as svc
@@ -56,6 +58,10 @@ def _tables():
         # Stage 2: the refund success-hook (Approach C) writes a SUCCESS audit row
         # into this transaction, so the harness must create the table it lands in.
         CustomerAdminAuditLog.__table__,
+        # Increment 3D: the airline-refund target-raise path now consults the ZC
+        # reservation guard (reservation_locked), which reads these tables, so the
+        # harness must create them to mirror the real (post-0112) schema.
+        CustomerZeroCancellationProtection.__table__, CustomerZeroCancellationClaim.__table__,
     ]
 
 

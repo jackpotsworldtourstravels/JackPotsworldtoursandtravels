@@ -91,6 +91,9 @@ class RoomOut(BaseModel):
     perks: list[str]
     total_inventory: int
     is_active: bool
+    #: Structured room attributes (0105, Phase 2.1).
+    room_view: str | None = None
+    room_amenities: list[str] = []
 
 
 class HotelDetail(BaseModel):
@@ -112,6 +115,12 @@ class HotelDetail(BaseModel):
     #: True for a row the supplier sync writes: its content fields are refused
     #: here because the next sync would overwrite them.
     sync_owned: bool
+    #: Structured attributes (0105, Phase 2.1). The sync does NOT own these, so
+    #: they are editable on a supplier-synced hotel too.
+    property_type: str | None = None
+    house_rules: list[str] = []
+    booking_preferences: list[str] = []
+    highlights: list[str] = []
     destination_id: int | None
     destination_name: str | None
     location_id: int | None
@@ -134,6 +143,13 @@ class HotelUpdate(_Write):
     image_key: str | None = Field(None, max_length=60)
     images: list[str] | None = Field(None, max_length=12)
     is_active: bool | None = None
+    # -- Structured attributes (0105). Values are validated against their
+    #    vocabularies in the service (app.hotel_attributes); an unsupported
+    #    value is a named 422. --------------------------------------------------
+    property_type: str | None = Field(None, max_length=20)
+    house_rules: list[str] | None = Field(None, max_length=10)
+    booking_preferences: list[str] | None = Field(None, max_length=10)
+    highlights: list[str] | None = Field(None, max_length=12)
 
 
 class RoomCreate(_Write):
@@ -149,6 +165,9 @@ class RoomCreate(_Write):
     perks: list[str] = Field(default_factory=list, max_length=12)
     total_inventory: int = Field(5, ge=0, le=1000)
     is_active: bool = True
+    #: Structured room attributes (0105), validated in the service.
+    room_view: str | None = Field(None, max_length=20)
+    room_amenities: list[str] = Field(default_factory=list, max_length=20)
 
 
 class RoomUpdate(_Write):
@@ -165,6 +184,9 @@ class RoomUpdate(_Write):
     perks: list[str] | None = Field(None, max_length=12)
     total_inventory: int | None = Field(None, ge=0, le=1000)
     is_active: bool | None = None
+    #: Structured room attributes (0105), validated in the service.
+    room_view: str | None = Field(None, max_length=20)
+    room_amenities: list[str] | None = Field(None, max_length=20)
 
 
 # --------------------------------------------------------------------------- #

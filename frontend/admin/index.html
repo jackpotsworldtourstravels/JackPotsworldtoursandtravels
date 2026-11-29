@@ -293,6 +293,14 @@
           <svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
           <span class="nav-label">Cancellations &amp; Refunds</span>
         </a>
+        <a href="#" class="nav-item" data-section="b2c-price-drop-claims">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 2v8l4-4"/><path d="M12 10l-4-4"/><circle cx="12" cy="18" r="4"/><path d="M12 16v4"/><path d="M10 18h4"/></svg>
+          <span class="nav-label">Price Drop Claims</span>
+        </a>
+        <a href="#" class="nav-item" data-section="b2c-reschedules">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M8 2v4"/><path d="M16 2v4"/><rect x="3" y="4" width="18" height="18" rx="2"/><path d="M3 10h18"/><path d="M16 14l-4 4-2-2"/></svg>
+          <span class="nav-label">Reschedules</span>
+        </a>
         <a href="#" class="nav-item" data-section="b2c-reviews">
           <svg class="icon" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7-5.4-4.7 7.1-.6z"/></svg>
           <span class="nav-label">Reviews &amp; Ratings</span>
@@ -359,6 +367,17 @@
         <a href="#" class="nav-item" data-section="b2c-cat-packages">
           <svg class="icon" viewBox="0 0 24 24"><path d="M20.9 19.8 17 13V5h1a1 1 0 0 0 0-2H6a1 1 0 0 0 0 2h1v8l-3.9 6.8A1.5 1.5 0 0 0 4.4 22h15.2a1.5 1.5 0 0 0 1.3-2.2Z"/></svg>
           <span class="nav-label">Tour Packages</span>
+        </a>
+        <!-- Flight Products (Phase 5): the additional flight products desk —
+             Internal Price Hold config + its holds. See
+             admin-b2c-flight-products.js, gated b2c.flight_products.view/manage. -->
+        <a href="#" class="nav-item" data-section="b2c-fare-alerts">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"/><path d="M12 7v5l3 2"/></svg>
+          <span class="nav-label">Fare Alerts</span>
+        </a>
+        <a href="#" class="nav-item" data-section="b2c-flight-products">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Z"/><path d="M12 6v6l4 2"/></svg>
+          <span class="nav-label">Flight Products</span>
         </a>
         <!-- Gaming Tour Packages: a public call-back enquiry queue, not a
              browsable catalogue (see gaming-packages.html and
@@ -1386,6 +1405,80 @@
         <div class="pagination" id="cxlPagination"></div>
       </div>
     </section>
+    <!-- Price Drop Claims (Increment 5). Claim review desk + payout workflow.
+         See admin-price-drop-claims-panel.js. -->
+    <section class="section" id="section-b2c-price-drop-claims">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Price Drop Claims</h2>
+        </div>
+        <div class="ops-tabs" id="pdcTabs" role="tablist"></div>
+        <div id="pdcList"></div>
+        <div class="pagination" id="pdcPag"></div>
+      </div>
+      <div class="detail-drawer" id="pdcDrawer">
+        <button type="button" class="drawer-close" data-pdc-close>&times;</button>
+        <div id="pdcDetail"></div>
+      </div>
+    </section>
+    <section class="section" id="section-b2c-reschedules">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Reschedules</h2>
+          <span class="ops-sub" id="rshSummary"></span>
+        </div>
+        <div class="ops-tabs" id="rshTabs" role="tablist"></div>
+        <div class="filter-bar" style="margin:12px 0 16px;">
+          <input type="text" id="rshSearch"
+                 placeholder="Search reschedule ID or booking ID…"
+                 aria-label="Search reschedule requests">
+        </div>
+        <div class="table-wrap"><table id="rshTable"><thead><tr>
+          <th>Reschedule ID</th><th>Booking ID</th><th>Customer</th><th>Original</th>
+          <th>Requested new</th><th class="num">Payable</th><th>Status</th><th>Actions</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
+    <!-- Flight Products (Phase 5) — Internal Price Hold config + holds desk.
+         See admin-b2c-flight-products.js. Config writes need
+         b2c.flight_products.manage; the lists need b2c.flight_products.view. -->
+    <!-- Fare Alerts desk (Product E, Phase 6). See admin-b2c-fare-alerts.js;
+         reads need b2c.flight_products.view, controls/config need .manage. -->
+    <section class="section" id="section-b2c-fare-alerts">
+      <div id="faDashboard"></div>
+      <div class="panel">
+        <div class="panel-head"><h2>Fare Alerts</h2></div>
+        <div class="ops-filters" style="display:flex;gap:10px;flex-wrap:wrap;margin-bottom:12px;">
+          <input id="faSearch" type="search" placeholder="Search ref / route / customer" class="status-select" aria-label="Search fare alerts">
+          <select id="faFilterStatus" class="status-select" aria-label="Status"><option value="">All statuses</option><option value="active">Active</option><option value="paused">Paused</option><option value="triggered">Triggered</option><option value="expired">Expired</option><option value="deleted">Deleted</option></select>
+          <select id="faFilterMode" class="status-select" aria-label="Mode"><option value="">All modes</option><option value="demo">Demo</option><option value="live">Live</option></select>
+          <select id="faFilterTrack" class="status-select" aria-label="Tracking"><option value="">All tracking</option><option value="exact">Exact</option><option value="comparable">Comparable</option></select>
+        </div>
+        <div id="faAlerts"></div>
+      </div>
+      <div id="faDetail" class="panel"></div>
+      <div id="faConfig"></div>
+    </section>
+    <section class="section" id="section-b2c-flight-products">
+      <div id="fprodConfig"></div>
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Internal Price Holds</h2>
+          <span class="ops-sub" id="fprodHoldSummary"></span>
+          <button type="button" class="btn btn-ghost btn-sm" id="fprodAuditBtn" style="margin-left:auto;">Config change history</button>
+        </div>
+        <div class="ops-tabs" id="fprodHoldTabs" role="tablist"></div>
+        <div class="filter-bar" style="margin:12px 0 16px;">
+          <input type="text" id="fprodSearch"
+                 placeholder="Search hold ID, booking ID or customer…"
+                 aria-label="Search price holds">
+        </div>
+        <div class="table-wrap"><table id="fprodHoldTable"><thead><tr>
+          <th>Hold ID</th><th>Customer</th><th>Route</th><th class="num">Held price</th>
+          <th class="num">Fee</th><th>Status</th><th>Actions</th>
+        </tr></thead><tbody></tbody></table></div>
+      </div>
+    </section>
     <section class="section" id="section-b2c-reviews">
       <div class="panel">
         <div class="panel-head">
@@ -1854,6 +1947,19 @@
   <div class="modal-card modal-lg" id="cxlModalBody"></div>
 </div>
 
+<!-- B2C Flight Reschedules (Phase 3C). Approve (rewrites the booking) or reject;
+     no money workflow — a reschedule is payable, not a refund. See
+     admin-b2c-reschedules.js. -->
+<div class="modal-overlay" id="rshModalOverlay">
+  <div class="modal-card modal-lg" id="rshModalBody"></div>
+</div>
+
+<!-- Flight Products: price-hold detail + audit, and config change history.
+     Read-only; see admin-b2c-flight-products.js. -->
+<div class="modal-overlay" id="fprodModalOverlay">
+  <div class="modal-card modal-lg" id="fprodModalBody"></div>
+</div>
+
 <!-- Settle a cancellation or reschedule: quote the amounts, then approve or
      reject. Rendered by admin-change-requests.js, opened from a row on Service
      Request Management. -->
@@ -2052,7 +2158,7 @@
 <!-- The enquiry rules and payload contract, shared with the Merchant Portal.
      MUST precede admin-manual-booking.js. -->
 <script src="../shared/booking-enquiry-core.js?v=20260915mb3"></script>
-<script src="../assets/js/admin.js?v=20261124p14"></script>
+<script src="../assets/js/admin.js?v=20261127p15fp"></script>
 <!-- Manual Booking. Needs BookingEnquiryCore (loaded above) for the rules
      and the payload, and admin.js for API_BASE/authHeaders. -->
 <!-- MANUAL ENQUIRY MOUNTS THE MERCHANT PORTAL'S FORM. Order matters:
@@ -2108,12 +2214,18 @@
 <script src="../assets/js/admin-b2c-customers.js?v=20261126cust1"></script>
 <script src="../assets/js/admin-b2c-bookings.js?v=20261125bug1"></script>
 <script src="../assets/js/admin-b2c-refunds.js?v=1110refund"></script>
+<script src="../assets/js/admin-price-drop-claims-panel.js?v=inc5a"></script>
+<script src="../assets/js/admin-b2c-reschedules.js?v=1120resched"></script>
+<!-- Flight Products desk (Phase 5). After admin.js: reuses API_BASE, authHeaders,
+     escapeHtml, fmtDateTime, rowsSkeleton, showToast, hasPerm. -->
+<script src="../assets/js/admin-b2c-flight-products.js?v=1127fprod1"></script>
+<script src="../assets/js/admin-b2c-fare-alerts.js?v=phase6fa1"></script>
 <script src="../assets/js/admin-b2c-reconciliation.js?v=0930p4a"></script>
 <!-- Phase 5 — Catalogue Management. The common file must precede the four
      screens that use it. -->
 <script src="../assets/js/admin-b2c-catalogue-common.js?v=1118cat"></script>
 <script src="../assets/js/admin-b2c-flights.js?v=0930p5a"></script>
-<script src="../assets/js/admin-b2c-hotels.js?v=1118cat"></script>
+<script src="../assets/js/admin-b2c-hotels.js?v=349b0c4734"></script>
 <script src="../assets/js/admin-b2c-packages.js?v=1118cat"></script>
 <script src="../assets/js/admin-b2c-destinations.js?v=20261125bug2"></script>
 <!-- Phase 6 — Reviews & Ratings. Reuses the catalogue-common modal/fields above,

@@ -252,6 +252,17 @@ class P:
     B2C_SERVICES_VIEW = "b2c.services.view"
     B2C_SERVICES_MANAGE = "b2c.services.manage"
 
+    # Flight Products (B2C Admin, Phase 5): the additional flight products —
+    # Price Lock / Internal Price Hold, Price Drop Protection, Zero Cancellation,
+    # Special Fares, Fare Alerts. VIEW reads each product's config + capability;
+    # MANAGE enables/disables a product and edits its fee/duration/coverage rules.
+    # A WRITE that decides which products the storefront offers and at what price,
+    # distinct from pricing/services, so its own scope. Any MONEY a product pays
+    # out still rides the existing b2c.refunds.* maker-checker; this scope never
+    # authorises a payout. Absent from every role default like the rest of b2c.*.
+    B2C_FLIGHT_PRODUCTS_VIEW = "b2c.flight_products.view"
+    B2C_FLIGHT_PRODUCTS_MANAGE = "b2c.flight_products.manage"
+
 
 # Every B2C scope, for provisioning a B2C administrator and for tests. A user
 # granted this whole set has full B2C-admin access and NO B2B access unless B2B
@@ -265,6 +276,7 @@ B2C_SCOPES: frozenset[str] = frozenset({
     P.B2C_CUSTOMERS_EXPORT, P.B2C_REVIEWS_MODERATE,
     P.B2C_COUPONS_MANAGE, P.B2C_PRICING_MANAGE,
     P.B2C_SERVICES_VIEW, P.B2C_SERVICES_MANAGE,
+    P.B2C_FLIGHT_PRODUCTS_VIEW, P.B2C_FLIGHT_PRODUCTS_MANAGE,
 })
 
 
