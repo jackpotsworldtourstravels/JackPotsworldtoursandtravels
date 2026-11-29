@@ -348,49 +348,114 @@ def cancel(db: Session, booking: CustomerHotelBooking) -> CustomerHotelBooking:
     booking.status = CustomerBookingStatus.CANCELLED.value
     booking.cancelled_at = dt.datetime.now(dt.timezone.utc)
     if paid is not None:
-        _flag_refund_owed(db, booking, paid)
+        _open_refund_request(db, booking, paid)
     db.flush()
     return booking
 
 
-def _flag_refund_owed(
+def _open_refund_request(
     db: Session, booking: CustomerHotelBooking, payment: CustomerHotelBookingPayment,
-) -> None:
-    """Record that a cancelled hotel booking is holding the customer's money.
+) -> str:
+    """A cancelled hotel booking holding a captured payment opens a refund
+    request on the existing B2C cancellations/refund desk (HP-05 / HA-14).
 
-    THIS ISSUES NO REFUND AND DECIDES NO AMOUNT beyond stating what was
-    captured. Same contract and the same record as
-    ``customer_package_booking_service._flag_refund_owed``: an ERROR log line
-    and a FAILED entry on the customer's audit trail carrying the captured
-    amount and currency, so the Cancellations desk can find it. Refund
-    processing itself is a separate, excluded workflow. ``commit=False``: the
-    flag belongs to the cancellation's own transaction.
+    THIS STILL ISSUES NO REFUND AND DECIDES NO AMOUNT. It replaces the earlier
+    "flag refund owed and stop" (an ERROR log + a FAILED audit line) with a
+    tracked ``CustomerCancellationRequest`` (``product='hotel'``,
+    ``status='requested'``) — the SAME polymorphic request a customer or admin
+    raises for a flight or package (migration 0089). From there the money moves
+    only through controls this function does not touch:
+
+      * the Cancellations desk reviews the request and, on approval, sets the
+        refund amount from the booking and payment it can see — never a figure
+        from the browser (``customer_cancellation_admin_service.decide``);
+      * the refund itself is released by the maker-checker refund workflow
+        (``customer_refund_service.initiate_refund`` →
+        ``authorize_refund``), which resolves THIS hotel payment through
+        ``customer_booking_admin_service.booking_payment_rows`` and records a
+        ``CustomerRefundAttempt`` with ``source_type='cancellation'`` — the
+        existing path, unchanged, so the per-payment balance guard, the
+        "nobody approves their own refund" rule and reconciliation all apply.
+
+    IDEMPOTENT. One open request per booking: a retried cancellation, an admin
+    who already opened the request, or a race all resolve to the request that
+    already exists rather than a second one. ``commit=False`` semantics: the row
+    and its audit belong to the cancellation's own transaction (the router
+    commits), so a rollback of the cancellation rolls back the request too.
+
+    The booking is ALREADY cancelled by the time this runs (self-service), so
+    approving the request later does not re-cancel it — ``decide`` skips the
+    product cancel for a booking already ``cancelled`` and only records the
+    refund decision. Returns the cancellation reference for the audit line.
     """
     import logging  # noqa: PLC0415 - this module has no logger of its own
 
-    from app.models_customer import CustomerAuditStatus  # noqa: PLC0415
+    from app.models_customer import (  # noqa: PLC0415
+        CustomerAuditStatus,
+        CustomerCancellationRequest,
+    )
     from app.services import customer_audit_service  # noqa: PLC0415
+    from app.services import (  # noqa: PLC0415
+        customer_cancellation_admin_service as cancellations,
+    )
 
-    logging.getLogger(__name__).error(
-        "REFUND OWED: hotel %s was cancelled holding a captured payment "
+    # Duplicate guard: an open request (requested/approved/refund_processing)
+    # for this booking already covers the refund. Resolve to it.
+    existing = db.execute(
+        select(CustomerCancellationRequest).where(
+            CustomerCancellationRequest.booking_ref == booking.booking_ref,
+            CustomerCancellationRequest.status.in_(
+                ("requested", "approved", "refund_processing")
+            ),
+        )
+    ).scalars().first()
+
+    if existing is not None:
+        ref = existing.cancellation_ref
+        created = False
+    else:
+        request = CustomerCancellationRequest(
+            cancellation_ref=cancellations.next_reference(db),
+            customer_id=booking.customer_id,
+            product="hotel",
+            booking_ref=booking.booking_ref,
+            reason=(
+                "Hotel booking cancelled while a payment was captured. The "
+                "refund amount is set by the Cancellations desk and released "
+                "through the maker-checker refund workflow; nothing is "
+                "refunded automatically."
+            ),
+            status="requested",
+        )
+        db.add(request)
+        db.flush()
+        ref = request.cancellation_ref
+        created = True
+
+    logging.getLogger(__name__).info(
+        "REFUND REQUEST %s %s for hotel %s holding a captured payment "
         "(payment_id=%s provider_payment_id=%s amount=%s %s). "
-        "No refund is issued automatically — needs manual review.",
+        "Routed to the Cancellations desk; no refund is issued automatically.",
+        ref, "opened" if created else "already open",
         booking.booking_ref, payment.customer_hotel_booking_payment_id,
         payment.provider_payment_id, payment.amount, payment.currency,
     )
     customer_audit_service.log(
         db, db.get(Customer, booking.customer_id),
-        "Cancelled with a captured payment — refund owed",
+        "Refund request opened for a cancelled hotel booking",
         module="Payments",
         description=(
             f"{booking.booking_ref} was cancelled while payment "
             f"{payment.provider_payment_id or payment.customer_hotel_booking_payment_id} "
             f"was captured for {payment.amount} {payment.currency}. "
-            f"No refund has been issued."
+            f"Refund request {ref} is on the Cancellations desk; the refund "
+            f"amount is set and released there under maker-checker. "
+            f"No refund has been issued automatically."
         )[:1000],
-        status=CustomerAuditStatus.FAILED,
+        status=CustomerAuditStatus.SUCCESS,
         commit=False,
     )
+    return ref
 
 
 def record_payment(
