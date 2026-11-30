@@ -34,10 +34,12 @@ from sqlalchemy.dialects.postgresql import ARRAY
 from sqlalchemy.orm import sessionmaker
 
 from app.models_customer import (
-    Base, Customer, CustomerAuditLog, CustomerCancellationRequest, CustomerCoupon,
+    Base, Customer, CustomerAuditLog, CustomerBookingNotification, CustomerCancellationRequest,
+    CustomerCoupon, CustomerNotification,
     CustomerHotel, CustomerHotelBooking, CustomerHotelBookingAddon,
-    CustomerHotelBookingGuest, CustomerHotelBookingPayment, CustomerHotelBookingRoom,
-    CustomerHotelRoom, CustomerPaymentStatus, CustomerRefundAttempt, FestivalDiscount,
+    CustomerHotelBookingGuest, CustomerHotelBookingPayment, CustomerHotelBookingReservation,
+    CustomerHotelBookingRoom, CustomerHotelRoom, CustomerHotelRoomInventory,
+    CustomerPaymentStatus, CustomerRefundAttempt, FestivalDiscount,
     SupplierMarkup,
 )
 from app.schemas.customer_hotel_booking import (
@@ -59,6 +61,12 @@ _MODELS = (
     CustomerHotelBookingRoom, CustomerHotelBookingGuest, CustomerHotelBookingAddon,
     CustomerHotelBookingPayment, CustomerCancellationRequest, CustomerRefundAttempt,
     SupplierMarkup, FestivalDiscount, CustomerCoupon,
+    # H2 Phase 1 safety: confirm_booking notifies the customer and queues the
+    # confirmation message, so the confirmation-path tests need these tables too.
+    CustomerNotification, CustomerBookingNotification,
+    # H2 Phase 1 — date inventory + reservation ledger (create_booking now holds
+    # inventory, so these tables must exist for the existing flow tests too).
+    CustomerHotelRoomInventory, CustomerHotelBookingReservation,
 )
 
 

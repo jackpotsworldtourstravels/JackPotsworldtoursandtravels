@@ -94,6 +94,13 @@ class Settings(BaseSettings):
     #: misconfigured provider from being retried forever.
     booking_confirmation_max_attempts: int = 5
 
+    #: H2 Phase 1 — how long a hotel room-night HOLD survives before it lapses.
+    #: A booking is written with its nights held; payment confirmation turns the
+    #: hold permanent, and an unpaid/abandoned booking's holds expire after this
+    #: many minutes and free the night again (so a dropped checkout never blocks
+    #: inventory forever). Must comfortably exceed a normal checkout.
+    hotel_reservation_hold_minutes: int = 30
+
     # THIS IS A DEV/TEST HOST: never email login OTPs, return them in the API
     # response instead. Local and CI only.
     #

@@ -308,6 +308,13 @@ const BookingApi = (function () {
 
   const getHotelDetail = (hotelId) => get(`/api/customer/hotels/${encodeURIComponent(hotelId)}`);
 
+  /* Real date-based availability per room for a stay (H2 Phase 1). Returns
+     [{room_id, available, sold_out}] — the Room Selection step uses it so a
+     sold-out room cannot be chosen. The booking call re-checks under a lock. */
+  const getHotelAvailability = (hotelId, checkIn, checkOut) =>
+    get('/api/customer/hotels/availability',
+        { hotel: hotelId, check_in: checkIn, check_out: checkOut });
+
   const hotelAddons = () => get('/api/customer/hotels/addons');
 
   const quoteHotel = (stay, addonCodes, couponCode) =>
@@ -610,7 +617,7 @@ const BookingApi = (function () {
     flightPayload, flightPayloadFor, seatPayload, addonPayload,
     seatPayloadForLeg, addonPayloadForLeg, seatsForLeg, addonsForLeg, passengerTypes,
     isInternational, durationMinutes,
-    searchHotels, getHotelDetail, hotelAddons, quoteHotel,
+    searchHotels, getHotelDetail, getHotelAvailability, hotelAddons, quoteHotel,
     createHotelBooking, listHotelBookings, getHotelBooking,
     payHotelBooking, cancelHotelBooking, hotelPayload, hotelAddonPayload,
     reviews, reviewSummary,

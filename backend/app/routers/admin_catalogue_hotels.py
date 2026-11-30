@@ -8,12 +8,16 @@ portal activity log, like Phases 1-4.
 """
 from __future__ import annotations
 
+import datetime as dt
+
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
+from pydantic import BaseModel, Field
 from sqlalchemy.orm import Session
 
 from app.auth.rbac import P, require
-from app.models_customer import AdminAuditOutcome
+from app.models_customer import AdminAuditOutcome, CustomerHotelRoom
 from app.services import customer_admin_audit_service as b2c_audit
+from app.services import customer_hotel_inventory_service as inventory
 from app.database.session import get_db
 from app.models_v2 import User
 from app.schemas.catalogue_admin import (
@@ -26,6 +30,25 @@ from app.services.catalogue_common import log_change
 router = APIRouter(prefix="/api/admin/catalogue/hotels", tags=["admin-catalogue"])
 
 _NO_HOTEL = "No such hotel."
+_NO_ROOM = "No such hotel or room."
+_MAX_RANGE_DAYS = 400   # a sane cap so one call cannot sweep years of dates
+
+
+class RoomInventorySet(BaseModel):
+    """Set the date-based allotment and/or stop-sell over a date range
+    (both ends INCLUSIVE). At least one of ``allotment``/``stop_sell`` is required."""
+
+    start: dt.date
+    end: dt.date
+    allotment: int | None = Field(default=None, ge=0)
+    stop_sell: bool | None = None
+
+
+def _room_in_hotel(db: Session, hotel_id: int, room_id: int) -> CustomerHotelRoom:
+    room = db.get(CustomerHotelRoom, room_id)
+    if room is None or room.hotel_id != hotel_id:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_ROOM)
+    return room
 
 
 @router.get("", response_model=Page[HotelListItem], summary="List hotels, including disabled ones",
@@ -123,3 +146,88 @@ def update_room(
     )
     db.commit()
     return room
+
+
+# ---------------------------------------------------------------------------
+# Date-based inventory (H2 Phase 1)
+# ---------------------------------------------------------------------------
+@router.get(
+    "/{hotel_id}/rooms/{room_id}/inventory",
+    summary="Room inventory calendar for a date range",
+    description=(
+        "Requires `catalog.manage` (admin only). Per-night allotment, how many are "
+        "booked (active reservations), what is available and whether the night is "
+        "stop-sold. A night with no override reports the room's static stock as its "
+        "allotment. Both ends inclusive; the range is capped at ~13 months."
+    ),
+    responses={404: {"description": _NO_ROOM}, 400: {"description": "Bad date range."}},
+)
+def room_inventory(
+    hotel_id: int, room_id: int,
+    start: dt.date = Query(..., description="First night (YYYY-MM-DD), inclusive."),
+    end: dt.date = Query(..., description="Last night (YYYY-MM-DD), inclusive."),
+    db: Session = Depends(get_db),
+    _: User = Depends(require(P.B2C_CATALOGUE_MANAGE, P.CATALOG_MANAGE)),
+):
+    room = _room_in_hotel(db, hotel_id, room_id)
+    if end < start:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "`end` must not be before `start`.")
+    if (end - start).days > _MAX_RANGE_DAYS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Range too wide (max {_MAX_RANGE_DAYS} days).")
+    return {"room_id": room_id, "nights": inventory.calendar(db, room, start, end)}
+
+
+@router.put(
+    "/{hotel_id}/rooms/{room_id}/inventory",
+    summary="Set allotment and/or stop-sell over a date range",
+    description=(
+        "Requires `catalog.manage` (admin only). Writes a per-night override for "
+        "every date in the range (inclusive). Send `allotment` to change the "
+        "sellable count, `stop_sell` to close/reopen the night, or both. Existing "
+        "bookings are never touched; lowering the allotment below what is already "
+        "booked simply shows zero availability. Audited like every catalogue write."
+    ),
+    responses={404: {"description": _NO_ROOM}, 400: {"description": "Bad request."}},
+)
+def set_room_inventory(
+    hotel_id: int, room_id: int, payload: RoomInventorySet, request: Request,
+    db: Session = Depends(get_db),
+    user: User = Depends(require(P.B2C_CATALOGUE_MANAGE, P.CATALOG_MANAGE)),
+):
+    room = _room_in_hotel(db, hotel_id, room_id)
+    if payload.end < payload.start:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "`end` must not be before `start`.")
+    if (payload.end - payload.start).days > _MAX_RANGE_DAYS:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, f"Range too wide (max {_MAX_RANGE_DAYS} days).")
+    if payload.allotment is None and payload.stop_sell is None:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, "Send allotment, stop_sell, or both.")
+
+    d = payload.start
+    days = 0
+    while d <= payload.end:
+        if payload.allotment is not None:
+            inventory.set_allotment(db, room, d, payload.allotment)
+        if payload.stop_sell is not None:
+            inventory.set_stop_sell(db, room, d, payload.stop_sell)
+        days += 1
+        d += dt.timedelta(days=1)
+
+    bits = []
+    if payload.allotment is not None:
+        bits.append(f"allotment={payload.allotment}")
+    if payload.stop_sell is not None:
+        bits.append("stop-sell on" if payload.stop_sell else "stop-sell off")
+    detail_txt = (
+        f"{user.full_name} set inventory on room {room.name!r} ({room_id}) of hotel "
+        f"{hotel_id} for {payload.start}..{payload.end} ({days} night(s)): {', '.join(bits)}"
+    )
+    log_change(db, request, user, action="Hotel room inventory set",
+               reference_id=hotel_id, description=detail_txt)
+    b2c_audit.record_in_session(
+        db, admin=user, action="catalogue.update", outcome=AdminAuditOutcome.SUCCESS,
+        entity_type="customer_hotel_room_inventory", entity_id=room_id,
+        new={"start": payload.start.isoformat(), "end": payload.end.isoformat(),
+             "allotment": payload.allotment, "stop_sell": payload.stop_sell},
+    )
+    db.commit()
+    return {"room_id": room_id, "nights": inventory.calendar(db, room, payload.start, payload.end)}

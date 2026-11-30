@@ -39,7 +39,8 @@ from app.database.session import get_db
 from app.models_customer import (
     AdminAuditOutcome, Customer, CustomerAdminAuditLog, CustomerAuditLog, CustomerBooking, CustomerBookingPassenger,
     CustomerBookingPayment, CustomerCancellationRequest, CustomerHotelBooking, CustomerHotelBookingGuest,
-    CustomerHotelBookingPayment, CustomerNotification, CustomerPackage, CustomerPackageBooking,
+    CustomerHotelBookingPayment, CustomerHotelBookingReservation, CustomerHotelRoomInventory,
+    CustomerNotification, CustomerPackage, CustomerPackageBooking,
     CustomerPackageBookingPayment, CustomerPackageBookingTraveller, CustomerPackageDeparture, CustomerRefundAttempt,
 )
 from app.models_v2 import User, UserRole, UserStatus
@@ -57,6 +58,9 @@ _N = {"n": 830000}
 _MODELS = (
     Customer, CustomerAdminAuditLog, CustomerAuditLog, CustomerNotification, CustomerBooking, CustomerBookingPassenger,
     CustomerBookingPayment, CustomerHotelBooking, CustomerHotelBookingGuest, CustomerHotelBookingPayment,
+    # H2 Phase 1: confirming/cancelling a hotel booking finalises/releases its
+    # reservations (an UPDATE on this table), so it must exist here.
+    CustomerHotelRoomInventory, CustomerHotelBookingReservation,
     CustomerPackageDeparture, CustomerPackageBooking, CustomerPackageBookingTraveller,
     CustomerPackageBookingPayment, CustomerCancellationRequest, CustomerRefundAttempt, User,
 )

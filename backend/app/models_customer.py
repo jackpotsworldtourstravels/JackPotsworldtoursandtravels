@@ -2602,6 +2602,121 @@ class CustomerHotelBookingPayment(Base):
     booking: Mapped["CustomerHotelBooking"] = relationship(back_populates="payments")
 
 
+class CustomerHotelRoomInventory(Base):
+    """Per-night sellable allotment for one room type on one hotel-local date.
+
+    THE SUPPLY SIDE of date-based availability (H2 Phase 1, migration 0118). One
+    row per (room, date). A date with no row FALLS BACK to the room's static
+    ``total_inventory`` — so a property that predates this table stays sellable
+    on its old stock, and a row is written only when an admin sets an override or
+    a booking first reserves that date (lazy creation).
+
+    ``allotment`` is how many of this room may be sold that night; ``stop_sell``
+    closes the date regardless of allotment. Consumption is NOT stored here — it
+    is the sum of active rows in ``customer_hotel_booking_reservations`` — so this
+    table is pure supply/admin state and the reservation ledger stays the single
+    source of truth for what is taken. The reserve path locks THIS row
+    ``FOR UPDATE`` as the serialization point, which is why supply lives on its
+    own row even though the count does not.
+
+    Check-out is EXCLUSIVE: a 10→13 stay consumes the nights of the 10th, 11th
+    and 12th, never the 13th.
+    """
+
+    __tablename__ = "customer_hotel_room_inventory"
+    __table_args__ = (
+        UniqueConstraint("room_id", "stay_date", name="uq_hotel_room_inventory_room_date"),
+        CheckConstraint("allotment >= 0", name="ck_hotel_room_inventory_allotment_nonneg"),
+    )
+
+    customer_hotel_room_inventory_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    room_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customer_hotel_rooms.customer_hotel_room_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    stay_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    #: How many of this room may be sold that night. Seeded from the room's
+    #: ``total_inventory`` when the row is first created; an admin may override it.
+    allotment: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Close the date entirely, regardless of allotment (admin stop-sell).
+    stop_sell: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false"),
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+class CustomerHotelBookingReservation(Base):
+    """One (room, night) taken or held by a booking — the DEMAND ledger.
+
+    One row per (booking, room, night); ``quantity`` carries "N of this room
+    type that night", so a stay of two Deluxe rooms is one row per night with
+    quantity 2 rather than two rows. ``status`` is the lifecycle:
+
+      ``held``      a temporary hold taken when the booking is written; counts
+                    against availability until ``expires_at``. An unpaid or
+                    abandoned booking's holds simply lapse at expiry and the
+                    night frees itself — nothing has to sweep them for
+                    availability to be right.
+      ``confirmed`` the stay is paid and confirmed; counts until released, never
+                    expires.
+      ``released``  cancelled or reclaimed; counts for nothing.
+
+    Availability for a (room, date) is the allotment MINUS the sum of ``quantity``
+    over rows that are ``confirmed`` or ``held`` with ``expires_at`` in the
+    future. The reserve path locks the matching ``customer_hotel_room_inventory``
+    row ``FOR UPDATE`` before reading that sum, so two bookings racing for the
+    last room serialise and exactly one wins; the DB can therefore never oversell.
+    """
+
+    __tablename__ = "customer_hotel_booking_reservations"
+    __table_args__ = (
+        UniqueConstraint(
+            "hotel_booking_id", "room_id", "stay_date",
+            name="uq_hotel_reservation_booking_room_date",
+        ),
+        CheckConstraint("quantity > 0", name="ck_hotel_reservation_qty_positive"),
+        CheckConstraint(
+            "status IN ('held', 'confirmed', 'released')",
+            name="ck_hotel_reservation_status",
+        ),
+        Index("ix_hotel_reservation_room_date_status", "room_id", "stay_date", "status"),
+        Index("ix_hotel_reservation_booking", "hotel_booking_id"),
+        Index("ix_hotel_reservation_active_expiry", "status", "expires_at"),
+    )
+
+    customer_hotel_booking_reservation_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    hotel_booking_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_hotel_bookings.customer_hotel_booking_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    room_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customer_hotel_rooms.customer_hotel_room_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    stay_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    quantity: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="held", server_default="held",
+    )
+    #: Only meaningful while ``held``: the hold lapses at this instant. NULL once
+    #: the row is ``confirmed`` (permanent) or ``released``.
+    expires_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True,
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
 # =====================================================================
 # Geography (0070). Destinations and the locations inside them.
 #

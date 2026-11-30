@@ -26,7 +26,9 @@ from app.auth.rbac import P
 from app.auth.security import create_access_token
 from app.database.session import get_db
 from app.models_customer import (
-    Base, CustomerAdminAuditLog, CustomerDestination, CustomerHotel, CustomerHotelRoom, CustomerLocation, CustomerPackage,
+    Base, CustomerAdminAuditLog, CustomerDestination, CustomerHotel,
+    CustomerHotelBookingReservation, CustomerHotelRoom, CustomerHotelRoomInventory,
+    CustomerLocation, CustomerPackage,
     CustomerPackageDeparture, CustomerPackageItineraryDay,
 )
 from app.models_v2 import User, UserRole, UserStatus
@@ -86,7 +88,8 @@ def env(monkeypatch):
     engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine, tables=[m.__table__ for m in (
         CustomerAdminAuditLog, CustomerDestination, CustomerLocation, CustomerHotel, CustomerHotelRoom, CustomerPackage,
-        CustomerPackageItineraryDay, CustomerPackageDeparture)])
+        CustomerPackageItineraryDay, CustomerPackageDeparture,
+        CustomerHotelRoomInventory, CustomerHotelBookingReservation)])
     md = MetaData()
     users = User.__table__.to_metadata(md)
     for con in list(users.constraints):
@@ -345,3 +348,77 @@ def test_package_and_hotel_permissions(env, admin):
     db = env.db()
     assert [p.name for p in db.scalars(select(CustomerPackage)).all()] == ["Goa Getaway"]
     db.close()
+
+
+# ================================================================== H2 Phase 1: date inventory
+def _mk_hotel_room(env, inventory=5):
+    db = env.db()
+    hid, rid = _id(), _id()
+    db.add(CustomerHotel(
+        customer_hotel_id=hid, name="Inv Hotel", location="Test, Hyderabad", star_rating=3,
+        amenities=[], images=[], house_rules=[], booking_preferences=[], highlights=[],
+        is_active=True, price_per_night=D("1000.00")))
+    db.add(CustomerHotelRoom(
+        customer_hotel_room_id=rid, hotel_id=hid, code=f"R{rid}", name="Deluxe",
+        base_price_per_night=D("1000.00"), meal_plan="Room only", max_guests=3,
+        perks=[], room_amenities=[], total_inventory=inventory, is_active=True))
+    db.commit()
+    db.close()
+    return hid, rid
+
+
+def _inv_url(hid, rid):
+    return f"{HT}/{hid}/rooms/{rid}/inventory"
+
+
+def test_admin_inventory_requires_catalogue_scope(env):
+    hid, rid = _mk_hotel_room(env)
+    nobody = _user(env, UserRole.MANAGER, [], "No Scope")   # manager lacks catalogue.manage
+    day = (dt.date.today() + dt.timedelta(days=5)).isoformat()
+    assert env.client.get(_inv_url(hid, rid), params={"start": day, "end": day},
+                          headers=nobody["headers"]).status_code == 403
+    assert env.client.put(_inv_url(hid, rid), json={"start": day, "end": day, "allotment": 2},
+                          headers=nobody["headers"]).status_code == 403
+    # anon too
+    assert env.client.get(_inv_url(hid, rid), params={"start": day, "end": day}).status_code in (401, 403)
+
+
+def test_admin_set_and_view_inventory_roundtrip(env, admin):
+    hid, rid = _mk_hotel_room(env, inventory=5)
+    d0 = dt.date.today() + dt.timedelta(days=10)
+    d1 = d0 + dt.timedelta(days=2)   # 3 nights inclusive
+    # Default calendar: allotment falls back to the room's static stock (5).
+    r = env.client.get(_inv_url(hid, rid), params={"start": d0.isoformat(), "end": d1.isoformat()},
+                       headers=admin["headers"])
+    assert r.status_code == 200, r.text
+    nights = r.json()["nights"]
+    assert len(nights) == 3 and all(n["allotment"] == 5 and n["available"] == 5 for n in nights)
+    # Override allotment to 2 across the range.
+    r = env.client.put(_inv_url(hid, rid),
+                       json={"start": d0.isoformat(), "end": d1.isoformat(), "allotment": 2},
+                       headers=admin["headers"])
+    assert r.status_code == 200, r.text
+    assert all(n["allotment"] == 2 and n["available"] == 2 for n in r.json()["nights"])
+    # Stop-sell the middle night.
+    mid = (d0 + dt.timedelta(days=1)).isoformat()
+    r = env.client.put(_inv_url(hid, rid), json={"start": mid, "end": mid, "stop_sell": True},
+                       headers=admin["headers"])
+    assert r.status_code == 200, r.text
+    assert r.json()["nights"][0]["stop_sell"] is True and r.json()["nights"][0]["available"] == 0
+    # Audited.
+    assert len(_audit(env, "catalogue.update")) >= 1
+
+
+def test_admin_inventory_bad_requests(env, admin):
+    hid, rid = _mk_hotel_room(env)
+    d0 = (dt.date.today() + dt.timedelta(days=3)).isoformat()
+    dback = (dt.date.today() + dt.timedelta(days=1)).isoformat()
+    # end before start
+    assert env.client.put(_inv_url(hid, rid), json={"start": d0, "end": dback, "allotment": 1},
+                          headers=admin["headers"]).status_code == 400
+    # nothing to change
+    assert env.client.put(_inv_url(hid, rid), json={"start": d0, "end": d0},
+                          headers=admin["headers"]).status_code == 400
+    # unknown room
+    assert env.client.get(f"{HT}/{hid}/rooms/999999/inventory", params={"start": d0, "end": d0},
+                          headers=admin["headers"]).status_code == 404

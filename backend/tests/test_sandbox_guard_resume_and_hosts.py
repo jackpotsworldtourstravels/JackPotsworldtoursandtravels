@@ -40,6 +40,8 @@ from app.models_customer import (
     CustomerBookingStatus,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
+    CustomerHotelBookingReservation,
+    CustomerHotelRoomInventory,
     CustomerNotification,
     CustomerPackageBooking,
     CustomerPackageBookingPayment,
@@ -84,6 +86,9 @@ def resume_case(request):
         CustomerBookingPassenger.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
         CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
+        # H2 Phase 1: a hotel confirm promotes its held reservations (an UPDATE on
+        # this table), so it must exist here.
+        CustomerHotelBookingReservation.__table__, CustomerHotelRoomInventory.__table__,
         CustomerNotification.__table__, CustomerAuditLog.__table__,
     ])
     with engine.begin() as conn:

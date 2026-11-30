@@ -164,6 +164,26 @@ const HotelRooms = (function () {
   }
   let lastToken = '';
 
+  /* Replace each room's static ``left`` with REAL date-based availability for the
+     chosen stay (H2 Phase 1). Best-effort: on any failure the static stock is
+     kept, and the booking call re-checks availability under a row lock regardless,
+     so this only ever makes the UI more accurate, never authoritative. */
+  async function applyAvailability() {
+    if (!detail || !Array.isArray(detail.rooms) || !detail.rooms.length) return;
+    if (!shell || !shell.checkIn || !shell.checkOut) return;
+    if (typeof BookingApi === 'undefined' || !BookingApi.isLive('hotel')
+        || typeof BookingApi.getHotelAvailability !== 'function') return;
+    try {
+      const rows = await BookingApi.getHotelAvailability(detail.id, shell.checkIn, shell.checkOut);
+      const byId = {};
+      (rows || []).forEach(r => { byId[String(r.room_id)] = r; });
+      detail.rooms.forEach(room => {
+        const a = byId[String(room.id)];
+        if (a && Number.isFinite(Number(a.available))) room.left = Number(a.available);
+      });
+    } catch (_e) { /* keep the static stock; the booking still re-checks */ }
+  }
+
   /* ---------------------------------------------------------------------
      Render — room tabs
      --------------------------------------------------------------------- */
@@ -556,6 +576,7 @@ const HotelRooms = (function () {
       }
     }
 
+    await applyAvailability();   // real date-based `left` per room (H2 Phase 1)
     paint();
     if (allChosen()) refreshQuote();
     window.scrollTo({ top: 0, behavior: 'auto' });

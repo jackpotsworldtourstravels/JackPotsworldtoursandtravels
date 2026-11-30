@@ -34,6 +34,7 @@ from app.models_customer import (
 )
 from app.person_names import compose_given_name
 from app.services import customer_hotel_catalog_service as catalog
+from app.services import customer_hotel_inventory_service as inventory
 from app.services import customer_hotel_pricing_service as pricing
 from app.services import customer_pricing_service as coupon_pricing
 from app.services import payments as payment_providers
@@ -270,6 +271,24 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
         except coupon_pricing.PricingError as exc:
             raise HotelBookingError(str(exc)) from exc
 
+    # ATOMIC INVENTORY HOLD (H2 Phase 1). Every room-night this stay needs is
+    # held now, under a FOR UPDATE lock on each night's supply row, so two
+    # bookings racing for the last room cannot both succeed. A shortfall on ANY
+    # night raises and the whole booking (its other held nights included) rolls
+    # back with it. The hold lapses if the booking is never paid; payment
+    # confirmation turns it permanent — see
+    # payment_verification_hotel_service.confirm_booking.
+    try:
+        inventory.reserve_rooms(
+            db,
+            hotel_booking_id=booking.customer_hotel_booking_id,
+            rooms=priced["rooms"],
+            check_in=stay["check_in"],
+            check_out=stay["check_out"],
+        )
+    except inventory.HotelInventoryUnavailable as exc:
+        raise HotelBookingError(str(exc)) from exc
+
     # One row per room booked, in the order they were configured, with the
     # rate snapshotted — see migration 0058. The parent's own room_id/
     # room_name above stay the first room and the summary.
@@ -358,6 +377,9 @@ def cancel(db: Session, booking: CustomerHotelBooking) -> CustomerHotelBooking:
     paid = captured_payment(db, booking)
     booking.status = CustomerBookingStatus.CANCELLED.value
     booking.cancelled_at = dt.datetime.now(dt.timezone.utc)
+    # Give the room-nights back (H2 Phase 1). EXACTLY ONCE: release flips only
+    # still-active reservations, so a second cancellation frees nothing twice.
+    inventory.release_reservations(db, booking.customer_hotel_booking_id)
     if paid is not None:
         _open_refund_request(db, booking, paid)
     db.flush()
@@ -366,6 +388,7 @@ def cancel(db: Session, booking: CustomerHotelBooking) -> CustomerHotelBooking:
 
 def _open_refund_request(
     db: Session, booking: CustomerHotelBooking, payment: CustomerHotelBookingPayment,
+    *, reason: str | None = None,
 ) -> str:
     """A cancelled hotel booking holding a captured payment opens a refund
     request on the existing B2C cancellations/refund desk (HP-05 / HA-14).
@@ -430,7 +453,7 @@ def _open_refund_request(
             customer_id=booking.customer_id,
             product="hotel",
             booking_ref=booking.booking_ref,
-            reason=(
+            reason=reason or (
                 "Hotel booking cancelled while a payment was captured. The "
                 "refund amount is set by the Cancellations desk and released "
                 "through the maker-checker refund workflow; nothing is "
