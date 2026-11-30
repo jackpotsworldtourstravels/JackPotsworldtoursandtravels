@@ -38,6 +38,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.models_customer import (
     CustomerDestination,
     CustomerHotel,
+    CustomerHotelBookingRoom,
+    CustomerHotelRatePlan,
     CustomerHotelRoom,
     CustomerLocation,
 )
@@ -112,6 +114,26 @@ def _room_dict(r: CustomerHotelRoom) -> dict:
         "perks": list(r.perks or []), "total_inventory": r.total_inventory,
         "is_active": r.is_active,
         "room_view": r.room_view, "room_amenities": list(r.room_amenities or []),
+        # H2 Phase 2: all rate plans on the room (active or not), cheapest active
+        # first, so the admin can manage inactive plans too.
+        "rate_plans": [
+            _rate_plan_dict(p) for p in sorted(
+                r.rate_plans, key=lambda p: (not p.is_active, p.price_per_night, p.customer_hotel_rate_plan_id)
+            )
+        ],
+    }
+
+
+def _rate_plan_dict(p: CustomerHotelRatePlan) -> dict:
+    return {
+        "id": p.customer_hotel_rate_plan_id, "room_id": p.room_id, "code": p.code,
+        "name": p.name, "description": p.description, "meal_plan": p.meal_plan,
+        "is_refundable": p.is_refundable,
+        "free_cancellation_until_hours": p.free_cancellation_until_hours,
+        "cancellation_policy": p.cancellation_policy,
+        "min_guests": p.min_guests, "max_guests": p.max_guests,
+        "price_per_night": p.price_per_night,
+        "valid_from": p.valid_from, "valid_to": p.valid_to, "is_active": p.is_active,
     }
 
 
@@ -335,3 +357,133 @@ def update_room(db: Session, hotel_id: int, room_id: int, changes: dict) -> tupl
     _sync_from_price(h)
     db.flush()
     return _room_dict(room), _detail(db, h), sorted(values)
+
+
+# ---------------------------------------------------------------------------
+# Rate plans (H2 Phase 2)
+# ---------------------------------------------------------------------------
+_RATE_CODE = re.compile(r"[^A-Za-z0-9]+")
+
+
+def _room_in_hotel(h: CustomerHotel, room_id: int) -> CustomerHotelRoom | None:
+    return next((r for r in h.rooms if r.customer_hotel_room_id == room_id), None)
+
+
+def _check_occupancy(min_g, max_g) -> None:
+    if min_g is not None and max_g is not None and max_g < min_g:
+        raise _unprocessable("Maximum guests cannot be less than minimum guests.")
+
+
+def _check_validity(valid_from, valid_to) -> None:
+    if valid_from is not None and valid_to is not None and valid_to < valid_from:
+        raise _unprocessable("`valid_to` cannot be before `valid_from`.")
+
+
+def create_rate_plan(db: Session, hotel_id: int, room_id: int, data: dict) -> tuple[dict, dict] | None:
+    """Add a rate plan to a room. Returns ``(plan, room_detail)`` or None if the
+    hotel or room does not exist. Raises a named 4xx on a duplicate code or
+    incoherent occupancy/validity."""
+    h = _get(db, hotel_id)
+    if h is None:
+        return None
+    room = _room_in_hotel(h, room_id)
+    if room is None:
+        return None
+    code = _RATE_CODE.sub("-", (data["code"] or "").strip().upper()).strip("-")[:30]
+    if not code:
+        raise _unprocessable("Rate plan code must contain letters or numbers.")
+    if any(p.code == code for p in room.rate_plans):
+        raise HTTPException(status.HTTP_409_CONFLICT, f"This room already has a rate plan with code {code!r}.")
+    _check_occupancy(data.get("min_guests"), data.get("max_guests"))
+    _check_validity(data.get("valid_from"), data.get("valid_to"))
+    plan = CustomerHotelRatePlan(
+        room_id=room.customer_hotel_room_id, code=code, name=data["name"].strip(),
+        description=blank_to_none(data.get("description")),
+        meal_plan=(data.get("meal_plan") or "Room only").strip(),
+        is_refundable=bool(data.get("is_refundable", False)),
+        free_cancellation_until_hours=data.get("free_cancellation_until_hours"),
+        cancellation_policy=blank_to_none(data.get("cancellation_policy")),
+        min_guests=data.get("min_guests"), max_guests=data.get("max_guests"),
+        price_per_night=data["price_per_night"],
+        valid_from=data.get("valid_from"), valid_to=data.get("valid_to"),
+        is_active=bool(data.get("is_active", True)),
+    )
+    db.add(plan)
+    db.flush()
+    db.refresh(room, attribute_names=["rate_plans"])
+    return _rate_plan_dict(plan), _room_dict(room)
+
+
+def update_rate_plan(
+    db: Session, hotel_id: int, room_id: int, plan_id: int, changes: dict,
+) -> tuple[dict, dict, list[str]] | None:
+    """Edit / activate / deactivate a rate plan. ``code`` is immutable (a booking
+    snapshot recorded it). Returns ``(plan, room_detail, changed_fields)`` or None
+    if hotel/room/plan not found. Editing NEVER touches existing bookings — their
+    terms are frozen in the booking-room snapshot."""
+    h = _get(db, hotel_id)
+    if h is None:
+        return None
+    room = _room_in_hotel(h, room_id)
+    if room is None:
+        return None
+    plan = next((p for p in room.rate_plans if p.customer_hotel_rate_plan_id == plan_id), None)
+    if plan is None:
+        return None
+
+    values: dict = {}
+    for f in ("description", "cancellation_policy"):
+        if f in changes:
+            values[f] = blank_to_none(changes[f])
+    for f in ("name", "meal_plan"):
+        if f in changes:
+            v = blank_to_none(changes[f])
+            if v is None:
+                raise _unprocessable(f"{f.replace('_', ' ').title()} cannot be empty.")
+            values[f] = v
+    for f in ("is_refundable", "price_per_night", "is_active"):
+        if f in changes:
+            if changes[f] is None:
+                raise _unprocessable(f"{f.replace('_', ' ')} cannot be cleared.")
+            values[f] = changes[f]
+    # Nullable fields: an explicit null clears them.
+    for f in ("free_cancellation_until_hours", "min_guests", "max_guests", "valid_from", "valid_to"):
+        if f in changes:
+            values[f] = changes[f]
+
+    _check_occupancy(values.get("min_guests", plan.min_guests), values.get("max_guests", plan.max_guests))
+    _check_validity(values.get("valid_from", plan.valid_from), values.get("valid_to", plan.valid_to))
+
+    for k, v in values.items():
+        setattr(plan, k, v)
+    db.flush()
+    return _rate_plan_dict(plan), _room_dict(room), sorted(values)
+
+
+def delete_rate_plan(db: Session, hotel_id: int, room_id: int, plan_id: int) -> bool | None:
+    """Delete a rate plan, but ONLY if no booking has ever used it. A plan
+    referenced by a booking snapshot is refused (409) — deactivate it instead —
+    so a historical booking's ``rate_plan_id`` reference is never orphaned by a
+    destructive delete. Returns True on delete, None if hotel/room/plan not found."""
+    h = _get(db, hotel_id)
+    if h is None:
+        return None
+    room = _room_in_hotel(h, room_id)
+    if room is None:
+        return None
+    plan = next((p for p in room.rate_plans if p.customer_hotel_rate_plan_id == plan_id), None)
+    if plan is None:
+        return None
+    referenced = db.scalar(
+        select(func.count()).select_from(CustomerHotelBookingRoom).where(
+            CustomerHotelBookingRoom.rate_plan_id == plan_id
+        )
+    )
+    if referenced:
+        raise HTTPException(
+            status.HTTP_409_CONFLICT,
+            "This rate plan has been booked and cannot be deleted; deactivate it instead.",
+        )
+    db.delete(plan)
+    db.flush()
+    return True

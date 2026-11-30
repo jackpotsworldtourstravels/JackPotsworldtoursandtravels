@@ -78,7 +78,16 @@ def world(monkeypatch):
     monkeypatch.setattr(hotels, "_price_stay", lambda *a, **k: dict(
         room=room, rooms=[room], nights=1, rooms_count=1, room_subtotal=Decimal("4000"),
         taxes=Decimal("480"), addon_total=zero, discount=zero, total_amount=Decimal("4480"),
-        currency="INR", coupon_code=None, coupon_error=None, addon_rows=[]))
+        currency="INR", coupon_code=None, coupon_error=None, addon_rows=[],
+        # H2 Phase 2: create_booking snapshots the resolved rate plan onto each
+        # booked room, so the priced dict carries the per-room plan and the
+        # supplier/selling subtotals the snapshot's price breakdown needs. This
+        # stub books the implicit default (no explicit plan).
+        plans=[dict(rate_plan_id=None, code="DEFAULT", name="Standard rate", meal_plan="CP",
+                    is_refundable=None, free_cancellation_until_hours=None,
+                    free_cancellation_deadline=None, cancellation_policy=None,
+                    price_per_night=Decimal("4000"), currency="INR")],
+        supplier_subtotal=Decimal("4000"), original_base=Decimal("4000"), markup_detail={}))
 
     package = SimpleNamespace(customer_package_id=5, name="Test Escape", days=4, is_international=False)
     departure = SimpleNamespace(customer_package_departure_id=9, departure_date=FUTURE, seats_left=20)

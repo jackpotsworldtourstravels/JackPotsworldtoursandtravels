@@ -255,11 +255,17 @@ const HotelConfirm = (function () {
         <div class="hr-rv-room">
           <div class="hr-rv-room-head">
             <b>Room ${idx + 1}</b>
-            <span class="hr-rv-room-type">${esc(r.room_name)}</span>
+            <span class="hr-rv-room-type">${esc(r.room_name)}${
+              r.rate_plan_id && r.rate_plan_name ? ` — ${esc(r.rate_plan_name)}` : ''}</span>
           </div>
           <dl class="hr-rv-facts">
             <div><dt>Guests</dt><dd>${a} adult${a === 1 ? '' : 's'}${c ? `, ${c} child${c === 1 ? '' : 'ren'}` : ''}</dd></div>
+            ${r.rate_plan_id && r.rate_plan_name ? `<div><dt>Rate plan</dt><dd>${esc(r.rate_plan_name)}</dd></div>` : ''}
             ${r.meal_plan ? `<div><dt>Meal plan</dt><dd>${esc(r.meal_plan)}</dd></div>` : ''}
+            ${r.rate_cancellation_policy
+              ? `<div><dt>Cancellation</dt><dd>${esc(r.rate_cancellation_policy)}</dd></div>`
+              : (r.rate_is_refundable === true ? '<div><dt>Cancellation</dt><dd>Refundable</dd></div>'
+                : r.rate_is_refundable === false ? '<div><dt>Cancellation</dt><dd>Non-refundable</dd></div>' : '')}
             ${r.price_per_night != null
               ? `<div><dt>Rate</dt><dd>${esc(rupees(r.price_per_night))} per night</dd></div>` : ''}
           </dl>

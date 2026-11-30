@@ -39,7 +39,7 @@ from app.database.session import get_db
 from app.models_customer import (
     AdminAuditOutcome, Customer, CustomerAdminAuditLog, CustomerAuditLog, CustomerBooking, CustomerBookingPassenger,
     CustomerBookingPayment, CustomerCancellationRequest, CustomerHotelBooking, CustomerHotelBookingGuest,
-    CustomerHotelBookingPayment, CustomerHotelBookingReservation, CustomerHotelRoomInventory,
+    CustomerHotelBookingPayment, CustomerHotelBookingReservation, CustomerHotelBookingRoom, CustomerHotelRoomInventory,
     CustomerNotification, CustomerPackage, CustomerPackageBooking,
     CustomerPackageBookingPayment, CustomerPackageBookingTraveller, CustomerPackageDeparture, CustomerRefundAttempt,
 )
@@ -61,6 +61,9 @@ _MODELS = (
     # H2 Phase 1: confirming/cancelling a hotel booking finalises/releases its
     # reservations (an UPDATE on this table), so it must exist here.
     CustomerHotelRoomInventory, CustomerHotelBookingReservation,
+    # H2 Phase 2: the cancellation desk exposes each booked room's frozen
+    # rate-plan snapshot, read off this table.
+    CustomerHotelBookingRoom,
     CustomerPackageDeparture, CustomerPackageBooking, CustomerPackageBookingTraveller,
     CustomerPackageBookingPayment, CustomerCancellationRequest, CustomerRefundAttempt, User,
 )
@@ -690,3 +693,64 @@ def test_has_b2c_scope_ignores_role_defaults():
     assert has_b2c_scope(granted, P.B2C_CUSTOMERS_MANAGE) is True
     assert has_b2c_scope(granted, P.B2C_CUSTOMERS_EXPORT) is False
     assert has_b2c_scope(legacy, P.B2C_CUSTOMERS_MANAGE) is False
+
+
+# ================================================================== H2 Phase 2
+# The cancellation desk exposes each booked room's immutable rate-plan snapshot
+# and cancellation terms, so an agent judges the refund against what the guest
+# actually booked — not the plan's CURRENT (possibly edited) terms.
+def _hotel_room_snapshot(env, ref, **snap):
+    db = env.db()
+    booking = db.scalars(select(CustomerHotelBooking).where(
+        CustomerHotelBooking.booking_ref == ref)).one()
+    fields = dict(
+        customer_hotel_booking_room_id=_id(),
+        hotel_booking_id=booking.customer_hotel_booking_id, room_index=0,
+        room_id=1, room_name="Deluxe", meal_plan="Breakfast", price_per_night=D("2000.00"),
+    )
+    fields.update(snap)
+    db.add(CustomerHotelBookingRoom(**fields))
+    db.commit()
+    db.close()
+
+
+def test_cancellation_detail_exposes_the_booked_rate_plan_snapshot(env, viewer):
+    _hotel(env, "JPH900", status="cancelled")
+    _hotel_room_snapshot(
+        env, "JPH900", rate_plan_id=4242, rate_plan_code="FLEX", rate_plan_name="Flexible Stay",
+        rate_meal_plan="Breakfast", rate_is_refundable=True,
+        rate_free_cancellation_deadline=NOW + dt.timedelta(days=3),
+        rate_cancellation_policy="Free cancellation up to 24h before check-in",
+        rate_price_per_night=D("2500.00"), rate_currency="INR")
+    ref = _request(env, "JPH900", "hotel")
+    r = env.client.get(f"{CX}/{ref}", headers=viewer["headers"])
+    assert r.status_code == 200, r.text
+    terms = r.json()["rate_plans"]
+    assert len(terms) == 1
+    t = terms[0]
+    assert t["room_name"] == "Deluxe" and t["rate_plan_id"] == 4242
+    assert t["rate_plan_name"] == "Flexible Stay" and t["rate_plan_code"] == "FLEX"
+    assert t["is_refundable"] is True
+    assert t["cancellation_policy"] == "Free cancellation up to 24h before check-in"
+    assert t["free_cancellation_deadline"] is not None
+    assert D(str(t["price_per_night"])) == D("2500.00") and t["currency"] == "INR"
+
+
+def test_cancellation_detail_default_room_still_carries_its_price(env, viewer):
+    """A room booked under the implicit default (no plan id) still exposes the
+    nightly price and meal it was booked at, so the desk sees a figure."""
+    _hotel(env, "JPH901")
+    _hotel_room_snapshot(env, "JPH901", rate_plan_id=None, rate_plan_code="DEFAULT",
+                         rate_price_per_night=None, price_per_night=D("1800.00"))
+    ref = _request(env, "JPH901", "hotel")
+    t = env.client.get(f"{CX}/{ref}", headers=viewer["headers"]).json()["rate_plans"][0]
+    assert t["rate_plan_id"] is None
+    assert D(str(t["price_per_night"])) == D("1800.00")   # falls back to the room price
+
+
+def test_cancellation_detail_for_a_package_has_no_rate_plans(env, viewer):
+    _package(env, "JPK902")
+    ref = _request(env, "JPK902", "package")
+    r = env.client.get(f"{CX}/{ref}", headers=viewer["headers"])
+    assert r.status_code == 200, r.text
+    assert r.json()["rate_plans"] == []

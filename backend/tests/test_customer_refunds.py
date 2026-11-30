@@ -29,6 +29,7 @@ from app.models_customer import (
     CustomerCancellationRequest,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
+    CustomerHotelBookingRoom,
     CustomerPackageBooking,
     CustomerPackageBookingPayment,
     CustomerPaymentStatus,
@@ -52,6 +53,9 @@ KEY_PREFIX = "rfnd-"
 def _tables():
     return [
         Customer.__table__, CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
+        # H2 Phase 2: the cancellation desk detail (get_request) reads each booked
+        # room's frozen rate-plan snapshot, so a hotel refund resolves this table.
+        CustomerHotelBookingRoom.__table__,
         CustomerBooking.__table__, CustomerBookingPayment.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
         CustomerCancellationRequest.__table__, CustomerRefundAttempt.__table__,

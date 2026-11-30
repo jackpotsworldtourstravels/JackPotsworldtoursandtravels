@@ -370,6 +370,12 @@ const BookingApi = (function () {
       hotel_id: Number(ctx.item && ctx.item.id),
       room_id: Number(picks.length ? picks[0].id : (ctx.room && ctx.room.id)),
       ...(picks.length === roomsCount ? { room_ids: picks.map(p => Number(p.id)) } : {}),
+      /* EXPLICIT room→rate-plan mapping (H2 Phase 2): only when a plan was chosen
+         for some room, so plan-less flows send nothing new and are unchanged. */
+      ...(picks.length === roomsCount && picks.some(p => p && p.ratePlan)
+        ? { room_selections: picks.map(p => ({
+            room_id: Number(p.id), rate_plan_id: p.ratePlan ? Number(p.ratePlan.id) : null })) }
+        : {}),
       check_in: ctx.checkIn,
       check_out: ctx.checkOut,
       rooms_count: roomsCount,

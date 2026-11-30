@@ -77,6 +77,26 @@ class HotelListItem(BaseModel):
     source: str
 
 
+class RatePlanOut(BaseModel):
+    """A rate plan as the admin catalogue lists it (H2 Phase 2)."""
+
+    id: int
+    room_id: int
+    code: str
+    name: str
+    description: str | None
+    meal_plan: str
+    is_refundable: bool
+    free_cancellation_until_hours: int | None
+    cancellation_policy: str | None
+    min_guests: int | None
+    max_guests: int | None
+    price_per_night: Decimal
+    valid_from: dt.date | None
+    valid_to: dt.date | None
+    is_active: bool
+
+
 class RoomOut(BaseModel):
     id: int
     code: str
@@ -94,6 +114,9 @@ class RoomOut(BaseModel):
     #: Structured room attributes (0105, Phase 2.1).
     room_view: str | None = None
     room_amenities: list[str] = []
+    #: Rate plans on this room (H2 Phase 2) — ALL of them, active or not, so the
+    #: admin can manage inactive plans too.
+    rate_plans: list[RatePlanOut] = []
 
 
 class HotelDetail(BaseModel):
@@ -187,6 +210,42 @@ class RoomUpdate(_Write):
     #: Structured room attributes (0105), validated in the service.
     room_view: str | None = Field(None, max_length=20)
     room_amenities: list[str] | None = Field(None, max_length=20)
+
+
+class RatePlanCreate(_Write):
+    """A new rate plan on a room (H2 Phase 2)."""
+
+    code: str = Field(min_length=1, max_length=30)
+    name: str = Field(min_length=1, max_length=120)
+    description: str | None = Field(None, max_length=400)
+    meal_plan: str = Field("Room only", min_length=1, max_length=60)
+    is_refundable: bool = False
+    free_cancellation_until_hours: int | None = Field(None, ge=0, le=8760)
+    cancellation_policy: str | None = Field(None, max_length=255)
+    min_guests: int | None = Field(None, ge=1, le=20)
+    max_guests: int | None = Field(None, ge=1, le=20)
+    price_per_night: Decimal = Field(ge=0, max_digits=12, decimal_places=2)
+    valid_from: dt.date | None = None
+    valid_to: dt.date | None = None
+    is_active: bool = True
+
+
+class RatePlanUpdate(_Write):
+    """A partial edit. ``code`` is immutable — it is what a booking's snapshot
+    recorded — so it is not editable here; use activate/deactivate for lifecycle."""
+
+    name: str | None = Field(None, min_length=1, max_length=120)
+    description: str | None = Field(None, max_length=400)
+    meal_plan: str | None = Field(None, min_length=1, max_length=60)
+    is_refundable: bool | None = None
+    free_cancellation_until_hours: int | None = Field(None, ge=0, le=8760)
+    cancellation_policy: str | None = Field(None, max_length=255)
+    min_guests: int | None = Field(None, ge=1, le=20)
+    max_guests: int | None = Field(None, ge=1, le=20)
+    price_per_night: Decimal | None = Field(None, ge=0, max_digits=12, decimal_places=2)
+    valid_from: dt.date | None = None
+    valid_to: dt.date | None = None
+    is_active: bool | None = None
 
 
 # --------------------------------------------------------------------------- #

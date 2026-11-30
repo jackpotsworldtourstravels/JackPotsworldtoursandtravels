@@ -38,7 +38,7 @@ from app.models_customer import (
     CustomerCoupon, CustomerNotification,
     CustomerHotel, CustomerHotelBooking, CustomerHotelBookingAddon,
     CustomerHotelBookingGuest, CustomerHotelBookingPayment, CustomerHotelBookingReservation,
-    CustomerHotelBookingRoom, CustomerHotelRoom, CustomerHotelRoomInventory,
+    CustomerHotelBookingRoom, CustomerHotelRatePlan, CustomerHotelRoom, CustomerHotelRoomInventory,
     CustomerPaymentStatus, CustomerRefundAttempt, FestivalDiscount,
     SupplierMarkup,
 )
@@ -67,6 +67,8 @@ _MODELS = (
     # H2 Phase 1 — date inventory + reservation ledger (create_booking now holds
     # inventory, so these tables must exist for the existing flow tests too).
     CustomerHotelRoomInventory, CustomerHotelBookingReservation,
+    # H2 Phase 2 — rate plans (a booking resolves/snapshots the chosen plan).
+    CustomerHotelRatePlan,
 )
 
 

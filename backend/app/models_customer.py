@@ -2319,6 +2319,90 @@ class CustomerHotelRoom(Base):
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     hotel: Mapped["CustomerHotel"] = relationship(back_populates="rooms")
+    #: Rate plans sold on this room type (H2 Phase 2). A room with NONE still
+    #: sells through an implicit default built from its own fields — see
+    #: ``customer_hotel_rate_plan_service``.
+    rate_plans: Mapped[list["CustomerHotelRatePlan"]] = relationship(
+        back_populates="room", cascade="all, delete-orphan",
+        order_by="CustomerHotelRatePlan.price_per_night",
+    )
+
+    @property
+    def active_rate_plans(self) -> list["CustomerHotelRatePlan"]:
+        """Active plans for display (cheapest first). Date-validity and occupancy
+        are enforced at quote/booking time against the actual stay, so this only
+        filters the on/off flag — the Room Selection step lists what is sellable
+        in principle, and the booking call re-checks the specifics."""
+        return [p for p in self.rate_plans if p.is_active]
+
+
+class CustomerHotelRatePlan(Base):
+    """One bookable rate option on a physical room type (H2 Phase 2, migration
+    0119). Several plans — Room Only, Breakfast Included, Flexible Stay — can sit
+    on one ``CustomerHotelRoom``, each with its own meal inclusion, cancellation
+    terms and price.
+
+    IT HOLDS NO INVENTORY. Every plan for a room shares that room's Phase 1
+    per-date stock (reservations key on ``room_id``), so choosing a plan can never
+    create a duplicate physical room or oversell — two bookings on different plans
+    of the same room contend for the same nights.
+
+    A room with no rate-plan rows is sold through an IMPLICIT DEFAULT synthesised
+    from its own ``base_price_per_night`` / ``meal_plan`` / ``cancellation_policy``
+    (see the rate-plan service), so every property that predates this table keeps
+    selling unchanged and no backfill is needed.
+    """
+
+    __tablename__ = "customer_hotel_rate_plans"
+    __table_args__ = (
+        UniqueConstraint("room_id", "code", name="uq_hotel_rate_plan_room_code"),
+        CheckConstraint("price_per_night >= 0", name="ck_hotel_rate_plan_price_nonneg"),
+        CheckConstraint("min_guests IS NULL OR min_guests >= 1", name="ck_hotel_rate_plan_min_guests"),
+        CheckConstraint("max_guests IS NULL OR max_guests >= 1", name="ck_hotel_rate_plan_max_guests"),
+        CheckConstraint(
+            "min_guests IS NULL OR max_guests IS NULL OR max_guests >= min_guests",
+            name="ck_hotel_rate_plan_guest_range",
+        ),
+        Index("ix_hotel_rate_plan_room_active", "room_id", "is_active"),
+    )
+
+    customer_hotel_rate_plan_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    room_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customer_hotel_rooms.customer_hotel_room_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    #: Stable per-room handle (e.g. ``RO`` / ``BB`` / ``FLEX``). Unique per room.
+    code: Mapped[str] = mapped_column(String(30), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(400), nullable=True)
+    meal_plan: Mapped[str] = mapped_column(String(60), nullable=False, default="Room only")
+    #: Does cancelling before the deadline earn a refund review? The AMOUNT stays
+    #: a maker-checker decision; this records only whether the plan is refundable.
+    is_refundable: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false"),
+    )
+    #: Hours before check-in that free cancellation stays open (refundable plans
+    #: only). NULL = refundable with no stated deadline, or not applicable.
+    free_cancellation_until_hours: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    cancellation_policy: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    min_guests: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
+    max_guests: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
+    #: Authoritative nightly price (supplier base, pre-markup — markup/tax are
+    #: applied by the pricing service exactly as for a room's base price).
+    price_per_night: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    valid_from: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    valid_to: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true"),
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+    room: Mapped["CustomerHotelRoom"] = relationship(back_populates="rate_plans")
 
 
 class CustomerHotelBooking(Base):
@@ -2488,6 +2572,37 @@ class CustomerHotelBookingRoom(Base):
     room_name: Mapped[str] = mapped_column(String(120), nullable=False)
     meal_plan: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
     price_per_night: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+
+    # -- Rate-plan snapshot (H2 Phase 2, migration 0119) ---------------------
+    # The exact plan and terms accepted at booking time, frozen here. ALL
+    # NULLABLE: a room booked under the implicit default, or any booking made
+    # before this existed, leaves them NULL and reads exactly as before. Editing
+    # or deactivating a plan later NEVER rewrites these rows. ``rate_plan_id`` is
+    # a historical reference only (ondelete SET NULL); the plan is not required to
+    # stay active, and destructive deletion of a referenced plan is refused in the
+    # admin service, so it normally persists.
+    rate_plan_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_hotel_rate_plans.customer_hotel_rate_plan_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    rate_plan_code: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    rate_plan_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    rate_meal_plan: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    rate_is_refundable: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    #: Absolute instant (UTC) free cancellation closes — computed from the hotel's
+    #: local timezone and check-in at booking time, then frozen. NULL = none.
+    rate_free_cancellation_deadline: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True,
+    )
+    rate_cancellation_policy: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    #: The plan's authoritative nightly price (supplier base) as booked.
+    rate_price_per_night: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+    rate_currency: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
+    #: Full price/terms breakdown needed to reproduce the booked figure (base,
+    #: markup applied, tax rate, meal, cancellation). Immutable.
+    rate_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
     )

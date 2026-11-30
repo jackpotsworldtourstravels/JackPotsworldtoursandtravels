@@ -27,7 +27,8 @@ from app.auth.security import create_access_token
 from app.database.session import get_db
 from app.models_customer import (
     Base, CustomerAdminAuditLog, CustomerDestination, CustomerHotel,
-    CustomerHotelBookingReservation, CustomerHotelRoom, CustomerHotelRoomInventory,
+    CustomerHotelBookingReservation, CustomerHotelBookingRoom, CustomerHotelRatePlan,
+    CustomerHotelRoom, CustomerHotelRoomInventory,
     CustomerLocation, CustomerPackage,
     CustomerPackageDeparture, CustomerPackageItineraryDay,
 )
@@ -89,7 +90,8 @@ def env(monkeypatch):
     Base.metadata.create_all(engine, tables=[m.__table__ for m in (
         CustomerAdminAuditLog, CustomerDestination, CustomerLocation, CustomerHotel, CustomerHotelRoom, CustomerPackage,
         CustomerPackageItineraryDay, CustomerPackageDeparture,
-        CustomerHotelRoomInventory, CustomerHotelBookingReservation)])
+        CustomerHotelRoomInventory, CustomerHotelBookingReservation, CustomerHotelRatePlan,
+        CustomerHotelBookingRoom)])
     md = MetaData()
     users = User.__table__.to_metadata(md)
     for con in list(users.constraints):
@@ -422,3 +424,126 @@ def test_admin_inventory_bad_requests(env, admin):
     # unknown room
     assert env.client.get(f"{HT}/{hid}/rooms/999999/inventory", params={"start": d0, "end": d0},
                           headers=admin["headers"]).status_code == 404
+
+
+# ================================================================== H2 Phase 2: rate plans
+def _rp_url(hid, rid, pid=None):
+    base = f"{HT}/{hid}/rooms/{rid}/rate-plans"
+    return base if pid is None else f"{base}/{pid}"
+
+
+def _rp_body(**over):
+    b = {"code": "BB", "name": "Breakfast Included", "meal_plan": "Breakfast",
+         "price_per_night": "1800.00", "is_refundable": True,
+         "free_cancellation_until_hours": 48, "cancellation_policy": "Free up to 48h",
+         "min_guests": 1, "max_guests": 3}
+    b.update(over)
+    return b
+
+
+def test_admin_create_edit_activate_rate_plan_persists_and_audits(env, admin):
+    hid, rid = _mk_hotel_room(env)
+    # Create.
+    r = env.client.post(_rp_url(hid, rid), json=_rp_body(), headers=admin["headers"])
+    assert r.status_code == 201, r.text
+    plan = r.json()
+    assert plan["code"] == "BB" and plan["name"] == "Breakfast Included"
+    assert plan["is_refundable"] is True and plan["is_active"] is True
+    assert D(str(plan["price_per_night"])) == D("1800.00")
+    pid = plan["id"]
+    # Persisted and surfaced in the hotel detail read path (RoomOut.rate_plans).
+    detail = env.client.get(f"{HT}/{hid}", headers=admin["headers"]).json()
+    room = next(rm for rm in detail["rooms"] if rm["id"] == rid)
+    assert [p["code"] for p in room["rate_plans"]] == ["BB"]
+    # Edit the price and name; deactivate.
+    up = env.client.patch(_rp_url(hid, rid, pid),
+                          json={"price_per_night": "2100.00", "name": "Breakfast Plus", "is_active": False},
+                          headers=admin["headers"])
+    assert up.status_code == 200, up.text
+    assert up.json()["name"] == "Breakfast Plus" and up.json()["is_active"] is False
+    db = env.db()
+    row = db.get(CustomerHotelRatePlan, pid)
+    assert row.price_per_night == D("2100.00") and row.is_active is False and row.code == "BB"
+    db.close()
+    # Audited: one create + one update catalogue audit line, plus change logs.
+    assert len(_audit(env, "catalogue.create")) >= 1
+    assert len(_audit(env, "catalogue.update")) >= 1
+    assert len(_acts(env, "Hotel rate plan added")) == 1
+    assert len(_acts(env, "Hotel rate plan updated")) == 1
+
+
+def test_admin_rate_plan_code_is_unique_per_room(env, admin):
+    hid, rid = _mk_hotel_room(env)
+    assert env.client.post(_rp_url(hid, rid), json=_rp_body(code="BB"), headers=admin["headers"]).status_code == 201
+    # Same code (normalised) → 409.
+    dup = env.client.post(_rp_url(hid, rid), json=_rp_body(code="bb", name="Other"), headers=admin["headers"])
+    assert dup.status_code == 409, dup.text
+
+
+@pytest.mark.parametrize("over,code", [
+    ({"min_guests": 3, "max_guests": 1}, 422),          # max < min
+    ({"valid_from": FUTURE, "valid_to": dt.date.today().isoformat()}, 422),   # valid_to < valid_from
+    ({"price_per_night": "-1"}, 422),                   # negative price (schema)
+    ({"code": ""}, 422),                                # empty code (schema)
+    ({"name": ""}, 422),                                # empty name (schema)
+    ({"free_cancellation_until_hours": -1}, 422),       # negative hours (schema)
+])
+def test_admin_rate_plan_validation_stores_nothing(env, admin, over, code):
+    hid, rid = _mk_hotel_room(env)
+    assert env.client.post(_rp_url(hid, rid), json=_rp_body(**over), headers=admin["headers"]).status_code == code
+    db = env.db()
+    assert db.scalars(select(CustomerHotelRatePlan)).all() == []
+    db.close()
+
+
+def test_admin_create_rate_plan_on_unknown_hotel_or_room_is_404(env, admin):
+    hid, rid = _mk_hotel_room(env)
+    assert env.client.post(_rp_url(99999999, rid), json=_rp_body(), headers=admin["headers"]).status_code == 404
+    assert env.client.post(_rp_url(hid, 99999999), json=_rp_body(), headers=admin["headers"]).status_code == 404
+    assert env.client.patch(_rp_url(hid, rid, 99999999), json={"name": "Zz"}, headers=admin["headers"]).status_code == 404
+
+
+def test_admin_delete_unbooked_rate_plan_succeeds(env, admin):
+    hid, rid = _mk_hotel_room(env)
+    pid = env.client.post(_rp_url(hid, rid), json=_rp_body(), headers=admin["headers"]).json()["id"]
+    r = env.client.delete(_rp_url(hid, rid, pid), headers=admin["headers"])
+    assert r.status_code == 204, r.text
+    db = env.db()
+    assert db.get(CustomerHotelRatePlan, pid) is None
+    db.close()
+    assert len(_acts(env, "Hotel rate plan deleted")) == 1
+    assert len(_audit(env, "catalogue.delete")) >= 1
+
+
+def test_admin_cannot_delete_a_booked_rate_plan(env, admin):
+    hid, rid = _mk_hotel_room(env)
+    pid = env.client.post(_rp_url(hid, rid), json=_rp_body(), headers=admin["headers"]).json()["id"]
+    # A booking that used the plan makes a destructive delete unsafe.
+    db = env.db()
+    db.add(CustomerHotelBookingRoom(
+        hotel_booking_id=_id(), room_index=0, room_id=rid, room_name="Deluxe",
+        price_per_night=D("1800.00"), rate_plan_id=pid, rate_plan_code="BB"))
+    db.commit()
+    db.close()
+    r = env.client.delete(_rp_url(hid, rid, pid), headers=admin["headers"])
+    assert r.status_code == 409, r.text
+    db = env.db()
+    assert db.get(CustomerHotelRatePlan, pid) is not None    # still there — deactivate instead
+    db.close()
+
+
+def test_admin_rate_plans_require_catalogue_scope(env, admin):
+    hid, rid = _mk_hotel_room(env)
+    pid = env.client.post(_rp_url(hid, rid), json=_rp_body(), headers=admin["headers"]).json()["id"]
+    nobody = _user(env, UserRole.MANAGER, [], "No Scope")    # lacks catalogue.manage
+    assert env.client.post(_rp_url(hid, rid), json=_rp_body(code="RO"),
+                           headers=nobody["headers"]).status_code == 403
+    assert env.client.patch(_rp_url(hid, rid, pid), json={"name": "Zz"},
+                            headers=nobody["headers"]).status_code == 403
+    assert env.client.delete(_rp_url(hid, rid, pid), headers=nobody["headers"]).status_code == 403
+    # Anonymous too.
+    assert env.client.post(_rp_url(hid, rid), json=_rp_body(code="RO")).status_code in (401, 403)
+    # A B2C-scope holder (non-admin) is admitted.
+    b2c = _user(env, UserRole.MANAGER, [P.B2C_CATALOGUE_MANAGE], "B2C Only")
+    assert env.client.post(_rp_url(hid, rid), json=_rp_body(code="RO"),
+                           headers=b2c["headers"]).status_code == 201

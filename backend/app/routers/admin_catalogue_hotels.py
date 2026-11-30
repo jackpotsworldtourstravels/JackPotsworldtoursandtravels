@@ -21,7 +21,8 @@ from app.services import customer_hotel_inventory_service as inventory
 from app.database.session import get_db
 from app.models_v2 import User
 from app.schemas.catalogue_admin import (
-    HotelDetail, HotelListItem, HotelUpdate, RoomCreate, RoomOut, RoomUpdate,
+    HotelDetail, HotelListItem, HotelUpdate, RatePlanCreate, RatePlanOut, RatePlanUpdate,
+    RoomCreate, RoomOut, RoomUpdate,
 )
 from app.schemas.pagination import Page
 from app.services import catalogue_hotel_admin_service as service
@@ -146,6 +147,101 @@ def update_room(
     )
     db.commit()
     return room
+
+
+# ---------------------------------------------------------------------------
+# Rate plans (H2 Phase 2)
+# ---------------------------------------------------------------------------
+_NO_ROOM_RP = "No such hotel or room."
+
+
+@router.post(
+    "/{hotel_id}/rooms/{room_id}/rate-plans", response_model=RatePlanOut,
+    status_code=status.HTTP_201_CREATED,
+    summary="Add a rate plan to a room",
+    description=(
+        "Requires `catalog.manage` (admin only). Adds a bookable rate plan "
+        "(meal, cancellation terms, price) to a physical room type. The room's "
+        "Phase 1 date inventory is shared across all its plans; a plan never "
+        "creates separate stock."
+    ),
+    responses={404: {"description": _NO_ROOM_RP}, 409: {"description": "Rate plan code already used on this room."}},
+)
+def create_rate_plan(
+    hotel_id: int, room_id: int, payload: RatePlanCreate, request: Request,
+    db: Session = Depends(get_db), user: User = Depends(require(P.B2C_CATALOGUE_MANAGE, P.CATALOG_MANAGE)),
+):
+    result = service.create_rate_plan(db, hotel_id, room_id, payload.model_dump())
+    if result is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_ROOM_RP)
+    plan, _room = result
+    log_change(db, request, user, action="Hotel rate plan added", reference_id=hotel_id,
+               description=(f"{user.full_name} added rate plan {plan['name']!r} ({plan['code']}) to "
+                            f"room {room_id} of hotel {hotel_id}"))
+    b2c_audit.record_in_session(
+        db, admin=user, action="catalogue.create", outcome=AdminAuditOutcome.SUCCESS,
+        entity_type="customer_hotel_rate_plan", entity_id=plan["id"],
+        new={"room_id": room_id, "code": plan["code"], "price_per_night": str(plan["price_per_night"])},
+    )
+    db.commit()
+    return plan
+
+
+@router.patch(
+    "/{hotel_id}/rooms/{room_id}/rate-plans/{plan_id}", response_model=RatePlanOut,
+    summary="Edit, activate or deactivate a rate plan",
+    description=(
+        "Requires `catalog.manage` (admin only). Edits a rate plan or flips its "
+        "`is_active` flag. NEVER rewrites existing bookings — their terms are "
+        "frozen in the booking snapshot. The `code` is immutable."
+    ),
+    responses={404: {"description": _NO_ROOM_RP + " / no such rate plan."}},
+)
+def update_rate_plan(
+    hotel_id: int, room_id: int, plan_id: int, payload: RatePlanUpdate, request: Request,
+    db: Session = Depends(get_db), user: User = Depends(require(P.B2C_CATALOGUE_MANAGE, P.CATALOG_MANAGE)),
+):
+    result = service.update_rate_plan(db, hotel_id, room_id, plan_id, payload.model_dump(exclude_unset=True))
+    if result is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_ROOM_RP + " / no such rate plan.")
+    plan, _room, changed = result
+    log_change(db, request, user, action="Hotel rate plan updated", reference_id=hotel_id,
+               description=(f"{user.full_name} updated rate plan {plan['name']!r} ({plan['code']}) of "
+                            f"room {room_id} of hotel {hotel_id}: {', '.join(changed) or 'no change'}"))
+    b2c_audit.record_in_session(
+        db, admin=user, action="catalogue.update", outcome=AdminAuditOutcome.SUCCESS,
+        entity_type="customer_hotel_rate_plan", entity_id=plan_id,
+        new={"code": plan["code"], "changed": changed, "is_active": plan["is_active"]},
+    )
+    db.commit()
+    return plan
+
+
+@router.delete(
+    "/{hotel_id}/rooms/{room_id}/rate-plans/{plan_id}", status_code=status.HTTP_204_NO_CONTENT,
+    summary="Delete a never-booked rate plan",
+    description=(
+        "Requires `catalog.manage` (admin only). Deletes a rate plan ONLY if no "
+        "booking has ever used it; a booked plan is refused (409) — deactivate it "
+        "instead, so a historical booking's reference is never orphaned."
+    ),
+    responses={404: {"description": _NO_ROOM_RP + " / no such rate plan."},
+               409: {"description": "Rate plan has been booked; deactivate instead."}},
+)
+def delete_rate_plan(
+    hotel_id: int, room_id: int, plan_id: int, request: Request,
+    db: Session = Depends(get_db), user: User = Depends(require(P.B2C_CATALOGUE_MANAGE, P.CATALOG_MANAGE)),
+):
+    result = service.delete_rate_plan(db, hotel_id, room_id, plan_id)
+    if result is None:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, _NO_ROOM_RP + " / no such rate plan.")
+    log_change(db, request, user, action="Hotel rate plan deleted", reference_id=hotel_id,
+               description=f"{user.full_name} deleted rate plan {plan_id} of room {room_id} of hotel {hotel_id}")
+    b2c_audit.record_in_session(
+        db, admin=user, action="catalogue.delete", outcome=AdminAuditOutcome.SUCCESS,
+        entity_type="customer_hotel_rate_plan", entity_id=plan_id,
+    )
+    db.commit()
 
 
 # ---------------------------------------------------------------------------

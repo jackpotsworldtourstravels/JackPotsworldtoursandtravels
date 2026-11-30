@@ -30,7 +30,8 @@ from app.auth.rbac import P
 from app.auth.security import create_access_token
 from app.database.session import get_db
 from app.models_customer import (
-    Base, CustomerAdminAuditLog, CustomerDestination, CustomerHotel, CustomerHotelRoom, CustomerLocation,
+    Base, CustomerAdminAuditLog, CustomerDestination, CustomerHotel, CustomerHotelRatePlan,
+    CustomerHotelRoom, CustomerLocation,
 )
 from app.models_v2 import User, UserRole, UserStatus
 from app.routers import admin_catalogue_hotels
@@ -87,7 +88,8 @@ def env(monkeypatch):
     os.close(fd)
     engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine, tables=[m.__table__ for m in (
-        CustomerAdminAuditLog, CustomerDestination, CustomerLocation, CustomerHotel, CustomerHotelRoom)])
+        CustomerAdminAuditLog, CustomerDestination, CustomerLocation, CustomerHotel, CustomerHotelRoom,
+        CustomerHotelRatePlan)])
     md = MetaData()
     users = User.__table__.to_metadata(md)
     for con in list(users.constraints):

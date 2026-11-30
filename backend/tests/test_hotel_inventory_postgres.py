@@ -38,6 +38,7 @@ if URL:
         CustomerHotel,
         CustomerHotelBooking,
         CustomerHotelBookingReservation,
+        CustomerHotelRatePlan,
         CustomerHotelRoom,
     )
     from app.services import customer_hotel_booking_service as bookings
@@ -321,3 +322,110 @@ def test_concurrent_confirm_and_new_booking_never_oversell():
     assert "a_won" in results or "b_won" in results, results
     # Whoever won, the room is taken exactly once — never two confirmed rows.
     assert _active_consumption(rid, CHECK_IN) == 1, results
+
+
+# ---------------------------------------------------------------------------
+# H2 Phase 2 — rate plans share the room's inventory, under the REAL lock.
+# A plan holds no stock of its own (reservations key on room_id), so two
+# bookings on DIFFERENT plans of the SAME room must contend for the one night.
+# ---------------------------------------------------------------------------
+def _seed_room_with_two_plans(allotment: int) -> tuple[int, int, int, int, int]:
+    """A customer + hotel + room (``total_inventory = allotment``) carrying two
+    distinct rate plans. Returns (customer_id, hotel_id, room_id, plan_a, plan_b)."""
+    s = Session()
+    try:
+        cid, hid, rid = _next(), _next(), _next()
+        pa, pb = _next(), _next()
+        s.add(Customer(customer_id=cid, customer_code=f"C{cid}", full_name="QA RP Race",
+                       email=f"rprace{cid}@tt-qa.com", mobile=f"9{cid % 1000000000:09d}"))
+        s.add(CustomerHotel(customer_hotel_id=hid, name="RP Race Hotel",
+                            location="Test, Hyderabad", star_rating=3, amenities=[],
+                            images=[], is_active=True, price_per_night=1000))
+        s.add(CustomerHotelRoom(
+            customer_hotel_room_id=rid, hotel_id=hid, code=f"R{rid}", name="Deluxe",
+            base_price_per_night=1000, meal_plan="Room only", max_guests=3, perks=[],
+            total_inventory=allotment, is_active=True,
+        ))
+        s.add(CustomerHotelRatePlan(
+            customer_hotel_rate_plan_id=pa, room_id=rid, code="RO", name="Room Only",
+            meal_plan="Room only", price_per_night=1000, is_active=True))
+        s.add(CustomerHotelRatePlan(
+            customer_hotel_rate_plan_id=pb, room_id=rid, code="BB", name="Breakfast",
+            meal_plan="Breakfast", price_per_night=1400, is_active=True))
+        s.commit()
+        return cid, hid, rid, pa, pb
+    finally:
+        s.close()
+
+
+def test_cross_rate_plan_bookings_share_one_room_and_exactly_one_wins():
+    """Eight bookings race for the ONLY room on the night, split across two rate
+    plans of that same room. Exactly one wins regardless of which plan it chose;
+    the room's single night is never oversold to two plans."""
+    cid, hid, rid, pa, pb = _seed_room_with_two_plans(allotment=1)
+
+    def attempt(i):
+        plan = pa if i % 2 == 0 else pb
+        s = Session()
+        try:
+            stay = dict(_stay(hid, rid),
+                        room_selections=[{"room_id": rid, "rate_plan_id": plan}])
+            b = bookings.create_booking(s, s.get(Customer, cid),
+                                        {"stay": stay, "guests": [dict(GUEST)]})
+            s.commit()
+            return ("ok", b.customer_hotel_booking_id)
+        except bookings.HotelBookingError:
+            s.rollback()
+            return ("unavailable", None)
+        except Exception as exc:  # pragma: no cover - surfaced in the assert
+            s.rollback()
+            return ("error", repr(exc))
+        finally:
+            s.close()
+
+    results = _run_parallel(attempt, 8)
+    kinds = [r[0] for r in results]
+    assert kinds.count("error") == 0, results
+    assert kinds.count("ok") == 1, results
+    assert kinds.count("unavailable") == 7, results
+    # The ledger shows the single night taken exactly once across BOTH plans.
+    assert _active_consumption(rid, CHECK_IN) == 1
+
+
+def test_two_plans_on_two_room_stock_both_win_and_snapshot_their_own_terms():
+    """With two rooms of stock, two concurrent bookings on different plans both
+    succeed (the stock covers both) and each freezes its OWN plan's snapshot —
+    proving plans share inventory without sharing terms."""
+    cid, hid, rid, pa, pb = _seed_room_with_two_plans(allotment=2)
+
+    def attempt(i):
+        plan = pa if i == 0 else pb
+        s = Session()
+        try:
+            stay = dict(_stay(hid, rid),
+                        room_selections=[{"room_id": rid, "rate_plan_id": plan}])
+            b = bookings.create_booking(s, s.get(Customer, cid),
+                                        {"stay": stay, "guests": [dict(GUEST)]})
+            s.commit()
+            return b.customer_hotel_booking_id
+        except Exception as exc:  # pragma: no cover
+            s.rollback()
+            return f"error:{exc!r}"
+        finally:
+            s.close()
+
+    results = _run_parallel(attempt, 2)
+    assert all(isinstance(r, int) for r in results), results
+    assert _active_consumption(rid, CHECK_IN) == 2
+    # Each booking kept its own plan's meal snapshot.
+    s = Session()
+    try:
+        from app.models_customer import CustomerHotelBookingRoom
+        codes = set()
+        for bid in results:
+            row = s.execute(select(CustomerHotelBookingRoom).where(
+                CustomerHotelBookingRoom.hotel_booking_id == bid)).scalar_one()
+            codes.add(row.rate_plan_code)
+        assert codes == {"RO", "BB"}
+    finally:
+        s.close()

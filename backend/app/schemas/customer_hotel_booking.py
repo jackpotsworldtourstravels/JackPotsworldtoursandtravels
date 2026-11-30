@@ -83,6 +83,29 @@ def _provider_images(
     return out
 
 
+class RatePlanOption(BaseModel):
+    """One bookable rate plan on a room type, as Room Selection lists it (H2
+    Phase 2). ``free_cancellation_until_hours`` is shown as "free cancellation
+    until N h before check-in"; the absolute deadline is computed and frozen at
+    booking time, not here."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int = Field(validation_alias="customer_hotel_rate_plan_id")
+    code: str
+    name: str
+    description: str | None
+    meal_plan: str
+    is_refundable: bool
+    free_cancellation_until_hours: int | None
+    cancellation_policy: str | None
+    min_guests: int | None
+    max_guests: int | None
+    price: Decimal = Field(validation_alias="price_per_night")
+    valid_from: dt.date | None
+    valid_to: dt.date | None
+
+
 class RoomOption(BaseModel):
     """One room type at a property, as the Room Selection step lists it."""
 
@@ -106,6 +129,11 @@ class RoomOption(BaseModel):
     #: predates them serialises unchanged.
     room_view: str | None = None
     room_amenities: list[str] = []
+    #: Bookable rate plans on this room (H2 Phase 2), active ones only. EMPTY for
+    #: a room that has none — the client then books the implicit default using the
+    #: room-level ``price``/``meal_plan``/``cancellation_policy`` above, exactly as
+    #: before. When non-empty, one plan must be chosen.
+    rate_plans: list[RatePlanOption] = Field(default_factory=list, validation_alias="active_rate_plans")
 
 
 class HotelSearchResult(BaseModel):
@@ -266,6 +294,19 @@ class HotelAddonSelection(BaseModel):
     code: str = Field(min_length=1, max_length=40)
 
 
+class RoomSelection(BaseModel):
+    """One booked physical room and the rate plan chosen for it (H2 Phase 2).
+
+    This is the EXPLICIT room→plan mapping — one object per room, so there are no
+    fragile parallel arrays to keep aligned. ``rate_plan_id`` is optional: null
+    means the room's implicit default plan (its own meal/policy/price), which is
+    exactly how a pre-Phase-2 booking behaves.
+    """
+
+    room_id: int = Field(gt=0)
+    rate_plan_id: int | None = Field(default=None, gt=0)
+
+
 class StayInput(BaseModel):
     """The stay being booked — what a hotel_id/room_id pair, dates and party
     size fully describe. No price is carried; the server re-reads the room."""
@@ -283,6 +324,11 @@ class StayInput(BaseModel):
     #: and empty by default, so every caller that predates it keeps describing
     #: "``rooms_count`` of ``room_id``" and behaves exactly as before.
     room_ids: list[int] = Field(default_factory=list, max_length=4)
+    #: EXPLICIT room→rate-plan mapping (H2 Phase 2), one object per booked room.
+    #: When present it is authoritative and supersedes ``room_ids``; its length
+    #: must equal ``rooms_count``. Empty by default, so pre-Phase-2 callers (and
+    #: rooms with no rate plans) are unchanged.
+    room_selections: list[RoomSelection] = Field(default_factory=list, max_length=4)
 
     @field_validator("room_ids")
     @classmethod
@@ -312,6 +358,10 @@ class StayInput(BaseModel):
         if self.room_ids and len(self.room_ids) != self.rooms_count:
             raise ValueError(
                 f"{len(self.room_ids)} rooms were chosen but {self.rooms_count} were asked for."
+            )
+        if self.room_selections and len(self.room_selections) != self.rooms_count:
+            raise ValueError(
+                f"{len(self.room_selections)} rooms were selected but {self.rooms_count} were asked for."
             )
         return self
 
@@ -377,6 +427,16 @@ class HotelBookingRoomResponse(BaseModel):
     room_name: str
     meal_plan: str | None
     price_per_night: Decimal
+    #: Rate-plan snapshot frozen at booking (H2 Phase 2). NULL on rooms booked
+    #: under the implicit default or before this existed.
+    rate_plan_id: int | None = None
+    rate_plan_code: str | None = None
+    rate_plan_name: str | None = None
+    rate_is_refundable: bool | None = None
+    rate_free_cancellation_deadline: dt.datetime | None = None
+    rate_cancellation_policy: str | None = None
+    rate_price_per_night: Decimal | None = None
+    rate_currency: str | None = None
 
 
 class HotelBookingGuestResponse(BaseModel):

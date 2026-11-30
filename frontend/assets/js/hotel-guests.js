@@ -780,6 +780,10 @@ const HotelGuests = (function () {
         hotel_id: Number(detail.id),
         room_id: Number(picks[0].id),
         room_ids: picks.map(p => Number(p.id)),
+        ...(picks.some(p => p && p.ratePlan)
+          ? { room_selections: picks.map(p => ({
+              room_id: Number(p.id), rate_plan_id: p.ratePlan ? Number(p.ratePlan.id) : null })) }
+          : {}),
         check_in: shell.checkIn,
         check_out: shell.checkOut,
         rooms_count: picks.length,

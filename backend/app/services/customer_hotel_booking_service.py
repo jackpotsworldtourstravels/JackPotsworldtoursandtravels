@@ -35,6 +35,7 @@ from app.models_customer import (
 from app.person_names import compose_given_name
 from app.services import customer_hotel_catalog_service as catalog
 from app.services import customer_hotel_inventory_service as inventory
+from app.services import customer_hotel_rate_plan_service as rate_plans
 from app.services import customer_hotel_pricing_service as pricing
 from app.services import customer_pricing_service as coupon_pricing
 from app.services import payments as payment_providers
@@ -103,8 +104,46 @@ def _resolve_rooms(db: Session, stay: dict) -> list:
     return rooms
 
 
-def _price_stay(db: Session, stay: dict, addons: list[dict], coupon_code: str | None) -> dict:
-    rooms = _resolve_rooms(db, stay)
+def _resolve_selections(db: Session, stay: dict) -> list[tuple]:
+    """The booked rooms paired with the chosen rate-plan id, in order (H2 Phase 2).
+
+    EXPLICIT form: ``room_selections`` is a list of ``{room_id, rate_plan_id}``
+    objects, one per physical room — no fragile parallel arrays. LEGACY form:
+    without it, the stay is the old ``room_ids`` / ``room_id`` × ``rooms_count``
+    with no plan (rate_plan_id None → the room's implicit default), so every
+    pre-Phase-2 client is unchanged. Returns ``[(room, rate_plan_id|None), ...]``.
+    """
+    hotel_id = stay["hotel_id"]
+    selections = stay.get("room_selections") or []
+    if selections:
+        out = []
+        for sel in selections:
+            room = catalog.get_room(db, hotel_id, sel["room_id"])
+            if room is None:
+                raise HotelBookingError("That room is not available at this property.")
+            out.append((room, sel.get("rate_plan_id")))
+        return out
+    return [(r, None) for r in _resolve_rooms(db, stay)]
+
+
+def _guest_counts(guests: list[dict], n_rooms: int) -> list[int]:
+    """How many guests sit in each booked room, by ``room_index`` (a guest with
+    none falls to the first room). Used to check a plan's occupancy limits."""
+    counts = [0] * max(1, n_rooms)
+    for g in guests:
+        idx = g.get("room_index")
+        idx = 0 if idx is None else int(idx)
+        if 0 <= idx < len(counts):
+            counts[idx] += 1
+    return counts
+
+
+def _price_stay(
+    db: Session, stay: dict, addons: list[dict], coupon_code: str | None,
+    *, guests: list[dict] | None = None,
+) -> dict:
+    selections = _resolve_selections(db, stay)
+    rooms = [r for r, _ in selections]
     room = rooms[0]
 
     check_in, check_out = stay["check_in"], stay["check_out"]
@@ -116,7 +155,8 @@ def _price_stay(db: Session, stay: dict, addons: list[dict], coupon_code: str | 
     # Inventory is per room TYPE, so the check counts how many of each type
     # this stay asks for rather than comparing the whole party to one room's
     # stock — two Deluxe plus one Premium must not fail because three exceeds
-    # the Premium's inventory of two.
+    # the Premium's inventory of two. Rate plans do NOT change this: all plans on
+    # a room share that room's stock (H2 Phase 1 reservations key on room_id).
     wanted: dict[int, int] = {}
     for r in rooms:
         wanted[r.customer_hotel_room_id] = wanted.get(r.customer_hotel_room_id, 0) + 1
@@ -127,16 +167,32 @@ def _price_stay(db: Session, stay: dict, addons: list[dict], coupon_code: str | 
                 f"Only {r.total_inventory} {r.name} can be booked at once."
             )
 
+    # Resolve + validate the chosen rate plan for each room (H2 Phase 2): belongs
+    # to the room, active, within validity for these dates, and occupancy allowed.
+    # Occupancy is only checked when guests are known (the real booking), not the
+    # anonymous quote. The resolved plan carries the authoritative nightly price.
+    counts = _guest_counts(guests or [], rooms_count) if guests else [None] * rooms_count
+    plans: list[dict] = []
+    for i, (r, rate_plan_id) in enumerate(selections):
+        try:
+            plans.append(rate_plans.resolve(
+                db, r, rate_plan_id, check_in=check_in, check_out=check_out,
+                guests_in_room=counts[i],
+            ))
+        except rate_plans.RatePlanError as exc:
+            raise HotelBookingError(str(exc)) from exc
+
     try:
         priced = pricing.quote(
             db, room=room, nights=nights, rooms_count=rooms_count, rooms=rooms,
-            addon_selections=addons, coupon_code=coupon_code,
+            plans=plans, addon_selections=addons, coupon_code=coupon_code,
         )
     except pricing.HotelPricingError as exc:
         raise HotelBookingError(str(exc)) from exc
 
     priced["room"] = room
     priced["rooms"] = rooms
+    priced["plans"] = plans
     priced["nights"] = nights
     priced["rooms_count"] = rooms_count
     return priced
@@ -204,7 +260,7 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
 
     _validate_guests(guests)
 
-    priced = _price_stay(db, stay, payload.get("addons") or [], payload.get("coupon_code"))
+    priced = _price_stay(db, stay, payload.get("addons") or [], payload.get("coupon_code"), guests=guests)
     if priced["coupon_error"]:
         raise HotelBookingError(priced["coupon_error"])
     room = priced["room"]
@@ -225,7 +281,7 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
         hotel_location=hotel.location,
         room_id=room.customer_hotel_room_id,
         room_name=room.name,
-        meal_plan=room.meal_plan,
+        meal_plan=priced["plans"][0]["meal_plan"],
         check_in_date=stay["check_in"],
         check_out_date=stay["check_out"],
         nights=priced["nights"],
@@ -289,17 +345,40 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
     except inventory.HotelInventoryUnavailable as exc:
         raise HotelBookingError(str(exc)) from exc
 
-    # One row per room booked, in the order they were configured, with the
-    # rate snapshotted — see migration 0058. The parent's own room_id/
-    # room_name above stay the first room and the summary.
+    # One row per room booked, in the order they were configured — see migration
+    # 0058. Each carries an IMMUTABLE rate-plan snapshot (H2 Phase 2, migration
+    # 0119): the plan id (a historical reference only — not required to stay
+    # active), its code/name, meal, refundability, the ABSOLUTE free-cancellation
+    # deadline, the policy text, the nightly price, currency and the full price
+    # breakdown. A later edit or deactivation of the plan never rewrites these.
+    supplier_sub = Decimal(str(priced["supplier_subtotal"]))
+    selling_sub = Decimal(str(priced["original_base"]))
+    factor = (selling_sub / supplier_sub) if supplier_sub > 0 else Decimal("1")
     for i, r in enumerate(priced["rooms"]):
+        plan = priced["plans"][i]
+        base_nightly = Decimal(str(plan["price_per_night"]))
+        selling_nightly = (base_nightly * factor).quantize(Decimal("0.01"))
+        snapshot = rate_plans.booked_snapshot(
+            plan, base_price_per_night=base_nightly, selling_price_per_night=selling_nightly,
+            markup=priced["markup_detail"], tax_rate="0.12", nights=priced["nights"],
+        )
         db.add(CustomerHotelBookingRoom(
             hotel_booking_id=booking.customer_hotel_booking_id,
             room_index=i,
             room_id=r.customer_hotel_room_id,
             room_name=r.name,
-            meal_plan=r.meal_plan,
-            price_per_night=r.base_price_per_night,
+            meal_plan=plan["meal_plan"],
+            price_per_night=base_nightly,
+            rate_plan_id=plan["rate_plan_id"],
+            rate_plan_code=plan["code"],
+            rate_plan_name=plan["name"],
+            rate_meal_plan=plan["meal_plan"],
+            rate_is_refundable=plan["is_refundable"],
+            rate_free_cancellation_deadline=plan["free_cancellation_deadline"],
+            rate_cancellation_policy=plan["cancellation_policy"],
+            rate_price_per_night=base_nightly,
+            rate_currency=plan["currency"],
+            rate_snapshot=snapshot,
         ))
 
     for i, g in enumerate(guests):

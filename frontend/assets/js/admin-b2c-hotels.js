@@ -340,7 +340,10 @@ function htlRoomForm(room) {
     ${catCheck('rmActive', r.is_active, 'Offered to customers')}
     <div class="cat-actions">
       <button type="button" class="btn btn-navy" id="rmSave">${isNew ? 'Add room' : 'Save room'}</button>
-    </div>`;
+    </div>
+    ${isNew
+      ? '<p class="cell-sub" style="margin-top:14px;">Save the room first, then reopen it to add rate plans (Room Only, Breakfast, Flexible Stay…).</p>'
+      : htlRatePlansSectionHtml(r)}`;
   document.getElementById('rmSave').addEventListener('click', async e => {
     const data = {
       name: catTrim('rmName'), base_price_per_night: catVal('rmPrice'), meal_plan: catVal('rmMeal'),
@@ -361,5 +364,138 @@ function htlRoomForm(room) {
       await renderHotel();
     }
   });
+  if (!isNew) htlWireRatePlans(r);
   host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* =========================================================================
+   Rate plans (H2 Phase 2) — several bookable rates on one physical room.
+   A room with no plans still sells through its own fields (implicit default),
+   so adding plans here is purely additive. A plan a booking has used can never
+   be deleted (the server refuses with 409) — deactivate it instead, so a
+   historical booking's reference is never orphaned.
+   ========================================================================= */
+function htlRateCancel(p) {
+  if (p.is_refundable) {
+    if (p.free_cancellation_until_hours != null) return `Free until ${p.free_cancellation_until_hours}h before`;
+    return 'Refundable';
+  }
+  return 'Non-refundable';
+}
+function htlRateValidity(p) {
+  if (!p.valid_from && !p.valid_to) return 'Always';
+  return `${p.valid_from ? catDate(p.valid_from) : '—'} → ${p.valid_to ? catDate(p.valid_to) : '—'}`;
+}
+
+function htlRatePlansSectionHtml(r) {
+  const plans = r.rate_plans || [];
+  const rows = plans.map(p => `
+    <tr>
+      <td><strong>${escapeHtml(p.name)}</strong><div class="cell-sub">${escapeHtml(p.code)}</div></td>
+      <td>${escapeHtml(p.meal_plan)}</td>
+      <td>${escapeHtml(htlRateCancel(p))}</td>
+      <td class="num">${moneyStr(p.price_per_night)}</td>
+      <td>${escapeHtml(htlRateValidity(p))}</td>
+      <td>${catPill(p.is_active)}</td>
+      <td style="white-space:nowrap;">
+        <button type="button" class="btn btn-ghost btn-sm" data-htl-rate="${p.id}">Edit</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-htl-rate-toggle="${p.id}">${p.is_active ? 'Deactivate' : 'Activate'}</button>
+        <button type="button" class="btn btn-ghost btn-sm" data-htl-rate-del="${p.id}">Delete</button>
+      </td>
+    </tr>`).join('');
+  return `
+    <h3 style="margin:22px 0 6px; font-size:14px;">Rate plans</h3>
+    <p class="cell-sub" style="margin:0 0 10px;">Bookable rates on this room — each its own meal, cancellation terms
+      and price. All plans share this room's inventory; a room with no plans sells at the room price above.</p>
+    <div class="table-wrap"><table><thead><tr>
+      <th>Plan</th><th>Meal</th><th>Cancellation</th><th class="num">Price / night</th>
+      <th>Validity</th><th>Status</th><th></th>
+    </tr></thead><tbody>${rows || '<tr><td colspan="7" class="empty-state">No rate plans — this room sells at the room price.</td></tr>'}</tbody></table></div>
+    <div class="cat-actions"><button type="button" class="btn btn-navy" data-htl-rate="new">Add rate plan</button></div>
+    <div id="htlRateForm"></div>`;
+}
+
+function htlWireRatePlans(r) {
+  const room = () => (htlCurrent.rooms || []).find(x => String(x.id) === String(r.id)) || r;
+  document.querySelectorAll('[data-htl-rate]').forEach(b => b.addEventListener('click', () =>
+    htlRateForm(room(), b.dataset.htlRate === 'new' ? null
+      : (room().rate_plans || []).find(p => String(p.id) === b.dataset.htlRate))));
+
+  document.querySelectorAll('[data-htl-rate-toggle]').forEach(b => b.addEventListener('click', async () => {
+    const p = (room().rate_plans || []).find(x => String(x.id) === b.dataset.htlRateToggle);
+    if (!p) return;
+    const saved = await catSave(b, () => catApi('patch',
+      `/hotels/${htlCurrent.id}/rooms/${r.id}/rate-plans/${p.id}`, { data: { is_active: !p.is_active } }),
+      p.is_active ? 'Rate plan deactivated.' : 'Rate plan activated.');
+    if (saved) await htlReopenRoom(r.id);
+  }));
+
+  document.querySelectorAll('[data-htl-rate-del]').forEach(b => b.addEventListener('click', async () => {
+    const p = (room().rate_plans || []).find(x => String(x.id) === b.dataset.htlRateDel);
+    if (!p) return;
+    if (!confirm(`Delete rate plan "${p.name}"? This cannot be undone. A plan that any booking has used cannot be deleted — deactivate it instead.`)) return;
+    const ok = await catSave(b, () => catApi('delete',
+      `/hotels/${htlCurrent.id}/rooms/${r.id}/rate-plans/${p.id}`), 'Rate plan deleted.');
+    /* catSave returns undefined on error (e.g. the 409 for a booked plan); the
+       message is already shown. Only reload on success. */
+    if (ok !== undefined) await htlReopenRoom(r.id);
+  }));
+}
+
+function htlRateForm(r, plan) {
+  const isNew = !plan;
+  const p = plan || { code: '', name: '', meal_plan: 'Room only', description: '', is_refundable: false,
+    free_cancellation_until_hours: '', cancellation_policy: '', min_guests: '', max_guests: '',
+    price_per_night: '', valid_from: '', valid_to: '', is_active: true };
+  const meals = HTL_MEAL_PLANS.includes(p.meal_plan) ? HTL_MEAL_PLANS : [...HTL_MEAL_PLANS, p.meal_plan];
+  const host = document.getElementById('htlRateForm');
+  const dateVal = v => (v ? String(v).slice(0, 10) : '');
+  host.innerHTML = `
+    <h4 style="margin:16px 0 8px; font-size:13px;">${isNew ? 'New rate plan' : `Edit ${escapeHtml(p.name)}`}</h4>
+    <div class="form-grid">
+      ${catField('Code', catInput('rpCode', p.code, { attrs: `maxlength="30" ${isNew ? '' : 'disabled'}` }),
+        isNew ? 'Short, unique on this room, e.g. "RO" / "BB" / "FLEX". Cannot change later.' : 'Fixed — bookings recorded it.')}
+      ${catField('Name', catInput('rpName', p.name, { attrs: 'maxlength="120"' }))}
+      ${catField('Meal plan', catSelect('rpMeal', meals.map(m => [m, m]), p.meal_plan))}
+      ${catField('Price per night (₹)', catInput('rpPrice', p.price_per_night, { type: 'number', attrs: 'min="0" step="0.01"' }))}
+      ${catField('Free cancellation (hours before check-in)', catInput('rpHours', p.free_cancellation_until_hours, { type: 'number', attrs: 'min="0" max="8760"' }), 'Only meaningful when refundable. Blank = no stated deadline.')}
+      ${catField('Min guests', catInput('rpMinG', p.min_guests, { type: 'number', attrs: 'min="1" max="20"' }))}
+      ${catField('Max guests', catInput('rpMaxG', p.max_guests, { type: 'number', attrs: 'min="1" max="20"' }))}
+      ${catField('Valid from', catInput('rpFrom', dateVal(p.valid_from), { type: 'date' }))}
+      ${catField('Valid to', catInput('rpTo', dateVal(p.valid_to), { type: 'date' }))}
+    </div>
+    ${catField('Cancellation policy', catInput('rpPolicy', p.cancellation_policy, { attrs: 'maxlength="255"' }))}
+    ${catField('Description', catInput('rpDesc', p.description, { attrs: 'maxlength="400"' }))}
+    ${catCheck('rpRefundable', p.is_refundable, 'Refundable (cancelling before the deadline earns a refund review)')}
+    ${catCheck('rpActive', p.is_active, 'Bookable (shown to customers)')}
+    <div class="cat-actions">
+      <button type="button" class="btn btn-navy" id="rpSave">${isNew ? 'Add rate plan' : 'Save rate plan'}</button>
+    </div>`;
+  const numOrNull = id => { const v = catTrim(id); return v === '' ? null : Number(v); };
+  document.getElementById('rpSave').addEventListener('click', async e => {
+    const data = {
+      name: catTrim('rpName'), meal_plan: catVal('rpMeal'), price_per_night: catVal('rpPrice'),
+      is_refundable: catChecked('rpRefundable'), free_cancellation_until_hours: numOrNull('rpHours'),
+      cancellation_policy: catNullable('rpPolicy'), description: catNullable('rpDesc'),
+      min_guests: numOrNull('rpMinG'), max_guests: numOrNull('rpMaxG'),
+      valid_from: catNullable('rpFrom'), valid_to: catNullable('rpTo'), is_active: catChecked('rpActive'),
+    };
+    if (isNew) data.code = catTrim('rpCode');
+    const saved = await catSave(e.currentTarget, () => isNew
+      ? catApi('post', `/hotels/${htlCurrent.id}/rooms/${r.id}/rate-plans`, { data })
+      : catApi('patch', `/hotels/${htlCurrent.id}/rooms/${r.id}/rate-plans/${p.id}`, { data }),
+      isNew ? 'Rate plan added.' : 'Rate plan saved.');
+    if (saved) await htlReopenRoom(r.id);
+  });
+  host.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+}
+
+/* Re-fetch the hotel, repaint the Rooms tab, and reopen THIS room's form so the
+   refreshed rate-plan list shows without losing the admin's place. */
+async function htlReopenRoom(roomId) {
+  htlCurrent = await catApi('get', `/hotels/${htlCurrent.id}`);
+  loadB2CHotels(htlState.page);
+  await renderHotel();
+  const room = (htlCurrent.rooms || []).find(x => String(x.id) === String(roomId));
+  if (room) htlRoomForm(room);
 }
