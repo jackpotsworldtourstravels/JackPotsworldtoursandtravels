@@ -57,12 +57,19 @@ const HotelDetails = (function () {
     { id: 'amenities', label: 'Amenities', has: d => (d.amenities || []).length > 0 },
     { id: 'policies',  label: 'Policies',  has: d => !!d.cancellation_policy },
     { id: 'location',  label: 'Location',  has: d => !!d.location },
+    /* Always offered: it carries its own honest empty state when the property
+       has no approved guest reviews yet (HV-06). */
+    { id: 'reviews',   label: 'Guest Reviews', has: () => true },
   ];
 
   let detail = null;        // the API's HotelDetail
   let row = null;           // the search-result row it was opened from
   let shell = null;         // travel-explore's shared search state
   let activeTab = 'overview';
+  /* Lazily-loaded approved reviews for the reviews tab:
+     { loading, error, summary:{count,average,distribution}, items:[], offset, done }. */
+  let reviewState = null;
+  const REVIEW_PAGE = 10;
   let bound = false;
   let onBack = null;
   let onRooms = null;
@@ -302,9 +309,106 @@ const HotelDetails = (function () {
       <div id="hdMapSlot" class="hr-mapslot" hidden></div>`;
   }
 
+  /* ---------------------------------------------------------------------
+     Guest Reviews panel (HV-06). Real approved reviews only, fetched lazily
+     when the tab is opened. The property's seeded catalogue rating stays in
+     the hero and is NEVER shown here as if it were a review average — with no
+     approved reviews this panel shows an honest empty state (HV-07 policy).
+     Styled inline with the hotel theme (black / white text, metallic-gold bars).
+     --------------------------------------------------------------------- */
+  function reviewStars(n) {
+    const r = Math.max(0, Math.min(5, Math.round(Number(n) || 0)));
+    return (typeof JPIcon !== 'undefined' && JPIcon.stars) ? JPIcon.stars(r, 5)
+      : '★★★★★☆☆☆☆☆'.slice(5 - r, 10 - r);
+  }
+  function reviewDate(iso) {
+    const d = iso ? new Date(iso) : null;
+    return (d && !isNaN(d.getTime()))
+      ? d.toLocaleDateString('en-IN', { year: 'numeric', month: 'short', day: 'numeric' }) : '';
+  }
+  function reviewsLoadingHtml() {
+    return `<div class="hr-reviews" aria-busy="true">
+      <div class="hr-skeleton hr-skeleton-line"></div>
+      <div class="hr-skeleton hr-skeleton-line"></div>
+      <div class="hr-skeleton hr-skeleton-line"></div></div>`;
+  }
+  function reviewsErrorHtml(msg) {
+    return `<div class="hr-error">
+      <b>We couldn't load reviews</b>
+      <p>${esc(msg || 'Please try again in a moment.')}</p>
+      <button type="button" class="hr-btn hr-btn-primary" data-hd-review-retry>Try again</button></div>`;
+  }
+  function reviewsEmptyHtml() {
+    return `<div class="hr-reviews hr-reviews-empty">
+      <h3 style="margin:.2rem 0;">No guest reviews yet</h3>
+      <p class="hr-panel-note">This property has no approved guest reviews on
+        JackpotsWorld yet. Guests can review a stay after completing a booking here.</p></div>`;
+  }
+  function distributionHtml(sum) {
+    const dist = sum.distribution || {};
+    const total = sum.count || 0;
+    return [5, 4, 3, 2, 1].map(star => {
+      const n = Number(dist[star] != null ? dist[star] : (dist[String(star)] || 0));
+      const pct = total ? Math.round(n / total * 100) : 0;
+      return `<div style="display:flex;align-items:center;gap:.5rem;margin:.25rem 0;font-size:.9rem;">
+        <span style="width:2.2rem;text-align:right;">${star}★</span>
+        <span style="flex:1;height:8px;border-radius:4px;background:rgba(0,0,0,.08);overflow:hidden;">
+          <span style="display:block;height:100%;width:${pct}%;background:var(--gold,#c8a24a);"></span></span>
+        <span style="width:2rem;text-align:left;color:#555;">${n}</span></div>`;
+    }).join('');
+  }
+  function reviewItemHtml(r) {
+    const when = reviewDate(r.created_at);
+    return `<article class="hr-rev-item" style="padding:.9rem 0;border-top:1px solid rgba(0,0,0,.08);">
+      <div style="display:flex;align-items:center;gap:.6rem;flex-wrap:wrap;">
+        <b>${esc(r.user_name || 'Guest')}</b>
+        <span class="hr-stars" role="img" aria-label="${esc(r.rating)} out of 5"
+          style="color:var(--gold,#c8a24a);">${reviewStars(r.rating)}</span>
+        ${when ? `<span style="color:#777;font-size:.85rem;">${esc(when)}</span>` : ''}
+      </div>
+      ${r.comment ? `<p style="margin:.4rem 0 0;">${esc(r.comment)}</p>` : ''}
+      ${r.admin_reply ? `<div style="margin:.5rem 0 0;padding:.5rem .7rem;background:rgba(0,0,0,.04);border-radius:6px;">
+        <b style="font-size:.85rem;">Response from JackpotsWorld</b>
+        <p style="margin:.2rem 0 0;">${esc(r.admin_reply)}</p></div>` : ''}
+    </article>`;
+  }
+  function reviewsBodyHtml(sum, items, s) {
+    const avg = sum.average != null ? Number(sum.average).toFixed(1) : '—';
+    return `
+      <div class="hr-reviews">
+        <div style="display:flex;gap:1.5rem;flex-wrap:wrap;align-items:flex-start;">
+          <div style="min-width:9rem;">
+            <div style="display:flex;align-items:baseline;gap:.3rem;">
+              <span style="font-size:2.4rem;font-weight:800;line-height:1;">${esc(avg)}</span>
+              <span style="color:#777;">/ 5</span>
+            </div>
+            <div class="hr-stars" role="img" aria-label="${esc(avg)} out of 5"
+              style="color:var(--gold,#c8a24a);margin:.3rem 0;">${reviewStars(sum.average)}</div>
+            <div style="color:#555;font-size:.9rem;">Based on ${esc(sum.count)} guest review${sum.count === 1 ? '' : 's'}</div>
+          </div>
+          <div style="flex:1;min-width:14rem;">${distributionHtml(sum)}</div>
+        </div>
+        <p class="hr-panel-note" style="margin-top:.8rem;">Ratings come from guests who reviewed a
+          stay booked on JackpotsWorld, and are separate from the property's catalogue rating.</p>
+        <div class="hr-rev-list">${items.map(reviewItemHtml).join('')}</div>
+        ${!s.done ? `<div style="margin-top:1rem;text-align:center;">
+          <button type="button" class="hr-btn hr-btn-ghost" data-hd-review-more ${s.loading ? 'disabled' : ''}>
+            ${s.loading ? 'Loading…' : 'Show more reviews'}</button></div>` : ''}
+      </div>`;
+  }
+  function reviewsPanel() {
+    const s = reviewState;
+    if (!s || (s.loading && !s.summary)) return reviewsLoadingHtml();
+    if (s.error) return reviewsErrorHtml(s.error);
+    const sum = s.summary || { count: 0, average: null, distribution: {} };
+    if (!sum.count) return reviewsEmptyHtml();
+    return reviewsBodyHtml(sum, s.items || [], s);
+  }
+
   const PANELS = {
     overview: overviewPanel, rooms: roomsPanel,
     amenities: amenitiesPanel, policies: policiesPanel, location: locationPanel,
+    reviews: reviewsPanel,
   };
 
   /* ---------------------------------------------------------------------
@@ -463,7 +567,9 @@ const HotelDetails = (function () {
 
     root.addEventListener('click', e => {
       const tab = e.target.closest('[data-hd-tab]');
-      if (tab) { activeTab = tab.getAttribute('data-hd-tab'); paintTabs(); return; }
+      if (tab) { activeTab = tab.getAttribute('data-hd-tab'); paintTabs(); ensureReviews(); return; }
+      if (e.target.closest('[data-hd-review-more]')) { loadReviews(false); return; }
+      if (e.target.closest('[data-hd-review-retry]')) { loadReviews(true); return; }
       if (e.target.closest('[data-hd-back]')) { if (onBack) onBack(); return; }
       if (e.target.closest('[data-hd-rooms]')) { if (onRooms) onRooms(detail, row); return; }
       /* The criteria bar is the Results screen's, so its Modify Search opens
@@ -490,6 +596,7 @@ const HotelDetails = (function () {
       e.preventDefault();
       activeTab = next.getAttribute('data-hd-tab');
       paintTabs();
+      ensureReviews();
       const again = document.querySelector(`[data-hd-tab="${activeTab}"]`);
       if (again) again.focus();
     });
@@ -525,6 +632,51 @@ const HotelDetails = (function () {
     if (sum) sum.innerHTML = '';
   }
 
+  /* Re-render only the reviews panel in place (so switching tabs or typing
+     elsewhere is never disturbed). */
+  function paintReviewPanel() {
+    const panel = document.getElementById('hdPanel-reviews');
+    if (panel && activeTab === 'reviews') panel.innerHTML = reviewsPanel();
+  }
+
+  /** Fetch the approved-review summary + the next page for this hotel. `reset`
+   *  starts fresh (new hotel / retry); otherwise it appends the next page.
+   *  All numbers come from the server (approved only); a failure shows an error
+   *  state with a retry, never a fabricated rating. */
+  async function loadReviews(reset) {
+    if (!detail || typeof BookingApi === 'undefined' || !BookingApi.reviews) return;
+    if (reset || !reviewState) {
+      reviewState = { loading: true, error: null, summary: null, items: [], offset: 0, done: false };
+    }
+    reviewState.loading = true;
+    reviewState.error = null;
+    paintReviewPanel();
+    const id = Number(detail.id);
+    try {
+      if (!reviewState.summary) reviewState.summary = await BookingApi.reviewSummary('hotel', id);
+      const page = await BookingApi.reviews('hotel', id, { limit: REVIEW_PAGE, offset: reviewState.offset });
+      const rows = Array.isArray(page) ? page : [];
+      reviewState.items = reviewState.items.concat(rows);
+      reviewState.offset += rows.length;
+      const total = reviewState.summary ? Number(reviewState.summary.count) : reviewState.items.length;
+      reviewState.done = reviewState.items.length >= total || rows.length < REVIEW_PAGE;
+      reviewState.loading = false;
+    } catch (err) {
+      reviewState.loading = false;
+      reviewState.error = (typeof BookingApi !== 'undefined' && BookingApi.errorText)
+        ? BookingApi.errorText(err) : 'Could not load reviews.';
+    }
+    paintReviewPanel();
+  }
+
+  /* Called whenever the reviews tab becomes active: load once, then leave the
+     fetched state in place for the rest of the visit. */
+  function ensureReviews() {
+    if (activeTab !== 'reviews') return;
+    if (!reviewState) loadReviews(true);
+    else paintReviewPanel();
+  }
+
   /* ---------------------------------------------------------------------
      Entry
      --------------------------------------------------------------------- */
@@ -540,6 +692,7 @@ const HotelDetails = (function () {
     onRooms = handlers && handlers.rooms;
     activeTab = 'overview';
     detail = null;
+    reviewState = null;      // a fresh property re-fetches its own reviews
 
     const rootEl = $('hdRoot');
     if (rootEl) rootEl.hidden = false;
@@ -586,5 +739,16 @@ const HotelDetails = (function () {
     });
   }
 
-  return { show, hide };
+  return {
+    show, hide,
+    /* Test surface for the Guest Reviews panel — the pure renderers plus a
+       setter for the lazily-loaded state, so the loading / empty / error /
+       populated states can be asserted without a DOM. */
+    __test: {
+      TABS,
+      reviewsPanel, reviewsBodyHtml, reviewsEmptyHtml, reviewsErrorHtml,
+      reviewsLoadingHtml, distributionHtml, reviewItemHtml,
+      setReviewState: s => { reviewState = s; },
+    },
+  };
 })();

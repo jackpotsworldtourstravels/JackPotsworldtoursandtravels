@@ -30,6 +30,7 @@ from app.schemas.customer_account import (
     PaymentHistoryPage,
     ReviewCreate,
     ReviewResponse,
+    ReviewSummaryResponse,
     ReviewUpdate,
     SupportMessageCreate,
     SupportMessageResponse,
@@ -236,13 +237,31 @@ def mark_notification_read(
 @router.get(
     "/reviews", response_model=list[ReviewResponse],
     summary="Reviews for one catalogue item (public)",
+    description="Approved reviews only, newest first. ``limit``/``offset`` page "
+                "the list; omit them for the full list (unchanged default).",
 )
 def get_item_reviews(
     item_type: str = Query(..., pattern="^(flight|hotel|cruise|package)$"),
     item_id: int = Query(...),
+    limit: int | None = Query(default=None, ge=1, le=100),
+    offset: int = Query(default=0, ge=0),
     db: Session = Depends(get_db),
 ):
-    return acct.list_reviews_for_item(db, item_type, item_id)
+    return acct.list_reviews_for_item(db, item_type, item_id, limit=limit, offset=offset)
+
+
+@router.get(
+    "/reviews/summary", response_model=ReviewSummaryResponse,
+    summary="Approved-review aggregate for one catalogue item (public)",
+    description="The real count, average (1 decimal) and 1–5 star distribution "
+                "from APPROVED reviews only. average is null when there are none.",
+)
+def get_item_review_summary(
+    item_type: str = Query(..., pattern="^(flight|hotel|cruise|package)$"),
+    item_id: int = Query(...),
+    db: Session = Depends(get_db),
+):
+    return acct.review_summary_for_item(db, item_type, item_id)
 
 
 @router.get("/reviews/mine", response_model=list[ReviewResponse], summary="My reviews")

@@ -327,6 +327,17 @@ const BookingApi = (function () {
   const cancelHotelBooking = (ref) =>
     post(`/api/customer/hotel-bookings/${encodeURIComponent(ref)}/cancel`, {});
 
+  /* Public reviews for one catalogue item (approved only). `reviews` takes an
+     optional { limit, offset } page; `reviewSummary` returns { count, average,
+     distribution }. Used by the hotel Details "Guest Reviews" tab. */
+  const reviews = (itemType, itemId, opts = {}) => get('/api/customer/reviews', {
+    item_type: itemType, item_id: itemId,
+    ...(opts.limit != null ? { limit: opts.limit } : {}),
+    ...(opts.offset != null ? { offset: opts.offset } : {}),
+  });
+  const reviewSummary = (itemType, itemId) =>
+    get('/api/customer/reviews/summary', { item_type: itemType, item_id: itemId });
+
   /** The stay, in the shape StayInput wants. ``ctx.room.id`` is the string
    *  form of the real room id (see getHotelDetail/hotelRoomsPayload) — Number()
    *  here is the one place it becomes the integer the schema requires. */
@@ -602,6 +613,7 @@ const BookingApi = (function () {
     searchHotels, getHotelDetail, hotelAddons, quoteHotel,
     createHotelBooking, listHotelBookings, getHotelBooking,
     payHotelBooking, cancelHotelBooking, hotelPayload, hotelAddonPayload,
+    reviews, reviewSummary,
     paymentConfig, startPackageCheckout, reconcilePackageBooking,
     startFlightCheckout, reconcileFlightBooking,
     startHotelCheckout, reconcileHotelBooking,

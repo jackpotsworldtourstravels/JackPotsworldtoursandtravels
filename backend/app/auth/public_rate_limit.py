@@ -58,6 +58,7 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("GET", r"/api/customer/payments/config", "catalogue"),
         ("GET", r"/api/customer/reference", "catalogue"),
         ("GET", r"/api/customer/reviews", "catalogue"),
+        ("GET", r"/api/customer/reviews/summary", "catalogue"),
         ("GET", r"/api/customer/travellers/passport/availability", "catalogue"),
         ("GET", r"/api/customer/destinations", "catalogue"),
         ("GET", rf"/api/customer/destinations/{_SEG}/(attractions|hotels|locations)", "catalogue"),
