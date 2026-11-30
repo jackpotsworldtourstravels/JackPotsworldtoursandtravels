@@ -2367,6 +2367,16 @@ class CustomerHotelBooking(Base):
     #: Unique per customer; NULL for bookings made before it existed.
     idempotency_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
+    #: Optional business-invoice (GST) details — migration 0117 (P2/HB-04), the
+    #: hotel analogue of the flight columns (migration 0104). ALL NULLABLE: a
+    #: personal booking leaves them NULL. Capturing GST records who the invoice
+    #: is billed to; it never changes the stay's tax.
+    gst_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    gst_company_name: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    gst_company_address: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    gst_company_email: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    gst_company_contact: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+
     #: Live-supplier linkage (TBO) — see migration 0101. ALL NULLABLE: a
     #: catalogue booking (every hotel booking today) leaves them NULL and is
     #: unaffected, so these are safe to carry before TBO goes live. When the
@@ -2413,6 +2423,23 @@ class CustomerHotelBooking(Base):
         the flight side read a real column of the same name, so this exists
         only so a hotel booking can be validated the same way."""
         return "hotel"
+
+    @property
+    def gst(self) -> Optional[dict]:
+        """Nested GST block for the API response, or None when no GST was given.
+
+        Mirrors ``CustomerBooking.gst`` so ``HotelBookingResponse`` (from_attributes)
+        surfaces the flat ``gst_*`` columns as one optional object the
+        confirmation / My-Trips view can show."""
+        if not self.gst_number:
+            return None
+        return {
+            "gst_number": self.gst_number,
+            "company_name": self.gst_company_name,
+            "company_address": self.gst_company_address,
+            "company_email": self.gst_company_email,
+            "company_contact": self.gst_company_contact,
+        }
 
     guests: Mapped[list["CustomerHotelBookingGuest"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan",

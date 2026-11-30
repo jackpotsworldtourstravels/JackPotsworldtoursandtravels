@@ -334,6 +334,24 @@ const HotelConfirm = (function () {
       </p>`);
   }
 
+  /* GST invoice details, shown only when the customer supplied them at checkout
+     (P2/HB-04). Read straight off the booking's ``gst`` block — the same five
+     fields the tax invoice is billed to. Absent for a personal booking. */
+  function gstSection() {
+    const g = booking.gst;
+    if (!g || !g.gst_number) return '';
+    const fact = (label, val) => val ? `<div><dt>${esc(label)}</dt><dd>${esc(val)}</dd></div>` : '';
+    return section('gst', 'GST Invoice Details', `
+      <dl class="hr-rv-facts">
+        ${fact('GSTIN', g.gst_number)}
+        ${fact('Company', g.company_name)}
+        ${fact('Address', g.company_address)}
+        ${fact('Email', g.company_email)}
+        ${fact('Contact', g.company_contact)}
+      </dl>
+      <p class="hr-panel-note">These details appear on your GST tax invoice.</p>`);
+  }
+
   function nextStepsSection() {
     if (isConfirmed()) {
       return section('next', 'What happens next', `
@@ -470,6 +488,7 @@ const HotelConfirm = (function () {
         ${roomsSection()}
         ${guestsSection()}
         ${paymentSection()}
+        ${gstSection()}
         ${requestsSection()}
         ${nextStepsSection()}
         ${actionsHtml()}`;

@@ -209,6 +209,12 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
     room = priced["room"]
     hotel = room.hotel
 
+    # Optional GST business-invoice details (P2/HB-04). The GSTIN was already
+    # validated and upper-cased by the GstInput schema; the upper()/strip() here
+    # is defensive and mirrors the flight path. Absent GST leaves every column
+    # NULL — a personal booking is unchanged — and GST never touches the price.
+    gst = payload.get("gst") or {}
+
     booking = CustomerHotelBooking(
         booking_ref=next_booking_ref(db),
         customer_id=customer.customer_id,
@@ -236,6 +242,11 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
         currency=priced["currency"],
         coupon_code=priced["coupon_code"],
         idempotency_key=key,
+        gst_number=(gst.get("gst_number") or "").strip().upper() or None,
+        gst_company_name=(gst.get("company_name") or "").strip() or None,
+        gst_company_address=(gst.get("company_address") or "").strip() or None,
+        gst_company_email=(gst.get("company_email") or "").strip() or None,
+        gst_company_contact=(gst.get("company_contact") or "").strip() or None,
     )
     db.add(booking)
     try:

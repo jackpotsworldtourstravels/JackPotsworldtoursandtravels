@@ -21,6 +21,9 @@ from pydantic import (
 
 from app.integrations.hotelbeds import image_url
 from app.person_names import GIVEN_NAME_MAX, compose_given_name
+# GST business-invoice input/output is identical to flights (same 15-char GSTIN
+# rule, same fields), so reuse the flight schemas rather than re-deriving them.
+from app.schemas.customer_booking import GstInput, GstResponse
 
 GUEST_TYPES = ("adult", "child")
 
@@ -357,6 +360,9 @@ class HotelBookingCreate(BaseModel):
     special_requests: list[str] = Field(default_factory=list)
     notes: str | None = Field(default=None, max_length=500)
     coupon_code: str | None = Field(default=None, max_length=40)
+    #: Optional GST business-invoice details (null for a personal booking). It
+    #: records who the tax invoice is billed to and does NOT change the price.
+    gst: GstInput | None = None
 
 
 class HotelBookingRoomResponse(BaseModel):
@@ -446,6 +452,11 @@ class HotelBookingResponse(BaseModel):
 
     cancelled_at: dt.datetime | None
     created_at: dt.datetime
+
+    #: Business-invoice (GST) details, present only when the customer supplied
+    #: them; null for a personal booking. Read from the booking's ``gst`` model
+    #: property so the confirmation / My-Trips view can show the invoice party.
+    gst: GstResponse | None = None
 
     rooms: list[HotelBookingRoomResponse] = []
     guests: list[HotelBookingGuestResponse] = []

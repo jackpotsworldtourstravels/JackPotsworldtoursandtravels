@@ -40,12 +40,16 @@ from app.models_customer import (
     CustomerHotelRoom, CustomerPaymentStatus, CustomerRefundAttempt, FestivalDiscount,
     SupplierMarkup,
 )
+from app.schemas.customer_hotel_booking import (
+    GstInput, HotelBookingCreate, HotelBookingResponse,
+)
 from app.services import customer_audit_service
 from app.services import customer_hotel_booking_service as bookings
 from app.services import customer_pricing_service as coupon_pricing
 from tests._v2_harness import _sqlite_default
 
 D = Decimal
+VALID_GSTIN = "29ABCDE1234F1Z5"
 _N = {"n": 700000}
 TOMORROW = dt.date.today() + dt.timedelta(days=1)
 LATER = dt.date.today() + dt.timedelta(days=3)   # 2 nights
@@ -391,4 +395,105 @@ def test_a_booking_needs_exactly_one_contact(env):
             "stay": _stay(hid, rid),
             "guests": [_guest(is_contact=True), _guest(is_contact=True)],
         })
+    db.close()
+
+
+# =========================================================================
+# GST business-invoice capture (P2 / HB-04)
+# =========================================================================
+from pydantic import ValidationError   # noqa: E402
+
+_GST = {"gst_number": VALID_GSTIN, "company_name": "Acme Travels Pvt Ltd",
+        "company_address": "4th Floor, MG Road, Hyderabad",
+        "company_email": "accounts@acme.example", "company_contact": "9876543210"}
+
+
+def test_gstin_schema_validates_and_normalises():
+    # Reused flight GstInput: 15-char rule, upper-cased, company name required.
+    assert GstInput(gst_number="29abcde1234f1z5", company_name="Acme").gst_number == VALID_GSTIN
+    with pytest.raises(ValidationError):
+        GstInput(gst_number="NOTAGSTIN123456", company_name="X")
+    with pytest.raises(ValidationError):
+        GstInput(gst_number=VALID_GSTIN, company_name="")
+
+
+def test_hotel_booking_create_accepts_optional_gst():
+    hid, rid = 1, 2
+    base = {"stay": _stay(hid, rid), "guests": [_guest()]}
+    assert HotelBookingCreate.model_validate(base).gst is None            # omitted → None
+    with_gst = HotelBookingCreate.model_validate({**base, "gst": _GST})
+    assert with_gst.gst is not None and with_gst.gst.gst_number == VALID_GSTIN
+
+
+def test_create_persists_gst_against_the_booking(env):
+    c = _customer(env)
+    hid, (rid,) = _hotel(env, rooms=[{"id": _id(), "price": 1000, "inventory": 5, "name": "Deluxe"}])
+    db = env.db()
+    booking = bookings.create_booking(db, c, {
+        "stay": _stay(hid, rid), "guests": [_guest()], "gst": _GST})
+    db.commit()
+    assert booking.gst_number == VALID_GSTIN
+    assert booking.gst_company_name == "Acme Travels Pvt Ltd"
+    assert booking.gst_company_address == "4th Floor, MG Road, Hyderabad"
+    assert booking.gst_company_email == "accounts@acme.example"
+    assert booking.gst_company_contact == "9876543210"
+    # The ``gst`` model property surfaces the nested block for the response.
+    assert booking.gst == {
+        "gst_number": VALID_GSTIN, "company_name": "Acme Travels Pvt Ltd",
+        "company_address": "4th Floor, MG Road, Hyderabad",
+        "company_email": "accounts@acme.example", "company_contact": "9876543210"}
+    db.close()
+
+
+def test_create_lowercase_gstin_is_stored_uppercase(env):
+    c = _customer(env)
+    hid, (rid,) = _hotel(env, rooms=[{"id": _id(), "price": 1000, "inventory": 5, "name": "Deluxe"}])
+    db = env.db()
+    booking = bookings.create_booking(db, c, {
+        "stay": _stay(hid, rid), "guests": [_guest()],
+        "gst": {"gst_number": "29abcde1234f1z5", "company_name": "Acme"}})
+    db.commit()
+    assert booking.gst_number == VALID_GSTIN
+    db.close()
+
+
+def test_no_gst_leaves_columns_null_and_block_none(env):
+    c = _customer(env)
+    hid, (rid,) = _hotel(env, rooms=[{"id": _id(), "price": 1000, "inventory": 5, "name": "Deluxe"}])
+    db = env.db()
+    booking = bookings.create_booking(db, c, {"stay": _stay(hid, rid), "guests": [_guest()]})
+    db.commit()
+    assert booking.gst_number is None and booking.gst is None   # backward compatible
+    db.close()
+
+
+def test_gst_does_not_change_the_price(env):
+    c = _customer(env)
+    hid, (rid,) = _hotel(env, rooms=[{"id": _id(), "price": 1000, "inventory": 5, "name": "Deluxe"}])
+    db = env.db()
+    without = bookings.create_booking(db, c, {"stay": _stay(hid, rid), "guests": [_guest()]})
+    db.commit()
+    with_gst = bookings.create_booking(db, c, {
+        "stay": _stay(hid, rid), "guests": [_guest()], "gst": _GST})
+    db.commit()
+    # Capturing GST records the invoice party; it changes no figure on the stay.
+    assert with_gst.total_amount == without.total_amount == D("2240.00")
+    assert with_gst.taxes == without.taxes == D("240.00")
+    db.close()
+
+
+def test_hotel_booking_response_serialises_the_gst_block(env):
+    c = _customer(env)
+    hid, (rid,) = _hotel(env, rooms=[{"id": _id(), "price": 1000, "inventory": 5, "name": "Deluxe"}])
+    db = env.db()
+    booking = bookings.create_booking(db, c, {
+        "stay": _stay(hid, rid), "guests": [_guest()], "gst": _GST})
+    db.commit()
+    out = HotelBookingResponse.model_validate(booking)
+    assert out.gst is not None and out.gst.gst_number == VALID_GSTIN
+    assert out.gst.company_name == "Acme Travels Pvt Ltd"
+    # And a personal booking serialises gst as None.
+    plain = bookings.create_booking(db, c, {"stay": _stay(hid, rid), "guests": [_guest()]})
+    db.commit()
+    assert HotelBookingResponse.model_validate(plain).gst is None
     db.close()

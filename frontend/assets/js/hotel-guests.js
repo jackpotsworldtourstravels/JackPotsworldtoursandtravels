@@ -53,6 +53,14 @@ const HotelGuests = (function () {
   let party = [];          // [{ roomIndex, kind, age }] — one per guest, in order
   let values = [];         // parallel to party: the form values
   let requests = '';
+  /* Optional GST business-invoice block (P2/HB-04). `on` reveals the fields;
+     the five values map one-to-one onto the server's GstInput. GST records the
+     invoice party and NEVER changes the price. */
+  let gst = { on: false, number: '', company: '', address: '', email: '', contact: '' };
+  let gstErrors = {};      // 'number' | 'company' -> message
+  /* The server's own 15-char GSTIN rule (customer_booking._GSTIN_RE), mirrored
+     so a bad number is caught before the request. */
+  const GSTIN_RE = /^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z]{1}[1-9A-Z]{1}Z[0-9A-Z]{1}$/;
   let quote = null;
   let errors = {};         // key -> message
   let bound = false;
@@ -243,6 +251,32 @@ const HotelGuests = (function () {
     return ok;
   };
 
+  /* GST is entirely optional. Left off, it is always valid and nothing is sent.
+     Turned on, the GSTIN must be a valid 15-char number and the company name is
+     required — so the tax invoice names a registered party. `markAll` lets the
+     Continue button surface the messages even before a field is touched. */
+  function validateGst(markAll) {
+    gstErrors = {};
+    if (!gst.on) return true;
+    const num = String(gst.number || '').trim().toUpperCase();
+    const comp = String(gst.company || '').trim();
+    if (!num) gstErrors.number = 'Enter your 15-character GSTIN, or turn GST off.';
+    else if (!GSTIN_RE.test(num)) gstErrors.number = 'Enter a valid 15-character GSTIN (e.g. 29ABCDE1234F1Z5).';
+    if (!comp) gstErrors.company = 'Enter the registered company name for the invoice.';
+    if (!markAll) {
+      if (!gst._tnumber) delete gstErrors.number;
+      if (!gst._tcompany) delete gstErrors.company;
+    }
+    return Object.keys(gstErrors).length === 0;
+  }
+
+  const isGstOk = () => {
+    const saved = gstErrors;
+    const ok = validateGst(true);
+    gstErrors = saved;
+    return ok;
+  };
+
   /* ---------------------------------------------------------------------
      Render — one guest form
      --------------------------------------------------------------------- */
@@ -398,7 +432,7 @@ const HotelGuests = (function () {
   }
 
   function actionbarHtml() {
-    const ready = isComplete() && !!quote;
+    const ready = isComplete() && isGstOk() && !!quote;
     const n = nights();
     const missing = Object.keys(errors).length;
     return `
@@ -424,6 +458,42 @@ const HotelGuests = (function () {
           ${missing ? '<span>Complete the guest details above</span>' : ''}
         </div>
       </div>`;
+  }
+
+  /* The optional GST business-invoice block. Built from the hotel design
+     system's own hr-* classes so it matches the page (black / metallic gold /
+     white), not the flight checkout. Left off, it sends no GST and does not
+     touch the price; opened, the five fields map onto the server's GstInput. */
+  function gstSectionHtml() {
+    return `
+      <section class="hr-requests hr-gst" aria-labelledby="hrGstHead">
+        <div class="hr-requests-head">
+          <h2 id="hrGstHead">GST details</h2>
+          <span class="hr-optional">Optional</span>
+        </div>
+        <p class="hr-guest-note">Add your GSTIN to receive a business tax invoice. Leave this off for a personal booking — it does not change your price.</p>
+        <label class="hr-gst-toggle" style="display:flex;align-items:center;gap:.6rem;margin:.25rem 0 .75rem;cursor:pointer;font-weight:600;">
+          <input type="checkbox" id="hgGstToggle" ${gst.on ? 'checked' : ''} style="width:1.05rem;height:1.05rem;accent-color:var(--gold, #c8a24a);">
+          <span>I have a GST number (for a business tax invoice)</span>
+        </label>
+        <div class="hr-fieldgrid hr-gst-fields" id="hgGstFields" ${gst.on ? '' : 'hidden'}>
+          ${field({ id: 'hgGstNumber', label: 'GSTIN', value: gst.number, required: true,
+                    placeholder: '29ABCDE1234F1Z5', error: gstErrors.number,
+                    hint: '15 characters — appears on your tax invoice.' })}
+          ${field({ id: 'hgGstCompany', label: 'Registered company name', value: gst.company,
+                    required: true, error: gstErrors.company })}
+          ${field({ id: 'hgGstAddress', label: 'Company address (optional)', value: gst.address, wide: true })}
+          ${field({ id: 'hgGstEmail', label: 'Email (optional)', type: 'email', value: gst.email })}
+          ${field({ id: 'hgGstContact', label: 'Contact number (optional)', value: gst.contact })}
+        </div>
+      </section>`;
+  }
+
+  /* Repaint only the GST block (on blur/toggle) so typing elsewhere is never
+     interrupted by a full re-render. */
+  function paintGst() {
+    const wrap = $('hgGstWrap');
+    if (wrap) wrap.innerHTML = gstSectionHtml();
   }
 
   /* ---------------------------------------------------------------------
@@ -462,7 +532,8 @@ const HotelGuests = (function () {
                     placeholder: 'e.g. Late check-in around 10 PM, high floor, extra pillows',
                     hint: 'Requests are passed to the property and are not guaranteed.' })}
         </div>
-      </section>`;
+      </section>
+      <div id="hgGstWrap">${gstSectionHtml()}</div>`;
   }
 
   function paintSummary() {
@@ -491,6 +562,15 @@ const HotelGuests = (function () {
       return true;
     }
     if (el.id === 'hgRequests') { requests = el.value; return false; }
+    if (el.id === 'hgGstToggle') { gst.on = !!el.checked; return false; }
+    const gk = { hgGstNumber: 'number', hgGstCompany: 'company', hgGstAddress: 'address',
+                 hgGstEmail: 'email', hgGstContact: 'contact' }[el.id];
+    if (gk) {
+      gst[gk] = el.value;
+      if (gk === 'number') gst._tnumber = true;
+      if (gk === 'company') gst._tcompany = true;
+      return false;
+    }
     return false;
   }
 
@@ -510,7 +590,15 @@ const HotelGuests = (function () {
     /* Values are captured on input so nothing is lost, but the form is only
        REPAINTED on blur — repainting mid-keystroke would move the caret. */
     root.addEventListener('input', e => { capture(e.target); });
-    root.addEventListener('change', e => { if (capture(e.target)) repaintErrors(); });
+    root.addEventListener('change', e => {
+      if (e.target.id === 'hgGstToggle') {
+        gst.on = !!e.target.checked;
+        if (!gst.on) { gstErrors = {}; gst._tnumber = false; gst._tcompany = false; }
+        paintGst(); paintActionbar();
+        return;
+      }
+      if (capture(e.target)) repaintErrors();
+    });
     root.addEventListener('focusout', e => {
       if (!capture(e.target)) return;
       validate(false);
@@ -521,15 +609,19 @@ const HotelGuests = (function () {
     const bar = $('hrActionbar');
     if (bar) bar.addEventListener('click', e => {
       if (!e.target.closest('#hrToReview')) return;
-      if (!validate(true)) {
+      const guestsOk = validate(true);
+      const gstOk = validateGst(true);
+      if (!guestsOk || !gstOk) {
         /* Mark every field touched so the messages appear, then take the
            traveller to the first thing that needs fixing. */
-        values.forEach(v => Object.keys(v || {}).forEach(() => {}));
         party.forEach((p, i) => {
           values[i] = values[i] || {};
           ['first', 'last', 'email', 'mobile'].forEach(f => { values[i][`_touched_${f}`] = true; });
         });
+        gst._tnumber = true;
+        gst._tcompany = true;
         validate(false);
+        validateGst(true);
         paintMain();
         paintActionbar();
         const firstErr = document.querySelector('#hgMain .has-error .hr-input');
@@ -622,11 +714,22 @@ const HotelGuests = (function () {
     });
 
     const list = requests.trim() ? [requests.trim()] : [];
+    /* Optional GST: only when the block is open AND a GSTIN was entered, so a
+       booking never carries an empty GST object. The server re-validates the
+       GSTIN and the company name; this gathers what was entered. */
+    const gstOut = (gst.on && String(gst.number || '').trim()) ? {
+      gst_number: String(gst.number).trim().toUpperCase(),
+      company_name: String(gst.company || '').trim(),
+      company_address: String(gst.address || '').trim() || null,
+      company_email: String(gst.email || '').trim() || null,
+      company_contact: String(gst.contact || '').trim() || null,
+    } : null;
     return {
       guests, passengers,
       special_requests: list,
       notes: requests.trim() || null,
       party: party.slice(),
+      gst: gstOut,
     };
   }
 

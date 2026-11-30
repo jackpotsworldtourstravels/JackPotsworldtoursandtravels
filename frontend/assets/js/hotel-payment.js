@@ -428,6 +428,9 @@ const HotelPayment = (function () {
       special_requests: guestData.special_requests || [],
       notes: guestData.notes || null,
       coupon_code: couponCode || null,
+      /* Optional GST business-invoice details (P2/HB-04); null for a personal
+         booking. Collected on the Guest step; the server validates the GSTIN. */
+      gst: guestData.gst || null,
       },
     });
     /* Remember what this submission produced BEFORE navigating, so a Back
