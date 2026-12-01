@@ -136,6 +136,21 @@ class RoomOption(BaseModel):
     rate_plans: list[RatePlanOption] = Field(default_factory=list, validation_alias="active_rate_plans")
 
 
+class NearestAirport(BaseModel):
+    """The closest sold airport to a hotel, for the H3 "distance from the airport"
+    line. Computed from verified coordinates (``airport_coordinates``), never from a
+    city name, so it is absent — not guessed — when the hotel has no coordinates or
+    no sold airport is near. ``distanceKm`` is the great-circle distance, rounded to
+    one decimal, and is explicitly approximate because the hotel point is an area
+    centroid."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    city: str
+    distanceKm: float
+
+
 class HotelSearchResult(BaseModel):
     """A row on the Hotel Results grid — the shape ``normaliseHotel()`` reads."""
 
@@ -158,6 +173,22 @@ class HotelSearchResult(BaseModel):
     #: every property's rooms to find out.
     meal_plans: list[str] = []
     free_cancellation: bool = False
+    # -- Geography for Smart Search & Maps (H3) ------------------------------
+    # Coordinates are floats (not the Numeric money fields' Decimal) so they reach
+    # the browser as plain JSON numbers the map can use without parsing. Both are
+    # null on a property whose location is unknown — the H3 map keeps such a hotel
+    # in the LIST and simply omits it from the markers, never placing it at 0,0.
+    latitude: float | None = None
+    longitude: float | None = None
+    #: City the property sits in (from the catalogue, filled for seeded rows by
+    #: migration 0120). Lets Smart Search match a city query server-side.
+    city: str | None = None
+    #: The destination this property is filed under (migration 0072), so a map or
+    #: a destination chip can group by it without re-parsing ``location``.
+    destination_id: int | None = None
+    #: Distance to the nearest sold airport, or null when not computable — set on
+    #: the row by the catalogue service, computed from ``latitude``/``longitude``.
+    nearest_airport: NearestAirport | None = None
     # -- Structured attributes (0105, Phase 2.1) -----------------------------
     # Sent on the results row so the advanced filter rail (hotel-filters.js)
     # can offer these facets without fetching every property's rooms. Scalars

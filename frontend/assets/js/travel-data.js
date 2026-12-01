@@ -417,6 +417,17 @@ const TravelData = (function () {
       distanceKm: dec(h.distanceKm),
       pricePerNight: dec(h.pricePerNight),
       amenities: (h.amenities || []).slice(),
+      /* H3 geography. Only the real endpoint sends these; undefined on the
+         sample rows, where the map keeps the hotel in the list but off the
+         markers, and the card falls back to the seeded airport distance. The
+         coordinates are coerced (they arrive as quoted Numerics); nearest_airport
+         is a small object passed through verbatim. */
+      latitude: dec(h.latitude),
+      longitude: dec(h.longitude),
+      city: h.city || undefined,
+      destinationId: h.destination_id != null ? h.destination_id : undefined,
+      nearest_airport: (h.nearest_airport && typeof h.nearest_airport === 'object')
+        ? h.nearest_airport : undefined,
       /* Only the real endpoint sends these — undefined on the sample rows,
          which the card/details renderers already treat as "not shown". */
       guestRating: dec(h.guest_rating),
