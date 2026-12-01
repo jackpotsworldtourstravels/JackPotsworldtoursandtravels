@@ -263,6 +263,18 @@ class P:
     B2C_FLIGHT_PRODUCTS_VIEW = "b2c.flight_products.view"
     B2C_FLIGHT_PRODUCTS_MANAGE = "b2c.flight_products.manage"
 
+    # Advertisement Banners (B2C Admin, Demo Enhancement Pack Feature 6): the
+    # promotional banners the storefront shows on the homepage, hotels listing
+    # and hotel detail. VIEW reads the banner list, a preview and the aggregate
+    # impression/click counts; MANAGE creates/edits/deletes drafts and drives the
+    # lifecycle (publish / pause / schedule / expire) and display priority. A
+    # WRITE that decides what promotion the public site shows and when, distinct
+    # from pricing/services/coupons, so its own scope. It never authorises money:
+    # banners are marketing only and carry no bank/card or payment offers. Absent
+    # from every role default like the rest of b2c.*.
+    B2C_ADVERTISEMENTS_VIEW = "b2c.advertisements.view"
+    B2C_ADVERTISEMENTS_MANAGE = "b2c.advertisements.manage"
+
 
 # Every B2C scope, for provisioning a B2C administrator and for tests. A user
 # granted this whole set has full B2C-admin access and NO B2B access unless B2B
@@ -277,6 +289,7 @@ B2C_SCOPES: frozenset[str] = frozenset({
     P.B2C_COUPONS_MANAGE, P.B2C_PRICING_MANAGE,
     P.B2C_SERVICES_VIEW, P.B2C_SERVICES_MANAGE,
     P.B2C_FLIGHT_PRODUCTS_VIEW, P.B2C_FLIGHT_PRODUCTS_MANAGE,
+    P.B2C_ADVERTISEMENTS_VIEW, P.B2C_ADVERTISEMENTS_MANAGE,
 })
 
 

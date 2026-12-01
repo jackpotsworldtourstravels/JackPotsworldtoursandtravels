@@ -57,6 +57,12 @@ const HotelDetails = (function () {
     { id: 'amenities', label: 'Amenities', has: d => (d.amenities || []).length > 0 },
     { id: 'policies',  label: 'Policies',  has: d => !!d.cancellation_policy },
     { id: 'location',  label: 'Location',  has: d => !!d.location },
+    /* Demo destination activities (Feature 1). Always offered; carries its own
+       honest empty state when the hotel's city has no seeded content. */
+    { id: 'experiences', label: 'Activities & Experiences', has: () => true },
+    /* Demo destination travel guidance (Feature 5). Always offered; carries its
+       own honest empty state when the hotel's city has no seeded tips. */
+    { id: 'tips', label: 'Travel Tips', has: () => true },
     /* Always offered: it carries its own honest empty state when the property
        has no approved guest reviews yet (HV-06). */
     { id: 'reviews',   label: 'Guest Reviews', has: () => true },
@@ -69,6 +75,15 @@ const HotelDetails = (function () {
   /* Lazily-loaded approved reviews for the reviews tab:
      { loading, error, summary:{count,average,distribution}, items:[], offset, done }. */
   let reviewState = null;
+  /* Lazily-loaded demo Activities & Experiences (Feature 1):
+     { loading, error, data:{city,is_demo,count,groups:[]}, openId }. */
+  let expState = null;
+  /* Gallery Photos/Videos tabs (Feature 2):
+     { tab:'photos'|'videos', loading, error, loaded, videos:[], active }. */
+  let galState = null;
+  /* Lazily-loaded demo Travel Tips (Feature 5):
+     { loading, error, data:{city,is_demo,has_tips,tips:{…}} }. */
+  let tipState = null;
   const REVIEW_PAGE = 10;
   let bound = false;
   let onBack = null;
@@ -143,10 +158,76 @@ const HotelDetails = (function () {
     return { area: parts.length > 1 ? parts[0] : '', city: parts[parts.length - 1] || '' };
   }
 
+  /* ---------------------------------------------------------------------
+     Gallery with Photos / Videos tabs (Feature 2). Photos is the property's
+     verified photograph (HotelPhoto); Videos is clearly-marked DEMO sample
+     footage, lazily fetched. Native <video controls> gives accessible
+     play/pause and fullscreen; a demo badge sits over the stage so a clip can
+     never read as the property's own video.
+     --------------------------------------------------------------------- */
+  function galPhotoHtml() {
+    return (typeof HotelPhoto !== 'undefined')
+      ? HotelPhoto.html(detail, { surface: 'gallery', eager: true, allowDestination: false,
+          sizes: '(max-width: 900px) 100vw, 1100px' })
+      : '';
+  }
+
+  function galVideosStage() {
+    const s = galState;
+    if (!s || s.loading) return '<div class="hd-gal-loading">Loading videos…</div>';
+    if (s.error) return `<div class="hd-gal-empty"><p>${esc(s.error)}</p>
+      <button type="button" class="hr-btn hr-btn-secondary" data-hd-gal-retry>Try again</button></div>`;
+    if (!s.videos || !s.videos.length) {
+      return '<div class="hd-gal-empty"><b>No videos yet</b><p>Sample videos aren’t available for this stay.</p></div>';
+    }
+    const i = Math.min(s.active || 0, s.videos.length - 1);
+    const v = s.videos[i];
+    const poster = v.poster_url ? ` poster="${esc(v.poster_url)}"` : '';
+    return `
+      <span class="hd-demo-badge hd-gal-badge">Demo</span>
+      <video class="hd-gal-player" controls playsinline preload="metadata"${poster}
+             aria-label="${esc(v.title)} — sample demo video">
+        <source src="${esc(v.video_url)}" type="video/webm">
+        Your browser cannot play this sample video.
+      </video>
+      <p class="hd-gal-caption">${esc(v.title)} · <span>Sample footage, not actual property video</span></p>`;
+  }
+
+  function galVideoThumbs() {
+    const s = galState;
+    if (!s || s.tab !== 'videos' || !s.videos || s.videos.length < 2) return '';
+    const i = Math.min(s.active || 0, s.videos.length - 1);
+    return `<div class="hd-gal-thumbs" role="tablist" aria-label="Choose a video">${
+      s.videos.map((vid, n) => `
+        <button type="button" role="tab" aria-selected="${n === i}"
+                class="hd-gal-thumb ${n === i ? 'is-on' : ''}" data-hd-gal-pick="${n}">
+          ${vid.poster_url ? `<img src="${esc(vid.poster_url)}" alt="" loading="lazy">` : ''}
+          <span>${esc(vid.title)}</span>
+        </button>`).join('')}</div>`;
+  }
+
+  function galleryHtml() {
+    const tab = (galState && galState.tab) || 'photos';
+    return `
+      <section class="hd-gallery" data-hd-gallery aria-label="Property gallery">
+        <div class="hd-gal-tabs" role="tablist" aria-label="Gallery">
+          <button type="button" role="tab" class="hd-gal-tab ${tab === 'photos' ? 'is-on' : ''}"
+                  aria-selected="${tab === 'photos'}" data-hd-gal-tab="photos">Photos</button>
+          <button type="button" role="tab" class="hd-gal-tab ${tab === 'videos' ? 'is-on' : ''}"
+                  aria-selected="${tab === 'videos'}" data-hd-gal-tab="videos">Videos</button>
+        </div>
+        <div class="hd-gal-stage ${tab === 'videos' ? 'is-video' : 'is-photo'}">
+          ${tab === 'videos' ? galVideosStage() : galPhotoHtml()}
+        </div>
+        ${galVideoThumbs()}
+      </section>`;
+  }
+
   function heroHtml() {
     const { area, city } = areaOf();
     const photo = (typeof HotelPhoto !== 'undefined')
-      ? HotelPhoto.html(detail, { surface: 'hero', eager: true, allowDestination: false, sizes: '(max-width: 900px) 100vw, 1100px' }) : '';
+      ? HotelPhoto.html(detail, { surface: 'hero', eager: true, allowDestination: false,
+          sizes: '(max-width: 900px) 100vw, 1100px' }) : '';
     return `
       <section class="hd-hero" aria-labelledby="hdName">
         <div class="hd-hero-media">${photo}</div>
@@ -405,10 +486,168 @@ const HotelDetails = (function () {
     return reviewsBodyHtml(sum, s.items || [], s);
   }
 
+  /* ---------------------------------------------------------------------
+     Activities & Experiences (Feature 1) — demo destination content.
+     Lazily fetched, grouped by category, with an inline "View details"
+     expansion and same-category "related" links. Every card is marked DEMO
+     and its price is labelled indicative; nothing here is bookable.
+     --------------------------------------------------------------------- */
+  const EXP_CATEGORY_CLASS = {
+    sightseeing: 'is-sightseeing', city: 'is-city', adventure: 'is-adventure',
+    spa: 'is-spa', attraction: 'is-attraction', family: 'is-family',
+  };
+
+  function expFlat() {
+    const d = expState && expState.data;
+    if (!d || !d.groups) return [];
+    return d.groups.reduce((a, g) => a.concat(g.experiences || []), []);
+  }
+
+  function expById(id) {
+    return expFlat().find(e => String(e.experience_id) === String(id)) || null;
+  }
+
+  function expTile(e) {
+    const cls = EXP_CATEGORY_CLASS[e.category] || 'is-city';
+    return `<div class="hd-exp-tile ${cls}" aria-hidden="true">
+        <span class="hd-exp-tile-cat">${esc((e.category || '').replace(/^\w/, c => c.toUpperCase()))}</span>
+      </div>`;
+  }
+
+  function expPrice(e) {
+    return e.indicative_price_inr != null
+      ? `<span class="hd-exp-price">${esc(rupees(e.indicative_price_inr))} <small>indicative</small></span>`
+      : '';
+  }
+
+  function expDetail(e) {
+    const flat = expFlat();
+    const related = flat.filter(r => r.category === e.category
+      && String(r.experience_id) !== String(e.experience_id)).slice(0, 4);
+    const hl = (e.highlights || []).filter(Boolean);
+    return `
+      <div class="hd-exp-detail" id="hdExpDetail-${esc(e.experience_id)}">
+        <p class="hd-exp-desc">${esc(e.description)}</p>
+        <dl class="hd-exp-facts">
+          ${e.duration ? `<div><dt>Duration</dt><dd>${esc(e.duration)}</dd></div>` : ''}
+          ${e.location ? `<div><dt>Where</dt><dd>${esc(e.location)}</dd></div>` : ''}
+          ${e.indicative_price_inr != null ? `<div><dt>From</dt><dd>${esc(rupees(e.indicative_price_inr))} <small>indicative, demo</small></dd></div>` : ''}
+        </dl>
+        ${hl.length ? `<div class="hd-exp-hl"><b>Highlights</b><ul>${
+          hl.map(h => `<li>${esc(h)}</li>`).join('')}</ul></div>` : ''}
+        ${related.length ? `<div class="hd-exp-related"><b>Related activities</b>
+          <div class="hd-exp-related-row">${related.map(r =>
+            `<button type="button" class="hd-exp-related-chip" data-hd-exp-open="${esc(r.experience_id)}">${esc(r.name)}</button>`
+          ).join('')}</div></div>` : ''}
+      </div>`;
+  }
+
+  function expCard(e) {
+    const open = expState && String(expState.openId) === String(e.experience_id);
+    return `
+      <article class="hd-exp-card ${open ? 'is-open' : ''}" data-hd-exp-card="${esc(e.experience_id)}">
+        ${expTile(e)}
+        <div class="hd-exp-body">
+          <div class="hd-exp-head">
+            <h4 class="hd-exp-name">${esc(e.name)}</h4>
+            ${expPrice(e)}
+          </div>
+          <p class="hd-exp-meta">${[e.duration, e.location].filter(Boolean).map(esc).join(' · ')}</p>
+          <button type="button" class="hd-exp-toggle" data-hd-exp-toggle="${esc(e.experience_id)}"
+                  aria-expanded="${open ? 'true' : 'false'}"
+                  aria-controls="hdExpDetail-${esc(e.experience_id)}">
+            ${open ? 'Hide details' : 'View details'}
+          </button>
+          ${open ? expDetail(e) : ''}
+        </div>
+      </article>`;
+  }
+
+  function expGroupHtml(g) {
+    return `
+      <section class="hd-exp-group" aria-label="${esc(g.label)}">
+        <h3 class="hd-exp-group-title">${esc(g.label)}</h3>
+        <div class="hd-exp-grid">${g.experiences.map(expCard).join('')}</div>
+      </section>`;
+  }
+
+  function experiencesPanel() {
+    const s = expState;
+    if (!s || (s.loading && !s.data)) {
+      return '<div class="hr-panel-loading">Loading activities & experiences…</div>';
+    }
+    if (s.error) {
+      return `<div class="hr-panel-empty"><p>${esc(s.error)}</p>
+        <button type="button" class="hr-btn hr-btn-secondary" data-hd-exp-retry>Try again</button></div>`;
+    }
+    const d = s.data || { groups: [], count: 0 };
+    if (!d.count) {
+      return `<div class="hr-panel-empty hd-exp-empty">
+          <b>No activities listed for ${esc(d.city || 'this destination')} yet</b>
+          <p>We're still curating things to do around this stay.</p>
+        </div>`;
+    }
+    return `
+      <div class="hd-exp">
+        <p class="hd-exp-note">${d.is_demo ? '<span class="hd-demo-badge">Demo</span> ' : ''}Indicative activities around ${esc(d.city)} — sample experiences and guide prices, not bookable here.</p>
+        ${d.groups.map(expGroupHtml).join('')}
+      </div>`;
+  }
+
+  /* ---------------------------------------------------------------------
+     Travel Tips (Feature 5) — destination guidance for the stay's city.
+     Lazily fetched, read-only demo editorial content. Every section is
+     general orientation — no distances, prices, opening hours or safety
+     claims are stated as fact — and the panel is marked DEMO with a line
+     telling the reader to verify details before travelling.
+     --------------------------------------------------------------------- */
+  function tipBlock(title, body) {
+    return body ? `
+      <section class="hd-tip-block">
+        <h4 class="hd-tip-title">${esc(title)}</h4>
+        <p class="hd-tip-text">${esc(body)}</p>
+      </section>` : '';
+  }
+  function tipList(title, items) {
+    const list = (items || []).filter(Boolean);
+    return list.length ? `
+      <section class="hd-tip-block">
+        <h4 class="hd-tip-title">${esc(title)}</h4>
+        <ul class="hd-tip-list">${list.map(i => `<li>${esc(i)}</li>`).join('')}</ul>
+      </section>` : '';
+  }
+  function travelTipsPanel() {
+    const s = tipState;
+    if (!s || (s.loading && !s.data)) {
+      return '<div class="hr-panel-loading">Loading travel tips…</div>';
+    }
+    if (s.error) {
+      return `<div class="hr-panel-empty"><p>${esc(s.error)}</p>
+        <button type="button" class="hr-btn hr-btn-secondary" data-hd-tip-retry>Try again</button></div>`;
+    }
+    const d = s.data || {};
+    const t = d.tips;
+    if (!d.has_tips || !t) {
+      return `<div class="hr-panel-empty hd-tip-empty">
+          <b>No travel tips for ${esc(d.city || 'this destination')} yet</b>
+          <p>We're still writing a destination guide for this stay.</p>
+        </div>`;
+    }
+    return `
+      <div class="hd-tip">
+        <p class="hd-tip-note">${t.is_demo !== false ? '<span class="hd-demo-badge">Demo</span> ' : ''}A general guide to ${esc(t.city || d.city)} — sample editorial content, not a guarantee. Please verify details before you travel.</p>
+        ${tipBlock('Destination overview', t.overview)}
+        ${tipBlock('Best time to visit', t.best_time)}
+        ${tipBlock('Getting around', t.getting_around)}
+        ${tipList('Nearby attractions', t.nearby_attractions)}
+        ${tipList('Practical tips', t.practical)}
+      </div>`;
+  }
+
   const PANELS = {
     overview: overviewPanel, rooms: roomsPanel,
     amenities: amenitiesPanel, policies: policiesPanel, location: locationPanel,
-    reviews: reviewsPanel,
+    experiences: experiencesPanel, tips: travelTipsPanel, reviews: reviewsPanel,
   };
 
   /* ---------------------------------------------------------------------
@@ -538,8 +777,17 @@ const HotelDetails = (function () {
       main.innerHTML = `
         ${heroHtml()}
         ${glanceHtml()}
+        ${galleryHtml()}
+        <div class="ad-banner-slot" data-ad-placement="hotel_detail" hidden></div>
         ${tabsHtml()}`;
       if (typeof DS !== 'undefined') DS.reveal(main);
+      /* Advertisement banner (Feature 6), hotel-detail placement. Mounted here
+         because this screen renders into #hdMain dynamically; AdBanner dedupes
+         impressions across re-paints, so an edited stay never inflates a count. */
+      if (typeof AdBanner !== 'undefined') {
+        const slot = main.querySelector('.ad-banner-slot[data-ad-placement="hotel_detail"]');
+        if (slot) AdBanner.mount(slot);
+      }
     }
     const sum = $('hdSummary');
     if (sum) sum.innerHTML = summaryHtml();
@@ -567,9 +815,20 @@ const HotelDetails = (function () {
 
     root.addEventListener('click', e => {
       const tab = e.target.closest('[data-hd-tab]');
-      if (tab) { activeTab = tab.getAttribute('data-hd-tab'); paintTabs(); ensureReviews(); return; }
+      if (tab) { activeTab = tab.getAttribute('data-hd-tab'); paintTabs(); ensureReviews(); ensureExperiences(); ensureTravelTips(); return; }
       if (e.target.closest('[data-hd-review-more]')) { loadReviews(false); return; }
       if (e.target.closest('[data-hd-review-retry]')) { loadReviews(true); return; }
+      const expToggle = e.target.closest('[data-hd-exp-toggle]');
+      if (expToggle) { toggleExperience(expToggle.getAttribute('data-hd-exp-toggle')); return; }
+      const expOpen = e.target.closest('[data-hd-exp-open]');
+      if (expOpen) { openExperience(expOpen.getAttribute('data-hd-exp-open')); return; }
+      if (e.target.closest('[data-hd-exp-retry]')) { loadExperiences(); return; }
+      if (e.target.closest('[data-hd-tip-retry]')) { loadTravelTips(); return; }
+      const galTab = e.target.closest('[data-hd-gal-tab]');
+      if (galTab) { switchGalleryTab(galTab.getAttribute('data-hd-gal-tab')); return; }
+      const galPick = e.target.closest('[data-hd-gal-pick]');
+      if (galPick) { pickVideo(galPick.getAttribute('data-hd-gal-pick')); return; }
+      if (e.target.closest('[data-hd-gal-retry]')) { loadVideos(); return; }
       if (e.target.closest('[data-hd-back]')) { if (onBack) onBack(); return; }
       if (e.target.closest('[data-hd-rooms]')) { if (onRooms) onRooms(detail, row); return; }
       /* The criteria bar is the Results screen's, so its Modify Search opens
@@ -597,6 +856,8 @@ const HotelDetails = (function () {
       activeTab = next.getAttribute('data-hd-tab');
       paintTabs();
       ensureReviews();
+      ensureExperiences();
+      ensureTravelTips();
       const again = document.querySelector(`[data-hd-tab="${activeTab}"]`);
       if (again) again.focus();
     });
@@ -677,6 +938,122 @@ const HotelDetails = (function () {
     else paintReviewPanel();
   }
 
+  /* Re-render only the experiences panel in place. */
+  function paintExpPanel() {
+    const panel = document.getElementById('hdPanel-experiences');
+    if (panel && activeTab === 'experiences') panel.innerHTML = experiencesPanel();
+  }
+
+  /** Fetch the demo Activities & Experiences for this hotel's destination. One
+   *  request per property; a failure shows a retry, never fabricated content. */
+  async function loadExperiences() {
+    if (!detail || typeof BookingApi === 'undefined' || !BookingApi.hotelExperiences) return;
+    if (!expState) expState = { loading: true, error: null, data: null, openId: null };
+    expState.loading = true;
+    expState.error = null;
+    paintExpPanel();
+    try {
+      expState.data = await BookingApi.hotelExperiences(Number(detail.id));
+    } catch (err) {
+      expState.error = (typeof BookingApi !== 'undefined' && BookingApi.errorText)
+        ? BookingApi.errorText(err, 'Could not load activities.') : 'Could not load activities.';
+    }
+    expState.loading = false;
+    paintExpPanel();
+  }
+
+  /* Called whenever the experiences tab becomes active: load once. */
+  function ensureExperiences() {
+    if (activeTab !== 'experiences') return;
+    if (!expState || (!expState.data && !expState.loading && !expState.error)) loadExperiences();
+    else paintExpPanel();
+  }
+
+  /* Toggle / open an experience's inline detail, then repaint the panel. */
+  function toggleExperience(id) {
+    if (!expState) return;
+    expState.openId = String(expState.openId) === String(id) ? null : String(id);
+    paintExpPanel();
+  }
+  function openExperience(id) {
+    if (!expState) return;
+    expState.openId = String(id);
+    paintExpPanel();
+    const el = document.querySelector(`[data-hd-exp-card="${id}"]`);
+    if (el && el.scrollIntoView) el.scrollIntoView({ behavior: 'smooth', block: 'nearest' });
+  }
+
+  /* ---- Travel Tips (Feature 5) ---- */
+  /* Re-render only the travel-tips panel in place. */
+  function paintTipPanel() {
+    const panel = document.getElementById('hdPanel-tips');
+    if (panel && activeTab === 'tips') panel.innerHTML = travelTipsPanel();
+  }
+
+  /** Fetch the demo Travel Tips for this hotel's destination. One request per
+   *  property; a failure shows a retry, never fabricated content. */
+  async function loadTravelTips() {
+    if (!detail || typeof BookingApi === 'undefined' || !BookingApi.hotelTravelTips) return;
+    if (!tipState) tipState = { loading: true, error: null, data: null };
+    tipState.loading = true;
+    tipState.error = null;
+    paintTipPanel();
+    try {
+      tipState.data = await BookingApi.hotelTravelTips(Number(detail.id));
+    } catch (err) {
+      tipState.error = (typeof BookingApi !== 'undefined' && BookingApi.errorText)
+        ? BookingApi.errorText(err, 'Could not load travel tips.') : 'Could not load travel tips.';
+    }
+    tipState.loading = false;
+    paintTipPanel();
+  }
+
+  /* Called whenever the travel-tips tab becomes active: load once. */
+  function ensureTravelTips() {
+    if (activeTab !== 'tips') return;
+    if (!tipState || (!tipState.data && !tipState.loading && !tipState.error)) loadTravelTips();
+    else paintTipPanel();
+  }
+
+  /* ---- Gallery (Photos / Videos) ---- */
+  function paintGallery() {
+    const g = $('hdMain') && $('hdMain').querySelector('[data-hd-gallery]');
+    if (!g) return;
+    const holder = document.createElement('div');
+    holder.innerHTML = galleryHtml();
+    g.replaceWith(holder.firstElementChild);
+  }
+
+  async function loadVideos() {
+    if (!detail || typeof BookingApi === 'undefined' || !BookingApi.hotelVideos) return;
+    if (!galState) galState = { tab: 'videos', loading: true, error: null, loaded: false, videos: [], active: 0 };
+    galState.loading = true; galState.error = null;
+    paintGallery();
+    try {
+      const data = await BookingApi.hotelVideos(Number(detail.id));
+      galState.videos = (data && data.videos) || [];
+      galState.loaded = true;
+    } catch (err) {
+      galState.error = (typeof BookingApi !== 'undefined' && BookingApi.errorText)
+        ? BookingApi.errorText(err, 'Could not load videos.') : 'Could not load videos.';
+    }
+    galState.loading = false;
+    paintGallery();
+  }
+
+  function switchGalleryTab(tab) {
+    if (!galState) galState = { tab: 'photos', loading: false, error: null, loaded: false, videos: [], active: 0 };
+    galState.tab = tab;
+    if (tab === 'videos' && !galState.loaded && !galState.loading) { loadVideos(); return; }
+    paintGallery();
+  }
+
+  function pickVideo(n) {
+    if (!galState) return;
+    galState.active = Number(n) || 0;
+    paintGallery();
+  }
+
   /* ---------------------------------------------------------------------
      Entry
      --------------------------------------------------------------------- */
@@ -693,6 +1070,9 @@ const HotelDetails = (function () {
     activeTab = 'overview';
     detail = null;
     reviewState = null;      // a fresh property re-fetches its own reviews
+    expState = null;         // a fresh property re-fetches its own experiences
+    galState = null;         // a fresh property re-fetches its own videos
+    tipState = null;         // a fresh property re-fetches its own travel tips
 
     const rootEl = $('hdRoot');
     if (rootEl) rootEl.hidden = false;
@@ -749,6 +1129,7 @@ const HotelDetails = (function () {
       reviewsPanel, reviewsBodyHtml, reviewsEmptyHtml, reviewsErrorHtml,
       reviewsLoadingHtml, distributionHtml, reviewItemHtml,
       setReviewState: s => { reviewState = s; },
+      travelTipsPanel, setTipState: s => { tipState = s; },
     },
   };
 })();

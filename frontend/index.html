@@ -115,7 +115,7 @@
 <script src="assets/js/rooms-selector.js?v=993822a02a"></script>
 <script src="assets/js/pax-selector.js?v=17e45f0e62"></script>
 <script src="assets/js/search-persist.js?v=89fe7a56d0"></script>
-<script src="assets/js/booking-card.js?v=f3914e0874"></script>
+<script src="assets/js/booking-card.js?v=3cd8bdec00"></script>
 <!-- The header's scroll fade, hamburger and hero parallax. Shared with the
      Flights page, which mounts its whole nav from this file — see its header
      comment. This page keeps its static markup and only borrows the behaviour. -->
@@ -137,6 +137,7 @@
 <script src="assets/js/jw-select.js?v=d0c3fb28bb" defer></script>
 
 <link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
+<link rel="stylesheet" href="assets/css/ad-banner.css?v=61bf915970">
 </head>
 <!-- data-jw-home-search: THIS is the page with the booking card in it, so the
      footer's Travel links scroll to that card and open the matching tab instead
@@ -273,6 +274,15 @@
     </div>
     <div class="jw-fy-links" id="jwForYouLinks"></div>
     <div class="jw-dest-grid" id="jwForYouGrid" role="list"></div>
+  </div>
+</section>
+
+<!-- Advertisement banner (Demo Enhancement Pack, Feature 6) — homepage placement.
+     Rendered by hotel-ad-banner.js; the slot stays [hidden] until a live banner
+     is fetched, so it never leaves an empty gap. -->
+<section class="adb-section" aria-label="Featured promotion">
+  <div class="wrap">
+    <div class="ad-banner-slot" data-ad-placement="homepage" hidden></div>
   </div>
 </section>
 
@@ -903,6 +913,7 @@
         <div class="acct-tab" data-tab="notifications"><i data-jp-icon="bell" class="dd-icon"></i>Notifications</div>
         <div class="acct-tab" data-tab="support"><i data-jp-icon="circleHelp" class="dd-icon"></i>Support Center</div>
         <div class="acct-tab" data-tab="reviews"><i data-jp-icon="star" class="dd-icon"></i>Reviews</div>
+        <div class="acct-tab" data-tab="rewards"><i data-jp-icon="crown" class="dd-icon"></i>Rewards</div>
         <div class="acct-tab" data-tab="settings"><i data-jp-icon="settings" class="dd-icon"></i>Settings</div>
       </nav>
       <div class="acct-panels">
@@ -1061,6 +1072,11 @@
           <div id="acctReviewsList"><div class="acct-empty">Loading…</div></div>
         </div>
 
+        <div class="acct-panel" id="acctPanel-rewards">
+          <h2>Rewards <span class="acct-demo-badge">Demo</span></h2>
+          <div id="acctRewardsBody" class="acct-rewards"><div class="acct-empty">Loading…</div></div>
+        </div>
+
         <div class="acct-panel" id="acctPanel-settings">
           <h2>Change password</h2>
           <form id="acctPasswordForm" style="margin-bottom:10px;">
@@ -1102,6 +1118,7 @@
      Before app.js, which fills the select during start-up. -->
 <script src="assets/js/country-codes.js?v=0da0d4e363"></script>
 <script src="assets/js/api.js?v=852b235569"></script>
+<script src="assets/js/hotel-ad-banner.js?v=7fff47daf1"></script>
 <!-- The icon family. Loaded before app.js so JPIcon exists when the
      Account Center renders its empty states. -->
 <!-- jp-icons.js is in <head>, ahead of the search card that needs it. -->
@@ -1119,7 +1136,7 @@
      account-center.js because Support and My Bookings hand off to both. -->
 <script src="assets/js/assistant-results.js?v=206b51809c"></script>
 <script src="assets/js/travel-assistant.js?v=17619a44ed"></script>
-<script src="assets/js/account-center.js?v=a37ba0eb22"></script>
+<script src="assets/js/account-center.js?v=a4d4ddd88e"></script>
 <!-- Where a Group Deals hotel enquiry goes. Before app.js, whose search
      handler is what calls it. -->
 <script src="assets/js/group-enquiry.js?v=8c3d2bb1c6"></script>

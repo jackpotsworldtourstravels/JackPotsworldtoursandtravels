@@ -1,0 +1,92 @@
+/* ===========================================================================
+   ad-banner.css — customer-facing Advertisement Banners (Demo Pack Feature 6).
+   Self-contained; safe to load on the homepage, hotels listing and hotel
+   detail. An empty / failed slot is [hidden] by the JS, so it occupies no space.
+   =========================================================================== */
+.ad-banner-slot { display: block; margin: 20px 0; }
+.ad-banner-slot[hidden] { display: none !important; }
+
+/* A page-width centred wrapper for a slot dropped between full-bleed sections. */
+.adb-section { margin: 8px 0; }
+.adb-wrap { max-width: 1200px; margin: 0 auto; padding: 0 20px; }
+
+.adb {
+  position: relative;
+  display: block;
+  border-radius: 16px;
+  overflow: hidden;
+  text-decoration: none;
+  color: #fff;
+  background: #0b0b0d;
+  box-shadow: 0 8px 28px rgba(10, 14, 25, .14);
+  aspect-ratio: 24 / 9;
+  transition: transform .25s ease, box-shadow .25s ease;
+}
+.adb:hover { transform: translateY(-2px); box-shadow: 0 14px 38px rgba(10, 14, 25, .22); }
+.adb:focus-visible { outline: 3px solid #c8a24a; outline-offset: 2px; }
+
+.adb-pic, .adb-img { position: absolute; inset: 0; width: 100%; height: 100%; }
+.adb-img { object-fit: cover; display: block; }
+/* Fallback when the image fails to load: a calm gradient still carries the text. */
+.adb.adb-noimg { background: linear-gradient(135deg, #16233d, #3a2a4d); }
+
+.adb-overlay {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  justify-content: flex-end;
+  gap: 6px;
+  padding: 22px 26px;
+  background: linear-gradient(to top, rgba(6, 10, 20, .78) 0%, rgba(6, 10, 20, .28) 46%, transparent 72%);
+}
+.adb-demo {
+  align-self: flex-start;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: .05em;
+  text-transform: uppercase;
+  color: #1a1a1a;
+  background: #e9c66a;
+  border-radius: 999px;
+  padding: 2px 9px;
+  margin-bottom: 2px;
+}
+.adb-headline { margin: 0; font-size: clamp(18px, 2.4vw, 28px); font-weight: 800; line-height: 1.15; }
+.adb-desc { margin: 0; font-size: clamp(13px, 1.4vw, 15px); opacity: .92; max-width: 60ch; }
+.adb-cta {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  margin-top: 8px;
+  align-self: flex-start;
+  padding: 9px 18px;
+  border-radius: 10px;
+  background: #fff;
+  color: #0b1f3a;
+  font-weight: 700;
+  font-size: 14px;
+}
+.adb-cta i { font-style: normal; transition: transform .2s ease; }
+.adb:hover .adb-cta i { transform: translateX(3px); }
+
+/* Loading skeleton — a quiet shimmer at the banner's own aspect ratio. */
+.adb-skeleton {
+  aspect-ratio: 24 / 9;
+  border-radius: 16px;
+  background: linear-gradient(100deg, rgba(0,0,0,.05) 30%, rgba(0,0,0,.09) 50%, rgba(0,0,0,.05) 70%);
+  background-size: 200% 100%;
+  animation: adb-shimmer 1.3s linear infinite;
+}
+@keyframes adb-shimmer { to { background-position: -200% 0; } }
+
+@media (max-width: 640px) {
+  .adb { aspect-ratio: 4 / 3; }
+  .adb-skeleton { aspect-ratio: 4 / 3; }
+  .adb-overlay { padding: 16px 18px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .adb, .adb-cta i { transition: none; }
+  .adb-skeleton { animation: none; }
+}

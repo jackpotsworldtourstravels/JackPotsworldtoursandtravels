@@ -4168,3 +4168,274 @@ class CustomerFareAlertTrigger(Base):
     triggered_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
     )
+
+
+# =====================================================================
+# Hotel Experiences — "Activities & Experiences" (DEMO destination content)
+# =====================================================================
+# DESTINATION-LEVEL, NOT HOTEL-LEVEL, AND DELIBERATELY DEMO.
+#
+# A hotel's "things to do nearby" belong to the destination, not the
+# property: the Heritage Walk near a Hyderabad hotel is the same walk for
+# every Hyderabad hotel. So this table is keyed by ``city`` (the same value
+# ``customer_hotels.city`` already carries, seeded by migration 0120), and a
+# hotel's experiences are "experiences WHERE city = that hotel's city". No
+# foreign key to ``customer_hotels`` — decoupling it this way means adding a
+# property needs no experience rows, and these rows survive a catalogue edit.
+#
+# ``is_demo`` is TRUE for every seeded row and the API echoes it, because this
+# is editorial demo content, NOT bookable supplier inventory. The prices are
+# ``indicative_price_inr`` — a demo guide price, never a quote, never charged,
+# and never wired into the booking/quote/refund maths.
+class HotelExperience(Base):
+    """A demo activity/experience around a destination, shown on hotel detail."""
+
+    __tablename__ = "hotel_experiences"
+    __table_args__ = (
+        Index("ix_hotel_experiences_city_active", "city", "is_active"),
+        CheckConstraint(
+            "category IN ('sightseeing','city','adventure','spa','attraction','family')",
+            name="ck_hotel_experiences_category",
+        ),
+        CheckConstraint(
+            "indicative_price_inr IS NULL OR indicative_price_inr >= 0",
+            name="ck_hotel_experiences_price_nonneg",
+        ),
+    )
+
+    experience_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: The destination this belongs to — matches ``customer_hotels.city``.
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: One of sightseeing | city | adventure | spa | attraction | family.
+    category: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Human text, e.g. "3 hours", "Half day". Not parsed.
+    duration: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    #: Where it happens, e.g. "Charminar, Old City". Free text.
+    location: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    #: A DEMO guide price in INR. Never a quote, never charged.
+    indicative_price_inr: Mapped[Optional[float]] = mapped_column(Numeric(10, 2), nullable=True)
+    #: A category-illustration key for the UI — NOT a photograph of the place.
+    image_key: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    #: Short editorial bullets for the "View details" panel.
+    highlights: Mapped[list[str]] = mapped_column(
+        ARRAY(String(160)), nullable=False, default=list, server_default="{}",
+    )
+    #: TRUE for all seeded rows — this is demo content, not live inventory.
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Hotel Videos — "Gallery Videos" (DEMO, Feature 2)
+# =====================================================================
+# Destination-level demo clips for the Details-page gallery's Videos tab,
+# keyed by ``city`` like :class:`HotelExperience`. The clips are clearly-marked
+# SAMPLE footage stored locally under ``frontend/assets/videos/demo/`` — they
+# are NOT, and never claim to be, verified footage of the specific property.
+# ``video_url``/``poster_url`` are relative, same-origin paths (validated to be
+# local on write); nothing here fetches third-party media at runtime.
+class HotelVideo(Base):
+    """A demo gallery video for a destination, shown on the hotel Details page."""
+
+    __tablename__ = "hotel_videos"
+    __table_args__ = (
+        Index("ix_hotel_videos_city_active", "city", "is_active"),
+    )
+
+    video_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: Matches ``customer_hotels.city``.
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    title: Mapped[str] = mapped_column(String(150), nullable=False)
+    #: A relative, same-origin path (e.g. ``assets/videos/demo/x.webm``).
+    video_url: Mapped[str] = mapped_column(String(300), nullable=False)
+    #: A relative poster/thumbnail image path shown before play.
+    poster_url: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    duration_seconds: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
+    #: TRUE for all seeded rows — sample footage, not the property's own video.
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Loyalty & Rewards — DEMO points programme (Feature 3)
+# =====================================================================
+# SIMULATED POINTS WITH NO MONETARY VALUE. This is a demo rewards experience:
+# ``points_balance``/``lifetime_points`` are demo points, never money, never a
+# redeemable balance, and never read by the payment/refund/booking maths. There
+# is no redemption that moves money — the UI shows a *preview* only. One
+# membership per customer; the tier is DERIVED from ``lifetime_points`` (see
+# loyalty_service.tier_for), not stored, so it can never drift from the points.
+class LoyaltyMember(Base):
+    """One customer's demo rewards membership."""
+
+    __tablename__ = "loyalty_members"
+    __table_args__ = (
+        UniqueConstraint("customer_id", name="uq_loyalty_member_customer"),
+        CheckConstraint("points_balance >= 0", name="ck_loyalty_balance_nonneg"),
+        CheckConstraint("lifetime_points >= 0", name="ck_loyalty_lifetime_nonneg"),
+    )
+
+    member_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    #: Current DEMO points balance. Not money, not redeemable for money.
+    points_balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    #: Demo points ever earned — drives the derived tier.
+    lifetime_points: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    joined_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+    ledger: Mapped[list["LoyaltyLedgerEntry"]] = relationship(
+        back_populates="member", cascade="all, delete-orphan",
+    )
+
+
+class LoyaltyLedgerEntry(Base):
+    """One line of a member's demo points history (append-only in practice)."""
+
+    __tablename__ = "loyalty_ledger"
+    __table_args__ = (
+        # One ledger entry per member per (non-null) reference: the
+        # database-level idempotency guard mirrored from migration 0123.
+        # Partial, so reference-less entries (e.g. the welcome bonus) are
+        # unaffected.
+        Index(
+            "uq_loyalty_ledger_member_ref", "member_id", "reference", unique=True,
+            postgresql_where=text("reference IS NOT NULL"),
+            sqlite_where=text("reference IS NOT NULL"),
+        ),
+    )
+
+
+    entry_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    member_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("loyalty_members.member_id", ondelete="CASCADE"), nullable=False,
+    )
+    #: Signed demo-point change (+earned). Demo only.
+    delta: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: welcome | earn | adjust — a coarse grouping for the history UI.
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="earn")
+    description: Mapped[str] = mapped_column(String(160), nullable=False)
+    #: A demo booking/stay reference this relates to, if any.
+    reference: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    #: The running demo balance after this entry, for a truthful history view.
+    balance_after: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+    member: Mapped["LoyaltyMember"] = relationship(back_populates="ledger")
+
+
+# =====================================================================
+# Travel Tips — destination guidance for the hotel Details page (Feature 5)
+# =====================================================================
+# DESTINATION-LEVEL, DEMO, EDITORIAL. Keyed by ``city`` like Hotel Experiences,
+# so a hotel's tips are the single row for its city. STRUCTURED DEMO CONTENT,
+# written to AVOID unverified factual claims: general orientation a traveller can
+# sanity-check, never specific statistics, prices or opening hours stated as fact.
+# ``is_demo`` is true for every seeded row and the API echoes it so the UI can
+# label it and tell the reader to verify details before travelling.
+class HotelTravelTip(Base):
+    """One destination's demo travel guidance, shown on hotel detail."""
+
+    __tablename__ = "hotel_travel_tips"
+    __table_args__ = (
+        UniqueConstraint("city", name="uq_hotel_travel_tips_city"),
+    )
+
+    tip_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: The destination this belongs to — matches ``customer_hotels.city``.
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: A short orientation to the destination. General, never a factual claim.
+    overview: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Seasonal guidance, phrased as general advice ("the cooler months", …).
+    best_time: Mapped[str] = mapped_column(Text, nullable=False)
+    #: How people get around — the kinds of transport available, not timetables.
+    getting_around: Mapped[str] = mapped_column(Text, nullable=False)
+    #: A few nearby points of interest, by name only (no hours or prices).
+    nearby_attractions: Mapped[list[str]] = mapped_column(
+        ARRAY(String(120)), nullable=False, default=list,
+    )
+    #: Practical pointers (currency, connectivity, etiquette) as short lines.
+    practical: Mapped[list[str]] = mapped_column(
+        ARRAY(String(200)), nullable=False, default=list,
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Advertisement Banners — admin-managed storefront promotions (Feature 6)
+# =====================================================================
+# A full admin-managed promotional banner system for the B2C storefront.
+# Banners are DEMO MARKETING CONTENT (``is_demo`` true for seeded rows): generic
+# travel promotions only — NEVER bank/card offers or payment promotions.
+#
+# Lifecycle (``status``): draft -> scheduled -> published -> paused, and any of
+# scheduled/published -> expired once ``end_at`` passes. The customer feed shows
+# a banner ONLY when it is effectively live (published, or a scheduled window
+# that has started, within [start_at, end_at)); paused and expired never display.
+#
+# Statistics are AGGREGATE COUNTERS ONLY (``impressions`` / ``clicks``) — no
+# per-viewer row, no IP, no identifier is ever stored, so the analytics stay
+# privacy-conscious by construction.
+#
+# NO ARRAY / JSON columns on purpose: the whole admin workflow can then be
+# exercised on the SQLite test engine, not only PostgreSQL.
+AD_BANNER_PLACEMENTS: tuple[str, ...] = ("homepage", "hotels_listing", "hotel_detail")
+AD_BANNER_STATUSES: tuple[str, ...] = ("draft", "scheduled", "published", "paused", "expired")
+
+
+class HotelAdBanner(Base):
+    """One advertisement banner managed from the admin portal (Feature 6)."""
+
+    __tablename__ = "hotel_ad_banners"
+
+    banner_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: Internal-only label for the admin list; never shown to customers.
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    headline: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(400), nullable=True)
+    #: Image URL/key (site-relative or http/https). No upload pipeline in this
+    #: demo; the service validates the scheme and an image-like path.
+    desktop_image_url: Mapped[str] = mapped_column(String(600), nullable=False)
+    #: Optional mobile-specific image; the desktop image is the fallback.
+    mobile_image_url: Mapped[Optional[str]] = mapped_column(String(600), nullable=True)
+    cta_text: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    #: Where the CTA/banner navigates — site-relative or http/https only.
+    target_url: Mapped[str] = mapped_column(String(600), nullable=False)
+    #: One of ``AD_BANNER_PLACEMENTS``.
+    placement: Mapped[str] = mapped_column(String(20), nullable=False)
+    start_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    end_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: Higher shows first within a placement.
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: One of ``AD_BANNER_STATUSES``.
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Aggregate-only counters. No per-viewer data is ever stored (privacy).
+    impressions: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        onupdate=func.now(),
+    )

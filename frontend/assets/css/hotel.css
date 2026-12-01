@@ -1995,3 +1995,108 @@ body.hr-booking .sp-hero { display: none; }
    two full-width buttons on a phone. */
 
 
+
+
+/* =====================================================================
+   Activities & Experiences (Demo Enhancement Pack, Feature 1)
+   Brand: black / metallic-gold / white. Category tiles are gold-on-dark;
+   the "Demo" badge is gold so the content can never read as live inventory.
+   ===================================================================== */
+.hr-panel-loading { color: var(--hr-ink-3); font-size: 14px; padding: 8px 2px; }
+.hr-panel-empty { text-align: center; padding: 28px 12px; color: var(--hr-ink-2); }
+.hr-panel-empty b { display: block; color: var(--hr-ink); margin-bottom: 6px; }
+.hr-panel-empty .hr-btn { margin-top: 12px; }
+
+.hd-demo-badge { display: inline-block; font-size: 11px; font-weight: 700;
+  letter-spacing: .04em; text-transform: uppercase; color: #1a1a1a;
+  background: var(--hr-star); border-radius: 999px; padding: 2px 8px; vertical-align: middle; }
+.hd-exp-note { color: var(--hr-ink-2); font-size: 14px; margin: 0 0 16px; }
+.hd-exp-group { margin: 0 0 22px; }
+.hd-exp-group-title { font-size: 16px; font-weight: 700; color: var(--hr-ink); margin: 0 0 12px; }
+.hd-exp-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(240px, 1fr)); gap: 14px; }
+.hd-exp-card { border: 1px solid var(--hr-line); border-radius: var(--hr-radius);
+  overflow: hidden; background: var(--hr-surface); box-shadow: var(--hr-shadow);
+  display: flex; flex-direction: column; }
+.hd-exp-card.is-open { grid-column: 1 / -1; }
+.hd-exp-tile { height: 116px; display: flex; align-items: flex-end; padding: 10px 12px;
+  background: linear-gradient(135deg, #0b0b0d, #232326); position: relative; }
+.hd-exp-tile::after { content: ""; position: absolute; inset: 0;
+  background: radial-gradient(120% 120% at 100% 0, rgba(255, 176, 32, .26), transparent 55%); }
+.hd-exp-tile.is-adventure { background: linear-gradient(135deg, #0d1f18, #23231a); }
+.hd-exp-tile.is-spa { background: linear-gradient(135deg, #1a1320, #2a2320); }
+.hd-exp-tile.is-family { background: linear-gradient(135deg, #0e1a23, #241f16); }
+.hd-exp-tile.is-attraction { background: linear-gradient(135deg, #1e160b, #262220); }
+.hd-exp-tile-cat { position: relative; color: var(--hr-star); font-size: 12px;
+  font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.hd-exp-body { padding: 12px 14px 14px; display: flex; flex-direction: column; gap: 6px; }
+.hd-exp-head { display: flex; justify-content: space-between; align-items: baseline; gap: 8px; }
+.hd-exp-name { font-size: 15px; font-weight: 700; color: var(--hr-ink); margin: 0; }
+.hd-exp-price { font-size: 14px; font-weight: 700; color: var(--hr-ink); white-space: nowrap; }
+.hd-exp-price small { font-weight: 500; color: var(--hr-ink-3); font-size: 11px; }
+.hd-exp-meta { font-size: 13px; color: var(--hr-ink-3); margin: 0; }
+.hd-exp-toggle { align-self: flex-start; margin-top: 4px; background: none; border: none;
+  padding: 0; color: var(--hr-accent-dk); font-weight: 600; font-size: 14px; cursor: pointer; }
+.hd-exp-toggle:hover { text-decoration: underline; }
+.hd-exp-detail { margin-top: 10px; border-top: 1px solid var(--hr-line-soft);
+  padding-top: 12px; display: grid; gap: 12px; }
+.hd-exp-desc { margin: 0; color: var(--hr-ink-2); font-size: 14px; line-height: 1.5; }
+.hd-exp-facts { display: flex; flex-wrap: wrap; gap: 18px; margin: 0; }
+.hd-exp-facts > div { display: flex; flex-direction: column; }
+.hd-exp-facts dt { font-size: 11px; text-transform: uppercase; letter-spacing: .04em; color: var(--hr-ink-3); }
+.hd-exp-facts dd { margin: 0; font-weight: 600; color: var(--hr-ink); font-size: 14px; }
+.hd-exp-facts small { font-weight: 500; color: var(--hr-ink-3); }
+.hd-exp-hl b, .hd-exp-related b { display: block; font-size: 13px; color: var(--hr-ink); margin: 0 0 6px; }
+.hd-exp-hl ul { margin: 0; padding-left: 18px; color: var(--hr-ink-2); font-size: 14px; }
+.hd-exp-related-row { display: flex; flex-wrap: wrap; gap: 8px; }
+.hd-exp-related-chip { border: 1px solid var(--hr-line); background: var(--hr-surface-2);
+  border-radius: 999px; padding: 6px 12px; font-size: 13px; color: var(--hr-ink); cursor: pointer; }
+.hd-exp-related-chip:hover { border-color: var(--hr-star); }
+
+
+/* =====================================================================
+   Travel Tips (Demo Enhancement Pack, Feature 5)
+   Destination guidance on the hotel Details page. Demo editorial content,
+   marked with the same gold "Demo" badge so it never reads as a guarantee.
+   ===================================================================== */
+.hd-tip { display: grid; gap: 2px; }
+.hd-tip-note { color: var(--hr-ink-2); font-size: 14px; margin: 0 0 16px; }
+.hd-tip-block { margin: 0 0 18px; }
+.hd-tip-title { font-size: 16px; font-weight: 700; color: var(--hr-ink); margin: 0 0 8px; }
+.hd-tip-text { margin: 0; color: var(--hr-ink-2); font-size: 14px; line-height: 1.6; }
+.hd-tip-list { margin: 0; padding-left: 18px; color: var(--hr-ink-2); font-size: 14px; line-height: 1.6; }
+.hd-tip-list li { margin: 2px 0; }
+.hd-tip-empty b { display: block; color: var(--hr-ink); margin-bottom: 6px; }
+
+
+/* =====================================================================
+   Gallery Photos / Videos tabs (Demo Enhancement Pack, Feature 2)
+   ===================================================================== */
+.hd-gallery { margin: 18px 0 0; }
+.hd-gal-tabs { display: inline-flex; gap: 4px; background: var(--hr-surface-2);
+  border-radius: 999px; padding: 4px; margin-bottom: 12px; }
+.hd-gal-tab { border: none; background: none; padding: 6px 18px; border-radius: 999px;
+  font-weight: 600; font-size: 14px; color: var(--hr-ink-2); cursor: pointer; }
+.hd-gal-tab.is-on { background: #0b0b0d; color: var(--hr-star); }
+.hd-gal-stage { position: relative; border-radius: var(--hr-radius); overflow: hidden;
+  background: #0b0b0d; aspect-ratio: 16 / 9; }
+.hd-gal-stage.is-photo .hp { position: absolute; inset: 0; width: 100%; height: 100%; }
+.hd-gal-stage.is-photo .hp img { width: 100%; height: 100%; object-fit: cover; }
+.hd-gal-player { width: 100%; height: 100%; display: block; background: #000; object-fit: contain; }
+.hd-gal-badge { position: absolute; top: 10px; left: 10px; z-index: 3; }
+.hd-gal-caption { position: absolute; left: 0; right: 0; top: 0; margin: 0; padding: 12px 14px 22px;
+  color: #fff; font-size: 13px; font-weight: 600;
+  background: linear-gradient(to bottom, rgba(5, 8, 15, .78), transparent); pointer-events: none; }
+.hd-gal-caption span { font-weight: 400; color: rgba(255, 255, 255, .78); }
+.hd-gal-loading, .hd-gal-empty { position: absolute; inset: 0; display: grid; place-content: center;
+  text-align: center; color: rgba(255, 255, 255, .82); gap: 10px; padding: 20px; }
+.hd-gal-empty b { color: #fff; }
+.hd-gal-thumbs { display: flex; gap: 10px; margin-top: 12px; flex-wrap: wrap; }
+.hd-gal-thumb { position: relative; width: 120px; height: 68px; border-radius: 8px; overflow: hidden;
+  border: 2px solid var(--hr-line); background: #0b0b0d; cursor: pointer; padding: 0; }
+.hd-gal-thumb.is-on { border-color: var(--hr-star); }
+.hd-gal-thumb img { width: 100%; height: 100%; object-fit: cover; opacity: .9; }
+.hd-gal-thumb.is-on img { opacity: 1; }
+.hd-gal-thumb > span { position: absolute; inset: auto 0 0 0; font-size: 10px; color: #fff;
+  background: rgba(0, 0, 0, .6); padding: 3px 5px; text-align: left;
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+@media (max-width: 760px) { .hd-gal-thumb { width: 96px; height: 54px; } }

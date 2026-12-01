@@ -26,6 +26,7 @@ from app.routers import (
     booking_ops,
     change_requests,
     customer_account,
+    customer_loyalty,
     admin_cancellations,
     admin_b2c_dashboard,
     admin_price_drop_claims,
@@ -48,6 +49,7 @@ from app.routers import (
     admin_reviews,
     admin_services,
     admin_user_activity,
+    admin_ad_banners,
     b2c_audit,
     customer_admin,
     customer_cancellations,
@@ -63,6 +65,7 @@ from app.routers import (
     customer_chat,
     customer_destinations,
     customer_hotel_bookings,
+    customer_ad_banners,
     customer_package_bookings,
     customer_profile,
     customer_recommendations,
@@ -442,6 +445,12 @@ app.include_router(admin_pricing.router)
 # B2C Service Management (Phase 1): the customer-facing service registry —
 # enable/disable, nav + home visibility, order, maintenance, provider status.
 app.include_router(admin_services.router)
+# Advertisement Banners (Demo Enhancement Pack, Feature 6): admin-managed
+# storefront promotions + the public live feed and aggregate click/impression
+# tracking. Admin writes are gated on b2c.advertisements.manage; the public feed
+# and tracking are unauthenticated and store no per-viewer data.
+app.include_router(admin_ad_banners.router)
+app.include_router(customer_ad_banners.router)
 # B2C Communication + User Activity (Phase 7): read-only records over the
 # customer notification, ticket, chat, audit-log and session tables.
 app.include_router(admin_communication.router)
@@ -491,6 +500,7 @@ app.include_router(eticket.public_router)
 # tickets. Same customer scope; `GET /reviews` (by item) is the one public
 # route in it, for the same reason the catalogue above is public.
 app.include_router(customer_account.router)
+app.include_router(customer_loyalty.router)
 # Live chat (CR-9). Customer side only in slice 2; the admin queue and the
 # WebSocket gateway land in slices 3-4.
 app.include_router(customer_chat.router)

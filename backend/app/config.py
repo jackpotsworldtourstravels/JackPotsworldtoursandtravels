@@ -804,6 +804,25 @@ class Settings(BaseSettings):
     #: not provide — a mobile number) stays valid.
     google_pending_signup_ttl_minutes: int = 20
 
+    # ------------------------------------------------ Loyalty & Rewards (DEMO) --
+    #: Feature 3 "simulate-earn" is a DEMO-ONLY trigger that awards SIMULATED
+    #: points with no monetary value. It is ON for local/dev so the demo works,
+    #: but it is FORCED OFF on any deployed host (``deployed=True``) regardless of
+    #: this flag — so a production host can never accidentally let a customer
+    #: award themselves points. See ``loyalty_demo_earn_enabled`` and
+    #: customer_loyalty.simulate_earn (which returns 404 when it is off).
+    loyalty_demo_earn: bool = True
+
+    @property
+    def loyalty_demo_earn_enabled(self) -> bool:
+        """True only when demo earning is enabled AND this is not a deployed host.
+
+        The ``deployed`` term is the hard stop: setting LOYALTY_DEMO_EARN=true in a
+        production environment still yields False, satisfying "production config
+        cannot accidentally enable demo earning".
+        """
+        return bool(self.loyalty_demo_earn) and not self.deployed
+
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
 
     # ---------------------------------------------------------------- CR-9 --

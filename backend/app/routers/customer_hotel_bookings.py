@@ -39,6 +39,10 @@ from app.schemas.customer_hotel_booking import (
     HotelQuoteResponse,
     HotelSearchResult,
 )
+from app.schemas.hotel_experience import HotelExperiencesResponse
+from app.schemas.hotel_video import HotelVideosResponse
+from app.schemas.hotel_curated import CuratedCollection, CuratedResponse
+from app.schemas.hotel_travel_tip import HotelTravelTipsResponse, TravelTipOut
 from app.services import activity_service, customer_audit_service
 from app.services import customer_account_service as acct
 from app.services import customer_hotel_booking_service as bookings
@@ -46,6 +50,10 @@ from app.services import customer_hotel_inventory_service as inventory
 from app.services import payment_verification_hotel_service as verify_hotel
 from app.services import payments as payment_providers
 from app.services import customer_hotel_catalog_service as catalog
+from app.services import customer_hotel_experience_service as experiences
+from app.services import customer_hotel_video_service as videos
+from app.services import customer_hotel_curated_service as curated
+from app.services import customer_hotel_travel_tips_service as travel_tips
 from app.services import customer_hotel_pricing_service as pricing
 from app.services import service_registry_service as registry
 
@@ -113,6 +121,34 @@ def _parse_bbox(raw: str | None) -> tuple[float, float, float, float] | None:
     if min_lng >= max_lng or min_lat >= max_lat:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "bbox min must be below max on both axes.")
     return (min_lng, min_lat, max_lng, max_lat)
+
+
+@router.get(
+    "/hotels/curated",
+    response_model=CuratedResponse,
+    summary="Curated For You — themed demo collections",
+    description=(
+        "Public. Themed collections (beachfront, luxury, family-friendly, weekend, budget, "
+        "popular destinations) built from the ACTUAL hotel catalogue by transparent DEMO "
+        "recommendation logic — each collection returns the rule it used in `logic`. Nothing "
+        "here books or prices; the cards reuse the results-grid shape and link to the same "
+        "detail page. Declared before `/hotels/{hotel_id}` so 'curated' is not read as an id."
+    ),
+)
+def get_curated_hotels(db: Session = Depends(get_db)):
+    collections = curated.build(db)
+    return CuratedResponse(
+        is_demo=True,
+        count=len(collections),
+        collections=[
+            CuratedCollection(
+                key=c["key"], label=c["label"], description=c["description"],
+                logic=c["logic"], count=len(c["hotels"]),
+                hotels=[HotelSearchResult.model_validate(h) for h in c["hotels"]],
+            )
+            for c in collections
+        ],
+    )
 
 
 @router.get(
@@ -226,6 +262,77 @@ def get_hotel(hotel_id: int, db: Session = Depends(get_db)):
     if hotel is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
     return hotel
+
+
+@router.get(
+    "/hotels/{hotel_id}/experiences",
+    response_model=HotelExperiencesResponse,
+    summary="Activities & Experiences near this stay (DEMO)",
+    description=(
+        "Public. Destination-level demo activities (sightseeing, city, adventure, spa, "
+        "attractions, family) for the hotel's city, grouped by category. Every item is "
+        "demo content with an indicative price — never a bookable quote. A known hotel "
+        "with no seeded content returns an empty, well-formed block."
+    ),
+    responses={404: {"description": "No such hotel."}},
+)
+def get_hotel_experiences(hotel_id: int, db: Session = Depends(get_db)):
+    hotel, rows = experiences.list_for_hotel(db, hotel_id)
+    if hotel is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    return HotelExperiencesResponse(
+        city=hotel.city,
+        is_demo=any(r.is_demo for r in rows) if rows else True,
+        count=len(rows),
+        groups=experiences.group(rows),
+    )
+
+
+@router.get(
+    "/hotels/{hotel_id}/videos",
+    response_model=HotelVideosResponse,
+    summary="Gallery videos for this stay (DEMO)",
+    description=(
+        "Public. Clearly-marked demo gallery clips for the hotel's destination — "
+        "locally stored sample footage, never presented as the property's own video. "
+        "A known hotel with no clips returns an empty, well-formed block."
+    ),
+    responses={404: {"description": "No such hotel."}},
+)
+def get_hotel_videos(hotel_id: int, db: Session = Depends(get_db)):
+    hotel, rows = videos.list_for_hotel(db, hotel_id)
+    if hotel is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    return HotelVideosResponse(
+        city=hotel.city,
+        is_demo=any(r.is_demo for r in rows) if rows else True,
+        count=len(rows),
+        videos=rows,
+    )
+
+
+@router.get(
+    "/hotels/{hotel_id}/travel-tips",
+    response_model=HotelTravelTipsResponse,
+    summary="Travel tips for this stay's destination (DEMO)",
+    description=(
+        "Public. Destination-level demo travel guidance for the hotel's city — overview, "
+        "when to visit, getting around, nearby places and practical pointers. Structured "
+        "demo editorial content to verify before travelling, never a booking, price or "
+        "guarantee. A known hotel whose destination has no tips returns a well-formed empty block."
+    ),
+    responses={404: {"description": "No such hotel."}},
+)
+def get_hotel_travel_tips(hotel_id: int, db: Session = Depends(get_db)):
+    hotel, tip = travel_tips.get_for_hotel(db, hotel_id)
+    if hotel is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    return HotelTravelTipsResponse(
+        city=hotel.city,
+        is_demo=tip.is_demo if tip is not None else True,
+        has_tips=tip is not None,
+        tips=TravelTipOut.model_validate(tip) if tip is not None else None,
+    )
 
 
 # ---------------------------------------------------------------------------

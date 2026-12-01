@@ -308,6 +308,35 @@ const BookingApi = (function () {
 
   const getHotelDetail = (hotelId) => get(`/api/customer/hotels/${encodeURIComponent(hotelId)}`);
 
+  /* Demo Activities & Experiences for a hotel's destination (Feature 1). Returns
+     { city, is_demo, count, groups:[{category,label,experiences:[…]}] }. Demo
+     content — the UI labels it so and never treats it as bookable inventory. */
+  const hotelExperiences = (hotelId) =>
+    get(`/api/customer/hotels/${encodeURIComponent(hotelId)}/experiences`);
+
+  /* Demo gallery videos for a hotel's destination (Feature 2). Returns
+     { city, is_demo, count, videos:[{video_id,title,video_url,poster_url,…}] }.
+     Sample footage — the gallery labels it so and never claims it is the
+     property's own video. */
+  const hotelVideos = (hotelId) =>
+    get(`/api/customer/hotels/${encodeURIComponent(hotelId)}/videos`);
+
+  /* Travel Tips for a hotel's destination (Feature 5). Returns
+     { city, is_demo, has_tips, tips:{overview,best_time,getting_around,
+     nearby_attractions:[…], practical:[…], is_demo} | null }. Demo editorial
+     guidance — the UI labels it and tells the reader to verify before travel. */
+  const hotelTravelTips = (hotelId) =>
+    get(`/api/customer/hotels/${encodeURIComponent(hotelId)}/travel-tips`);
+
+  /* Curated For You (Feature 4): themed demo collections over the real catalogue. */
+  const hotelsCurated = () => get('/api/customer/hotels/curated');
+
+  /* DEMO Loyalty & Rewards (Feature 3), customer-scoped. Demo points only. */
+  const loyaltySummary = () => get('/api/customer/loyalty');
+  const loyaltyHistory = () => get('/api/customer/loyalty/history');
+  const loyaltySimulateEarn = (amountInr, reference) =>
+    post('/api/customer/loyalty/simulate-earn', { amount_inr: amountInr, reference: reference || null });
+
   /* Real date-based availability per room for a stay (H2 Phase 1). Returns
      [{room_id, available, sold_out}] — the Room Selection step uses it so a
      sold-out room cannot be chosen. The booking call re-checks under a lock. */
@@ -623,7 +652,8 @@ const BookingApi = (function () {
     flightPayload, flightPayloadFor, seatPayload, addonPayload,
     seatPayloadForLeg, addonPayloadForLeg, seatsForLeg, addonsForLeg, passengerTypes,
     isInternational, durationMinutes,
-    searchHotels, getHotelDetail, getHotelAvailability, hotelAddons, quoteHotel,
+    searchHotels, getHotelDetail, hotelExperiences, hotelVideos, hotelTravelTips, hotelsCurated, getHotelAvailability, hotelAddons, quoteHotel,
+    loyaltySummary, loyaltyHistory, loyaltySimulateEarn,
     createHotelBooking, listHotelBookings, getHotelBooking,
     payHotelBooking, cancelHotelBooking, hotelPayload, hotelAddonPayload,
     reviews, reviewSummary,

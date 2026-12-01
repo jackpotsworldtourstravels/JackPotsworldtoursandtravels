@@ -33,6 +33,7 @@ GROUPS: dict[str, str] = {
     "flight_fare_calendar": "10/minute",  # fans out to one supplier search PER date
     "price_quote": "60/minute",     # re-read on every seat / add-on change
     "catalogue": "180/minute",      # cheap reads: destinations, hotels, packages, reference data
+    "ad_tracking": "120/minute",    # banner impression/click beacons — one per page view, aggregate-only
 }
 
 _SEG = r"[^/]+"
@@ -67,7 +68,12 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("GET", rf"/api/customer/locations/{_SEG}/hotels", "catalogue"),
         ("GET", r"/api/customer/hotels", "catalogue"),
         ("GET", r"/api/customer/hotels/(addons|rooms)", "catalogue"),
+        # Demo Enhancement Pack per-hotel demo reads (experiences / videos / travel tips).
+        ("GET", rf"/api/customer/hotels/{_SEG}/(experiences|videos|travel-tips)", "catalogue"),
         ("GET", rf"/api/customer/hotels/{_SEG}", "catalogue"),
+        # Advertisement Banners (Feature 6): public live feed + aggregate tracking.
+        ("GET", r"/api/customer/ad-banners", "catalogue"),
+        ("POST", rf"/api/customer/ad-banners/{_SEG}/(impression|click)", "ad_tracking"),
         ("GET", r"/api/customer/packages", "catalogue"),
         ("GET", r"/api/customer/packages/(addons|departures|facets|trip-types)", "catalogue"),
         ("GET", rf"/api/customer/packages/{_SEG}", "catalogue"),
