@@ -345,6 +345,9 @@ const TravelData = (function () {
       nonStop: stops === 0,
       status: row.status || 'Scheduled',
       sample: false,
+      /* A live feed never falls back to the derived sample return board, in
+         either direction — so this is always false, never undefined. */
+      sampleReturn: false,
       priceBasis: 'party',
       fare: dec(row.fare),
       taxes: dec(row.taxes),
