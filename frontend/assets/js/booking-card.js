@@ -1481,15 +1481,24 @@ const BookingCard = (function () {
     });
   }
 
-  /** What a destination box means. Same contract as an airport box: a picked
-   *  row sets data-key, free text counts only when it names something exactly. */
+  /** What a destination box means. A picked row sets data-key and wins. For
+   *  free text, an exact destination match resolves to its key (so "goa" becomes
+   *  the seeded Goa), and anything else falls through as the raw text — unlike an
+   *  airport, which must be one of a fixed set, a hotel search accepts a typed
+   *  property name. The hotels backend searches name/location/city via ``?q=``,
+   *  so "Taj" typed and submitted without picking is a real search that returns
+   *  the Taj (or an honest empty set), never a rejected destination and never a
+   *  silent fall-back to the whole catalogue. An empty box still returns '' so
+   *  the validator can ask where the traveller is going. */
   function readDestination() {
     const el = $('hDest');
     if (!el) return '';
     if (el.dataset.key) return el.dataset.key;
+    const typed = el.value.trim();
+    if (!typed) return '';
     return (typeof JPDestinations !== 'undefined')
-      ? JPDestinations.keyOf(el.value)
-      : el.value.trim();
+      ? (JPDestinations.keyOf(typed) || typed)
+      : typed;
   }
 
   const intOf = (id, dflt) => {
