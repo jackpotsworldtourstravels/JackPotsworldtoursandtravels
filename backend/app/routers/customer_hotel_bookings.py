@@ -46,6 +46,13 @@ from app.services import payments as payment_providers
 from app.services import customer_hotel_catalog_service as catalog
 from app.services import customer_hotel_pricing_service as pricing
 from app.services import service_registry_service as registry
+from app.services import hotel_supplier_service as hotel_supplier
+from app.integrations.tbo.exceptions import (
+    TBOAPIError,
+    TBONotConfigured,
+    TBOTimeout,
+    TBOTransportError,
+)
 
 router = APIRouter(prefix="/api/customer", tags=["customer-hotel-bookings"])
 
@@ -68,6 +75,46 @@ logger = logging.getLogger(__name__)
 )
 def list_hotels(db: Session = Depends(get_db)):
     return catalog.list_hotels(db)
+
+
+@router.get(
+    "/hotels/search",
+    dependencies=[Depends(registry.require_service_available("hotels"))],
+    summary="Search hotels with the active supplier",
+    description=(
+        "Public. Returns ``{provider, currency, results}`` where ``results`` are rows in the "
+        "SAME shape as ``/hotels`` (the shape ``normaliseHotel()`` reads), so a supplier result "
+        "renders through the same grid/card path as a catalogue property.\n\n"
+        "With ``HOTEL_SUPPLIER=catalogue`` (the default) this serves the database catalogue — "
+        "identical rows to ``/hotels`` — so nothing the live site shows changes. With "
+        "``HOTEL_SUPPLIER=mock`` it returns a deterministic supplier-shaped set for the destination "
+        "(clearly marked ``provider=mock``). With ``HOTEL_SUPPLIER=tbo`` it runs the live adapter. "
+        "Query params: ``destination`` (city), ``check_in``/``check_out`` (YYYY-MM-DD), ``adults``, "
+        "``children``, ``rooms``."
+    ),
+)
+def search_hotels(request: Request, db: Session = Depends(get_db)):
+    """Thin HTTP wrapper over ``hotel_supplier_service.search_site_hotels``.
+
+    The catalogue branch is served here (it needs the DB session); mock/TBO are
+    delegated to the service, whose failure modes are mapped onto HTTP — a
+    missing credential is a 503, a supplier refusal a 502, a timeout a 504.
+    """
+    if hotel_supplier.active_provider() == hotel_supplier.CATALOGUE:
+        rows = catalog.list_hotels(db)
+        results = [HotelSearchResult.model_validate(r).model_dump() for r in rows]
+        return {"provider": hotel_supplier.CATALOGUE, "currency": "INR", "results": results}
+    params = dict(request.query_params)
+    try:
+        return hotel_supplier.search_site_hotels(params)
+    except TBONotConfigured as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+    except TBOTimeout as exc:
+        raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, str(exc))
+    except (TBOAPIError, TBOTransportError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
 
 
 @router.get(

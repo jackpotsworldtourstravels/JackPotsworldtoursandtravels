@@ -696,6 +696,9 @@ class Settings(BaseSettings):
     # strictly server-side — it must never reach a browser — and is never
     # logged. Absent token is not an error: it simply means Duffel is
     # unavailable and the demo provider stays in force.
+    # FLIGHT_SUPPLIER: "demo" (default, client-side sample) | "duffel" | "tbo" |
+    # "mock". "mock" returns credential-free, clearly-labelled results in the TBO
+    # adapter shape for local/CI end-to-end verification — NEVER for production.
     flight_supplier: str = "demo"
     duffel_access_token: str | None = None
     duffel_api_base_url: str = "https://api.duffel.com"
@@ -749,6 +752,9 @@ class Settings(BaseSettings):
     # under integrations/tbo_hotel, and ONLY then are TBO credentials read.
     # Hotelbeds remains a dormant CONTENT sync, not a booking supplier, and is
     # unaffected by this switch.
+    # HOTEL_SUPPLIER: "catalogue" (default, DB) | "tbo" | "mock". "mock" returns
+    # credential-free, clearly-labelled supplier-shaped results for local/CI
+    # end-to-end verification — NEVER for production.
     hotel_supplier: str = "catalogue"
 
     # ------------------------------------------------- GOOGLE SIGN-IN -------

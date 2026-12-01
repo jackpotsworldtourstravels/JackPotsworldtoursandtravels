@@ -44,12 +44,16 @@ logger = logging.getLogger(__name__)
 DEMO = "demo"
 DUFFEL = "duffel"
 TBO = "tbo"
+#: A credential-free, network-free supplier that returns results in TBO's own
+#: adapter shape, for local/CI end-to-end verification before TBO goes live.
+#: Clearly labelled everywhere; never a real sale. See integrations/tbo/mock.py.
+MOCK = "mock"
 
 
 def active_provider() -> str:
     """The provider in force, lower-cased. Anything unset/unknown is ``demo``."""
     value = (settings.flight_supplier or DEMO).strip().lower()
-    return value if value in (DEMO, DUFFEL, TBO) else DEMO
+    return value if value in (DEMO, DUFFEL, TBO, MOCK) else DEMO
 
 
 def duffel_available() -> bool:
@@ -102,6 +106,11 @@ def search_flights(params: Mapping[str, Any], *, client: DuffelClient | None = N
             "note": "demo flights are served client-side from sample data",
         }
 
+    if provider == MOCK:
+        from app.integrations.tbo.mock import MockTBOFlightClient
+
+        return _search_tbo(params, client=MockTBOFlightClient(), provider_label=MOCK)
+
     if provider == TBO:
         return _search_tbo(params)
 
@@ -130,12 +139,22 @@ def search_flights(params: Mapping[str, Any], *, client: DuffelClient | None = N
     }
 
 
-def _search_tbo(params: Mapping[str, Any], *, client: TBOFlightClient | None = None) -> dict:
-    """Search with TBO: Authenticate (cached) -> Search -> map to our shape.
+def _search_tbo(
+    params: Mapping[str, Any],
+    *,
+    client: "TBOFlightClient | None" = None,
+    provider_label: str = TBO,
+) -> dict:
+    """Search with TBO (or the mock): Authenticate (cached) -> Search -> map.
 
     Returns the same ``{provider, currency, results}`` envelope as the Duffel
     path, plus ``trace_id`` — a TBO search session identifier the booking path
     needs alongside each result's offer handle, and which expires in ~15 min.
+
+    ``client`` lets the mock provider reuse this exact path with a credential-free
+    stand-in; ``provider_label`` stamps the envelope ("tbo" or "mock"). When
+    mock, each result is marked so the UI can label it and nothing is ever
+    mistaken for a real supplier offer.
     """
     client = client or TBOFlightClient()  # raises TBONotConfigured if unset
     origin = params.get("from") or params.get("origin")
@@ -154,8 +173,12 @@ def _search_tbo(params: Mapping[str, Any], *, client: TBOFlightClient | None = N
         infants=int(params.get("infants") or 0),
     )
     results = tbo_mapper.results_to_flights(resp.results, resp.trace_id)
+    if provider_label == MOCK:
+        for r in results:
+            r["supplier"] = MOCK
+            r["mock"] = True
     return {
-        "provider": TBO,
+        "provider": provider_label,
         "currency": results[0]["currency"] if results else None,
         "results": results,
         "trace_id": resp.trace_id,

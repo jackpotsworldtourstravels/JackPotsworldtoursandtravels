@@ -129,9 +129,17 @@ const HotelFilters = (function () {
          of these results" when it is nothing of the sort — the honest answer
          with so few real rates is to not offer the facet (Phase 4). It returns
          on its own once a real supplier prices a meaningful share of rows; no
-         ₹0, no fabricated band in the meantime. */
+         ₹0, no fabricated band in the meantime.
+
+         A SUPPLIER SEARCH prices EVERY row, so the range IS "the price of these
+         results" however few they are — offer the facet whenever (almost) all
+         rows carry a real rate. The original large-absolute-count guard still
+         governs a mostly rate-on-request catalogue, so that behaviour is
+         unchanged. */
       available: list => {
+        if (!list.length) return false;
         const priced = list.filter(h => priceOf(h) != null).length;
+        if (priced >= list.length * 0.9 && priced >= 3) return true;
         return priced >= 12 && priced >= list.length * 0.25;
       } },
 

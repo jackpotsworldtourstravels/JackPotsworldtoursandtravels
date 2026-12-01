@@ -257,6 +257,16 @@ const TravelData = (function () {
          stops, nonStop, status, fare }
      ---------------------------------------------------------------------- */
   function normaliseFlight(row, i) {
+    /* A LIVE supplier row (Duffel / TBO / mock) already arrives in our internal
+       render shape — the backend mapper produced it: flightNumber, origin
+       {code,city}, total, currency, stops, baggage, flight_key. It must NOT go
+       through the sample transformation below, which reads `row.no`/`row.dep`,
+       hardcodes the date and stops to 0, and fabricates a demo fare — all of
+       which would corrupt a real result. Pass it through, filling only derived
+       display fields, and NEVER inventing a price. */
+    if (row && (row.flightNumber || row.flight_key || row.supplier)) {
+      return normaliseLiveFlight(row);
+    }
     /* A row names its own origin only on the derived RETURN board (below); the
        supplied departures board has none and is HYD by assumption. */
     const from = row.from || CONFIG.defaultOrigin;
@@ -305,6 +315,50 @@ const TravelData = (function () {
          allowance are STABLE across reloads. Random values would change while
          someone is presenting, and the summary would not match the card. */
       ...demoCommercials(row.no, mins),
+    };
+  }
+
+  /** A live supplier flight row -> the card's render shape, preserving the
+   *  supplier's own numbers. The mapper already shaped most of it; we only
+   *  derive the display helpers and mark provenance. No demo fare is generated:
+   *  the price is the supplier's `total` for the WHOLE party, so `priceBasis`
+   *  is 'party' and the booking flow must not multiply it again. */
+  function normaliseLiveFlight(row) {
+    const mins = (row.durationMinutes != null) ? Number(row.durationMinutes) : undefined;
+    const stops = Number(row.stops) || 0;
+    const rawNo = row.flightNumberRaw || row.flightNumber;
+    return {
+      ...row,
+      id: row.id || row.flight_key || rawNo,
+      flightNumber: row.flightNumber || prettyFlightNumber(rawNo),
+      flightNumberRaw: rawNo,
+      airline: row.airline,
+      airlineCode: row.airlineCode || airlineCode(row.airline, rawNo),
+      origin: row.origin || {},
+      destination: row.destination || {},
+      date: row.date,
+      departure: row.departure,
+      arrival: row.arrival,
+      durationMinutes: mins,
+      durationLabel: row.durationLabel || durationLabel(mins),
+      stops,
+      nonStop: stops === 0,
+      status: row.status || 'Scheduled',
+      sample: false,
+      priceBasis: 'party',
+      fare: dec(row.fare),
+      taxes: dec(row.taxes),
+      total: dec(row.total),
+      currency: row.currency,
+      seatsLeft: row.seatsLeft,
+      refundable: row.refundable,
+      fareType: row.fareType,
+      baggage: row.baggage,
+      /* Provenance, so a card can label a mock/supplier result and a booking
+         guard can tell a live offer (with a flight_key) from the sample board. */
+      supplier: row.supplier,
+      flight_key: row.flight_key || row.id,
+      mock: !!row.mock,
     };
   }
 
@@ -498,13 +552,62 @@ const TravelData = (function () {
     }
   }
 
+  /* -------------------------------------------------------------------------
+     Supplier bootstrap. The BACKEND owns which provider serves each product
+     (FLIGHT_SUPPLIER / HOTEL_SUPPLIER); the browser must never guess. We ask
+     once, at the first search, and switch the live flags + endpoints to match.
+     On any failure we keep the safe defaults (demo flights / catalogue hotels),
+     so a missing or broken suppliers route degrades to exactly today's site.
+     Only the provider NAME crosses the wire — never a credential.
+     ---------------------------------------------------------------------- */
+  const LIVE_FLIGHT_PROVIDERS = { duffel: 1, tbo: 1, mock: 1 };
+  const SUPPLIER_HOTEL_PROVIDERS = { tbo: 1, mock: 1 };
+  let suppliersPromise = null;
+
+  function applySuppliers(info) {
+    const f = (info && info.flights) || 'demo';
+    const h = (info && info.hotels) || 'catalogue';
+    CONFIG.provider = { flights: f, hotels: h };
+    if (LIVE_FLIGHT_PROVIDERS[f]) CONFIG.useLiveApi.flights = true;
+    if (SUPPLIER_HOTEL_PROVIDERS[h]) {
+      CONFIG.useLiveApi.hotels = true;
+      CONFIG.endpoints.hotels = '/api/customer/hotels/search';
+    }
+  }
+
+  function ensureSuppliers() {
+    if (suppliersPromise) return suppliersPromise;
+    suppliersPromise = (async () => {
+      try {
+        applySuppliers(await getJson('/api/customer/suppliers', {}));
+      } catch {
+        /* Keep the defaults — the site behaves exactly as it does today. */
+      }
+    })();
+    return suppliersPromise;
+  }
+
   /** Resolve a source: live when switched on, otherwise the sample rows.
    *  The sample path still returns a Promise so callers never branch. */
   async function load(source, sampleRows, params) {
+    await ensureSuppliers();
     if (!CONFIG.useLiveApi[source]) return sampleRows;
+    /* A supplier hotel search is destination-scoped on the server; with no
+       destination there is nothing to ask for, so show the normal "search a
+       stay" empty state rather than sending a request that 400s. */
+    if (source === 'hotels' && SUPPLIER_HOTEL_PROVIDERS[(CONFIG.provider || {}).hotels]
+        && !(params && (params.destination || params.dest))) {
+      return [];
+    }
     const body = await getJson(CONFIG.endpoints[source], params);
     /* A list endpoint may answer with a bare array or wrap it — accept both so
-       the shape of the envelope is not a second thing to get right later. */
+       the shape of the envelope is not a second thing to get right later.
+       Remember the provider the envelope declares so the UI can label a
+       mock/supplier result set and never pass it off as something it is not. */
+    if (body && !Array.isArray(body) && body.provider) {
+      CONFIG.lastProvider = CONFIG.lastProvider || {};
+      CONFIG.lastProvider[source] = body.provider;
+    }
     return Array.isArray(body) ? body : (body.results || body.items || body.data || []);
   }
 
@@ -560,5 +663,11 @@ const TravelData = (function () {
     /* Exposed for the UI's labels and for tests. */
     durationMinutes, durationLabel, prettyFlightNumber, airlineCode, airport,
     isSample: source => !CONFIG.useLiveApi[source],
+    /* Supplier awareness, so the UI can label a mock/supplier result set and
+       never present it as a real sale. `ready()` resolves once the active
+       providers are known; `provider()`/`isMock()` read them. */
+    ready: ensureSuppliers,
+    provider: source => ((CONFIG.lastProvider || {})[source]) || ((CONFIG.provider || {})[source]) || null,
+    isMock: source => (((CONFIG.lastProvider || {})[source]) || ((CONFIG.provider || {})[source])) === 'mock',
   };
 })();
