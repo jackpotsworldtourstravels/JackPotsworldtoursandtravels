@@ -45,8 +45,18 @@ MOCK = "mock"
 
 
 def active_provider() -> str:
-    """The provider in force, lower-cased. Anything unset/unknown is ``catalogue``."""
+    """The provider in force, lower-cased. Anything unset/unknown is ``catalogue``.
+
+    Defence in depth: ``mock`` is REFUSED on a deployed host (the Settings
+    validator already rejects it at boot). We raise rather than silently fall
+    back, so a deployed runtime can never serve credential-free mock inventory.
+    """
     value = (settings.hotel_supplier or CATALOGUE).strip().lower()
+    if value == MOCK and getattr(settings, "deployed", False):
+        raise RuntimeError(
+            "HOTEL_SUPPLIER=mock is not permitted on a deployed host "
+            "(the mock supplier is credential-free, for local/CI only)."
+        )
     return value if value in (CATALOGUE, TBO, MOCK) else CATALOGUE
 
 

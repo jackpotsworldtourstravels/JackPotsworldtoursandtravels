@@ -18,6 +18,7 @@ in-memory SQLite table of its own. What is pinned:
 from __future__ import annotations
 
 import pytest
+from pydantic import ValidationError
 from sqlalchemy import create_engine, func, select
 from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
@@ -208,3 +209,84 @@ def test_supplier_log_without_session_is_log_only_in_tests(monkeypatch):
     # connection). The call must simply return without raising.
     monkeypatch.setattr(app.config.settings, "deployed", False)
     supplier_log_service.record(supplier="mock", operation="/Search", status="200")
+# --------------------------------------------------------------------------- #
+# Deploy guard: the credential-free mock suppliers are forbidden when
+# DEPLOYED=true -- at startup (Settings validator) AND at runtime
+# (active_provider), case-insensitively and whitespace-normalised.
+# --------------------------------------------------------------------------- #
+
+def test_flight_mock_allowed_when_not_deployed(monkeypatch):
+    monkeypatch.setattr(app.config.settings, "deployed", False)
+    monkeypatch.setattr(app.config.settings, "flight_supplier", "mock")
+    assert fss.active_provider() == "mock"
+
+
+def test_hotel_mock_allowed_when_not_deployed(monkeypatch):
+    monkeypatch.setattr(app.config.settings, "deployed", False)
+    monkeypatch.setattr(app.config.settings, "hotel_supplier", "mock")
+    assert hss.active_provider() == "mock"
+
+
+def test_flight_mock_refused_at_runtime_when_deployed(monkeypatch):
+    # req 8: cannot be bypassed by mutating the provider after startup.
+    monkeypatch.setattr(app.config.settings, "deployed", True)
+    monkeypatch.setattr(app.config.settings, "flight_supplier", "mock")
+    with pytest.raises(RuntimeError, match="FLIGHT_SUPPLIER=mock"):
+        fss.active_provider()
+
+
+def test_hotel_mock_refused_at_runtime_when_deployed(monkeypatch):
+    monkeypatch.setattr(app.config.settings, "deployed", True)
+    monkeypatch.setattr(app.config.settings, "hotel_supplier", "mock")
+    with pytest.raises(RuntimeError, match="HOTEL_SUPPLIER=mock"):
+        hss.active_provider()
+
+
+def test_startup_rejects_flight_mock_when_deployed():
+    with pytest.raises(ValidationError):
+        app.config.Settings(_env_file=None, deployed=True, flight_supplier="mock")
+
+
+def test_startup_rejects_hotel_mock_when_deployed():
+    with pytest.raises(ValidationError):
+        app.config.Settings(_env_file=None, deployed=True, hotel_supplier="mock")
+
+
+def test_startup_allows_real_providers_when_deployed():
+    s = app.config.Settings(_env_file=None, deployed=True)
+    assert s.flight_supplier == "demo" and s.hotel_supplier == "catalogue"
+    # real providers boot cleanly on a deployed host (no raise)
+    app.config.Settings(_env_file=None, deployed=True, flight_supplier="tbo",
+                        hotel_supplier="tbo")
+
+
+def test_non_deployed_mock_settings_construct_ok():
+    s = app.config.Settings(_env_file=None, deployed=False,
+                            flight_supplier="mock", hotel_supplier="mock")
+    assert s.flight_supplier == "mock" and s.hotel_supplier == "mock"
+
+
+# --- case-insensitive / whitespace normalisation -------------------------- #
+
+def test_startup_rejects_uppercase_mock_when_deployed():
+    with pytest.raises(ValidationError):
+        app.config.Settings(_env_file=None, deployed=True, flight_supplier="MOCK")
+
+
+def test_startup_rejects_whitespace_mock_when_deployed():
+    with pytest.raises(ValidationError):
+        app.config.Settings(_env_file=None, deployed=True, hotel_supplier="  mock  ")
+
+
+def test_runtime_rejects_mixedcase_mock_when_deployed(monkeypatch):
+    monkeypatch.setattr(app.config.settings, "deployed", True)
+    monkeypatch.setattr(app.config.settings, "flight_supplier", "MoCk")
+    with pytest.raises(RuntimeError, match="FLIGHT_SUPPLIER=mock"):
+        fss.active_provider()
+
+
+def test_runtime_rejects_whitespace_mock_when_deployed(monkeypatch):
+    monkeypatch.setattr(app.config.settings, "deployed", True)
+    monkeypatch.setattr(app.config.settings, "hotel_supplier", "  mock ")
+    with pytest.raises(RuntimeError, match="HOTEL_SUPPLIER=mock"):
+        hss.active_provider()
