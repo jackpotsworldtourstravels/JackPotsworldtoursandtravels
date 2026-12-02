@@ -233,10 +233,10 @@ def login(request: Request, payload: CustomerLoginRequest, db: Session = Depends
 # `scope: "customer"` session, so it is refused by every merchant and admin
 # endpoint exactly as any other customer token is.
 # ---------------------------------------------------------------------------
-def _uat_login_unavailable() -> bool:
-    """True when the password-only login must not operate on THIS host.
+def _uat_login_unavailable(request: Request) -> bool:
+    """True when the password-only login must not operate on THIS request.
 
-    Fail-closed on two independent grounds, either of which disables it:
+    Fail-closed on several independent grounds, any one of which disables it:
 
     * HDFC_UAT_LOGIN_CUSTOMER_ID is unset or not a plain integer — the feature
       is simply off (a fresh checkout, CI, and production never set it).
@@ -244,6 +244,11 @@ def _uat_login_unavailable() -> bool:
       HDFC_SG_BASE_URL is a recognised HDFC PRODUCTION host. So even if the
       setting were copied into a production .env by mistake, password-only login
       still cannot work there.
+    * The request's own site hostname is not in UAT_LOGIN_ALLOWED_HOSTS (an
+      explicit allowlist, the UAT site by default). The hostname is the Host the
+      reverse proxy (Caddy) forwards unchanged, so a request served on any other
+      hostname — the production domain included — is refused here regardless of
+      the other settings.
 
     When it is unavailable the endpoint answers 404, as if the route did not
     exist, before any password is checked or any row is written.
@@ -254,6 +259,9 @@ def _uat_login_unavailable() -> bool:
     if env in ("live", "production"):
         return True
     if sandbox_guard.classify_gateway(settings) == sandbox_guard.PRODUCTION:
+        return True
+    host = (request.url.hostname or "").strip().lower()
+    if host not in settings.uat_login_allowed_host_set:
         return True
     return False
 
@@ -266,7 +274,8 @@ def _uat_login_unavailable() -> bool:
         "Restricted UAT-only endpoint for HDFC's security audit. Verifies an email-or-mobile "
         "and password against the customer database and, ONLY for the single account named by "
         "HDFC_UAT_LOGIN_CUSTOMER_ID, issues the ordinary customer session with no OTP step. "
-        "Disabled (404) when that variable is unset or not an integer, and refused on any "
+        "Disabled (404) when that variable is unset or not an integer, when the request's "
+        "hostname is not in UAT_LOGIN_ALLOWED_HOSTS (the UAT site by default), and on any "
         "recognised production host. Every other account — even with the correct password — is "
         "refused exactly as a wrong password is. The session it mints carries `scope: "
         "\"customer\"` and is rejected by every merchant and admin endpoint. Rate-limited to "
@@ -275,9 +284,10 @@ def _uat_login_unavailable() -> bool:
 )
 @limiter.limit("5/minute")
 def uat_login(request: Request, payload: CustomerLoginRequest, db: Session = Depends(get_db)):
-    # A disabled or production host behaves as if the route does not exist: no
-    # password check, no audit row, nothing an attacker can tell from a 404.
-    if _uat_login_unavailable():
+    # A disabled host, a production host, or a hostname outside the UAT allowlist
+    # behaves as if the route does not exist: no password check, no audit row,
+    # nothing an attacker can tell from a 404.
+    if _uat_login_unavailable(request):
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
 
     allowed_id = settings.hdfc_uat_login_customer_id_int

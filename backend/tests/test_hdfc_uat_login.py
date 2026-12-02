@@ -91,6 +91,10 @@ def _nonprod_baseline(monkeypatch):
     monkeypatch.setattr(s, "payment_environment", "test", raising=False)
     monkeypatch.setattr(s, "hdfc_sg_base_url", None, raising=False)
     monkeypatch.setattr(s, "hdfc_uat_login_customer_id", None, raising=False)
+    # The TestClient sends Host: testserver; allow it so the host gate (which
+    # defaults to the real UAT domain) does not turn every case into a 404. The
+    # two tests below exercise the hostname restriction itself.
+    monkeypatch.setattr(s, "uat_login_allowed_hosts", "testserver", raising=False)
 
 
 @pytest.fixture()
@@ -216,6 +220,46 @@ def test_recognised_uat_gateway_host_allows(http, db, monkeypatch):
     monkeypatch.setattr(settings, "hdfc_sg_base_url", UAT_GATEWAY)
     r = http.post(UAT_LOGIN, json={"identifier": AUDIT["email"], "password": PW})
     assert r.status_code == 200, r.text
+
+
+# --------------------------------------------------------------------------- #
+# Explicit site-hostname allowlist (UAT_LOGIN_ALLOWED_HOSTS)
+# --------------------------------------------------------------------------- #
+
+def test_request_hostname_outside_allowlist_is_rejected(http, db, monkeypatch):
+    audit = _make(db, AUDIT)
+    _enable_for(monkeypatch, audit)
+    # Only the real UAT domain is allowed; the TestClient's Host is "testserver".
+    monkeypatch.setattr(settings, "uat_login_allowed_hosts", "uat.jackpotsworldtours.com")
+    r = http.post(UAT_LOGIN, json={"identifier": AUDIT["email"], "password": PW})
+    assert r.status_code == 404
+    assert db.query(m.CustomerSession).count() == 0
+
+
+def test_configured_uat_hostname_is_allowed(http, db, monkeypatch):
+    audit = _make(db, AUDIT)
+    _enable_for(monkeypatch, audit)
+    monkeypatch.setattr(settings, "uat_login_allowed_hosts", "uat.jackpotsworldtours.com")
+    # The request arrives on the allowed UAT host (as it does behind Caddy).
+    r = http.post(
+        UAT_LOGIN,
+        json={"identifier": AUDIT["email"], "password": PW},
+        headers={"host": "uat.jackpotsworldtours.com"},
+    )
+    assert r.status_code == 200, r.text
+    assert r.json()["customer"]["id"] == audit.customer_id
+
+
+def test_empty_hostname_allowlist_rejects_everyone(http, db, monkeypatch):
+    audit = _make(db, AUDIT)
+    _enable_for(monkeypatch, audit)
+    monkeypatch.setattr(settings, "uat_login_allowed_hosts", "")
+    r = http.post(
+        UAT_LOGIN,
+        json={"identifier": AUDIT["email"], "password": PW},
+        headers={"host": "uat.jackpotsworldtours.com"},
+    )
+    assert r.status_code == 404
 
 
 # --------------------------------------------------------------------------- #

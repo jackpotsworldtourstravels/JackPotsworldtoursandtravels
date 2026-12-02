@@ -457,6 +457,22 @@ class Settings(BaseSettings):
             return int(raw)
         return None
 
+    #: EXPLICIT site-hostname allowlist for the UAT audit login (POST
+    #: /api/customer/auth/uat-login), ON TOP OF the production refusal above.
+    #: Comma-separated; each is compared case-insensitively against the request's
+    #: own Host — the external hostname the reverse proxy (Caddy) forwards
+    #: unchanged. Defaults to the UAT site and nothing else. Fail-closed: an empty
+    #: value allows NO host, so the endpoint stays 404 everywhere until a host is
+    #: named. The production hostname is deliberately absent and must never be
+    #: added here — password-only login belongs on UAT only.
+    uat_login_allowed_hosts: str = "uat.jackpotsworldtours.com"
+
+    @property
+    def uat_login_allowed_host_set(self) -> frozenset[str]:
+        """The lowercased hostnames the UAT password login may be served on."""
+        raw = self.uat_login_allowed_hosts or ""
+        return frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
+
 
     # -----------------------------------------------------------------------
     # Which emails actually leave the building.
