@@ -25,6 +25,16 @@ PAX_ADULT = 1
 PAX_CHILD = 2
 
 
+def _num(value: Any) -> float | None:
+    """Coerce a numeric-ish value to float, or None — never raises, never guesses."""
+    if value is None:
+        return None
+    try:
+        return float(value)
+    except (TypeError, ValueError):
+        return None
+
+
 def room_to_dict(room: TBOHotelRoom) -> dict:
     """One TBO room rate into our normalised room shape."""
     total = room.total_fare
@@ -64,6 +74,118 @@ def option_to_hotel(option: TBOHotelOption) -> dict:
 
 def options_to_hotels(options: Sequence[TBOHotelOption]) -> list[dict]:
     return [option_to_hotel(o) for o in options]
+
+
+# --------------------------------------------------------------------------- #
+# Static content (TBO Holidays HotelDetails) + the site's search-result shape
+# --------------------------------------------------------------------------- #
+
+#: TBO Holidays states a star rating as a word; map to the integer the site's
+#: results card reads. Unknown -> 0 (shown as "unrated"), never guessed up.
+_RATING_WORDS = {
+    "onestar": 1, "twostar": 2, "threestar": 3, "fourstar": 4, "fivestar": 5,
+    "all": 0, "": 0,
+}
+
+
+def _rating_to_int(value: Any) -> int:
+    if isinstance(value, (int, float)):
+        return int(value) if 0 <= int(value) <= 5 else 0
+    return _RATING_WORDS.get(str(value or "").strip().lower(), 0)
+
+
+def static_content(payload: Mapping[str, Any]) -> dict[str, dict]:
+    """TBO Holidays ``/Hoteldetails`` into ``{hotel_code: content}``.
+
+    Content carries the descriptive fields Search does NOT — name, rating,
+    address, images, amenities, coordinates — read defensively: anything TBO
+    omits stays absent rather than being fabricated. ``images`` is the list of
+    URLs TBO returns; an empty list means the caller shows its own fallback.
+    """
+    details = payload.get("HotelDetails")
+    if isinstance(details, Mapping):
+        details = [details]
+    out: dict[str, dict] = {}
+    for h in details or []:
+        if not isinstance(h, Mapping):
+            continue
+        code = h.get("HotelCode")
+        if code is None:
+            continue
+        images = h.get("Images")
+        if isinstance(images, str):
+            images = [images]
+        facilities = h.get("HotelFacilities") or h.get("Facilities") or []
+        if isinstance(facilities, str):
+            facilities = [f.strip() for f in facilities.split(",") if f.strip()]
+        out[str(code)] = {
+            "name": h.get("HotelName"),
+            "stars": _rating_to_int(h.get("HotelRating")),
+            "address": h.get("Address"),
+            "city": h.get("CityName"),
+            "country": h.get("CountryName"),
+            "description": h.get("Description"),
+            "images": [u for u in (images or []) if isinstance(u, str)],
+            "amenities": [str(f) for f in facilities][:12],
+            "latitude": _num(h.get("Latitude")),
+            "longitude": _num(h.get("Longitude")),
+            "guest_rating": _num(h.get("TripAdvisorRating") or h.get("GuestRating")),
+        }
+    return out
+
+
+def option_to_search_result(
+    option: TBOHotelOption,
+    content: Mapping[str, Any] | None,
+    *,
+    nights: int = 1,
+    provider: str = SUPPLIER,
+) -> dict:
+    """A TBO Search option + its static content -> the site's results-card shape.
+
+    This is the shape ``normaliseHotel()`` reads (``id, name, image, stars,
+    location, pricePerNight, amenities, ...``), so a supplier result renders
+    through the SAME grid/card/details path as a catalogue property — no
+    frontend fork. Descriptive fields come only from ``content``; price and
+    room data come only from TBO's own numbers. Nothing is invented: a missing
+    name stays the hotel code, missing images stay empty (fallback shown).
+    """
+    content = content or {}
+    rooms = [room_to_dict(r) for r in option.rooms]
+    totals = [r["total"] for r in rooms if r.get("total") is not None]
+    nights = max(1, int(nights or 1))
+    cheapest = min(totals) if totals else None
+    per_night = round(cheapest / nights, 2) if cheapest is not None else None
+    meal_plans = sorted({r["mealPlan"] for r in rooms if r.get("mealPlan")})
+    refundable_any = any(r.get("refundable") is True for r in rooms)
+    images = list(content.get("images") or [])
+    location = content.get("address") or content.get("city")
+    return {
+        "id": f"{provider}:{option.hotel_code}",
+        "name": content.get("name") or (f"Hotel {option.hotel_code}" if option.hotel_code else "Hotel"),
+        # image is a legacy single-key; the results card prefers provider_images.
+        "image": images[0] if images else None,
+        "stars": int(content.get("stars") or 0),
+        "guest_rating": content.get("guest_rating"),
+        "location": location,
+        "distanceKm": None,
+        "pricePerNight": per_night,
+        "amenities": list(content.get("amenities") or []),
+        "cancellation_policy": "Free cancellation available" if refundable_any else "Non-refundable",
+        "meal_plans": meal_plans,
+        "free_cancellation": refundable_any,
+        # Provider identity + imagery, forwarded verbatim. ``source`` is the
+        # supplier so the frontend's HotelPhoto trusts provider imagery; an
+        # empty ``provider_images`` falls through to the professional fallback.
+        "source": provider,
+        "provider_images": [{"url": u, "source": provider} for u in images],
+        "currency": option.currency,
+        "rooms": rooms,
+        "supplier": provider,
+        "supplier_hotel_code": option.hotel_code,
+        "provider": provider,
+        "mock": provider == "mock",
+    }
 
 
 # --------------------------------------------------------------------------- #

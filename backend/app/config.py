@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -696,6 +697,9 @@ class Settings(BaseSettings):
     # strictly server-side — it must never reach a browser — and is never
     # logged. Absent token is not an error: it simply means Duffel is
     # unavailable and the demo provider stays in force.
+    # FLIGHT_SUPPLIER: "demo" (default, client-side sample) | "duffel" | "tbo" |
+    # "mock". "mock" returns credential-free, clearly-labelled results in the TBO
+    # adapter shape for local/CI end-to-end verification — NEVER for production.
     flight_supplier: str = "demo"
     duffel_access_token: str | None = None
     duffel_api_base_url: str = "https://api.duffel.com"
@@ -749,6 +753,9 @@ class Settings(BaseSettings):
     # under integrations/tbo_hotel, and ONLY then are TBO credentials read.
     # Hotelbeds remains a dormant CONTENT sync, not a booking supplier, and is
     # unaffected by this switch.
+    # HOTEL_SUPPLIER: "catalogue" (default, DB) | "tbo" | "mock". "mock" returns
+    # credential-free, clearly-labelled supplier-shaped results for local/CI
+    # end-to-end verification — NEVER for production.
     hotel_supplier: str = "catalogue"
 
     # ------------------------------------------------- GOOGLE SIGN-IN -------
@@ -774,6 +781,29 @@ class Settings(BaseSettings):
     google_pending_signup_ttl_minutes: int = 20
 
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
+
+    @model_validator(mode="after")
+    def _forbid_mock_supplier_when_deployed(self) -> "Settings":
+        """A deployed host must never serve the credential-free mock suppliers.
+
+        The mock flight/hotel providers exist only for local/CI end-to-end
+        verification; selecting one on a deployed host would serve synthetic
+        inventory to real customers. FAIL STARTUP with a clear error rather
+        than silently falling back, so the misconfiguration is caught at boot.
+        """
+        if self.deployed:
+            for var, value in (
+                ("FLIGHT_SUPPLIER", (self.flight_supplier or "").strip().lower()),
+                ("HOTEL_SUPPLIER", (self.hotel_supplier or "").strip().lower()),
+            ):
+                if value == "mock":
+                    raise ValueError(
+                        f"{var}=mock is not permitted when DEPLOYED=true. The mock "
+                        "supplier is credential-free and for local/CI only. Set "
+                        f"{var} to a real provider (flights: demo/duffel/tbo; "
+                        "hotels: catalogue/tbo) or unset it to use the default."
+                    )
+        return self
 
     # ---------------------------------------------------------------- CR-9 --
     #: Live chat fan-out and WebSocket tickets.

@@ -38,12 +38,26 @@ logger = logging.getLogger(__name__)
 
 CATALOGUE = "catalogue"
 TBO = "tbo"
+#: A credential-free, network-free supplier that returns results in TBO's own
+#: adapter shape, for local/CI end-to-end verification before TBO goes live.
+#: Clearly labelled everywhere; never a real booking. See tbo_hotel/mock.py.
+MOCK = "mock"
 
 
 def active_provider() -> str:
-    """The provider in force, lower-cased. Anything unset/unknown is ``catalogue``."""
+    """The provider in force, lower-cased. Anything unset/unknown is ``catalogue``.
+
+    Defence in depth: ``mock`` is REFUSED on a deployed host (the Settings
+    validator already rejects it at boot). We raise rather than silently fall
+    back, so a deployed runtime can never serve credential-free mock inventory.
+    """
     value = (settings.hotel_supplier or CATALOGUE).strip().lower()
-    return value if value in (CATALOGUE, TBO) else CATALOGUE
+    if value == MOCK and getattr(settings, "deployed", False):
+        raise RuntimeError(
+            "HOTEL_SUPPLIER=mock is not permitted on a deployed host "
+            "(the mock supplier is credential-free, for local/CI only)."
+        )
+    return value if value in (CATALOGUE, TBO, MOCK) else CATALOGUE
 
 
 def tbo_available() -> bool:
@@ -111,3 +125,122 @@ def prebook(booking_code: str, *, client: TBOHotelClient | None = None):
     if active_provider() != TBO:
         raise ValueError("PreBook is only available when HOTEL_SUPPLIER=tbo")
     return (client or TBOHotelClient()).prebook(booking_code)
+
+
+# --------------------------------------------------------------------------- #
+# Site search — results in the shape the Hotel Results grid renders
+# --------------------------------------------------------------------------- #
+
+def _nights(check_in: str | None, check_out: str | None) -> int:
+    """Nights between two YYYY-MM-DD dates; 1 if unparseable or non-positive."""
+    import datetime as _dt
+
+    try:
+        a = _dt.date.fromisoformat(str(check_in)[:10])
+        b = _dt.date.fromisoformat(str(check_out)[:10])
+        return max(1, (b - a).days)
+    except Exception:
+        return 1
+
+
+def _pax_rooms(params: Mapping[str, Any]) -> list[dict]:
+    """``rooms``/``adults``/``children`` -> one ``{adults, children}`` per room.
+
+    Accepts an explicit ``pax_rooms`` list, or simple counts that describe a
+    single room. Never fabricates child ages — a child with no age is dropped
+    to a conservative adult-only room rather than inventing one.
+    """
+    pax_rooms = params.get("pax_rooms") or params.get("rooms")
+    if isinstance(pax_rooms, list):
+        return [dict(r) for r in pax_rooms]
+    adults = int(params.get("adults") or 2)
+    children = int(params.get("children") or 0)
+    count = int(pax_rooms or params.get("room_count") or 1)
+    count = max(1, count)
+    per = max(1, adults // count)
+    return [{"adults": per, "children": children if i == 0 else 0} for i in range(count)]
+
+
+def search_site_hotels(params: Mapping[str, Any]) -> dict:
+    """Search hotels for the CUSTOMER site, in the results-card shape.
+
+    Returns ``{provider, currency, results}`` where ``results`` are dicts the
+    frontend's ``normaliseHotel()`` reads directly — so a supplier result
+    renders through the SAME grid/card/details path as a catalogue property.
+
+    ``catalogue`` returns an explicit empty envelope (the route serves catalogue
+    rows from the DB instead). ``mock`` synthesizes a deterministic set of
+    hotels for the destination. ``tbo`` runs the live adapter — which is
+    HotelCode-keyed, so the caller must supply resolved ``hotel_codes`` (the
+    city -> codes resolution is a certification-time step).
+    """
+    provider = active_provider()
+    if provider == CATALOGUE:
+        return {
+            "provider": CATALOGUE,
+            "currency": None,
+            "results": [],
+            "note": "catalogue hotels are served from the database catalogue service",
+        }
+
+    check_in = params.get("check_in") or params.get("checkIn") or params.get("checkin")
+    check_out = params.get("check_out") or params.get("checkOut") or params.get("checkout")
+    nights = _nights(check_in, check_out)
+    destination = (
+        params.get("destination") or params.get("city") or params.get("q") or params.get("location")
+    )
+
+    if provider == MOCK:
+        from app.integrations.tbo_hotel.mock import MockTBOHotelClient
+
+        if not destination:
+            raise ValueError("hotel search requires a 'destination' (city)")
+        client = MockTBOHotelClient()
+        options = client.search(
+            city=str(destination), check_in=check_in, check_out=check_out,
+            pax_rooms=_pax_rooms(params),
+        )
+        codes = [o.hotel_code for o in options]
+        content = tbo_hotel_mapper.static_content(
+            client.hotel_details(codes, city=str(destination))
+        ) if codes else {}
+        results = [
+            tbo_hotel_mapper.option_to_search_result(
+                o, content.get(o.hotel_code), nights=nights, provider=MOCK
+            )
+            for o in options
+        ]
+        return {
+            "provider": MOCK,
+            "currency": results[0]["currency"] if results else "INR",
+            "results": results,
+        }
+
+    # --- TBO (live; dormant until credentials + IP whitelist + certification) ---
+    client = TBOHotelClient()  # raises TBONotConfigured if unset
+    hotel_codes = params.get("hotel_codes") or params.get("hotelCodes")
+    nationality = params.get("guest_nationality") or params.get("nationality")
+    if not (hotel_codes and check_in and check_out and nationality):
+        raise ValueError(
+            "TBO hotel site-search needs resolved 'hotel_codes' (city -> codes via "
+            "CityList/TBOHotelCodeList), 'check_in', 'check_out' and 'guest_nationality'"
+        )
+    options = client.search(
+        check_in=check_in, check_out=check_out, hotel_codes=hotel_codes,
+        guest_nationality=nationality, pax_rooms=_pax_rooms(params),
+        refundable_only=bool(params.get("refundable_only")),
+        meal_type=params.get("meal_type") or "All",
+    )
+    codes = [o.hotel_code for o in options]
+    content = tbo_hotel_mapper.static_content(client.hotel_details(codes)) if codes else {}
+    results = [
+        tbo_hotel_mapper.option_to_search_result(
+            o, content.get(o.hotel_code), nights=nights, provider=TBO
+        )
+        for o in options
+    ]
+    return {
+        "provider": TBO,
+        "currency": results[0]["currency"] if results else None,
+        "results": results,
+    }

@@ -32,6 +32,8 @@ import datetime as dt
 import logging
 import re
 import threading
+import time
+import uuid
 from typing import Any, Mapping
 
 import requests
@@ -163,24 +165,47 @@ class TBOSession:
         """
         return self._post(base_url, path, body, retry=False)
 
+    def _log(self, path: str, status: str, started: float, corr: str, detail: str | None = None) -> None:
+        """Best-effort supplier telemetry for one TBO HTTP call.
+
+        NEVER fatal and NEVER carries a credential or a payload — ``detail`` is
+        already sanitized by the caller. Imported lazily so the transport has no
+        hard dependency on the service (and no import cycle through the DB).
+        """
+        try:
+            from app.services import supplier_log_service
+
+            supplier_log_service.record(
+                supplier="tbo", operation=path, status=status,
+                duration_ms=int((time.perf_counter() - started) * 1000),
+                correlation_id=corr, detail=detail,
+            )
+        except Exception:  # pragma: no cover - telemetry must never break a call
+            logger.debug("TBO supplier log skipped", exc_info=True)
+
     def _post(self, base_url: str, path: str, body: Mapping[str, Any], *, retry: bool) -> dict:
         url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
         attempts = _MAX_READ_ATTEMPTS if retry else 1
         last_exc: Exception | None = None
+        corr = uuid.uuid4().hex
         for attempt in range(1, attempts + 1):
+            started = time.perf_counter()
             try:
                 resp = self._session.post(
                     url, headers=self._headers(), json=dict(body), timeout=self._timeout,
                 )
             except requests.Timeout:
+                self._log(path, "timeout", started, corr)
                 if not retry:
                     raise TBOTimeout(f"POST {path} timed out — outcome unknown, do not retry")
                 last_exc = TBOTimeout(f"POST {path} timed out")
             except requests.RequestException as exc:
+                self._log(path, "transport_error", started, corr)
                 last_exc = TBOTransportError(f"POST {path}: {self._safe(str(exc))}")
                 if not retry:
                     raise last_exc
             else:
+                self._log(path, str(resp.status_code), started, corr)
                 if resp.status_code < 400:
                     try:
                         return resp.json()
