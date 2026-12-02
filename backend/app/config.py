@@ -420,6 +420,59 @@ class Settings(BaseSettings):
     #: How long HDFC gets to answer. A timeout is "unknown", never "failed".
     hdfc_sg_timeout_seconds: float = 20.0
 
+    # -----------------------------------------------------------------------
+    # HDFC UAT audit login — email + password, NO OTP, ONE account only.
+    # -----------------------------------------------------------------------
+    # HDFC's security audit needs to sign into a dedicated test account with an
+    # email and a password. The normal customer sign-in is passwordless
+    # (/request-otp -> emailed code -> /verify-otp), and on a deployed host the
+    # code is ALWAYS emailed and never returned — which an auditor with no
+    # access to that mailbox cannot complete. This names the ONE customer id
+    # allowed to use POST /api/customer/auth/uat-login, which verifies a password
+    # with the existing customer_auth_service and issues the ORDINARY customer
+    # session, skipping only the OTP step — for this id and no other.
+    #
+    # FAIL-CLOSED, OFF BY DEFAULT. Unset / empty / anything that is not a plain
+    # integer disables the endpoint entirely (it answers 404, as if the route did
+    # not exist), so a fresh checkout, CI, and above all production — which never
+    # sets this — have no password-only login at all. Typed as a raw string, not
+    # int, on purpose: an int field makes pydantic REJECT an unparseable value and
+    # crash the process at boot, and a crash is NOT "disabled". Read
+    # ``hdfc_uat_login_customer_id_int`` (the property below) everywhere, never
+    # this raw field.
+    #
+    # It is ALSO refused on any production-looking host regardless of this value
+    # (see app/routers/customer_auth.py), so even copied into a production .env by
+    # mistake it cannot turn password-only login on there.
+    hdfc_uat_login_customer_id: str | None = None
+
+    @property
+    def hdfc_uat_login_customer_id_int(self) -> int | None:
+        """The single customer id allowed the UAT password login, or None (off).
+
+        Fail-closed: None / empty / whitespace / any non-integer value → None.
+        """
+        raw = (self.hdfc_uat_login_customer_id or "").strip()
+        if raw.isascii() and raw.isdigit():
+            return int(raw)
+        return None
+
+    #: EXPLICIT site-hostname allowlist for the UAT audit login (POST
+    #: /api/customer/auth/uat-login), ON TOP OF the production refusal above.
+    #: Comma-separated; each is compared case-insensitively against the request's
+    #: own Host — the external hostname the reverse proxy (Caddy) forwards
+    #: unchanged. Defaults to the UAT site and nothing else. Fail-closed: an empty
+    #: value allows NO host, so the endpoint stays 404 everywhere until a host is
+    #: named. The production hostname is deliberately absent and must never be
+    #: added here — password-only login belongs on UAT only.
+    uat_login_allowed_hosts: str = "uat.jackpotsworldtours.com"
+
+    @property
+    def uat_login_allowed_host_set(self) -> frozenset[str]:
+        """The lowercased hostnames the UAT password login may be served on."""
+        raw = self.uat_login_allowed_hosts or ""
+        return frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
+
 
     # -----------------------------------------------------------------------
     # Which emails actually leave the building.

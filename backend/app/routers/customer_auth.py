@@ -63,8 +63,15 @@ from app.services import (
     email_service,
     google_identity_service,
 )
+from app.services.payments import sandbox_guard
 
 router = APIRouter(prefix="/api/customer/auth", tags=["customer-auth"])
+
+#: One generic message for every refusal of the UAT password login — a wrong
+#: password, an unknown account, or a correct password for an account that is
+#: not the configured audit one all answer identically, so the endpoint never
+#: confirms that some other account exists or that its password was right.
+_UAT_BAD_CREDENTIALS = "Invalid credentials — check your email/mobile and password"
 
 
 def customer_response(customer: Customer) -> CustomerResponse:
@@ -206,6 +213,122 @@ def login(request: Request, payload: CustomerLoginRequest, db: Session = Depends
             else "Development mode — the code is shown here and in the server log."
         ),
         dev_otp=dev_code,
+    )
+
+
+# ---------------------------------------------------------------------------
+# HDFC UAT audit login — email + password, NO OTP, ONE configured account.
+#
+# WHY THIS EXISTS. HDFC's security audit must sign into a dedicated test account
+# with an email and a password. The normal customer sign-in is passwordless
+# (/request-otp -> emailed code -> /verify-otp), and on a deployed host the code
+# is ALWAYS emailed and never returned — which an auditor with no access to that
+# mailbox cannot complete. This endpoint verifies a password with the SAME
+# customer_auth_service.authenticate the password /login uses and then issues the
+# SAME customer session — skipping only the OTP step — for exactly the one
+# customer id named by HDFC_UAT_LOGIN_CUSTOMER_ID, and nobody else.
+#
+# IT CHANGES NOTHING ELSE. /login, /request-otp, /verify-otp, /resend-otp and the
+# whole OTP service are untouched; the session it mints is the ordinary
+# `scope: "customer"` session, so it is refused by every merchant and admin
+# endpoint exactly as any other customer token is.
+# ---------------------------------------------------------------------------
+def _uat_login_unavailable(request: Request) -> bool:
+    """True when the password-only login must not operate on THIS request.
+
+    Fail-closed on several independent grounds, any one of which disables it:
+
+    * HDFC_UAT_LOGIN_CUSTOMER_ID is unset or not a plain integer — the feature
+      is simply off (a fresh checkout, CI, and production never set it).
+    * The host looks like production — PAYMENT_ENVIRONMENT is live/production, or
+      HDFC_SG_BASE_URL is a recognised HDFC PRODUCTION host. So even if the
+      setting were copied into a production .env by mistake, password-only login
+      still cannot work there.
+    * The request's own site hostname is not in UAT_LOGIN_ALLOWED_HOSTS (an
+      explicit allowlist, the UAT site by default). The hostname is the Host the
+      reverse proxy (Caddy) forwards unchanged, so a request served on any other
+      hostname — the production domain included — is refused here regardless of
+      the other settings.
+
+    When it is unavailable the endpoint answers 404, as if the route did not
+    exist, before any password is checked or any row is written.
+    """
+    if settings.hdfc_uat_login_customer_id_int is None:
+        return True
+    env = (settings.payment_environment or "").strip().lower()
+    if env in ("live", "production"):
+        return True
+    if sandbox_guard.classify_gateway(settings) == sandbox_guard.PRODUCTION:
+        return True
+    host = (request.url.hostname or "").strip().lower()
+    if host not in settings.uat_login_allowed_host_set:
+        return True
+    return False
+
+
+@router.post(
+    "/uat-login",
+    response_model=CustomerTokenResponse,
+    summary="HDFC UAT audit login — email/password, no OTP (single account)",
+    description=(
+        "Restricted UAT-only endpoint for HDFC's security audit. Verifies an email-or-mobile "
+        "and password against the customer database and, ONLY for the single account named by "
+        "HDFC_UAT_LOGIN_CUSTOMER_ID, issues the ordinary customer session with no OTP step. "
+        "Disabled (404) when that variable is unset or not an integer, when the request's "
+        "hostname is not in UAT_LOGIN_ALLOWED_HOSTS (the UAT site by default), and on any "
+        "recognised production host. Every other account — even with the correct password — is "
+        "refused exactly as a wrong password is. The session it mints carries `scope: "
+        "\"customer\"` and is rejected by every merchant and admin endpoint. Rate-limited to "
+        "5/minute per IP, and every attempt is written to the customer audit trail."
+    ),
+)
+@limiter.limit("5/minute")
+def uat_login(request: Request, payload: CustomerLoginRequest, db: Session = Depends(get_db)):
+    # A disabled host, a production host, or a hostname outside the UAT allowlist
+    # behaves as if the route does not exist: no password check, no audit row,
+    # nothing an attacker can tell from a 404.
+    if _uat_login_unavailable(request):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Not Found")
+
+    allowed_id = settings.hdfc_uat_login_customer_id_int
+    meta = activity_service.request_context(request)
+
+    try:
+        customer = customer_auth_service.authenticate(db, payload.identifier, payload.password)
+    except HTTPException as exc:
+        customer_audit_service.log_failure(
+            db, None, "Failed login",
+            f"HDFC UAT password login failed for '{payload.identifier}': {exc.detail}",
+            meta=meta,
+        )
+        raise
+
+    # Correct credentials for SOME OTHER account must look exactly like a wrong
+    # password: the same generic 401. The attempt is still audited (with the
+    # account it was, so the trail is complete), but the response reveals nothing.
+    if customer.customer_id != allowed_id:
+        customer_audit_service.log_failure(
+            db, customer, "Failed login",
+            "HDFC UAT password login refused: account is not the configured audit account",
+            meta=meta,
+        )
+        raise HTTPException(
+            status_code=status.HTTP_401_UNAUTHORIZED, detail=_UAT_BAD_CREDENTIALS
+        )
+
+    customer_audit_service.log(
+        db, customer, "Login", module="Auth",
+        description=f"{customer.full_name} signed in via HDFC UAT password login (no OTP)",
+        meta=meta,
+    )
+    customer_auth_service.record_login(db, customer)
+    customer_session_service.start_session(db, customer, meta)
+
+    access_token, refresh_token = customer_auth_service.issue_tokens(customer)
+    return CustomerTokenResponse(
+        access_token=access_token,
+        refresh_token=refresh_token,
+        customer=customer_response(customer),
     )
 
 
