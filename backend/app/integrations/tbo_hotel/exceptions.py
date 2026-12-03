@@ -26,6 +26,20 @@ class TBOHotelPriceChanged(TBOPriceChanged):
     never confirm at a price the customer did not see."""
 
 
+class TBOHotelValidationError(TBOError):
+    """A booking refused BEFORE any write because the guest/PAN/passport details
+    do not satisfy the PreBook requirement flags (PanMandatory, PanCountRequired,
+    PassportMandatory, name length). Raised by the orchestration's pre-Book
+    validation so the caller never sends a request TBO would reject — and so an
+    invalid PAN is never let through. No network call has happened."""
+
+
+class TBOHotelDeadlinePassed(TBOError):
+    """A hold booking cannot be vouchered because its LastCancellationDate has
+    already passed. Raised before the GenerateVoucher write, so we never attempt
+    to confirm a hold that TBO's own deadline has expired."""
+
+
 __all__ = [
     "TBOError",
     "TBONotConfigured",
@@ -35,4 +49,6 @@ __all__ = [
     "TBOSessionExpired",
     "TBOPriceChanged",
     "TBOHotelPriceChanged",
+    "TBOHotelValidationError",
+    "TBOHotelDeadlinePassed",
 ]
