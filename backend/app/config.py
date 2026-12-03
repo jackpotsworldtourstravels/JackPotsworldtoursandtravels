@@ -778,8 +778,12 @@ class Settings(BaseSettings):
     #
     # EndUserIp is the PUBLIC IP of the calling server and MUST be whitelisted
     # with TBO or every call fails; it is a credential-grade setting, not a
-    # cosmetic one. ClientId differs between sandbox and production (production
-    # is commonly "ApiIntegrationNew") — do NOT default it to a live value.
+    # cosmetic one. ClientId and UserName are TBO-assigned per account and
+    # differ between UAT and production — do NOT default either to any value.
+    # For THIS account (per TBO's 23-Nov credentials email) the UAT ClientId is
+    # "ApiIntegrationNew" and the UAT UserName is "Jackpot". "HYDJ389" is a LIVE
+    # PRODUCTION User ID and must NEVER be used for UAT. The passwords live only
+    # in backend/.env (never here, never committed).
     tbo_client_id: str | None = None
     tbo_username: str | None = None
     tbo_password: str | None = None
