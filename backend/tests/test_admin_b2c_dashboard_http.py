@@ -36,7 +36,7 @@ from app.database.session import get_db
 from app.models_customer import (
     Base, Customer, CustomerBooking, CustomerBookingPayment, CustomerConversation, CustomerHotelBooking,
     CustomerHotelBookingPayment, CustomerPackageBooking, CustomerPackageBookingPayment, CustomerReview,
-    CustomerStatus,
+    CustomerStatus, SupplierMarkup, CustomerCancellationRequest, CustomerAdminAuditLog,
 )
 from app.models_v2 import User, UserRole, UserStatus
 from app.routers import admin_b2c_dashboard
@@ -46,7 +46,8 @@ NOW = dt.datetime.now(dt.timezone.utc)
 URL = "/api/admin/b2c-dashboard/summary"
 _N = {"n": 910000}
 _TABLES = (Customer, CustomerBooking, CustomerBookingPayment, CustomerHotelBooking, CustomerHotelBookingPayment,
-           CustomerPackageBooking, CustomerPackageBookingPayment, CustomerReview, CustomerConversation)
+           CustomerPackageBooking, CustomerPackageBookingPayment, CustomerReview, CustomerConversation,
+           SupplierMarkup, CustomerCancellationRequest, CustomerAdminAuditLog)  # also read by the dashboard
 
 
 def _id():
@@ -181,13 +182,14 @@ def test_empty_database_returns_complete_zero_snapshot(env, viewer):
     r = env.client.get(URL, headers=viewer)
     assert r.status_code == 200, r.text
     body = r.json()
-    assert set(body) == {"generated_at", "service_level", "customers", "bookings", "reviews", "support"}
+    assert set(body) == {"generated_at", "service_level", "customers", "bookings", "reviews", "support",
+                         "alerts", "recent_activity"}
     # No bookings yet → nothing failed → 100% service level (not a zero).
     assert body["service_level"] == 100
     assert body["customers"] == {"total": 0, "blocked": 0, "guests": 0, "registered": 0, "new_30d": 0}
     assert body["bookings"] == {
         "total": 0, "by_status": {"pending": 0, "confirmed": 0, "cancelled": 0, "completed": 0},
-        "booked_value": "0.00", "collected": "0.00",
+        "booked_value": "0.00", "collected": "0.00", "refunded": "0.00", "estimated_profit": "0.00",
     }
     assert body["reviews"] == {"pending": 0, "approved": 0}
     assert body["support"] == {"open_conversations": 0, "waiting_unassigned": 0, "admin_unread": 0}
