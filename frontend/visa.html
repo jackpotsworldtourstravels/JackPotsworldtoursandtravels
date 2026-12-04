@@ -48,10 +48,31 @@
 <script src="assets/js/jw-system.js?v=984b118582"></script>
 <script src="assets/js/jw-header.js?v=a8f1b0c32c"></script>
 
-<link rel="stylesheet" href="assets/css/service-directory.css?v=e010090116">
+<link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
 <link rel="stylesheet" href="assets/css/marketplace-services.css?v=ad384f5b75">
+<!-- Visa Service (manual enquiry). Builds on the marketplace page styles above. -->
+<link rel="stylesheet" href="assets/css/visa.css?v=918c5b1899">
 </head>
 <body class="mkt-page" data-sp-service="visa" data-marketplace-service="visa">
+<!-- Visa intro: a passport opens and a visa stamp lands (~1.3s), then the
+     landing page shows. CSS-only animation (visa.css .vz-intro); visa.js fades it
+     out once the catalogue has loaded. Deep links (?dest=, ?track=) skip it. -->
+<div class="vz-intro" id="vzIntro" role="status" aria-label="Loading visa services">
+  <div class="vz-intro-stage" aria-hidden="true">
+    <div class="vz-pp">
+      <div class="vz-pp-page">
+        <i></i><i></i><i></i><i></i>
+        <span class="vz-stamp"><b>VISA</b><small>JackpotsWorld</small></span>
+      </div>
+      <div class="vz-pp-cover">
+        <svg viewBox="0 0 48 48" class="vz-pp-emblem"><circle cx="24" cy="24" r="16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 24h32M24 8c-6 5-6 27 0 32M24 8c6 5 6 27 0 32" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        <b>PASSPORT</b>
+      </div>
+    </div>
+  </div>
+  <p class="vz-intro-text">Opening your visa desk…</p>
+</div>
+<script>(function(){var q=new URLSearchParams(location.search),e=document.getElementById('vzIntro');if(!e)return;if(q.has('dest')||q.has('track'))e.parentNode.removeChild(e);else setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e);},4000);})();</script>
 <a href="#spMain" class="skip-link">Skip to content</a>
 
 <!-- The landing page's navigation bar, same as index.html and flights.html.
@@ -89,7 +110,11 @@
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
 <script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
-<script src="assets/js/service-directory.js?v=40d09121fa"></script>
-<script src="assets/js/marketplace-services.js?v=4bd082dad9"></script>
+<script src="assets/js/service-directory.js?v=ebf839850d"></script>
+<!-- VISA SERVICE replaces the generic marketplace renderer on this page only
+     (marketplace-services.js still serves the other service pages).
+     visa-data.js is the VisaService API client (/api/visa/*); visa.js renders. -->
+<script src="assets/js/visa-data.js?v=e488811095"></script>
+<script src="assets/js/visa.js?v=00909d3943"></script>
 </body>
 </html>

@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/admin.css?v=20261126dash3">
+<!-- Visa Management (admin-visa.js). Scoped .vza-* rules only. -->
+<link rel="stylesheet" href="../assets/css/admin-visa.css?v=20261204visa3">
 <!-- Shared design system. MUST stay last: it re-points admin.css's own tokens
      (--card-bg, --coral, --radius, …) at the JackPots palette, and those are
      :root rules of equal specificity, so source order is what decides them. -->
@@ -273,113 +275,19 @@
     <div class="nav-mode-body" data-mode-body="b2c" inert>
       <div class="nav-mode-inner">
       <div class="nav-group">
-        <div class="nav-group-label">B2C Overview</div>
-        <a href="#" class="nav-item" data-section="b2c-dashboard">
-          <svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg>
-          <span class="nav-label">B2C Dashboard</span>
-        </a>
+        <div class="nav-group-label">Main</div>
+        <a href="#" class="nav-item" data-section="b2c-dashboard"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Dashboard</span></a>
       </div>
-
       <div class="nav-group">
-        <div class="nav-group-label">Customer Management</div>
-        <a href="#" class="nav-item" data-section="b2c-customers">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg>
-          <span class="nav-label">Customers</span>
-        </a>
-        <a href="#" class="nav-item" data-section="b2c-bookings">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h2"/></svg>
-          <span class="nav-label">Bookings</span>
-        </a>
-        <a href="#" class="nav-item" data-section="b2c-refunds">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg>
-          <span class="nav-label">Cancellations &amp; Refunds</span>
-        </a>
-        <a href="#" class="nav-item" data-section="b2c-reviews">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7-5.4-4.7 7.1-.6z"/></svg>
-          <span class="nav-label">Reviews &amp; Ratings</span>
-        </a>
-        <!-- Tour Package enquiries (Phase 2 Bug 3) — the Contact Us "Enquire
-             about dates" queue. Rendered by admin-tour-package-enquiries.js
-             over GET/PATCH /api/admin/tour-package-enquiries. -->
-        <a href="#" class="nav-item" data-section="tour-package-enquiries">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg>
-          <span class="nav-label">Tour Package Enquiries</span>
-          <span class="nav-badge" id="tpeNavBadge" hidden></span>
-        </a>
-        <!-- Travel Insurance desk (admin-b2c-insurance.js): enquiries,
-             quotations, payments, policies and customer messages. Demo data
-             until the insurer integration is live. -->
-        <a href="#" class="nav-item" data-section="b2c-insurance">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
-          <span class="nav-label">Travel Insurance</span>
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <div class="nav-group-label">Support</div>
-        <a href="#" class="nav-item" data-section="live-support">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-5A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg>
-          <span class="nav-label">Live Support</span>
-          <span class="nav-badge" id="alsNavBadge" hidden></span>
-        </a>
-        <a href="#" class="nav-item" data-section="b2c-communication">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 0 0 2.22 0L21 8M5 19h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2Z"/></svg>
-          <span class="nav-label">Communication</span>
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <div class="nav-group-label">Payments &amp; Finance</div>
-        <a href="#" class="nav-item" data-section="customer-payments">
-          <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg>
-          <span class="nav-label">Customer Payments</span>
-        </a>
-        <!-- Verifies a captured payment against its own gateway, on demand
-             (Phase 4) — see admin-b2c-reconciliation.js. -->
-        <a href="#" class="nav-item" data-section="b2c-reconciliation">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg>
-          <span class="nav-label">Payment Reconciliation</span>
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <div class="nav-group-label">User Operations</div>
-        <a href="#" class="nav-item" data-section="b2c-activity">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg>
-          <span class="nav-label">User Activity</span>
-        </a>
-      </div>
-
-      <div class="nav-group">
-        <div class="nav-group-label">Catalogue Management</div>
-        <!-- Flights: a read-only SUPPLIER STATUS screen, not a CRUD one (Phase 5).
-             Flights are searched live from a supplier and never stored, so
-             there is no inventory to edit — see admin-b2c-flights.js. TBO is
-             the chosen supplier and has no adapter yet; the screen says so. -->
-        <a href="#" class="nav-item" data-section="b2c-cat-flights">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2a.5.5 0 0 0-.5.8l3.5 4-2 2-2.4-.6a.5.5 0 0 0-.5.8L5 16l1.8 2.6a.5.5 0 0 0 .8-.5l-.6-2.4 2-2 4 3.5a.5.5 0 0 0 .8-.5Z"/></svg>
-          <span class="nav-label">Flights</span>
-        </a>
-        <a href="#" class="nav-item" data-section="b2c-cat-hotels">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M2 21V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14"/><path d="M22 21V11a2 2 0 0 0-2-2h-4"/><line x1="2" y1="21" x2="22" y2="21"/><line x1="6" y1="9" x2="6" y2="9.01"/><line x1="6" y1="13" x2="6" y2="13.01"/><line x1="10" y1="9" x2="10" y2="9.01"/><line x1="10" y1="13" x2="10" y2="13.01"/></svg>
-          <span class="nav-label">Hotels</span>
-        </a>
-        <a href="#" class="nav-item" data-section="b2c-cat-packages">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M20.9 19.8 17 13V5h1a1 1 0 0 0 0-2H6a1 1 0 0 0 0 2h1v8l-3.9 6.8A1.5 1.5 0 0 0 4.4 22h15.2a1.5 1.5 0 0 0 1.3-2.2Z"/></svg>
-          <span class="nav-label">Tour Packages</span>
-        </a>
-        <!-- Gaming Tour Packages: a public call-back enquiry queue, not a
-             browsable catalogue (see gaming-packages.html and
-             models_v2.GamingTourEnquiry) — nested HERE rather than given its
-             own top-level group, per the owner's tree. Expand/collapse only;
-             it has no data-section and no screen of its own.
-
-             FOUR VIEWS, ONE TABLE, NO NEW ENDPOINT beneath it. Each child
-             preselects a bucket of the enquiry's existing 8-value `status`
-             column over the same GET/PATCH /api/admin/gaming-tour-enquiries
-             this queue always had — see GT_BUCKETS in
-             admin-gaming-enquiries.js. Nothing in the schema or the API
-             changed to build this. -->
+        <div class="nav-group-label">Travel Operations</div>
+        <a href="#" class="nav-item" data-section="b2c-bookings"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="M9 15h6"/><path d="M9 11h2"/></svg><span class="nav-label">Booking Management</span></a>
+        <a href="#" class="nav-item" data-section="b2c-cat-flights"><svg class="icon" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2a.5.5 0 0 0-.5.8l3.5 4-2 2-2.4-.6a.5.5 0 0 0-.5.8L5 16l1.8 2.6a.5.5 0 0 0 .8-.5l-.6-2.4 2-2 4 3.5a.5.5 0 0 0 .8-.5Z"/></svg><span class="nav-label">Flight Management</span></a>
+        <a href="#" class="nav-item" data-section="b2c-cat-hotels"><svg class="icon" viewBox="0 0 24 24"><path d="M2 21V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14"/><path d="M22 21V11a2 2 0 0 0-2-2h-4"/><line x1="2" y1="21" x2="22" y2="21"/><line x1="6" y1="9" x2="6" y2="9.01"/><line x1="6" y1="13" x2="6" y2="13.01"/><line x1="10" y1="9" x2="10" y2="9.01"/></svg><span class="nav-label">Hotel Management</span></a>
+        <button type="button" class="nav-item nav-subtoggle" data-subtoggle="other-travel" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><span class="nav-label">Other Travel Services</span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-subgroup" data-subgroup="other-travel" hidden>
+        <a href="#" class="nav-item" data-section="b2c-cat-packages"><svg class="icon" viewBox="0 0 24 24"><path d="M20.9 19.8 17 13V5h1a1 1 0 0 0 0-2H6a1 1 0 0 0 0 2h1v8l-3.9 6.8A1.5 1.5 0 0 0 4.4 22h15.2a1.5 1.5 0 0 0 1.3-2.2Z"/></svg><span class="nav-label">Tour Packages</span></a>
+        <a href="#" class="nav-item" data-section="tour-package-enquiries"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg><span class="nav-label">Package Enquiries</span><span class="nav-badge" id="tpeNavBadge" hidden></span></a>
+        </div>
         <button type="button" hidden style="display:none" class="nav-item nav-subtoggle" data-subtoggle="gaming-tour-packages" aria-expanded="false">
           <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
           <span class="nav-label">Gaming Tour Packages</span>
@@ -387,41 +295,38 @@
           <svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg>
         </button>
         <div class="nav-subgroup" data-subgroup="gaming-tour-packages" hidden>
-          <a href="#" class="nav-item" data-section="gaming-new">
-            <svg class="icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg>
-            <span class="nav-label">Gaming Enquiries</span>
-          </a>
-          <a href="#" class="nav-item" data-section="gaming-requests">
-            <svg class="icon" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2a.5.5 0 0 0-.5.8l3.5 4-2 2-2.4-.6a.5.5 0 0 0-.5.8L5 16l1.8 2.6a.5.5 0 0 0 .8-.5l-.6-2.4 2-2 4 3.5a.5.5 0 0 0 .8-.5Z"/></svg>
-            <span class="nav-label">Customer Requests</span>
-          </a>
-          <a href="#" class="nav-item" data-section="gaming-converted">
-            <svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>
-            <span class="nav-label">Converted Bookings</span>
-          </a>
-          <a href="#" class="nav-item" data-section="gaming-closed">
-            <svg class="icon" viewBox="0 0 24 24"><path d="M4 17V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="m9 10 3 3 3-3"/></svg>
-            <span class="nav-label">Closed Requests</span>
-          </a>
+          <a href="#" class="nav-item" data-section="gaming-new"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="6" width="20" height="12" rx="2"/><circle cx="12" cy="12" r="2"/><path d="M6 12h.01M18 12h.01"/></svg><span class="nav-label">Gaming Enquiries</span></a>
+          <a href="#" class="nav-item" data-section="gaming-requests"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span class="nav-label">Customer Requests</span></a>
+          <a href="#" class="nav-item" data-section="gaming-converted"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span class="nav-label">Converted Bookings</span></a>
+          <a href="#" class="nav-item" data-section="gaming-closed"><svg class="icon" viewBox="0 0 24 24"><path d="M4 17V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="m9 10 3 3 3-3"/></svg><span class="nav-label">Closed Requests</span></a>
         </div>
-        <a href="#" class="nav-item" data-section="b2c-cat-destinations">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg>
-          <span class="nav-label">Destinations</span>
-        </a>
+        <!-- Visa Management (admin-visa.js) → /api/admin/visa (b2c.visa.view / b2c.visa.manage). -->
+        <button type="button" class="nav-item nav-subtoggle" data-subtoggle="visa-mgmt" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17h8"/></svg><span class="nav-label">Visa Management</span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-subgroup" data-subgroup="visa-mgmt" hidden>
+        <a href="#" class="nav-item" data-section="visa-dashboard"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Visa Dashboard</span></a>
+        <a href="#" class="nav-item" data-section="visa-enquiries"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg><span class="nav-label">Visa Enquiries</span></a>
+        <a href="#" class="nav-item" data-section="visa-destinations"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="nav-label">Destinations</span></a>
+        <a href="#" class="nav-item" data-section="visa-types"><svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nav-label">Visa Types</span></a>
+        <a href="#" class="nav-item" data-section="visa-documents"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg><span class="nav-label">Document Requirements</span></a>
+        </div>
+        <!-- Travel Insurance desk (admin-b2c-insurance.js) → /api/admin/insurance (insurance.manage):
+             enquiries, quotations, payments, policies and customer emails. -->
+        <a href="#" class="nav-item" data-section="b2c-insurance"><svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span class="nav-label">Travel Insurance</span></a>
+        <a href="#" class="nav-item" data-section="b2c-refunds"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="nav-label">Cancellations & Refunds</span></a>
       </div>
-
       <div class="nav-group">
-        <div class="nav-group-label">Reports &amp; Analytics</div>
-        <a href="#" class="nav-item" data-section="b2c-reports">
-          <svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg>
-          <span class="nav-label">Reports</span>
-        </a>
-        <a href="#" class="nav-item" data-section="b2c-analytics">
-          <svg class="icon" viewBox="0 0 24 24"><line x1="3" y1="21" x2="21" y2="21"/><rect x="5" y="11" width="4" height="8" rx="1"/><rect x="11" y="6" width="4" height="13" rx="1"/><rect x="17" y="14" width="4" height="5" rx="1"/></svg>
-          <span class="nav-label">Analytics</span>
-        </a>
+        <div class="nav-group-label">Business Management</div>
+        <button type="button" class="nav-item nav-subtoggle" data-subtoggle="customer-mgmt" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg><span class="nav-label">Customer Management</span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-subgroup" data-subgroup="customer-mgmt" hidden>
+        <a href="#" class="nav-item" data-section="b2c-customers"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2"/><circle cx="8.5" cy="7" r="4"/><path d="M20 8v6M23 11h-6"/></svg><span class="nav-label">Customers</span></a>
+        <a href="#" class="nav-item" data-section="b2c-reviews"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7-5.4-4.7 7.1-.6z"/></svg><span class="nav-label">Reviews & Ratings</span></a>
+        </div>
+        <button type="button" class="nav-item nav-subtoggle" data-subtoggle="payments-finance" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg><span class="nav-label">Payments & Finance</span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-subgroup" data-subgroup="payments-finance" hidden>
+        <a href="#" class="nav-item" data-section="customer-payments"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/><line x1="6" y1="15" x2="10" y2="15"/></svg><span class="nav-label">Customer Payments</span></a>
+        <a href="#" class="nav-item" data-section="b2c-reconciliation"><svg class="icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span class="nav-label">Payment Reconciliation</span></a>
+        </div>
       </div>
-
       <div class="nav-group">
         <div class="nav-group-label">Offers &amp; Pricing</div>
         <a href="#" class="nav-item" data-section="b2c-coupons">
@@ -436,6 +341,27 @@
           <svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h16"/><circle cx="7" cy="6" r="1.4"/><circle cx="12" cy="12" r="1.4"/><circle cx="17" cy="18" r="1.4"/></svg>
           <span class="nav-label">Service Management</span>
         </a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-label">Integrations</div>
+        <a href="#" class="nav-item" data-section="b2c-communication"><svg class="icon" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 0 0 2.22 0L21 8M5 19h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2Z"/></svg><span class="nav-label">Notifications</span></a>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-label">Growth & Support</div>
+        <button type="button" class="nav-item nav-subtoggle" data-subtoggle="reports-analytics" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><line x1="3" y1="21" x2="21" y2="21"/><rect x="5" y="11" width="4" height="8" rx="1"/><rect x="11" y="6" width="4" height="13" rx="1"/><rect x="17" y="14" width="4" height="5" rx="1"/></svg><span class="nav-label">Reports & Analytics</span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-subgroup" data-subgroup="reports-analytics" hidden>
+        <a href="#" class="nav-item" data-section="b2c-reports"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg><span class="nav-label">Reports</span></a>
+        <a href="#" class="nav-item" data-section="b2c-analytics"><svg class="icon" viewBox="0 0 24 24"><line x1="3" y1="21" x2="21" y2="21"/><rect x="5" y="11" width="4" height="8" rx="1"/><rect x="11" y="6" width="4" height="13" rx="1"/><rect x="17" y="14" width="4" height="5" rx="1"/></svg><span class="nav-label">Analytics</span></a>
+        </div>
+        <a href="#" class="nav-item" data-section="live-support"><svg class="icon" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-5A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg><span class="nav-label">Customer Support</span><span class="nav-badge" id="alsNavBadge" hidden></span></a>
+        <button type="button" class="nav-item nav-subtoggle" data-subtoggle="website-content" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="18" height="18" rx="2"/><path d="M3 9h18M9 21V9"/></svg><span class="nav-label">Website & Content</span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-subgroup" data-subgroup="website-content" hidden>
+        <a href="#" class="nav-item" data-section="b2c-cat-destinations"><svg class="icon" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span class="nav-label">Destinations</span></a>
+        </div>
+      </div>
+      <div class="nav-group">
+        <div class="nav-group-label">System</div>
+        <a href="#" class="nav-item" data-section="b2c-activity"><svg class="icon" viewBox="0 0 24 24"><path d="M22 12h-4l-3 9L9 3l-3 9H2"/></svg><span class="nav-label">System Monitoring</span></a>
       </div>
       </div><!-- /.nav-mode-inner (b2c) -->
     </div>
@@ -1367,10 +1293,20 @@
             <option value="cancelled">Cancelled</option>
             <option value="completed">Completed</option>
           </select>
+          <select id="bkgPaymentFilter" class="status-select" aria-label="Filter by payment status">
+            <option value="">All payments</option>
+            <option value="captured">Captured</option>
+            <option value="pending">Pending</option>
+            <option value="failed">Failed</option>
+            <option value="refunded">Refunded</option>
+            <option value="no_payment">No payment</option>
+          </select>
+          <input type="date" id="bkgTravelFrom" title="Travel date from" aria-label="Travel date from">
+          <input type="date" id="bkgTravelTo" title="Travel date to" aria-label="Travel date to">
         </div>
         <div class="table-wrap"><table id="bkgTable"><thead><tr>
           <th>Booking ID</th><th>Customer</th><th>Service</th><th>Destination</th>
-          <th>Travel Date</th><th class="num">Amount</th><th>Status</th><th>Actions</th>
+          <th>Travel Date</th><th class="num">Amount</th><th>Status</th><th>Payment</th><th>Actions</th>
         </tr></thead><tbody></tbody></table></div>
         <div class="pagination" id="bkgPagination"></div>
       </div>
@@ -1656,6 +1592,53 @@
       </div>
     </section>
 
+    <!-- ============== Visa Management (admin-visa.js) — manual visa enquiry desk ============== -->
+    <section class="section" id="section-visa-dashboard">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Dashboard</h2>
+          <span class="ops-sub">Manual visa enquiries at a glance — where each one is, and what needs attention.</span>
+        </div>
+        <div id="vzaDashBody" class="b2cd vza"></div>
+      </div>
+    </section>
+    <section class="section" id="section-visa-enquiries">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Enquiries</h2>
+          <span class="ops-sub">Every visa enquiry. Open one to review details and documents, add notes, request documents and record status changes.</span>
+        </div>
+        <div id="vzaEnqBody" class="b2cd vza"></div>
+      </div>
+    </section>
+    <section class="section" id="section-visa-destinations">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Destinations</h2>
+          <span class="ops-sub">Countries offered on the customer Visa page — visibility, trending and order.</span>
+        </div>
+        <div id="vzaDestBody" class="b2cd vza"></div>
+      </div>
+    </section>
+    <section class="section" id="section-visa-types">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Types</h2>
+          <span class="ops-sub">The visa options offered per destination — validity, entry, stay, processing time and indicative fee.</span>
+        </div>
+        <div id="vzaTypesBody" class="b2cd vza"></div>
+      </div>
+    </section>
+    <section class="section" id="section-visa-documents">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Document Requirements</h2>
+          <span class="ops-sub">Which documents the customer enquiry form asks for, per visa type, and which are required.</span>
+        </div>
+        <div id="vzaDocsBody" class="b2cd vza"></div>
+      </div>
+    </section>
+
     <!-- ============== Service Management (admin-b2c-services.js) ============== -->
     <section class="section" id="section-b2c-services">
       <div class="panel">
@@ -1931,6 +1914,8 @@
      Phone, and jp-ds.css §15's wide tier is sized for a ten-field grid. The
      class changes the width only — the frame, grid, inputs and footer are the
      same standard every other Admin dialog uses. -->
+<!-- Visa Management modals (admin-visa.js) -->
+<div class="modal-overlay" id="vzaModalOverlay"><div class="modal-card modal-lg" id="vzaModalBody" role="dialog" aria-modal="true"></div></div>
 <div class="modal-overlay" id="onboardMerchantModalOverlay">
   <!-- modal-lg, not modal-md: the Service / Product Access card added
        alongside Merchant Information needs the wide tier's two-column room
@@ -2071,7 +2056,7 @@
 <!-- The enquiry rules and payload contract, shared with the Merchant Portal.
      MUST precede admin-manual-booking.js. -->
 <script src="../shared/booking-enquiry-core.js?v=20260915mb3"></script>
-<script src="../assets/js/admin.js?v=20261204ins1"></script>
+<script src="../assets/js/admin.js?v=20261204insvisa1"></script>
 <!-- Manual Booking. Needs BookingEnquiryCore (loaded above) for the rules
      and the payload, and admin.js for API_BASE/authHeaders. -->
 <!-- MANUAL ENQUIRY MOUNTS THE MERCHANT PORTAL'S FORM. Order matters:
@@ -2152,6 +2137,9 @@
 <script src="../assets/js/admin-b2c-coupons.js?v=20261125bug2"></script>
 <script src="../assets/js/admin-b2c-suppliers.js?v=20261124sp1"></script>
 <script src="../assets/js/admin-b2c-services.js?v=20261126sv1"></script>
+<!-- Visa Management. visa-data.js (VisaService API client) MUST precede admin-visa.js. -->
+<script src="../assets/js/visa-data.js?v=20261204visa3"></script>
+<script src="../assets/js/admin-visa.js?v=20261204visa3"></script>
 <script src="../assets/js/admin-b2c-insurance.js?v=20261204ins6"></script>
 <!-- Booking review + document verification (Phase 3). Also after admin.js. -->
 <script src="../assets/js/admin-bookings.js?v=20260815svc2"></script>

@@ -26,7 +26,7 @@ up. This script keeps that to one message: quotes and messages go by WhatsApp
 ``@example.com`` address, a domain that accepts no mail (RFC 7505 null MX).
 
 Skips with exit 0 when
-migration 0106 is not applied.
+migration 0107 is not applied.
 """
 import datetime as dt
 import sys
@@ -92,7 +92,7 @@ def main() -> int:
     finally:
         db.close()
     if not has_tables:
-        print("SKIP: migration 0106_travel_insurance is not applied.")
+        print("SKIP: migration 0107_travel_insurance is not applied.")
         return 0
 
     try:

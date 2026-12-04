@@ -199,6 +199,8 @@ const sectionTitles = {
   'b2c-dashboard': 'B2C Dashboard',
   'b2c-coupons': 'Offers & Coupons', 'b2c-suppliers': 'Suppliers & Pricing',
   'b2c-services': 'Service Management', 'b2c-insurance': 'Travel Insurance',
+  'visa-dashboard': 'Visa Dashboard', 'visa-enquiries': 'Visa Enquiries',
+  'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
      admin-gaming-enquiries.js. Each gets its own topbar title even though
      all four share section-gaming-tour-enquiries. */
@@ -231,6 +233,8 @@ const B2C_RELOAD_ON_VISIT = new Set([
   'b2c-communication', 'b2c-activity', 'b2c-cat-flights', 'b2c-cat-hotels', 'b2c-cat-packages',
   'b2c-cat-destinations', 'b2c-reports', 'b2c-analytics', 'b2c-dashboard',
   'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-insurance',
+  /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
+  'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents',
 ]);
 function navigateToSection(name, onArrive) {
   document.querySelectorAll('.nav-item[data-section]').forEach(l => l.classList.toggle('active', l.dataset.section === name));
@@ -240,6 +244,18 @@ function navigateToSection(name, onArrive) {
      group have no parent body and leave the accordion as it is. */
   const parentMode = navModeForSection(name);
   if (parentMode) setNavMode(parentMode);
+  /* If the item lives inside a module sub-navigation group (e.g. Customer
+     Management, Payments & Finance), reveal that group and mark its toggle open
+     so a restored route or a programmatic jump lands with the active item
+     visible rather than hidden inside a collapsed sub-tree. Items not in a
+     subgroup leave every sub-tree as it is. */
+  const activeLink = document.querySelector(`.nav-item[data-section="${name}"]`);
+  const parentSub = activeLink && activeLink.closest('.nav-subgroup');
+  if (parentSub) {
+    parentSub.hidden = false;
+    const tog = document.querySelector(`.nav-subtoggle[data-subtoggle="${parentSub.dataset.subgroup}"]`);
+    if (tog) tog.setAttribute('aria-expanded', 'true');
+  }
   /* Remember the last section so a refresh returns to it (applyInitialNav reads
      this at boot). Presentation only — no route is defined or changed; the SPA
      still has no URL hash and the server is never told. */
@@ -429,6 +445,13 @@ function loadSection(name) {
      this file; on a direct link to #b2c-insurance it is not defined yet, and
      that file starts the desk itself once it loads. */
   if (name === 'b2c-insurance') return typeof initB2CInsurance === 'function' ? initB2CInsurance() : undefined;
+  /* Visa Management. Defined in admin-visa.js (after visa-data.js), loaded
+     after this file. Frontend-only phase: sample data, nothing persisted. */
+  if (name === 'visa-dashboard') return initVisaDashboard();
+  if (name === 'visa-enquiries') return initVisaEnquiries();
+  if (name === 'visa-destinations') return initVisaDestinations();
+  if (name === 'visa-types') return initVisaTypes();
+  if (name === 'visa-documents') return initVisaDocuments();
   /* Every module in the B2C Management tree has its own screen; there are no
      placeholder screens left to route. */
 }

@@ -152,7 +152,9 @@ def _latest_payment(db: Session, pay_model, fk_col, booking_pk_value):
 
 def list_bookings(
     db: Session, *, search: str | None = None, service_type: str | None = None,
-    booking_status: str | None = None, page: int = 1, page_size: int = 25,
+    booking_status: str | None = None, payment_status: str | None = None,
+    travel_from: dt.date | None = None, travel_to: dt.date | None = None,
+    page: int = 1, page_size: int = 25,
 ) -> dict[str, Any]:
     """Every B2C booking matching the filters, newest first.
 
@@ -201,6 +203,16 @@ def list_bookings(
         for booking, customer in booking_rows:
             pk = _booking_pk_value(booking)
             payment = payments_by_booking.get(pk)
+            pay_status = payment.status.upper() if payment else "NO_PAYMENT"
+            if payment_status and pay_status != payment_status.upper():
+                continue
+            tdate = _travel_date(product, booking)
+            # A travel-date filter excludes bookings with no travel date — the
+            # admin asked for trips in a window, and "no date" is not in it.
+            if travel_from and (tdate is None or tdate < travel_from):
+                continue
+            if travel_to and (tdate is None or tdate > travel_to):
+                continue
             rows.append({
                 "booking_id": booking.booking_ref,
                 "customer": {
@@ -210,9 +222,9 @@ def list_bookings(
                 },
                 "service_type": label,
                 "destination": destination(product, booking),
-                "travel_date": _travel_date(product, booking),
+                "travel_date": tdate,
                 "amount": Decimal(str(booking.total_amount or 0)),
-                "payment_status": (payment.status.upper() if payment else "NO_PAYMENT"),
+                "payment_status": pay_status,
                 "booking_status": booking.status.upper(),
                 "created_at": booking.created_at,
             })
@@ -254,6 +266,36 @@ def get_booking(db: Session, booking_ref: str) -> dict[str, Any] | None:
 
     payment = _latest_payment(db, pay_model, pay_fk, pk)
 
+    # Price breakdown, supplier reference and a timeline — read with getattr so
+    # the three products (which store different columns) each contribute only
+    # what they actually have. No new columns, no new table.
+    base_fare = getattr(booking, "base_fare", None)
+    supplier_cost = getattr(booking, "supplier_total_amount", None)
+    breakdown = {
+        "base_fare": Decimal(str(base_fare)) if base_fare is not None else None,
+        "supplier_cost": Decimal(str(supplier_cost)) if supplier_cost is not None else None,
+        "total": Decimal(str(booking.total_amount or 0)),
+    }
+    supplier = {
+        "status": getattr(booking, "supplier_status", None),
+        "reference": (
+            getattr(booking, "supplier_reference", None)
+            or getattr(booking, "supplier_booking_id", None)
+        ),
+    }
+    # Flight-specific identifiers (airline / flight number / PNR). Only flight
+    # bookings carry these columns; getattr keeps hotels/packages at None so the
+    # section is omitted for them.
+    airline = getattr(booking, "airline", None)
+    flight_number = getattr(booking, "flight_number", None)
+    pnr = getattr(booking, "pnr", None)
+    flight = {"airline": airline, "flight_number": flight_number, "pnr": pnr} \
+        if (airline or flight_number or pnr) else None
+    timeline = [{"label": "Booked", "when": booking.created_at}]
+    cancelled_at = getattr(booking, "cancelled_at", None)
+    if cancelled_at:
+        timeline.append({"label": "Cancelled", "when": cancelled_at})
+
     return {
         "booking_id": booking.booking_ref,
         "customer": {
@@ -276,6 +318,10 @@ def get_booking(db: Session, booking_ref: str) -> dict[str, Any] | None:
             "status": payment.status.upper() if payment else "NO_PAYMENT",
             "amount": Decimal(str(payment.amount)) if payment else None,
         },
+        "breakdown": breakdown,
+        "supplier": supplier,
+        "flight": flight,
+        "timeline": timeline,
     }
 
 

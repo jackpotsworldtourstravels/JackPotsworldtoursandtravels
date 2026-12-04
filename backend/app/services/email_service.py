@@ -352,3 +352,66 @@ def send_otp_email(to_email: str, otp_code: str, expire_minutes: int) -> bool:
     </div>
     """
     return _send(to_email, subject, text_body, html_body)
+
+
+# ---------------------------------------------------------------------------
+# Visa Service (manual enquiry desk). Both kinds of message are courtesies on
+# top of rows that are already committed — a failed send never loses an
+# enquiry, a status change or an upload, so callers never fail on the result.
+# ---------------------------------------------------------------------------
+def _visa_desk_inbox() -> str:
+    return settings.visa_desk_email or CONTACT_FORM_RECIPIENT
+
+
+def _visa_rows_html(rows: list[tuple[str, str]]) -> str:
+    return "".join(
+        f'<tr><td style="padding:4px 14px 4px 0; color:#666;">{html.escape(k)}</td>'
+        f'<td style="padding:4px 0;"><strong>{html.escape(str(v))}</strong></td></tr>'
+        for k, v in rows
+    )
+
+
+def send_visa_desk_alert(subject: str, heading: str, rows: list[tuple[str, str]],
+                         *, reply_to: str | None = None, admin_link: str | None = None) -> bool:
+    """Tell the visa desk something arrived (a new enquiry, or a customer upload).
+
+    Carries contact and trip facts only — never passport numbers or files; the
+    desk opens the enquiry in the Admin Portal for those."""
+    text_body = "\n".join([heading.upper(), "-" * 32, ""] + [f"{k}: {v}" for k, v in rows]
+                          + ([""] + [f"Open in the Admin Portal: {admin_link}"] if admin_link else []))
+    html_body = f"""
+    <div style="font-family:Arial,sans-serif; max-width:560px; margin:0 auto; color:#0A2540;">
+      <h2 style="color:#0A2540;">{html.escape(heading)}</h2>
+      <table style="border-collapse:collapse; font-size:14px;">{_visa_rows_html(rows)}</table>
+      {f'<p style="margin-top:18px;"><a href="{html.escape(admin_link)}">Open in the Admin Portal</a></p>' if admin_link else ''}
+      <p style="color:#666; font-size:12px; margin-top:20px;">Visa Service &middot; manual review desk</p>
+    </div>
+    """
+    if reply_to:
+        return _send_with_reply_to(_visa_desk_inbox(), subject, text_body, html_body, reply_to=reply_to)
+    return _send(_visa_desk_inbox(), subject, text_body, html_body)
+
+
+def send_visa_customer_update(to_email: str, full_name: str, reference: str, headline: str,
+                              message: str, track_link: str) -> bool:
+    """Tell a customer their visa enquiry changed (status, or documents asked for)."""
+    subject = f"Your visa enquiry {reference} — {headline}"
+    text_body = "\n".join([
+        f"Dear {full_name},", "",
+        f"Update on your visa enquiry {reference}: {headline}.", "",
+        *( [message, ""] if message else [] ),
+        f"Track your enquiry and upload documents: {track_link}", "",
+        "JackpotsWorld Tours & Travels helps you prepare your application; visa decisions are made "
+        "by the destination country's authorities.",
+    ])
+    html_body = f"""
+    <div style="font-family:Arial,sans-serif; max-width:560px; margin:0 auto; color:#0A2540;">
+      <p>Dear {html.escape(full_name)},</p>
+      <p>Update on your visa enquiry <strong>{html.escape(reference)}</strong>: <strong>{html.escape(headline)}</strong>.</p>
+      {f'<p style="white-space:pre-wrap; border-left:3px solid #FF4D4D; padding-left:12px;">{html.escape(message)}</p>' if message else ''}
+      <p><a href="{html.escape(track_link)}">Track your enquiry and upload documents</a></p>
+      <p style="color:#666; font-size:12px; margin-top:20px;">JackpotsWorld Tours &amp; Travels helps you prepare your
+        application; visa decisions are made by the destination country's authorities.</p>
+    </div>
+    """
+    return _send_with_reply_to(to_email, subject, text_body, html_body, reply_to=_visa_desk_inbox())

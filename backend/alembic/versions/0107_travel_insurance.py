@@ -1,7 +1,7 @@
 """travel insurance — enquiries, travellers, quotes and activity
 
-Revision ID: 0106_travel_insurance
-Revises: 0105_supplier_api_calls
+Revision ID: 0107_travel_insurance
+Revises: 0106_visa_service
 Create Date: 2026-12-04
 
 Server storage for the Travel Insurance page (insurance-flow.js) and the
@@ -31,8 +31,8 @@ import sqlalchemy as sa
 from alembic import op
 from sqlalchemy.dialects.postgresql import JSONB
 
-revision: str = "0106_travel_insurance"
-down_revision: Union[str, None] = "0105_supplier_api_calls"
+revision: str = "0107_travel_insurance"
+down_revision: Union[str, None] = "0106_visa_service"
 branch_labels: Union[str, Sequence[str], None] = None
 depends_on: Union[str, Sequence[str], None] = None
 
