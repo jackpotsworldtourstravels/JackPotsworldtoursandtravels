@@ -13,9 +13,6 @@ Public (no session):
 Admin (b2c.visa.view to read, b2c.visa.manage to change; super admin holds both):
   /api/admin/visa/...                              see each route
 """
-# No `from __future__ import annotations` here: with the slowapi decorator it
-# turns the upload parameters into unresolved forward references, and every
-# submission fails with a 500 before the handler runs.
 
 import json
 import logging

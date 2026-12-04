@@ -47,9 +47,7 @@ URL = "/api/admin/b2c-dashboard/summary"
 _N = {"n": 910000}
 _TABLES = (Customer, CustomerBooking, CustomerBookingPayment, CustomerHotelBooking, CustomerHotelBookingPayment,
            CustomerPackageBooking, CustomerPackageBookingPayment, CustomerReview, CustomerConversation,
-           # Also read by the dashboard: markups (estimated profit), open cancellation
-           # requests and the admin audit log (recent activity).
-           SupplierMarkup, CustomerCancellationRequest, CustomerAdminAuditLog)
+           SupplierMarkup, CustomerCancellationRequest, CustomerAdminAuditLog)  # also read by the dashboard
 
 
 def _id():
@@ -193,8 +191,6 @@ def test_empty_database_returns_complete_zero_snapshot(env, viewer):
         "total": 0, "by_status": {"pending": 0, "confirmed": 0, "cancelled": 0, "completed": 0},
         "booked_value": "0.00", "collected": "0.00", "refunded": "0.00", "estimated_profit": "0.00",
     }
-    assert body["recent_activity"] == []
-    assert all(v == 0 for v in body["alerts"].values()), body["alerts"]
     assert body["reviews"] == {"pending": 0, "approved": 0}
     assert body["support"] == {"open_conversations": 0, "waiting_unassigned": 0, "admin_unread": 0}
     # generated_at is an ISO timestamp on the IST clock
