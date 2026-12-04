@@ -175,6 +175,16 @@ def test_desk_flow_new_to_issued(h):
     assert h.client.post(f"{ADM}/enquiries/{eid}/quotes", headers=H, json={
         "insurer": "Tata AIG", "plan_name": "X Plan", "premium": "10"}).status_code == 409
 
+    # The queue row carries what the desk's tabs need without a detail request.
+    row = h.client.get(f"{ADM}/enquiries", headers=H).json()["items"][0]
+    assert row["policy_document_id"] == doc["id"] and row["payment_reference"] == "UTR998877"
+    assert row["quote_sent_at"] and row["quote_valid_until"]
+
+    # The queue row carries what the desk's tabs need without a detail request.
+    row = h.client.get(f"{ADM}/enquiries", headers=H).json()["items"][0]
+    assert row["policy_document_id"] == doc["id"] and row["payment_reference"] == "UTR998877"
+    assert row["quote_sent_at"] and row["quote_valid_until"]
+
     c = h.client.get(f"{ADM}/counts", headers=H).json()
     assert c["issued"] == 1 and c["issued_this_month"] == 1
     assert Decimal(str(c["premium_this_month"])) == Decimal(d["total_premium"])
@@ -192,6 +202,8 @@ def test_cancel_messages_assign_and_notes(h):
     d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
                       json={"body": "Thanks!", "channel": "whatsapp", "direction": "in"}).json()
     assert d["activity"][-1]["kind"] == "message_in"
+    row = h.client.get(f"{ADM}/enquiries", headers=H).json()["items"][0]
+    assert row["message_count"] == 2 and row["last_message"]["body"] == "Thanks!"
 
     d = h.client.patch(f"{ADM}/enquiries/{eid}", headers=H,
                        json={"assigned_admin_id": other["id"], "admin_notes": "VIP"}).json()

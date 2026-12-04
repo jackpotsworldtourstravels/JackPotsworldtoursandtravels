@@ -246,6 +246,13 @@ class ActivityOut(BaseModel):
     created_at: dt.datetime
 
 
+class MessagePreview(BaseModel):
+    kind: str
+    body: str
+    channel: str | None
+    created_at: dt.datetime
+
+
 class EnquiryItem(BaseModel):
     id: int
     enquiry_reference: str
@@ -269,6 +276,18 @@ class EnquiryItem(BaseModel):
     policy_number: str | None
     assigned_admin_id: int | None
     assigned_admin_name: str | None
+    payment_method: str | None
+    payment_reference: str | None
+    paid_at: dt.datetime | None
+    issued_at: dt.datetime | None
+    #: From the latest quote, so the Quotations tab needs no per-row request.
+    quote_valid_until: dt.date | None = None
+    quote_sent_at: dt.datetime | None = None
+    #: The latest message either way, for the Messages tab's thread list.
+    last_message: MessagePreview | None = None
+    message_count: int = 0
+    #: The activity id of the policy PDF, for the download button.
+    policy_document_id: int | None = None
     created_at: dt.datetime
     updated_at: dt.datetime
 
@@ -279,10 +298,6 @@ class EnquiryDetail(EnquiryItem):
     discount: Decimal | None
     gst: Decimal | None
     promo_code: str | None
-    payment_method: str | None
-    payment_reference: str | None
-    paid_at: dt.datetime | None
-    issued_at: dt.datetime | None
     cancelled_at: dt.datetime | None
     cancel_reason: str | None
     admin_notes: str | None

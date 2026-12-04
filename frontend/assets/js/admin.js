@@ -426,8 +426,9 @@ function loadSection(name) {
      this file. */
   if (name === 'b2c-services') return initB2CServices();
   /* Travel Insurance desk. Defined in admin-b2c-insurance.js, loaded after
-     this file. Demo data until the insurer integration is live. */
-  if (name === 'b2c-insurance') return initB2CInsurance();
+     this file; on a direct link to #b2c-insurance it is not defined yet, and
+     that file starts the desk itself once it loads. */
+  if (name === 'b2c-insurance') return typeof initB2CInsurance === 'function' ? initB2CInsurance() : undefined;
   /* Every module in the B2C Management tree has its own screen; there are no
      placeholder screens left to route. */
 }

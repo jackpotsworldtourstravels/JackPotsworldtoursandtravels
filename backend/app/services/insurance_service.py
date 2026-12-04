@@ -198,6 +198,7 @@ def list_enquiries(db: Session, *, status: str | None, search: str | None,
     rows = db.execute(
         stmt.order_by(InsuranceEnquiry.created_at.desc(), InsuranceEnquiry.id.desc())
         .offset((page - 1) * page_size).limit(page_size)
+        .options(selectinload(InsuranceEnquiry.quotes), selectinload(InsuranceEnquiry.activity))
     ).scalars().all()
     return list(rows), total
 
@@ -351,10 +352,23 @@ def _names(db: Session, ids: set[int | None]) -> dict[int, str]:
     return dict(db.execute(select(User.user_id, User.full_name).where(User.user_id.in_(ids))).all())
 
 
+_COMPUTED = {"assigned_admin_name", "quote_valid_until", "quote_sent_at", "last_message",
+             "message_count", "policy_document_id"}
+
+
 def _item(row: InsuranceEnquiry, names: dict[int, str]) -> dict:
-    fields = s.EnquiryItem.model_fields.keys() - {"assigned_admin_name"}
-    data = {f: getattr(row, f) for f in fields}
+    data = {f: getattr(row, f) for f in s.EnquiryItem.model_fields.keys() - _COMPUTED}
     data["assigned_admin_name"] = names.get(row.assigned_admin_id)
+    if row.quotes:
+        latest = row.quotes[-1]
+        data["quote_valid_until"], data["quote_sent_at"] = latest.valid_until, latest.created_at
+    messages = [a for a in row.activity if a.kind in ("message_in", "message_out")]
+    data["message_count"] = len(messages)
+    if messages:
+        m = messages[-1]
+        data["last_message"] = s.MessagePreview(kind=m.kind, body=m.body, channel=m.channel, created_at=m.created_at)
+    docs = [a for a in row.activity if a.kind == "document" and a.channel == "policy" and a.file_path]
+    data["policy_document_id"] = docs[-1].id if docs else None
     return data
 
 
@@ -366,8 +380,8 @@ def items(db: Session, rows: list[InsuranceEnquiry]) -> list[s.EnquiryItem]:
 def detail(db: Session, row: InsuranceEnquiry) -> s.EnquiryDetail:
     names = _names(db, {row.assigned_admin_id} | {a.actor_admin_id for a in row.activity})
     data = _item(row, names)
-    for f in ("customer_note", "base_premium", "discount", "gst", "promo_code", "payment_method",
-              "payment_reference", "paid_at", "issued_at", "cancelled_at", "cancel_reason", "admin_notes"):
+    for f in ("customer_note", "base_premium", "discount", "gst", "promo_code",
+              "cancelled_at", "cancel_reason", "admin_notes"):
         data[f] = getattr(row, f)
     data["travellers"] = [s.TravellerOut.model_validate(t) for t in row.travellers]
     data["quotes"] = [s.QuoteOut.model_validate(q) for q in row.quotes]

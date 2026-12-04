@@ -2,242 +2,268 @@
    ============================================================================
    One section, five tabs: Enquiries (KPIs + queue + enquiry record),
    Quotations, Payments, Policies and Messages. The desk can create an enquiry
-   for a walk-in or phone customer, send a quotation with a payment link,
-   record a payment, upload the insurer's documents and mark the policy issued,
-   cancel, and reply to the customer.
+   for a walk-in or phone customer, send a quotation, record a payment, upload
+   the insurer's policy PDF and mark it issued, cancel, and log messages.
 
-   DEMO DATA. No insurer, payment or messaging API is connected yet, so the
-   queue is seeded from INS_SEED below and every action changes this page's
-   memory only (a reload starts again). Bookings a customer completes on
-   /insurance on the same browser are read from localStorage
-   (`jp_ins_demo_bookings_v1`, written by insurance-flow.js) and appear at the
-   top as Website enquiries, so the two halves can be demonstrated together.
-   Replace insLoad() and the action handlers with API calls when the backend
-   exists; the rendering needs no change.
+   Everything is stored on the server (backend/app/routers/insurance.py):
+     GET   /api/admin/insurance/enquiries?page_size=100   the queue (newest 100)
+     GET   /api/admin/insurance/counts                    KPI figures
+     GET   /api/admin/insurance/enquiries/{id}            travellers, quotes, timeline
+     POST  /api/admin/insurance/enquiries                 new desk enquiry
+     POST  .../{id}/quotes | payment | issue | cancel | messages
+     GET   .../{id}/documents/{activity_id}               policy PDF download
+   Website purchases (insurance-flow.js) arrive in the same queue, already issued.
 
-   Loaded after admin.js, which routes 'b2c-insurance' here (loadSection). */
+   No insurer, payment or email/WhatsApp provider is connected yet: quotes and
+   messages are recorded on the enquiry but not delivered, and the desk types
+   the payment reference and policy number itself.
+
+   Loaded after admin.js, which provides API_BASE and authHeaders() and routes
+   'b2c-insurance' here (loadSection). */
 (function () {
-  const STORE_KEY = 'jp_ins_demo_bookings_v1';
+  const BASE = '/api/admin/insurance';
   const esc = v => String(v ?? '').replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
-  const inr = n => n == null ? '—' : '₹' + Math.round(n).toLocaleString('en-IN');
+  const inr = n => n == null || n === '' ? '—' : '₹' + Math.round(+n).toLocaleString('en-IN');
   const MON = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
-  const day0 = new Date(); day0.setHours(0, 0, 0, 0);
-  const D = (off, h = 10, m = 0) => { const d = new Date(day0); d.setDate(d.getDate() + off); d.setHours(h, m); return d; };
+  const today = () => { const d = new Date(); d.setHours(0, 0, 0, 0); return d; };
+  const addDays = (d, n) => { const x = new Date(d); x.setDate(x.getDate() + n); return x; };
   const isoD = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
-  const pd = s => { const [y, m, d] = String(s).split('-').map(Number); return new Date(y, m - 1, d); };
+  const pd = s => { const [y, m, d] = String(s).slice(0, 10).split('-').map(Number); return new Date(y, m - 1, d); };
   const fDate = d => `${String(d.getDate()).padStart(2, '0')} ${MON[d.getMonth()]} ${d.getFullYear()}`;
-  const fWhen = d => {
-    const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - day0) / 86400000);
-    const t = new Date(d).toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
-    return diff === 0 ? `Today, ${t}` : diff === -1 ? `Yesterday, ${t}` : `${fDate(new Date(d)).slice(0, 6)}, ${t}`;
+  const fWhen = w => {
+    if (!w) return '—';
+    const d = new Date(w);
+    const diff = Math.round((new Date(d).setHours(0, 0, 0, 0) - today()) / 86400000);
+    const t = d.toLocaleTimeString('en-IN', { hour: 'numeric', minute: '2-digit' });
+    return diff === 0 ? `Today, ${t}` : diff === -1 ? `Yesterday, ${t}` : `${fDate(d).slice(0, 6)}, ${t}`;
   };
-  const range = (a, b) => { const x = pd(a), y = pd(b); return x.getMonth() === y.getMonth() ? `${String(x.getDate()).padStart(2, '0')}–${String(y.getDate()).padStart(2, '0')} ${MON[x.getMonth()]}` : `${String(x.getDate()).padStart(2, '0')} ${MON[x.getMonth()]} – ${String(y.getDate()).padStart(2, '0')} ${MON[y.getMonth()]}`; };
-  const rnd = n => String(Math.floor(Math.random() * 10 ** n)).padStart(n, '0');
+  const range = (a, b) => { const x = pd(a), y = pd(b); return x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear() ? `${String(x.getDate()).padStart(2, '0')}–${String(y.getDate()).padStart(2, '0')} ${MON[x.getMonth()]}` : `${String(x.getDate()).padStart(2, '0')} ${MON[x.getMonth()]} – ${String(y.getDate()).padStart(2, '0')} ${MON[y.getMonth()]}`; };
+  const first = name => String(name || '').split(' ')[0];
 
+  /* The insurers and plans the desk quotes from: [plan, medical cover in USD, indicative premium per traveller for ~5 days]. */
   const INSURERS = {
-    'Tata AIG': { code: 'TATA', plans: [['Travel Guard Essential', 50000, 690], ['Travel Guard Plus', 100000, 1020]] },
-    'ICICI Lombard': { code: 'ICICI', plans: [['Overseas Travel Plus', 100000, 742], ['Overseas Travel Max', 250000, 1290]] },
-    'HDFC ERGO': { code: 'HDFC', plans: [['Explorer Silver', 50000, 610], ['Explorer Gold', 100000, 934]] },
-    'Bajaj Allianz': { code: 'BAJAJ', plans: [['Travel Elite', 100000, 880], ['Travel Elite Max', 250000, 1189]] },
+    'Tata AIG': { code: 'TAIG', plans: [['Travel Guard Essential', 50000, 690], ['Travel Guard Plus', 100000, 1020]] },
+    'ICICI Lombard': { code: 'ICL', plans: [['Overseas Travel Plus', 100000, 742], ['Overseas Travel Max', 250000, 1290]] },
+    'HDFC ERGO': { code: 'HDE', plans: [['Explorer Silver', 50000, 610], ['Explorer Gold', 100000, 934]] },
+    'Bajaj Allianz': { code: 'BJA', plans: [['Travel Elite', 100000, 880], ['Travel Elite Max', 250000, 1189]] },
   };
+  const DESTS = ['Thailand', 'United Arab Emirates', 'Singapore', 'Malaysia', 'Indonesia (Bali)', 'Maldives', 'Vietnam', 'Sri Lanka', 'Japan', 'Schengen countries', 'United Kingdom', 'Turkey', 'United States', 'Canada', 'Australia', 'New Zealand'];
+  const STATUS = { NEW: 'New', QUOTED: 'Quoted', PAID: 'Paid', ISSUED: 'Issued', CANCELLED: 'Cancelled' };
   const STATUS_TONE = { New: 't-blue', Quoted: 't-amber', Paid: 't-green', Issued: 't-solid', Cancelled: 't-red', Expired: 't-slate' };
-  const AGENT = 'Sneha Menon';
+  const SOURCES = { website: 'Website', phone: 'Phone', whatsapp: 'WhatsApp', walk_in: 'Walk-in', email: 'Email' };
+  const METHODS = { upi: 'UPI', card: 'Card', netbanking: 'Net banking', wallet: 'Wallet', bank_transfer: 'Bank transfer', cash: 'Cash', payment_link: 'Payment link' };
+  const CHANNELS = { email: 'Email', whatsapp: 'WhatsApp', sms: 'SMS' };
 
-  /* ---------- seed ---------- */
-  function E(o) {
-    const pax = o.trav.length;
+  /* ---------- server ---------- */
+  const api = (method, path, data, extra = {}) =>
+    axios({ method, url: `${API_BASE}${BASE}${path}`, data, headers: authHeaders(), ...extra }).then(r => r.data);
+  function apiError(err) {
+    const d = err && err.response && err.response.data && err.response.data.detail;
+    if (Array.isArray(d) && d.length) return String(d[0].msg || 'Check the form').replace(/^Value error, /, '');
+    if (typeof d === 'string') return d;
+    if (err && err.response && err.response.status === 403) return 'Your account does not have access to the insurance desk.';
+    return 'Could not reach the server. Try again.';
+  }
+
+  /* One API row → the shape the screens use. Detail rows add travellers/quotes/activity. */
+  function adapt(r) {
+    const status = STATUS[r.status] || r.status;
+    const paid = !!r.paid_at;
     return {
-      payment: { state: '—' }, policyNo: '', docs: {}, messages: [], quote: null, city: 'Hyderabad', cover: '', ...o, pax,
-      email: o.email || o.name.toLowerCase().replace(/\s+/g, '.') + '@example.com',
-      travellers: o.trav.map(([n, dob, pp, nom]) => ({ name: n, dob, passport: pp, nominee: nom })),
+      id: r.id, ref: r.enquiry_reference, bookingRef: r.booking_reference, name: r.customer_name, phone: r.mobile_number,
+      email: r.email, city: r.city || '—', dest: r.destination, start: r.start_date, end: r.end_date, pax: r.number_of_travellers,
+      source: SOURCES[r.source] || r.source, status, insurer: r.insurer || '', plan: r.plan_name || '', cover: r.sum_insured || '',
+      amount: r.total_premium == null ? null : +r.total_premium, received: r.created_at, assigned: r.assigned_admin_name || 'Unassigned',
+      payment: paid ? { state: 'Paid', method: METHODS[r.payment_method] || r.payment_method, txn: r.payment_reference, date: r.paid_at }
+        : r.status === 'QUOTED' ? { state: 'Awaiting payment', method: '', txn: '', date: r.quote_sent_at } : { state: '—' },
+      policyNo: r.policy_number || '', policyDocId: r.policy_document_id || null, issuedAt: r.issued_at,
+      quote: r.quote_sent_at ? { validUntil: r.quote_valid_until, sent: r.quote_sent_at } : null,
+      lastMsg: r.last_message || null, msgCount: r.message_count || 0,
     };
   }
-  const INS_SEED = () => [
-    E({ id: 'INS-0042', name: 'Rajesh Kumar', phone: '+91 98480 22671', dest: 'Thailand', start: isoD(D(7)), end: isoD(D(11)), source: 'Website', status: 'Paid',
-      insurer: 'ICICI Lombard', plan: 'Overseas Travel Plus', cover: '$1,00,000', amount: 1515, received: D(0, 10, 32),
-      trav: [['Rajesh Kumar', '14/03/1988', 'N4829137', 'Priya Kumar (Spouse)'], ['Priya Kumar', '22/07/1990', 'P7731840', 'Rajesh Kumar (Spouse)']],
-      payment: { state: 'Paid', method: 'UPI', txn: 'TXN-HD7731920', date: D(0, 10, 35) },
-      timeline: [['Enquiry submitted on website', D(0, 10, 32), 't-slate'], ['Customer chose Overseas Travel Plus', D(0, 10, 33), 't-slate'], ['Payment of ₹1,515 received via UPI', D(0, 10, 35), 't-green']],
-      messages: [[false, 'Paid just now. When will I get the policy?', D(0, 10, 40)]] }),
-    E({ id: 'INS-0041', name: 'Anita Sharma', phone: '+91 99001 45732', dest: 'Schengen countries', start: isoD(D(18)), end: isoD(D(31)), source: 'WhatsApp', status: 'Quoted',
-      insurer: 'HDFC ERGO', plan: 'Explorer Gold', cover: '$1,00,000', amount: 2698, received: D(-1, 14, 15),
-      trav: [['Anita Sharma', '03/11/1993', 'R2207461', 'Kamal Sharma (Parent)']],
-      payment: { state: 'Link sent', method: 'Payment link', txn: 'LINK-0041', date: D(-1, 14, 40) },
-      quote: { insurer: 'HDFC ERGO', plan: 'Explorer Gold', premium: 2486, discount: 200, validUntil: isoD(D(6)), sent: D(-1, 14, 40) },
-      timeline: [['Enquiry received on WhatsApp', D(-1, 14, 15), 't-slate'], ['Quotation ₹2,698 sent by ' + AGENT, D(-1, 14, 40), 't-amber']],
-      messages: [[false, 'Hi, I am visiting 5 Schengen countries. Do I need a separate policy for each?', D(-1, 14, 15)], [true, 'One Schengen-compliant policy covers all of them. HDFC ERGO Explorer Gold meets the €30,000 visa rule.', D(-1, 14, 22)], [false, 'Great. Can you send the quote again? I lost the email.', D(-1, 14, 25)], [true, 'Sent again with the payment link. It is valid for a week.', D(-1, 14, 40)]] }),
-    E({ id: 'INS-0040', name: 'Vikram Patel', phone: '+91 98250 61188', dest: 'United States', start: isoD(D(16)), end: isoD(D(32)), source: 'Phone', status: 'New',
-      insurer: '', plan: 'Not chosen', amount: null, received: D(-1, 11, 2), city: 'Ahmedabad',
-      trav: [['Vikram Patel', '09/01/1979', 'M5521093', 'Hetal Patel (Spouse)']],
-      timeline: [['Phone enquiry logged by ' + AGENT, D(-1, 11, 2), 't-slate']],
-      messages: [[false, 'Is $1,00,000 enough for the US? I have a visa interview next week.', D(-1, 11, 10)]] }),
-    E({ id: 'INS-0039', name: 'Meera Nair', phone: '+91 94470 32901', dest: 'Singapore', start: isoD(D(6)), end: isoD(D(10)), source: 'Website', status: 'Issued',
-      insurer: 'Tata AIG', plan: 'Travel Guard Essential', cover: '$50,000', amount: 1742, received: D(-2, 18, 48), city: 'Kochi',
-      trav: [['Meera Nair', '17/05/1985', 'K8823014', 'Arun Nair (Spouse)'], ['Arun Nair', '02/02/1983', 'K8823015', 'Meera Nair (Spouse)'], ['Diya Nair', '11/09/2014', 'T4401287', 'Meera Nair (Parent)']],
-      payment: { state: 'Paid', method: 'Net banking', txn: 'TXN-HD7729810', date: D(-2, 18, 55) }, policyNo: 'TATA/TRV/2026/0047761', docs: { pdf: 'TATA-TRV-2026-0047761.pdf', card: 'Emergency-card-0047761.pdf' },
-      timeline: [['Enquiry submitted on website', D(-2, 18, 48), 't-slate'], ['Payment of ₹1,742 received', D(-2, 18, 55), 't-green'], ['Policy TATA/TRV/2026/0047761 issued and emailed', D(-1, 9, 20), 't-green']],
-      messages: [[true, 'Your policy and emergency card are attached. Have a lovely trip!', D(-1, 9, 21)], [false, 'Thanks, received the PDF.', D(-1, 9, 40)]] }),
-    E({ id: 'INS-0038', name: 'Arjun Reddy', phone: '+91 90000 77412', dest: 'United Arab Emirates', start: isoD(D(-5)), end: isoD(D(-3)), source: 'Walk-in', status: 'Cancelled',
-      insurer: 'Tata AIG', plan: 'Travel Guard Essential', cover: '$50,000', amount: 612, received: D(-6, 16, 20),
-      trav: [['Arjun Reddy', '25/12/1991', 'S3390217', 'Lakshmi Reddy (Parent)']],
-      payment: { state: 'Refunded', method: 'UPI', txn: 'TXN-HD7728402', date: D(-6, 16, 31) },
-      timeline: [['Walk-in enquiry logged', D(-6, 16, 20), 't-slate'], ['Payment of ₹612 received', D(-6, 16, 31), 't-green'], ['Trip cancelled by customer, ₹362 refunded', D(-5, 11, 5), 't-red']] }),
-    E({ id: 'INS-0037', name: 'Deepika Joshi', phone: '+91 97690 11823', dest: 'Maldives', start: isoD(D(21)), end: isoD(D(26)), source: 'Website', status: 'Paid',
-      insurer: 'ICICI Lombard', plan: 'Overseas Travel Plus', cover: '$1,00,000', amount: 1996, received: D(-6, 9, 15), city: 'Mumbai',
-      trav: [['Deepika Joshi', '30/06/1995', 'V1187320', 'Rohan Joshi (Spouse)'], ['Rohan Joshi', '12/04/1994', 'V1187321', 'Deepika Joshi (Spouse)']],
-      payment: { state: 'Paid', method: 'Credit card', txn: 'TXN-HD7731544', date: D(-6, 9, 20) },
-      timeline: [['Enquiry submitted on website', D(-6, 9, 15), 't-slate'], ['Payment of ₹1,996 received by card', D(-6, 9, 20), 't-green'], ['Waiting for policy document from ICICI Lombard', D(-6, 9, 21), 't-amber']] }),
-    E({ id: 'INS-0036', name: 'Suresh Menon', phone: '+91 98950 40217', dest: 'Australia', start: isoD(D(39)), end: isoD(D(49)), source: 'Phone', status: 'Quoted',
-      insurer: 'Bajaj Allianz', plan: 'Travel Elite Max', cover: '$2,50,000', amount: 4310, received: D(-7, 15, 40), city: 'Chennai',
-      trav: [['Suresh Menon', '19/08/1962', 'L6672014', 'Geetha Menon (Spouse)'], ['Geetha Menon', '04/03/1966', 'L6672015', 'Suresh Menon (Spouse)']],
-      payment: { state: 'Link sent', method: 'Payment link', txn: 'LINK-0036', date: D(-7, 16, 0) },
-      quote: { insurer: 'Bajaj Allianz', plan: 'Travel Elite Max', premium: 3653, discount: 0, validUntil: isoD(D(1)), sent: D(-7, 16, 0) },
-      timeline: [['Phone enquiry logged by ' + AGENT, D(-7, 15, 40), 't-slate'], ['Quotation ₹4,310 sent', D(-7, 16, 0), 't-amber'], ['Payment reminder sent automatically', D(-1, 10, 0), 't-amber']] }),
-    E({ id: 'INS-0035', name: 'Farhan Qureshi', phone: '+91 98110 52364', dest: 'United Kingdom', start: isoD(D(14)), end: isoD(D(27)), source: 'Email', status: 'New',
-      insurer: '', plan: 'Not chosen', amount: null, received: D(-7, 12, 5), city: 'Delhi',
-      trav: [['Farhan Qureshi', '21/10/1980', 'P9012475', 'Sana Qureshi (Spouse)'], ['Sana Qureshi', '08/02/1984', 'P9012476', 'Farhan Qureshi (Spouse)'], ['Imran Qureshi', '15/06/1956', 'J2210983', 'Farhan Qureshi (Child)'], ['Nasreen Qureshi', '01/01/1959', 'J2210984', 'Farhan Qureshi (Child)']],
-      timeline: [['Email enquiry received', D(-7, 12, 5), 't-slate']],
-      messages: [[false, 'We are 4 people, 2 of us are seniors. Please suggest a plan.', D(-7, 12, 5)]] }),
-  ];
-  const OLD_POLICIES = [
-    { no: 'HDFC/TRV/2026/0044389', name: 'Kavya Iyer', plan: 'HDFC ERGO · Explorer Gold', cover: '€50,000', start: isoD(D(-32)), end: isoD(D(-18)), premium: 2340 },
-    { no: 'BAJAJ/TRV/2026/0043018', name: 'Rohit Malhotra', plan: 'Bajaj Allianz · Travel Elite Max', cover: '$2,50,000', start: isoD(D(-45)), end: isoD(D(-31)), premium: 3880 },
-  ];
-
-  /* Bookings made on /insurance in this browser, newest first. */
-  function fromWebsite() {
-    let list = [];
-    try { list = JSON.parse(localStorage.getItem(STORE_KEY) || '[]'); } catch (e) { list = []; }
-    return list.map((b, i) => {
-      const at = new Date(b.createdAt);
-      return {
-        id: b.id, name: b.travellers[0]?.name || 'Website customer', phone: b.contact.mobile, email: b.contact.email, city: b.contact.city,
-        dest: b.dest, start: b.start, end: b.end, source: 'Website', status: 'Issued', insurer: b.insurer, plan: b.plan, cover: b.cover, amount: b.total,
-        received: at, pax: b.pax, travellers: b.travellers.map(t => ({ name: t.name, dob: t.dob ? t.dob.split('-').reverse().join('/') : '', passport: t.passport, nominee: `${t.nominee} (${t.relation})` })),
-        payment: { state: 'Paid', method: b.method, txn: b.txn, date: at }, policyNo: b.policyNo, docs: { pdf: b.policyNo.replace(/\//g, '-') + '.pdf', card: 'Emergency-card.pdf' }, quote: null,
-        timeline: [['Bought on website: ' + b.plan, at, 't-slate'], [`Payment of ${inr(b.total)} received via ${b.method}`, at, 't-green'], [`Policy ${b.policyNo} issued and emailed`, at, 't-green']],
-        messages: [], live: true, _k: i,
-      };
-    });
+  function adaptDetail(r) {
+    const e = adapt(r);
+    const tone = a => a.kind === 'document' ? 't-green' : /cancel/i.test(a.body) ? 't-red'
+      : /payment|issued/i.test(a.body) ? 't-green' : /quote/i.test(a.body) ? 't-amber' : 't-slate';
+    return {
+      ...e, note: r.customer_note, adminNotes: r.admin_notes || '', cancelReason: r.cancel_reason,
+      base: r.base_premium, discount: r.discount, gst: r.gst, promo: r.promo_code,
+      travellers: r.travellers.map(t => ({
+        name: t.full_name, dob: t.date_of_birth ? fDate(pd(t.date_of_birth)) : '—', passport: t.passport_number || '—',
+        nominee: t.nominee_name ? `${t.nominee_name}${t.nominee_relation ? ` (${t.nominee_relation})` : ''}` : '—',
+        ped: t.pre_existing_condition,
+      })),
+      quotes: r.quotes,
+      timeline: r.activity.filter(a => a.kind === 'event' || a.kind === 'document')
+        .map(a => ({ t: a.body + (a.file_name ? `: ${a.file_name}` : ''), w: a.created_at, tone: tone(a), by: a.actor_name })),
+      messages: r.activity.filter(a => a.kind === 'message_in' || a.kind === 'message_out')
+        .map(a => ({ out: a.kind === 'message_out', text: a.body, w: a.created_at, ch: CHANNELS[a.channel] || a.channel || '', by: a.actor_name })),
+    };
   }
 
   /* ---------- state ---------- */
   let wired = false;
   let host = null;
   let list = [];
-  const S = { tab: 'enquiries', view: 'list', sel: '', filter: 'all', q: '', thread: '', errors: {}, draft: null, newForm: null };
+  let counts = null;
+  const details = new Map();
+  const S = {
+    payFor: null, tab: 'enquiries', view: 'list', sel: null, filter: 'all', q: '', thread: null, errors: {}, draft: null,
+    newForm: null, loading: false, loadError: '', busy: false, cancelling: false, issueFile: null, issueNo: '',
+  };
 
-  /* First visit builds the queue; later visits keep the desk's changes and only
-     add website bookings made since. */
-  function insLoad() {
-    const web = fromWebsite().map(e => ({ ...e, timeline: e.timeline.map(([t, w, tone]) => ({ t, w, tone })) }));
-    if (list.length) { const have = new Set(list.map(e => e.id)); list = [...web.filter(e => !have.has(e.id)), ...list]; return; }
-    const seed = INS_SEED().map(e => ({ ...e, timeline: e.timeline.map(([t, w, tone]) => ({ t, w, tone })), messages: e.messages.map(([out, text, w]) => ({ out, text, w, ch: out ? 'Email + WhatsApp' : e.source === 'WhatsApp' ? 'WhatsApp' : 'Email' })) }));
-    list = [...web, ...seed];
+  async function load() {
+    S.loading = true; S.loadError = ''; render();
+    try {
+      const [page, c] = await Promise.all([api('get', '/enquiries', null, { params: { page_size: 100 } }), api('get', '/counts')]);
+      list = page.items.map(adapt); counts = c;
+    } catch (err) { S.loadError = apiError(err); }
+    S.loading = false; render();
   }
-  const cur = () => list.find(e => e.id === S.sel) || list[0];
-  const log = (e, t, tone = 't-slate') => e.timeline.push({ t, w: new Date(), tone });
+  async function refreshCounts() { try { counts = await api('get', '/counts'); } catch (e) { /* keep the old figures */ } }
+  async function openDetail(id, view = 'detail') {
+    S.tab = 'enquiries'; S.view = view; S.sel = id; S.cancelling = false; S.errors = {};
+    if (!details.has(id)) { render(); await fetchDetail(id); }
+    render();
+  }
+  async function fetchDetail(id) {
+    try { store(await api('get', `/enquiries/${id}`)); } catch (err) { toast(apiError(err)); }
+  }
+  /* Keep the queue row and the cached detail in step with what the server returned. */
+  function store(r) {
+    const d = adaptDetail(r);
+    details.set(d.id, d);
+    const i = list.findIndex(x => x.id === d.id);
+    if (i >= 0) list[i] = adapt(r); else list.unshift(adapt(r));
+    return d;
+  }
+  async function act(promise, okMsg) {
+    if (S.busy) return null;
+    S.busy = true; render();
+    try { const r = await promise; const d = store(r); await refreshCounts(); if (okMsg) toast(typeof okMsg === 'function' ? okMsg(d) : okMsg); return d; }
+    catch (err) { toast(apiError(err)); return null; }
+    finally { S.busy = false; render(); }
+  }
+
+  const cur = () => details.get(S.sel) || list.find(e => e.id === S.sel);
   function toast(msg) {
     document.querySelectorAll('.ains-toast').forEach(n => n.remove());
     const t = document.createElement('div'); t.className = 'ains-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
     document.body.appendChild(t); setTimeout(() => t.remove(), 3600);
   }
   const badge = st => `<span class="ains-badge ${STATUS_TONE[st] || 't-slate'}">${esc(st)}</span>`;
+  const wait = `<div class="ains-card ains-empty">Loading…</div>`;
 
   /* ---------- render ---------- */
   function render(focus) {
-    const counts = { New: 0, Quoted: 0, Paid: 0 };
-    list.forEach(e => { if (counts[e.status] != null) counts[e.status]++; });
-    const unread = list.filter(e => e.messages.length && !e.messages[e.messages.length - 1].out).length;
-    const tabs = [['enquiries', 'Enquiries', counts.New], ['quotes', 'Quotations', counts.Quoted], ['payments', 'Payments', 0], ['policies', 'Policies', counts.Paid], ['messages', 'Messages', unread]];
-    let body = '';
-    if (S.tab === 'enquiries') body = S.view === 'detail' ? vDetail() : S.view === 'quote' ? vQuote() : S.view === 'new' ? vNew() : vList();
+    if (!host) return;
+    const c = counts || { new: 0, quoted: 0, paid: 0 };
+    const unread = list.filter(e => e.lastMsg && e.lastMsg.kind === 'message_in').length;
+    const tabs = [['enquiries', 'Enquiries', c.new], ['quotes', 'Quotations', c.quoted], ['payments', 'Payments', 0], ['policies', 'Policies', c.paid], ['messages', 'Messages', unread]];
+    let body;
+    if (S.loading && !list.length) body = wait;
+    else if (S.loadError) body = `<div class="ains-card ains-empty">${esc(S.loadError)}<div style="margin-top:12px"><button type="button" class="ains-btn" data-a="reload">Try again</button></div></div>`;
+    else if (S.tab === 'enquiries') body = S.view === 'detail' ? vDetail() : S.view === 'quote' ? vQuote() : S.view === 'new' ? vNew() : vList();
     else if (S.tab === 'quotes') body = vQuotes();
     else if (S.tab === 'payments') body = vPayments();
     else if (S.tab === 'policies') body = vPolicies();
     else body = vMessages();
-    host.innerHTML = `<div class="ains">
+    host.innerHTML = `<div class="ains"${S.busy ? ' aria-busy="true"' : ''}>
       <div class="ains-tabs" role="tablist" aria-label="Insurance desk">${tabs.map(([k, l, n]) => `<button type="button" role="tab" class="ains-tab" data-a="tab" data-v="${k}" aria-selected="${S.tab === k}">${l}${n ? `<b>${n}</b>` : ''}</button>`).join('')}
-        <span style="margin-left:auto;display:flex;gap:8px;align-items:center"><span class="ains-note">Demo data</span><button type="button" class="ains-btn ains-btn--primary" data-a="new">+ New enquiry</button></span></div>
+        <span style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="ains-btn ains-btn--sm" data-a="reload" title="Reload from the server">↻ Refresh</button><button type="button" class="ains-btn ains-btn--primary" data-a="new">+ New enquiry</button></span></div>
       ${body}</div>`;
     if (focus) { const el = host.querySelector(focus); if (el) el.focus(); }
   }
 
   function vList() {
-    const n = s => list.filter(e => e.status === s).length;
-    const premium = list.filter(e => e.status === 'Issued' || e.status === 'Paid').reduce((a, e) => a + (e.amount || 0), 0);
-    const kpis = [['New enquiries', n('New'), 'Reply within 2 hours', 'var(--a-blue)'], ['Quotes awaiting payment', n('Quoted'), inr(list.filter(e => e.status === 'Quoted').reduce((a, e) => a + e.amount, 0)) + ' open', 'var(--a-amber)'],
-      ['Paid, policy pending', n('Paid'), 'Issue within 24 hours', 'var(--coral)'], ['Policies issued', 44 + n('Issued'), inr(178000 + premium) + ' premium this month', 'var(--a-green)'], ['Conversion rate', '68%', 'Enquiry to policy, 30 days', 'var(--text-muted)']];
+    const c = counts || {};
+    const open = list.filter(e => e.status === 'Quoted').reduce((a, e) => a + (e.amount || 0), 0);
+    const conv = c.total ? Math.round((c.issued / c.total) * 100) + '%' : '—';
+    const kpis = [['New enquiries', c.new ?? 0, 'Reply within 2 hours', 'var(--a-blue)'], ['Quotes awaiting payment', c.quoted ?? 0, inr(open) + ' open', 'var(--a-amber)'],
+      ['Paid, policy pending', c.paid ?? 0, 'Issue within 24 hours', 'var(--coral)'], ['Policies issued', c.issued ?? 0, `${inr(c.premium_this_month || 0)} premium this month`, 'var(--a-green)'],
+      ['Conversion rate', conv, 'Enquiry to policy, all time', 'var(--text-muted)']];
     const order = ['all', 'New', 'Quoted', 'Paid', 'Issued', 'Cancelled'];
+    const byStatus = { all: c.total ?? list.length, New: c.new, Quoted: c.quoted, Paid: c.paid, Issued: c.issued, Cancelled: c.cancelled };
     const q = S.q.toLowerCase();
-    const rows = list.filter(e => (S.filter === 'all' || e.status === S.filter) && (!q || [e.id, e.name, e.phone, e.dest, e.policyNo].join(' ').toLowerCase().includes(q)));
-    return `<div class="ains-kpis">${kpis.map(([l, v, s, c]) => `<div class="ains-kpi" style="--tone:${c}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('')}</div>
+    const rows = list.filter(e => (S.filter === 'all' || e.status === S.filter) && (!q || [e.ref, e.bookingRef, e.name, e.phone, e.email, e.dest, e.policyNo].join(' ').toLowerCase().includes(q)));
+    return `<div class="ains-kpis">${kpis.map(([l, v, s, col]) => `<div class="ains-kpi" style="--tone:${col}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('')}</div>
       <div class="ains-card"><div class="ains-card__head"><h3>Enquiries</h3>
-        ${order.map(f => `<button type="button" class="ains-pill" data-a="filter" data-v="${f}" aria-pressed="${S.filter === f}">${f === 'all' ? 'All' : f} · ${f === 'all' ? list.length : n(f)}</button>`).join('')}
+        ${order.map(f => `<button type="button" class="ains-pill" data-a="filter" data-v="${f}" aria-pressed="${S.filter === f}">${f === 'all' ? 'All' : f} · ${byStatus[f] ?? 0}</button>`).join('')}
         <label><span style="position:absolute;left:-9999px">Search enquiries</span><input class="ains-search" id="ainsQ" type="search" value="${esc(S.q)}" placeholder="Search name, phone, enquiry or policy"></label></div>
         <div class="ains-scroll"><table><thead><tr><th>Enquiry</th><th>Customer</th><th>Destination</th><th>Travel dates</th><th>Pax</th><th>Source</th><th>Amount</th><th>Status</th><th>Received</th></tr></thead><tbody>
-        ${rows.map(e => `<tr class="is-click" data-a="open" data-v="${esc(e.id)}" tabindex="0"><td class="ains-id">${esc(e.id)}</td><td><b>${esc(e.name)}</b><small>${esc(e.phone)}</small></td><td>${esc(e.dest)}</td><td>${range(e.start, e.end)}</td><td>${e.pax}</td><td>${esc(e.source)}</td><td><b>${inr(e.amount)}</b></td><td>${badge(e.status)}</td><td>${fWhen(e.received)}</td></tr>`).join('')
-          || `<tr><td colspan="9"><div class="ains-empty">No enquiries match. Clear the search or pick another status.</div></td></tr>`}
-        </tbody></table></div></div>`;
+        ${rows.map(e => `<tr class="is-click" data-a="open" data-v="${e.id}" tabindex="0"><td class="ains-id">${esc(e.ref)}</td><td><b>${esc(e.name)}</b><small>${esc(e.phone)}</small></td><td>${esc(e.dest)}</td><td>${range(e.start, e.end)}</td><td>${e.pax}</td><td>${esc(e.source)}</td><td><b>${inr(e.amount)}</b></td><td>${badge(e.status)}</td><td>${fWhen(e.received)}</td></tr>`).join('')
+          || `<tr><td colspan="9"><div class="ains-empty">${list.length ? 'No enquiries match. Clear the search or pick another status.' : 'No insurance enquiries yet. Website purchases and enquiries you create appear here.'}</div></td></tr>`}
+        </tbody></table></div>${(c.total || 0) > list.length ? `<div class="ains-note" style="padding:10px 16px">Showing the newest ${list.length} of ${c.total}.</div>` : ''}</div>`;
   }
 
   function vDetail() {
-    const e = cur();
-    const can = { quote: ['New', 'Quoted'].includes(e.status), pay: e.status === 'Quoted', issue: e.status === 'Paid', cancel: !['Cancelled', 'Issued'].includes(e.status) };
+    const e = details.get(S.sel);
+    if (!e) return wait;
+    const can = { quote: ['New', 'Quoted'].includes(e.status), pay: e.status === 'Quoted', issue: e.status === 'Paid', cancel: e.status !== 'Cancelled' };
+    const dis = S.busy ? ' disabled' : '';
     return `<div class="ains-head"><button type="button" class="ains-btn ains-btn--sm" data-a="back">← All enquiries</button>
-        <h3 style="margin:0;font-size:20px;color:var(--coral)">${esc(e.id)}</h3>${badge(e.status)}
-        <span class="ains-note">Received ${fWhen(e.received)} via ${esc(e.source)} · Assigned to ${AGENT}</span>
+        <h3 style="margin:0;font-size:20px;color:var(--coral)">${esc(e.ref)}</h3>${badge(e.status)}
+        <span class="ains-note">Received ${fWhen(e.received)} via ${esc(e.source)} · Assigned to ${esc(e.assigned)}${e.bookingRef ? ` · Booking ${esc(e.bookingRef)}` : ''}</span>
         <div class="ains-actions">
-          ${can.quote ? `<button type="button" class="ains-btn ains-btn--primary" data-a="quote">${e.quote ? 'Revise quotation' : 'Create quotation'}</button>` : ''}
-          ${can.pay ? `<button type="button" class="ains-btn" data-a="markpaid">Record payment</button>` : ''}
-          ${can.issue ? `<button type="button" class="ains-btn ains-btn--primary" data-a="topolicy">Upload policy</button>` : ''}
+          ${can.quote ? `<button type="button" class="ains-btn ains-btn--primary" data-a="quote"${dis}>${e.quote ? 'Revise quotation' : 'Create quotation'}</button>` : ''}
+          ${can.pay ? `<button type="button" class="ains-btn" data-a="markpaid"${dis}>Record payment</button>` : ''}
+          ${can.issue ? `<button type="button" class="ains-btn ains-btn--primary" data-a="topolicy"${dis}>Upload policy</button>` : ''}
+          ${e.policyDocId ? `<button type="button" class="ains-btn" data-a="dl" data-v="${e.id}">Policy PDF</button>` : ''}
           <button type="button" class="ains-btn" data-a="chat">Message customer</button>
-          ${can.cancel ? `<button type="button" class="ains-btn ains-btn--danger" data-a="cancel">Cancel</button>` : ''}
+          ${can.cancel && !S.cancelling ? `<button type="button" class="ains-btn ains-btn--danger" data-a="cancel"${dis}>${e.status === 'Issued' ? 'Cancel policy' : 'Cancel'}</button>` : ''}
         </div></div>
+      ${S.cancelling ? `<form class="ains-card ains-card__body" id="ainsCancel" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap" novalidate>
+          <label class="ains-in" style="flex:1 1 320px">Reason for cancelling ${esc(e.ref)}<input id="ainsCancelReason" placeholder="e.g. Customer postponed the trip" ${S.errors.reason ? 'aria-invalid="true"' : ''}>${S.errors.reason ? `<em>${esc(S.errors.reason)}</em>` : ''}</label>
+          <button type="submit" class="ains-btn ains-btn--danger"${dis}>Confirm cancellation</button><button type="button" class="ains-btn" data-a="nocancel">Keep it</button></form>` : ''}
+      ${e.status === 'Cancelled' && e.cancelReason ? `<div class="ains-card ains-card__body ains-note" style="color:var(--a-red)">Cancelled: ${esc(e.cancelReason)}</div>` : ''}
       <div class="ains-grid3">
         <div class="ains-card ains-card__body"><h4 class="ains-h4">Customer</h4><div style="font-size:16px;font-weight:800;color:var(--text-primary);margin-bottom:6px">${esc(e.name)}</div>
-          <div class="ains-kv"><span>Mobile</span><b>${esc(e.phone)}</b></div><div class="ains-kv"><span>Email</span><b>${esc(e.email)}</b></div><div class="ains-kv"><span>City</span><b>${esc(e.city)}</b></div></div>
+          <div class="ains-kv"><span>Mobile</span><b>${esc(e.phone)}</b></div><div class="ains-kv"><span>Email</span><b>${esc(e.email)}</b></div><div class="ains-kv"><span>City</span><b>${esc(e.city)}</b></div>
+          ${e.note ? `<div class="ains-note" style="margin-top:8px">“${esc(e.note)}”</div>` : ''}</div>
         <div class="ains-card ains-card__body"><h4 class="ains-h4">Trip</h4>
           <div class="ains-kv"><span>Destination</span><b>${esc(e.dest)}</b></div><div class="ains-kv"><span>Dates</span><b>${fDate(pd(e.start))} – ${fDate(pd(e.end))}</b></div>
           <div class="ains-kv"><span>Travellers</span><b>${e.pax}</b></div><div class="ains-kv"><span>Plan</span><b>${e.insurer ? esc(e.insurer + ' · ' + e.plan) : 'Not chosen'}</b></div><div class="ains-kv"><span>Medical cover</span><b>${esc(e.cover || '—')}</b></div></div>
         <div class="ains-card ains-card__body"><h4 class="ains-h4">Payment &amp; policy</h4>
-          <div class="ains-kv"><span>Amount</span><b>${inr(e.amount)}</b></div><div class="ains-kv"><span>Payment</span><b>${esc(e.payment.state)}${e.payment.method && e.payment.state !== 'Link sent' ? ' · ' + esc(e.payment.method) : ''}</b></div>
+          <div class="ains-kv"><span>Amount</span><b>${inr(e.amount)}</b></div><div class="ains-kv"><span>Payment</span><b>${esc(e.payment.state)}${e.payment.method ? ' · ' + esc(e.payment.method) : ''}</b></div>
           <div class="ains-kv"><span>Reference</span><b>${esc(e.payment.txn || '—')}</b></div><div class="ains-kv"><span>Policy no.</span><b>${esc(e.policyNo || 'Not issued yet')}</b></div>
-          ${e.quote ? `<div class="ains-kv"><span>Quote valid until</span><b>${fDate(pd(e.quote.validUntil))}</b></div>` : ''}</div>
+          ${e.quote && e.quote.validUntil ? `<div class="ains-kv"><span>Quote valid until</span><b>${fDate(pd(e.quote.validUntil))}</b></div>` : ''}</div>
       </div>
       <div class="ains-split">
-        <div class="ains-card"><div class="ains-card__head"><h3>Travellers</h3></div><div class="ains-scroll"><table><thead><tr><th>Name</th><th>Date of birth</th><th>Passport</th><th>Nominee</th></tr></thead><tbody>
-          ${e.travellers.map(t => `<tr><td><b>${esc(t.name)}</b></td><td>${esc(t.dob)}</td><td>${esc(t.passport)}</td><td>${esc(t.nominee)}</td></tr>`).join('')}</tbody></table></div></div>
-        <div class="ains-card ains-card__body"><h4 class="ains-h4">Activity</h4><ol class="ains-tl">${[...e.timeline].reverse().map(x => `<li><i class="${x.tone}"></i><div><b>${esc(x.t)}</b><small>${fWhen(x.w)}</small></div></li>`).join('')}</ol></div>
-      </div>`;
+        <div class="ains-card"><div class="ains-card__head"><h3>Travellers</h3></div>${e.travellers.length ? `<div class="ains-scroll"><table><thead><tr><th>Name</th><th>Date of birth</th><th>Passport</th><th>Nominee</th></tr></thead><tbody>
+          ${e.travellers.map(t => `<tr><td><b>${esc(t.name)}</b>${t.ped ? '<small>Pre-existing condition</small>' : ''}</td><td>${esc(t.dob)}</td><td>${esc(t.passport)}</td><td>${esc(t.nominee)}</td></tr>`).join('')}</tbody></table></div>`
+          : `<div class="ains-empty">Traveller details not collected yet. Ask the customer for each traveller's name, date of birth and passport.</div>`}</div>
+        <div class="ains-card ains-card__body"><h4 class="ains-h4">Activity</h4><ol class="ains-tl">${[...e.timeline].reverse().map(x => `<li><i class="${x.tone}"></i><div><b>${esc(x.t)}</b><small>${fWhen(x.w)}${x.by ? ' · ' + esc(x.by) : ''}</small></div></li>`).join('')}</ol></div>
+      </div>
+      <form class="ains-card ains-card__body" id="ainsNotes" style="display:flex;flex-direction:column;gap:8px"><label class="ains-in">Internal notes (never shown to the customer)<textarea rows="2" id="ainsNotesTxt">${esc(e.adminNotes)}</textarea></label><div><button type="submit" class="ains-btn ains-btn--sm"${dis}>Save notes</button></div></form>`;
   }
 
   function quoteCalc(d) {
     const net = Math.max(0, (+d.premium || 0) - (+d.discount || 0));
-    return { gst: Math.round(net * 0.18), total: Math.round(net * 1.18) };
+    return { gst: Math.round(net * 0.18 * 100) / 100, total: Math.round(net * 1.18 * 100) / 100 };
   }
   function vQuote() {
-    const e = cur();
+    const e = details.get(S.sel);
     const d = S.draft;
+    if (!e || !d) return wait;
     const ins = INSURERS[d.insurer];
     const c = quoteCalc(d);
-    return `<div class="ains-head"><button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${esc(e.id)}">← ${esc(e.id)}</button><h3 style="margin:0;font-size:18px;color:var(--text-primary)">Quotation for ${esc(e.name)}</h3>
+    return `<div class="ains-head"><button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${e.id}">← ${esc(e.ref)}</button><h3 style="margin:0;font-size:18px;color:var(--text-primary)">Quotation for ${esc(e.name)}</h3>
       <span class="ains-note">${esc(e.dest)} · ${range(e.start, e.end)} · ${e.pax} traveller${e.pax === 1 ? '' : 's'}</span></div>
       <div class="ains-split">
         <form class="ains-card ains-card__body" id="ainsQuote" style="flex:999 1 460px;display:flex;flex-direction:column;gap:14px" novalidate>
           <div><h4 class="ains-h4">Insurer</h4><div class="ains-chips">${Object.keys(INSURERS).map(n => `<button type="button" class="ains-pill" data-a="qins" data-v="${esc(n)}" aria-pressed="${d.insurer === n}">${esc(n)}</button>`).join('')}</div></div>
           <div class="ains-form">
             <label class="ains-in ains-span2">Plan<select data-q="plan">${ins.plans.map(([p, cov]) => `<option value="${esc(p)}" ${p === d.plan ? 'selected' : ''}>${esc(p)} · $${cov.toLocaleString('en-IN')} cover</option>`).join('')}</select></label>
-            <label class="ains-in">Valid until<input type="date" data-q="validUntil" value="${d.validUntil}" min="${isoD(day0)}"></label>
+            <label class="ains-in">Valid until<input type="date" data-q="validUntil" value="${d.validUntil}" min="${isoD(today())}"></label>
             <label class="ains-in">Premium, all travellers (₹)<input type="number" min="1" data-q="premium" value="${d.premium}" ${S.errors.premium ? 'aria-invalid="true"' : ''}>${S.errors.premium ? `<em>${esc(S.errors.premium)}</em>` : ''}</label>
-            <label class="ains-in">Discount (₹)<input type="number" min="0" data-q="discount" value="${d.discount}"></label>
+            <label class="ains-in">Discount (₹)<input type="number" min="0" data-q="discount" value="${d.discount}" ${S.errors.discount ? 'aria-invalid="true"' : ''}>${S.errors.discount ? `<em>${esc(S.errors.discount)}</em>` : ''}</label>
             <label class="ains-in">GST 18%<input id="ainsGst" value="${inr(c.gst)}" readonly></label>
             <label class="ains-in ains-span3">Note to customer<textarea rows="3" data-q="note">${esc(d.note)}</textarea></label>
           </div>
           <div class="ains-chips" style="align-items:center"><span class="ains-h4" style="margin:0">Send by</span>
             <label><input type="checkbox" data-q="byEmail" ${d.byEmail ? 'checked' : ''}> Email</label><label><input type="checkbox" data-q="byWa" ${d.byWa ? 'checked' : ''}> WhatsApp</label><label><input type="checkbox" data-q="bySms" ${d.bySms ? 'checked' : ''}> SMS</label></div>
           ${S.errors.send ? `<p class="ains-note" style="color:var(--a-red);margin:0" role="alert">${esc(S.errors.send)}</p>` : ''}
-          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="ains-btn ains-btn--primary">Send quotation with payment link</button><button type="button" class="ains-btn" data-a="qdraft">Save draft</button></div>
+          <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>${S.busy ? 'Sending…' : 'Send quotation'}</button><button type="button" class="ains-btn" data-a="open" data-v="${e.id}">Cancel</button></div>
         </form>
         <section class="ains-card ains-card__body" style="flex:1 1 300px;max-width:400px" aria-label="Customer preview"><h4 class="ains-h4">What the customer receives</h4>
           <div class="ains-preview" id="ainsPrev">${previewHtml(e, d)}</div></section>
@@ -245,7 +271,7 @@
   }
   function previewHtml(e, d) {
     const c = quoteCalc(d);
-    return `<div>Hi ${esc(e.name.split(' ')[0])}, here is your travel insurance quote for ${esc(e.dest)}.</div>
+    return `<div>Hi ${esc(first(e.name))}, here is your travel insurance quote for ${esc(e.dest)}.</div>
       <div><span class="ains-note">${esc(d.insurer)}</span><div style="font-weight:800;font-size:15px">${esc(d.plan)}</div></div>
       <div class="ains-kv"><span>Premium</span><b>${inr(+d.premium || 0)}</b></div>${+d.discount ? `<div class="ains-kv"><span>Discount</span><b>− ${inr(+d.discount)}</b></div>` : ''}
       <div class="ains-kv"><span>GST</span><b>${inr(c.gst)}</b></div><div class="ains-kv" style="font-size:15px;border-top:1px solid var(--border-color);padding-top:6px"><span style="color:var(--text-primary);font-weight:800">Total</span><b>${inr(c.total)}</b></div>
@@ -260,128 +286,161 @@
       <form class="ains-card ains-card__body" id="ainsNew" novalidate style="display:flex;flex-direction:column;gap:14px">
         <div class="ains-form">
           ${fld('name', 'Customer name', 'placeholder="Full name"')}${fld('phone', 'Mobile', 'type="tel" placeholder="+91 98480 22671"')}${fld('email', 'Email', 'type="email" placeholder="name@example.com"')}
-          <label class="ains-in">Destination<select data-n="dest">${['Thailand', 'United Arab Emirates', 'Singapore', 'Maldives', 'Schengen countries', 'United Kingdom', 'United States', 'Canada', 'Australia', 'Japan'].map(d => `<option ${d === f.dest ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
-          ${fld('start', 'Start date', `type="date" min="${isoD(day0)}"`)}${fld('end', 'End date', `type="date" min="${f.start || isoD(day0)}"`)}
+          <label class="ains-in">Destination<select data-n="dest">${DESTS.map(d => `<option ${d === f.dest ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+          ${fld('start', 'Start date', `type="date" min="${isoD(today())}"`)}${fld('end', 'End date', `type="date" min="${f.start || isoD(today())}"`)}
           ${fld('pax', 'Travellers', 'type="number" min="1" max="9"')}
-          <label class="ains-in">Source<select data-n="source">${['Phone', 'Walk-in', 'WhatsApp', 'Email'].map(d => `<option ${d === f.source ? 'selected' : ''}>${d}</option>`).join('')}</select></label>
+          <label class="ains-in">Source<select data-n="source">${[['phone', 'Phone'], ['walk_in', 'Walk-in'], ['whatsapp', 'WhatsApp'], ['email', 'Email']].map(([v, l]) => `<option value="${v}" ${v === f.source ? 'selected' : ''}>${l}</option>`).join('')}</select></label>
           ${fld('city', 'City', 'placeholder="e.g. Hyderabad"')}
           <label class="ains-in ains-span3">Notes<textarea rows="2" data-n="notes" placeholder="Visa needs, ages, pre-existing conditions">${esc(f.notes)}</textarea></label>
         </div>
-        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="ains-btn ains-btn--primary">Create enquiry</button><button type="submit" class="ains-btn" data-then="quote">Create and quote now</button></div>
+        ${er.form ? `<p class="ains-note" style="color:var(--a-red);margin:0" role="alert">${esc(er.form)}</p>` : ''}
+        <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>Create enquiry</button><button type="submit" class="ains-btn" data-then="quote"${S.busy ? ' disabled' : ''}>Create and quote now</button></div>
       </form>`;
   }
 
   function vQuotes() {
     const rows = list.filter(e => e.quote);
-    return `<div class="ains-card"><div class="ains-card__head"><h3>Quotations</h3><span class="ains-note">Reminders go automatically 48 hours before a quote expires</span></div>
+    const day0 = today();
+    return `<div class="ains-card"><div class="ains-card__head"><h3>Quotations</h3><span class="ains-note">Latest quote per enquiry</span></div>
       <div class="ains-scroll"><table><thead><tr><th>Enquiry</th><th>Customer</th><th>Insurer · plan</th><th>Total</th><th>Sent</th><th>Valid until</th><th>Status</th><th></th></tr></thead><tbody>
       ${rows.map(e => {
-        const left = Math.round((pd(e.quote.validUntil) - day0) / 86400000);
+        const left = e.quote.validUntil ? Math.round((pd(e.quote.validUntil) - day0) / 86400000) : 99;
         const st = e.status === 'Quoted' ? (left < 0 ? 'Expired' : left <= 2 ? `Expires in ${left} day${left === 1 ? '' : 's'}` : 'Awaiting payment') : e.status;
         const tone = e.status === 'Quoted' ? (left < 0 ? 't-slate' : left <= 2 ? 't-red' : 't-amber') : STATUS_TONE[e.status];
-        return `<tr><td class="ains-id">${esc(e.id)}</td><td><b>${esc(e.name)}</b><small>${esc(e.phone)}</small></td><td>${esc(e.quote.insurer)} · ${esc(e.quote.plan)}</td><td><b>${inr(quoteCalc(e.quote).total)}</b></td><td>${fWhen(e.quote.sent)}</td><td>${fDate(pd(e.quote.validUntil))}</td><td><span class="ains-badge ${tone}">${esc(st)}</span></td>
-          <td>${e.status === 'Quoted' ? `<button type="button" class="ains-btn ains-btn--sm" data-a="remind" data-v="${esc(e.id)}">Send reminder</button> ` : ''}<button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${esc(e.id)}">Open</button></td></tr>`;
+        return `<tr><td class="ains-id">${esc(e.ref)}</td><td><b>${esc(e.name)}</b><small>${esc(e.phone)}</small></td><td>${esc(e.insurer)} · ${esc(e.plan)}</td><td><b>${inr(e.amount)}</b></td><td>${fWhen(e.quote.sent)}</td><td>${e.quote.validUntil ? fDate(pd(e.quote.validUntil)) : '—'}</td><td><span class="ains-badge ${tone}">${esc(st)}</span></td>
+          <td>${e.status === 'Quoted' ? `<button type="button" class="ains-btn ains-btn--sm" data-a="remind" data-v="${e.id}">Send reminder</button> ` : ''}<button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${e.id}">Open</button></td></tr>`;
       }).join('') || `<tr><td colspan="8"><div class="ains-empty">No quotations yet.</div></td></tr>`}</tbody></table></div></div>`;
   }
 
   function vPayments() {
-    const rows = list.filter(e => e.payment.txn).sort((a, b) => new Date(b.payment.date) - new Date(a.payment.date));
-    const paid = rows.filter(e => e.payment.state === 'Paid');
-    const pend = rows.filter(e => e.payment.state === 'Link sent');
-    const tone = { Paid: 't-green', 'Link sent': 't-amber', Refunded: 't-slate' };
-    return `<div class="ains-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
-        <div class="ains-kpi" style="--tone:var(--a-green)"><span>Collected this month</span><b>${inr(166200 + paid.reduce((a, e) => a + e.amount, 0))}</b><small>${41 + paid.length} payments</small></div>
-        <div class="ains-kpi" style="--tone:var(--a-amber)"><span>Payment links pending</span><b>${pend.length}</b><small>${inr(pend.reduce((a, e) => a + e.amount, 0))} open</small></div>
-        <div class="ains-kpi" style="--tone:var(--text-muted)"><span>Refunded this month</span><b>₹362</b><small>1 cancellation</small></div></div>
+    const now = new Date();
+    const inMonth = w => { const d = new Date(w); return d.getMonth() === now.getMonth() && d.getFullYear() === now.getFullYear(); };
+    const rows = list.filter(e => e.payment.state === 'Paid').sort((a, b) => new Date(b.payment.date) - new Date(a.payment.date));
+    const month = rows.filter(e => inMonth(e.payment.date));
+    const pend = list.filter(e => e.status === 'Quoted');
+    const payFor = list.find(x => x.id === S.payFor && x.status === 'Quoted');
+    return `${payFor ? vPayForm(payFor) : ''}<div class="ains-kpis" style="grid-template-columns:repeat(3,minmax(0,1fr))">
+        <div class="ains-kpi" style="--tone:var(--a-green)"><span>Collected this month</span><b>${inr(month.reduce((a, e) => a + (e.amount || 0), 0))}</b><small>${month.length} payment${month.length === 1 ? '' : 's'}</small></div>
+        <div class="ains-kpi" style="--tone:var(--a-amber)"><span>Awaiting payment</span><b>${pend.length}</b><small>${inr(pend.reduce((a, e) => a + (e.amount || 0), 0))} quoted</small></div>
+        <div class="ains-kpi" style="--tone:var(--text-muted)"><span>Cancelled</span><b>${counts ? counts.cancelled : 0}</b><small>Enquiries and policies</small></div></div>
       <div class="ains-card"><div class="ains-card__head"><h3>Payments</h3></div><div class="ains-scroll"><table><thead><tr><th>Reference</th><th>Enquiry</th><th>Customer</th><th>Method</th><th>Amount</th><th>Date</th><th>Status</th><th></th></tr></thead><tbody>
-      ${rows.map(e => `<tr><td><b>${esc(e.payment.txn)}</b></td><td class="ains-id">${esc(e.id)}</td><td>${esc(e.name)}</td><td>${esc(e.payment.method)}</td><td><b>${inr(e.amount)}</b></td><td>${fWhen(e.payment.date)}</td><td><span class="ains-badge ${tone[e.payment.state] || 't-slate'}">${esc(e.payment.state)}</span></td>
-        <td>${e.payment.state === 'Link sent' ? `<button type="button" class="ains-btn ains-btn--sm" data-a="remind" data-v="${esc(e.id)}">Remind</button> <button type="button" class="ains-btn ains-btn--sm" data-a="markpaid" data-v="${esc(e.id)}">Mark paid</button>` : `<button type="button" class="ains-btn ains-btn--sm" data-a="receipt" data-v="${esc(e.id)}">Receipt</button>`}</td></tr>`).join('')}
+      ${[...pend.map(e => `<tr><td>—</td><td class="ains-id">${esc(e.ref)}</td><td>${esc(e.name)}</td><td>Quote sent</td><td><b>${inr(e.amount)}</b></td><td>${fWhen(e.quote && e.quote.sent)}</td><td><span class="ains-badge t-amber">Awaiting payment</span></td>
+          <td><button type="button" class="ains-btn ains-btn--sm" data-a="remind" data-v="${e.id}">Remind</button> <button type="button" class="ains-btn ains-btn--sm" data-a="markpaid" data-v="${e.id}">Record payment</button></td></tr>`),
+        ...rows.map(e => `<tr><td><b>${esc(e.payment.txn)}</b></td><td class="ains-id">${esc(e.ref)}</td><td>${esc(e.name)}</td><td>${esc(e.payment.method)}</td><td><b>${inr(e.amount)}</b></td><td>${fWhen(e.payment.date)}</td><td><span class="ains-badge ${e.status === 'Cancelled' ? 't-red' : 't-green'}">${e.status === 'Cancelled' ? 'Paid · cancelled' : 'Paid'}</span></td>
+          <td><button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${e.id}">Open</button></td></tr>`)].join('')
+        || `<tr><td colspan="8"><div class="ains-empty">No payments yet.</div></td></tr>`}
       </tbody></table></div></div>`;
+  }
+
+  function vPayForm(e) {
+    return `<form class="ains-card ains-card__body" id="ainsPay" style="display:flex;gap:10px;align-items:flex-end;flex-wrap:wrap" novalidate>
+      <div class="ains-note" style="flex-basis:100%">${esc(e.ref)} · ${esc(e.name)} · ${inr(e.amount)} quoted. Record the payment the customer made.</div>
+      <label class="ains-in">Method<select id="ainsPayMethod">${['upi', 'card', 'netbanking', 'bank_transfer', 'payment_link', 'cash'].map(m => `<option value="${m}">${METHODS[m]}</option>`).join('')}</select></label>
+      <label class="ains-in" style="flex:1 1 220px">Transaction / UTR reference<input id="ainsPayRef" placeholder="e.g. UTR 4421 7781 0093" ${S.errors.payref ? 'aria-invalid="true"' : ''}>${S.errors.payref ? `<em>${esc(S.errors.payref)}</em>` : ''}</label>
+      <button type="submit" class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>Mark paid</button><button type="button" class="ains-btn" data-a="nopay">Cancel</button></form>`;
   }
 
   function vPolicies() {
     const pending = list.filter(e => e.status === 'Paid');
     const e = pending.find(x => x.id === S.sel) || pending[0];
-    const issued = list.filter(x => x.policyNo).map(x => ({ no: x.policyNo, name: x.name, plan: `${x.insurer} · ${x.plan}`, cover: x.cover, start: x.start, end: x.end, premium: x.amount, id: x.id }));
-    const all = [...issued, ...OLD_POLICIES];
-    const pstat = p => pd(p.end) < day0 ? ['Expired', 't-slate'] : pd(p.start) > day0 ? ['Upcoming', 't-blue'] : ['Active', 't-green'];
+    const all = list.filter(x => x.policyNo);
+    const day0 = today();
+    const pstat = p => p.status === 'Cancelled' ? ['Cancelled', 't-red'] : pd(p.end) < day0 ? ['Expired', 't-slate'] : pd(p.start) > day0 ? ['Upcoming', 't-blue'] : ['Active', 't-green'];
+    const sug = e ? `${INSURERS[e.insurer]?.code || 'POL'}/TRV/${day0.getFullYear()}/` : '';
     return `${e ? `<div class="ains-card"><div class="ains-card__head"><h3>Issue policy</h3>
-        ${pending.length > 1 ? `<label class="ains-note">Paid, waiting <select data-a="pickpend" style="margin-left:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-primary)">${pending.map(x => `<option value="${esc(x.id)}" ${x.id === e.id ? 'selected' : ''}>${esc(x.id)} · ${esc(x.name)}</option>`).join('')}</select></label>` : ''}</div>
-        <form class="ains-card__body" id="ainsIssue" style="display:flex;flex-direction:column;gap:14px" novalidate>
-          <div class="ains-note">${esc(e.id)} · ${esc(e.name)} · ${esc(e.insurer)} ${esc(e.plan)} · Paid ${inr(e.amount)} ${fWhen(e.payment.date)}. Upload the documents the insurer sent.</div>
+        ${pending.length > 1 ? `<label class="ains-note">Paid, waiting <select data-a="pickpend" style="margin-left:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-primary)">${pending.map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.ref)} · ${esc(x.name)}</option>`).join('')}</select></label>` : ''}</div>
+        <form class="ains-card__body" id="ainsIssue" data-id="${e.id}" style="display:flex;flex-direction:column;gap:14px" novalidate>
+          <div class="ains-note">${esc(e.ref)} · ${esc(e.name)} · ${esc(e.insurer)} ${esc(e.plan)} · Paid ${inr(e.amount)} ${fWhen(e.payment.date)}. Upload the policy the insurer sent.</div>
           <div class="ains-form">
-            <label class="ains-drop${e.docs.pdf ? ' is-done' : ''}"><b>Policy PDF</b>${e.docs.pdf ? esc(e.docs.pdf) + ' ✓' : 'Choose a PDF'}<input type="file" accept="application/pdf" data-doc="pdf"></label>
-            <label class="ains-drop${e.docs.card ? ' is-done' : ''}"><b>Emergency card</b>${e.docs.card ? esc(e.docs.card) + ' ✓' : 'Choose a PDF or image'}<input type="file" accept="application/pdf,image/*" data-doc="card"></label>
-            <label class="ains-in">Policy number<input id="ainsPolNo" value="${esc(e.draftPolicy || `${INSURERS[e.insurer]?.code || 'POL'}/TRV/${day0.getFullYear()}/00${rnd(5)}`)}" ${S.errors.pol ? 'aria-invalid="true"' : ''}>${S.errors.pol ? `<em>${esc(S.errors.pol)}</em>` : ''}</label>
+            <label class="ains-drop${S.issueFile ? ' is-done' : ''}"><b>Policy PDF</b>${S.issueFile ? esc(S.issueFile.name) + ' ✓' : 'Choose a PDF'}<input type="file" accept="application/pdf" data-doc="pdf"></label>
+            <label class="ains-in ains-span2">Policy number (as printed on the PDF)<input id="ainsPolNo" value="${esc(S.issueNo || sug)}" ${S.errors.pol ? 'aria-invalid="true"' : ''}>${S.errors.pol ? `<em>${esc(S.errors.pol)}</em>` : ''}</label>
           </div>
           ${S.errors.doc ? `<p class="ains-note" style="color:var(--a-red);margin:0" role="alert">${esc(S.errors.doc)}</p>` : ''}
-          <div><button type="submit" class="ains-btn ains-btn--primary">Mark issued &amp; send to customer</button></div>
+          <div><button type="submit" class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>${S.busy ? 'Uploading…' : 'Mark issued'}</button></div>
         </form></div>` : `<div class="ains-card ains-empty">Every paid enquiry has its policy. Nothing waiting.</div>`}
       <div class="ains-card"><div class="ains-card__head"><h3>All policies</h3></div><div class="ains-scroll"><table><thead><tr><th>Policy no.</th><th>Customer</th><th>Insurer · plan</th><th>Cover</th><th>Validity</th><th>Premium</th><th>Status</th><th></th></tr></thead><tbody>
-      ${all.map(p => { const [st, tn] = pstat(p); return `<tr><td><b>${esc(p.no)}</b></td><td>${esc(p.name)}</td><td>${esc(p.plan)}</td><td>${esc(p.cover)}</td><td>${range(p.start, p.end)}</td><td><b>${inr(p.premium)}</b></td><td><span class="ains-badge ${tn}">${st}</span></td><td><button type="button" class="ains-btn ains-btn--sm" data-a="dl" data-v="${esc(p.no)}">Download</button></td></tr>`; }).join('')}
+      ${all.map(p => { const [st, tn] = pstat(p); return `<tr><td><b>${esc(p.policyNo)}</b></td><td>${esc(p.name)}</td><td>${esc(p.insurer)} · ${esc(p.plan)}</td><td>${esc(p.cover || '—')}</td><td>${range(p.start, p.end)}</td><td><b>${inr(p.amount)}</b></td><td><span class="ains-badge ${tn}">${st}</span></td><td>${p.policyDocId ? `<button type="button" class="ains-btn ains-btn--sm" data-a="dl" data-v="${p.id}">Download</button> ` : ''}<button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${p.id}">Open</button></td></tr>`; }).join('')
+        || `<tr><td colspan="8"><div class="ains-empty">No policies issued yet.</div></td></tr>`}
       </tbody></table></div></div>`;
   }
 
   function vMessages() {
-    const threads = list.filter(e => e.messages.length).sort((a, b) => new Date(b.messages.at(-1).w) - new Date(a.messages.at(-1).w));
-    const e = threads.find(x => x.id === S.thread) || threads[0];
-    if (!e) return `<div class="ains-card ains-empty">No conversations yet.</div>`;
-    S.thread = e.id;
-    const tpl = [['Payment reminder', `Hi ${e.name.split(' ')[0]}, a reminder that your travel insurance quote for ${e.dest} is waiting. Pay with the link we sent to keep this price.`],
-      ['Documents needed', `Hi ${e.name.split(' ')[0]}, please share a clear photo of each traveller's passport front page so we can issue the policy.`],
-      ['Policy issued', `Hi ${e.name.split(' ')[0]}, your policy ${e.policyNo || ''} is issued. The PDF and emergency card are in your email.`],
+    const threads = list.filter(e => e.msgCount || e.id === S.thread)
+      .sort((a, b) => new Date(b.lastMsg ? b.lastMsg.created_at : b.received) - new Date(a.lastMsg ? a.lastMsg.created_at : a.received));
+    const row = threads.find(x => x.id === S.thread) || threads[0];
+    if (!row) return `<div class="ains-card ains-empty">No conversations yet. Open an enquiry and choose Message customer.</div>`;
+    if (S.thread !== row.id) { S.thread = row.id; }
+    const e = details.get(row.id);
+    if (!e) { fetchDetail(row.id).then(() => render()); }
+    const fn = first(row.name);
+    const tpl = [['Payment reminder', `Hi ${fn}, a reminder that your travel insurance quote for ${row.dest} is waiting. Pay with the link we sent to keep this price.`],
+      ['Documents needed', `Hi ${fn}, please share a clear photo of each traveller's passport front page so we can issue the policy.`],
+      ['Policy issued', `Hi ${fn}, your policy ${row.policyNo || ''} is issued. The PDF and emergency card are in your email.`],
       ['How to claim', 'To claim, call the insurer helpline on your emergency card first, keep every bill, and upload them when the insurer asks. We can help at every step.']];
     return `<div class="ains-inbox">
-      <div class="ains-card ains-threads" role="list">${threads.map(x => { const last = x.messages.at(-1); return `<button type="button" class="ains-thread" role="listitem" data-a="thread" data-v="${esc(x.id)}" aria-current="${x.id === e.id}"><span style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.name)}</b><span class="ains-note">${fWhen(last.w).replace(/^.*?, /, '')}</span></span><small>${esc(x.id)} · ${last.out ? 'You: ' : ''}${esc(last.text)}</small></button>`; }).join('')}</div>
-      <div class="ains-card ains-chat"><div class="ains-card__head"><h3>${esc(e.name)} <span class="ains-note" style="font-weight:500">${esc(e.id)} · ${esc(e.dest)} · ${range(e.start, e.end)}</span></h3><button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${esc(e.id)}">Open enquiry</button></div>
-        <div class="ains-msgs" id="ainsMsgs">${e.messages.map(m => `<div class="ains-msg ${m.out ? 'out' : 'in'}">${esc(m.text)}<small>${m.out ? AGENT : esc(e.name.split(' ')[0])} · ${fWhen(m.w)} · ${esc(m.ch)}</small></div>`).join('')}</div>
+      <div class="ains-card ains-threads" role="list">${threads.map(x => { const last = x.lastMsg; return `<button type="button" class="ains-thread" role="listitem" data-a="thread" data-v="${x.id}" aria-current="${x.id === row.id}"><span style="display:flex;justify-content:space-between;gap:8px"><b>${esc(x.name)}</b><span class="ains-note">${last ? fWhen(last.created_at).replace(/^.*?, /, '') : ''}</span></span><small>${esc(x.ref)} · ${last ? (last.kind === 'message_out' ? 'You: ' : '') + esc(last.body) : 'New conversation'}</small></button>`; }).join('')}</div>
+      <div class="ains-card ains-chat"><div class="ains-card__head"><h3>${esc(row.name)} <span class="ains-note" style="font-weight:500">${esc(row.ref)} · ${esc(row.dest)} · ${range(row.start, row.end)}</span></h3><button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${row.id}">Open enquiry</button></div>
+        <div class="ains-msgs" id="ainsMsgs">${!e ? '<div class="ains-note">Loading…</div>' : e.messages.length ? e.messages.map(m => `<div class="ains-msg ${m.out ? 'out' : 'in'}">${esc(m.text)}<small>${m.out ? esc(m.by || 'Desk') : esc(fn)} · ${fWhen(m.w)} · ${esc(m.ch)}</small></div>`).join('') : '<div class="ains-note">No messages yet. Pick a template or write the first one.</div>'}</div>
         <div class="ains-compose"><div class="ains-chips"><span class="ains-h4" style="margin:0;align-self:center">Templates</span>${tpl.map(([l, t]) => `<button type="button" class="ains-pill" data-a="tpl" data-v="${esc(t)}">${l}</button>`).join('')}</div>
-          <form id="ainsSend"><label style="flex:1;display:flex"><span style="position:absolute;left:-9999px">Reply</span><input id="ainsReply" placeholder="Write a reply…" autocomplete="off"></label><button class="ains-btn ains-btn--primary">Send</button></form></div></div>
+          <form id="ainsSend" style="flex-wrap:wrap"><label style="flex:1;display:flex;min-width:200px"><span style="position:absolute;left:-9999px">Reply</span><input id="ainsReply" placeholder="Write a message…" autocomplete="off"></label>
+            <label class="ains-note" style="display:flex;align-items:center;gap:6px">Via<select id="ainsCh" style="padding:8px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-primary)"><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="sms">SMS</option></select></label>
+            <label class="ains-note" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="ainsIn"> Customer's reply</label>
+            <button class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>Log message</button></form>
+          <div class="ains-note">Messages are saved on the enquiry. Sending by email, WhatsApp or SMS starts once those services are connected.</div></div></div>
     </div>`;
   }
 
   /* ---------- actions ---------- */
   function startQuote(e) {
-    const ins = e.quote?.insurer || e.insurer || 'ICICI Lombard';
-    const p = INSURERS[ins].plans.find(x => x[0] === (e.quote?.plan || e.plan)) || INSURERS[ins].plans[e.dest === 'United States' || e.dest === 'Canada' ? 1 : 0];
+    const ins = e.insurer && INSURERS[e.insurer] ? e.insurer : 'ICICI Lombard';
+    const p = INSURERS[ins].plans.find(x => x[0] === e.plan) || INSURERS[ins].plans[e.dest === 'United States' || e.dest === 'Canada' ? 1 : 0];
     const days = Math.max(1, Math.round((pd(e.end) - pd(e.start)) / 86400000) + 1);
-    S.draft = e.quote ? { ...e.quote, byEmail: true, byWa: true, bySms: false, note: e.quote.note || '' } : {
-      insurer: ins, plan: p[0], premium: Math.round(p[2] * e.pax * Math.max(1, days / 5) * (e.dest === 'United States' ? 2.1 : 1)), discount: 0,
-      validUntil: isoD(D(7)), byEmail: true, byWa: e.source === 'WhatsApp', bySms: false,
-      note: e.dest === 'United States' ? 'For the US we recommend at least $2,50,000 medical cover because hospital costs are very high.' : e.dest === 'Schengen countries' ? 'This plan meets the Schengen visa rule of €30,000 medical cover in every member country.' : '',
+    const last = e.quotes && e.quotes.length ? e.quotes[e.quotes.length - 1] : null;
+    S.draft = {
+      insurer: ins, plan: p[0],
+      premium: last ? Math.round(+last.premium) : Math.round(p[2] * e.pax * Math.max(1, days / 5) * (e.dest === 'United States' ? 2.1 : 1)),
+      discount: last ? Math.round(+last.discount) : 0, validUntil: isoD(addDays(today(), 7)),
+      byEmail: true, byWa: e.source === 'WhatsApp', bySms: false,
+      note: last && last.note ? last.note : e.dest === 'United States' ? 'For the US we recommend at least $2,50,000 medical cover because hospital costs are very high.' : e.dest === 'Schengen countries' ? 'This plan meets the Schengen visa rule of €30,000 medical cover in every member country.' : '',
     };
     S.errors = {}; S.tab = 'enquiries'; S.view = 'quote'; S.sel = e.id; render();
   }
-  function markPaid(e) {
-    e.status = 'Paid'; e.payment = { state: 'Paid', method: e.payment.method === 'Payment link' ? 'UPI' : (e.payment.method || 'UPI'), txn: `TXN-HD${rnd(7)}`, date: new Date() };
-    log(e, `Payment of ${inr(e.amount)} recorded by ${AGENT}`, 't-green'); toast(`${e.id} marked paid. Upload the policy next.`);
+  function remind(e) {
+    const body = `Hi ${first(e.name)}, a reminder that your travel insurance quote for ${e.dest} (${inr(e.amount)}) is waiting. Pay with the link we sent to keep this price.`;
+    act(api('post', `/enquiries/${e.id}/messages`, { body, channel: 'whatsapp' }), `Reminder logged for ${e.name}.`);
+  }
+  async function download(id) {
+    const e = details.get(id) || list.find(x => x.id === id);
+    if (!e || !e.policyDocId) { toast('No policy PDF is stored for this enquiry.'); return; }
+    try {
+      const blob = await api('get', `/enquiries/${id}/documents/${e.policyDocId}`, null, { responseType: 'blob' });
+      const url = URL.createObjectURL(blob);
+      const a = document.createElement('a'); a.href = url; a.download = `${(e.policyNo || e.ref).replace(/\//g, '-')}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) { toast(apiError(err)); }
   }
 
   function onClick(ev) {
     const b = ev.target.closest('[data-a]'); if (!b || !host.contains(b) || b.tagName === 'SELECT') return;
-    const a = b.dataset.a, v = b.dataset.v;
-    const e = v ? list.find(x => x.id === v) : cur();
-    if (a === 'tab') { S.tab = v; S.view = 'list'; S.errors = {}; render(`[data-a="tab"][data-v="${v}"]`); }
+    const a = b.dataset.a, v = b.dataset.v, id = v ? +v : null;
+    const row = id ? list.find(x => x.id === id) : cur();
+    if (a === 'tab') { S.tab = v; S.view = 'list'; S.errors = {}; S.payFor = null; render(`[data-a="tab"][data-v="${v}"]`); }
+    else if (a === 'reload') { details.clear(); load(); }
     else if (a === 'filter') { S.filter = v; render(`[data-a="filter"][data-v="${v}"]`); }
-    else if (a === 'open') { S.tab = 'enquiries'; S.view = 'detail'; S.sel = v; render(); }
-    else if (a === 'back') { S.view = 'list'; render(); }
-    else if (a === 'new') { S.tab = 'enquiries'; S.view = 'new'; S.errors = {}; S.newForm = { name: '', phone: '', email: '', dest: 'Thailand', start: isoD(D(10)), end: isoD(D(15)), pax: 1, source: 'Phone', city: '', notes: '' }; render('[data-n="name"]'); }
-    else if (a === 'quote') startQuote(cur());
+    else if (a === 'open') openDetail(id);
+    else if (a === 'back') { S.view = 'list'; S.cancelling = false; render(); }
+    else if (a === 'new') { S.tab = 'enquiries'; S.view = 'new'; S.errors = {}; S.newForm = { name: '', phone: '', email: '', dest: 'Thailand', start: isoD(addDays(today(), 10)), end: isoD(addDays(today(), 15)), pax: 1, source: 'phone', city: '', notes: '' }; render('[data-n="name"]'); }
+    else if (a === 'quote') { const e = details.get(S.sel); if (e) startQuote(e); }
     else if (a === 'qins') { const p = INSURERS[v].plans[0]; S.draft.insurer = v; S.draft.plan = p[0]; render(); }
-    else if (a === 'qdraft') { const e2 = cur(); log(e2, 'Quotation draft saved'); S.view = 'detail'; render(); toast('Draft saved. It has not been sent.'); }
-    else if (a === 'markpaid') { markPaid(e); render(); }
-    else if (a === 'topolicy') { S.tab = 'policies'; S.sel = cur().id; S.errors = {}; render(); }
-    else if (a === 'chat') { S.tab = 'messages'; S.thread = cur().id; if (!cur().messages.length) cur().messages.push({ out: true, text: `Hi ${cur().name.split(' ')[0]}, this is ${AGENT} from JackPots about your travel insurance enquiry ${cur().id}.`, w: new Date(), ch: 'WhatsApp' }); render('#ainsReply'); }
-    else if (a === 'cancel') {
-      const c = cur();
-      if (!b.dataset.sure) { b.dataset.sure = '1'; b.textContent = 'Click again to cancel'; return; }
-      c.status = 'Cancelled'; if (c.payment.state === 'Paid') c.payment.state = 'Refunded';
-      log(c, `Enquiry cancelled by ${AGENT}${c.payment.state === 'Refunded' ? '; refund started' : ''}`, 't-red'); render(); toast(`${c.id} cancelled.`);
-    }
-    else if (a === 'remind') { log(e, 'Payment reminder sent by ' + AGENT, 't-amber'); e.messages.push({ out: true, text: `Hi ${e.name.split(' ')[0]}, a reminder that your quote is waiting. Pay with the link we sent to keep this price.`, w: new Date(), ch: 'Email + WhatsApp' }); toast(`Reminder sent to ${e.name}.`); render(); }
-    else if (a === 'receipt') toast(`Receipt for ${e.payment.txn} emailed to ${e.email}.`);
-    else if (a === 'dl') toast(`${v}: the PDF downloads once insurer documents are stored on the server.`);
-    else if (a === 'thread') { S.thread = v; render(`[data-a="thread"][data-v="${v}"]`); }
+    else if (a === 'markpaid') { S.payFor = row ? row.id : S.sel; S.errors = {}; S.tab = 'payments'; S.view = 'list'; render('#ainsPayRef'); }
+    else if (a === 'nopay') { S.payFor = null; render(); }
+    else if (a === 'topolicy') { S.tab = 'policies'; S.issueFile = null; S.issueNo = ''; S.errors = {}; render(); }
+    else if (a === 'chat') { S.tab = 'messages'; S.thread = S.sel; render('#ainsReply'); }
+    else if (a === 'cancel') { S.cancelling = true; S.errors = {}; render('#ainsCancelReason'); }
+    else if (a === 'nocancel') { S.cancelling = false; render(); }
+    else if (a === 'remind' && row) remind(row);
+    else if (a === 'dl') download(id);
+    else if (a === 'thread') { S.thread = id; render(`[data-a="thread"][data-v="${v}"]`); }
     else if (a === 'tpl') { const i = host.querySelector('#ainsReply'); i.value = v; i.focus(); }
   }
   function onInput(ev) {
@@ -390,74 +449,91 @@
     if (t.dataset.q && S.draft) {
       const k = t.dataset.q; S.draft[k] = t.type === 'checkbox' ? t.checked : t.value;
       const c = quoteCalc(S.draft); const g = host.querySelector('#ainsGst'); if (g) g.value = inr(c.gst);
-      const pv = host.querySelector('#ainsPrev'); if (pv) pv.innerHTML = previewHtml(cur(), S.draft);
+      const pv = host.querySelector('#ainsPrev'); if (pv) pv.innerHTML = previewHtml(details.get(S.sel), S.draft);
     }
     if (t.dataset.n && S.newForm) S.newForm[t.dataset.n] = t.value;
-    if (t.id === 'ainsPolNo') { const e = list.find(x => x.status === 'Paid' && (x.id === S.sel)) || list.find(x => x.status === 'Paid'); if (e) e.draftPolicy = t.value; }
+    if (t.id === 'ainsPolNo') S.issueNo = t.value;
   }
   function onChange(ev) {
     const t = ev.target;
-    if (t.dataset.a === 'pickpend') { S.sel = t.value; S.errors = {}; render(); return; }
-    if (t.dataset.q === 'plan' && S.draft) { const p = INSURERS[S.draft.insurer].plans.find(x => x[0] === t.value); S.draft.plan = t.value; const pv = host.querySelector('#ainsPrev'); if (pv) pv.innerHTML = previewHtml(cur(), S.draft); void p; }
-    if (t.dataset.doc) {
-      const pend = list.filter(x => x.status === 'Paid'); const e = pend.find(x => x.id === S.sel) || pend[0];
-      if (e && t.files[0]) { e.docs[t.dataset.doc] = t.files[0].name; S.errors = {}; render(); }
+    if (t.dataset.a === 'pickpend') { S.sel = +t.value; S.errors = {}; S.issueFile = null; S.issueNo = ''; render(); return; }
+    if (t.dataset.q === 'plan' && S.draft) { S.draft.plan = t.value; const pv = host.querySelector('#ainsPrev'); if (pv) pv.innerHTML = previewHtml(details.get(S.sel), S.draft); }
+    if (t.dataset.doc && t.files[0]) {
+      const f = t.files[0];
+      S.errors = {};
+      if (f.type !== 'application/pdf') S.errors.doc = 'The policy must be a PDF.';
+      else S.issueFile = f;
+      render();
     }
   }
-  function onSubmit(ev) {
+  async function onSubmit(ev) {
     ev.preventDefault();
     const f = ev.target;
     if (f.id === 'ainsQuote') {
       const d = S.draft; S.errors = {};
       if (!(+d.premium > 0)) S.errors.premium = 'Enter the premium';
+      if (+d.discount < 0 || +d.discount > +d.premium) S.errors.discount = 'Discount must be between 0 and the premium';
       if (!d.byEmail && !d.byWa && !d.bySms) S.errors.send = 'Pick at least one way to send it';
       if (Object.keys(S.errors).length) { render(); return; }
-      const e = cur(); const c = quoteCalc(d);
-      e.quote = { insurer: d.insurer, plan: d.plan, premium: +d.premium, discount: +d.discount || 0, validUntil: d.validUntil, sent: new Date(), note: d.note };
-      e.insurer = d.insurer; e.plan = d.plan; e.cover = '$' + INSURERS[d.insurer].plans.find(x => x[0] === d.plan)[1].toLocaleString('en-IN'); e.amount = c.total; e.status = 'Quoted';
-      e.payment = { state: 'Link sent', method: 'Payment link', txn: `LINK-${e.id.slice(4)}`, date: new Date() };
-      const via = [d.byEmail && 'email', d.byWa && 'WhatsApp', d.bySms && 'SMS'].filter(Boolean).join(' and ');
-      log(e, `Quotation ${inr(c.total)} sent by ${via}`, 't-amber');
-      e.messages.push({ out: true, text: `Your quote: ${d.insurer} ${d.plan}, ${inr(c.total)} including GST. Pay with the link, valid until ${fDate(pd(d.validUntil))}.`, w: new Date(), ch: via });
-      S.view = 'detail'; render(); toast(`Quotation sent to ${e.name} by ${via}.`);
+      const cover = INSURERS[d.insurer].plans.find(x => x[0] === d.plan)[1];
+      const channels = [d.byEmail && 'email', d.byWa && 'whatsapp', d.bySms && 'sms'].filter(Boolean);
+      const done = await act(api('post', `/enquiries/${S.sel}/quotes`, {
+        insurer: d.insurer, plan_name: d.plan, sum_insured: '$' + cover.toLocaleString('en-IN'),
+        premium: +d.premium, discount: +d.discount || 0, valid_until: d.validUntil || null, note: d.note || null, channels,
+      }), e => `Quotation of ${inr(e.amount)} saved for ${e.name}.`);
+      if (done) { S.view = 'detail'; S.draft = null; render(); }
     } else if (f.id === 'ainsNew') {
       const n = S.newForm; S.errors = {};
       if (n.name.trim().split(/\s+/).length < 2) S.errors.name = 'Enter first and last name';
-      if (!/^(\+?91[\s-]?)?[6-9]\d{4}[\s-]?\d{5}$/.test(n.phone.trim())) S.errors.phone = 'Enter a 10-digit mobile number';
-      if (n.email && !/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(n.email.trim())) S.errors.email = 'Enter a valid email or leave it blank';
+      if (!/^\+?\d{8,15}$/.test(n.phone.replace(/[\s-]/g, ''))) S.errors.phone = 'Enter a valid mobile number';
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(n.email.trim())) S.errors.email = 'Enter a valid email';
       if (!n.start || !n.end || pd(n.end) < pd(n.start)) S.errors.end = 'End date must be on or after the start date';
       if (!(+n.pax >= 1 && +n.pax <= 9)) S.errors.pax = '1 to 9 travellers';
       if (Object.keys(S.errors).length) { render('[aria-invalid="true"]'); return; }
-      const max = Math.max(42, ...list.filter(x => /^INS-\d+$/.test(x.id)).map(x => +x.id.slice(4)));
-      const e = { id: `INS-${String(max + 1).padStart(4, '0')}`, name: n.name.trim(), phone: n.phone.trim(), email: n.email.trim() || '—', city: n.city.trim() || '—', dest: n.dest, start: n.start, end: n.end, pax: +n.pax,
-        source: n.source, status: 'New', insurer: '', plan: 'Not chosen', cover: '', amount: null, received: new Date(), payment: { state: '—' }, policyNo: '', docs: {}, quote: null,
-        travellers: Array.from({ length: +n.pax }, (_, i) => ({ name: i === 0 ? n.name.trim() : `Traveller ${i + 1} (details pending)`, dob: '—', passport: '—', nominee: '—' })),
-        timeline: [{ t: `${n.source} enquiry logged by ${AGENT}${n.notes ? ': ' + n.notes : ''}`, w: new Date(), tone: 't-slate' }], messages: [] };
-      list.unshift(e); S.sel = e.id;
-      if (ev.submitter && ev.submitter.dataset.then === 'quote') startQuote(e);
-      else { S.view = 'detail'; render(); toast(`${e.id} created for ${e.name}.`); }
+      const then = ev.submitter && ev.submitter.dataset.then;
+      const d = await act(api('post', '/enquiries', {
+        customer_name: n.name.trim(), email: n.email.trim(), mobile: n.phone.trim(), city: n.city.trim() || null,
+        destination: n.dest, start_date: n.start, end_date: n.end, number_of_travellers: +n.pax, source: n.source,
+        customer_note: n.notes.trim() || null,
+      }), e => `${e.ref} created for ${e.name}.`);
+      if (!d) return;
+      S.sel = d.id;
+      if (then === 'quote') startQuote(d); else { S.view = 'detail'; render(); }
+    } else if (f.id === 'ainsPay') {
+      const ref = host.querySelector('#ainsPayRef').value.trim(); S.errors = {};
+      if (ref.length < 3) { S.errors.payref = 'Enter the transaction or UTR reference'; render('#ainsPayRef'); return; }
+      const id = S.payFor;
+      const d = await act(api('post', `/enquiries/${id}/payment`, { method: host.querySelector('#ainsPayMethod').value, reference: ref }),
+        e => `${e.ref} marked paid. Upload the policy next.`);
+      if (d) { S.payFor = null; S.sel = d.id; render(); }
     } else if (f.id === 'ainsIssue') {
-      const pend = list.filter(x => x.status === 'Paid'); const e = pend.find(x => x.id === S.sel) || pend[0];
+      const id = +f.dataset.id;
       const no = host.querySelector('#ainsPolNo').value.trim(); S.errors = {};
-      if (!e.docs.pdf) S.errors.doc = 'Attach the policy PDF from the insurer first.';
-      if (no.length < 8) S.errors.pol = 'Enter the policy number on the PDF';
+      if (!S.issueFile) S.errors.doc = 'Attach the policy PDF from the insurer first.';
+      if (no.length < 8) S.errors.pol = 'Enter the policy number printed on the PDF';
       if (Object.keys(S.errors).length) { render(); return; }
-      e.policyNo = no; e.status = 'Issued';
-      log(e, `Policy ${no} issued; PDF and emergency card emailed to ${e.email}`, 't-green');
-      e.messages.push({ out: true, text: `Your policy ${no} is issued. The PDF and emergency card are in your email. Have a safe trip!`, w: new Date(), ch: 'Email + WhatsApp' });
-      S.tab = 'enquiries'; S.view = 'detail'; S.sel = e.id; S.errors = {}; render(); toast(`Policy issued. ${e.name} has the documents.`);
+      const fd = new FormData(); fd.append('policy_number', no); fd.append('file', S.issueFile);
+      const d = await act(api('post', `/enquiries/${id}/issue`, fd), e => `Policy ${e.policyNo} issued for ${e.name}.`);
+      if (d) { S.issueFile = null; S.issueNo = ''; openDetail(d.id); }
+    } else if (f.id === 'ainsCancel') {
+      const reason = host.querySelector('#ainsCancelReason').value.trim(); S.errors = {};
+      if (reason.length < 3) { S.errors.reason = 'Give a short reason'; render('#ainsCancelReason'); return; }
+      const d = await act(api('post', `/enquiries/${S.sel}/cancel`, { reason }), e => `${e.ref} cancelled.`);
+      if (d) { S.cancelling = false; render(); }
+    } else if (f.id === 'ainsNotes') {
+      await act(api('patch', `/enquiries/${S.sel}`, { admin_notes: host.querySelector('#ainsNotesTxt').value }), 'Notes saved.');
     } else if (f.id === 'ainsSend') {
       const i = host.querySelector('#ainsReply'); const txt = i.value.trim(); if (!txt) { i.focus(); return; }
-      const e = list.find(x => x.id === S.thread); e.messages.push({ out: true, text: txt, w: new Date(), ch: e.source === 'WhatsApp' ? 'WhatsApp' : 'Email' });
-      render('#ainsReply'); const m = host.querySelector('#ainsMsgs'); if (m) m.scrollTop = m.scrollHeight;
+      const d = await act(api('post', `/enquiries/${S.thread}/messages`, {
+        body: txt, channel: host.querySelector('#ainsCh').value, direction: host.querySelector('#ainsIn').checked ? 'in' : 'out',
+      }));
+      if (d) { const m = host.querySelector('#ainsMsgs'); if (m) m.scrollTop = m.scrollHeight; const r = host.querySelector('#ainsReply'); if (r) r.focus(); }
     }
   }
 
   window.initB2CInsurance = function () {
     host = document.getElementById('insDeskBody');
     if (!host) return;
-    insLoad();
-    if (!list.find(e => e.id === S.sel)) S.sel = list[0]?.id || '';
     if (!wired) {
       host.addEventListener('click', onClick);
       host.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('tr[data-a="open"]')) onClick(ev); });
@@ -466,6 +542,13 @@
       host.addEventListener('submit', onSubmit);
       wired = true;
     }
-    render();
+    details.clear();
+    load();
   };
+
+  /* Opening the portal straight at #b2c-insurance runs admin.js's first
+     navigation before this file has loaded, so its call to initB2CInsurance
+     fails. If the section is already the active one by now, start it here. */
+  const section = document.getElementById('section-b2c-insurance');
+  if (section && section.classList.contains('active') && !host) window.initB2CInsurance();
 })();

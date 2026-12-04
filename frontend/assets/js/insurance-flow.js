@@ -2,19 +2,24 @@
 /* Travel Insurance — customer flow.
    ============================================================================
    Search card → plan comparison → traveller details → payment → policy issued,
-   all on /insurance. No insurer API is connected yet, so every plan, price and
-   policy number below is DEMO DATA generated in the browser:
-     - plans and premiums come from INS_PLANS and insPremium();
-     - "payment" takes no money (no gateway call) and waits ~1.6 s;
-     - the finished booking is kept in localStorage under INS_STORE_KEY so the
-       Admin Portal's Travel Insurance desk (admin-b2c-insurance.js), on the
-       same origin, can list it next to its own demo enquiries.
+   all on /insurance. No insurer or payment gateway is connected yet:
+     - plans and premiums come from INS_PLANS and insPremium() (demo prices);
+     - "payment" takes no money (no gateway call);
+     - the finished purchase IS saved for real: POST /api/customer/insurance/purchases
+       stores it on the server, which returns the booking id and policy number,
+       and the Admin Portal's Travel Insurance desk lists it from there.
+       A signed-in customer's purchase is linked to their account.
    When the insurer integration lands, replace insPlansFor() and the payment
-   step's timer with the real calls; the screens need no other change.
+   step with the real calls; the screens need no other change.
 
    Renders into #mktRoot (insurance.html). Every class is `ins-`. */
 (function () {
-  const INS_STORE_KEY = 'jp_ins_demo_bookings_v1';
+  /* Same rule as contact-enquiry.js: same-origin, except the static file-server
+     ports used in local dev, which send API calls to the backend on 8000. */
+  const API_BASE = (['localhost', '127.0.0.1'].includes(location.hostname)
+                  && ['5500', '5501', '8420', '8425'].includes(location.port))
+    ? 'http://127.0.0.1:8000' : '';
+  const PURCHASE_URL = '/api/customer/insurance/purchases';
   /* One line on the payment step saying no money is taken. Set false only once
      a real gateway and insurer are connected. */
   const INS_SHOW_DEMO_NOTE = true;
@@ -400,28 +405,56 @@
       ${summary(false)}
     </div></div>`;
   }
-  function completePayment() {
-    const q = quote();
-    const now = new Date();
-    const stamp = `${String(now.getFullYear()).slice(2)}${String(now.getMonth() + 1).padStart(2, '0')}${String(now.getDate()).padStart(2, '0')}`;
-    const rnd = n => String(Math.floor(Math.random() * 10 ** n)).padStart(n, '0');
-    S.booking = {
-      id: `JPI-${stamp}-${rnd(4)}`,
-      policyNo: `${q.plan.code}/TRV/${now.getFullYear()}/00${rnd(5)}`,
-      txn: `TXN-HD${rnd(7)}`,
-      insurer: q.plan.insurer, plan: q.plan.name, cover: usd(q.plan.cover),
-      dest: S.dest, start: S.start, end: S.trip === 'annual' ? iso(addDays(parse(S.start), 364)) : S.end, trip: S.trip, planType: S.planType,
-      pax: S.pax, travellers: S.travellers.map(t => ({ name: t.name.trim(), dob: t.dob, passport: t.passport.trim().toUpperCase(), nominee: t.nominee.trim(), relation: t.relation, gender: t.gender })),
-      contact: { ...S.contact }, base: Math.round(q.base), discount: Math.round(q.discount), gst: Math.round(q.gst), total: Math.round(q.total), promo: q.discount ? S.promo : '',
-      method: { upi: 'UPI', card: 'Card', net: 'Net banking', wallet: 'Wallet' }[S.pay], createdAt: now.toISOString(),
+  function purchasePayload(q) {
+    const r = n => Math.round(n);
+    const base = r(q.base), discount = r(q.discount), gst = r(q.gst);
+    const end = S.trip === 'annual' ? iso(addDays(parse(S.start), 364)) : S.end;
+    return {
+      trip_type: S.trip, plan_type: S.planType, destination: S.dest, start_date: S.start, end_date: end,
+      email: S.contact.email.trim(), mobile: S.contact.mobile.trim(), city: S.contact.city.trim() || null,
+      travellers: S.travellers.map(t => ({
+        full_name: t.name.trim(), date_of_birth: t.dob || null,
+        gender: { Male: 'M', Female: 'F', Other: 'Other' }[t.gender] || null,
+        passport_number: t.passport.trim().toUpperCase() || null,
+        nominee_name: t.nominee.trim() || null, nominee_relation: t.relation || null,
+        pre_existing_condition: !!t.ped,
+      })),
+      insurer: q.plan.insurer, plan_name: q.plan.name, sum_insured: usd(q.plan.cover),
+      base_premium: base, discount, gst, total_premium: base - discount + gst,
+      promo_code: discount ? S.promo : null,
+      payment_method: { upi: 'upi', card: 'card', net: 'netbanking', wallet: 'wallet' }[S.pay],
     };
+  }
+  function apiError(err) {
+    const d = err && err.response && err.response.data && err.response.data.detail;
+    if (Array.isArray(d) && d.length) return String(d[0].msg || '').replace(/^Value error, /, '');
+    if (typeof d === 'string') return d;
+    if (err && err.response && err.response.status === 429) return 'Too many attempts. Please wait a minute and try again.';
+    return 'We could not reach our server. Check your connection and try again.';
+  }
+  async function completePayment() {
+    const q = quote();
+    const body = purchasePayload(q);
+    const access = localStorage.getItem('jpc_access');
+    const headers = access ? { Authorization: `Bearer ${access}` } : {};
     try {
-      const all = JSON.parse(localStorage.getItem(INS_STORE_KEY) || '[]');
-      all.unshift(S.booking);
-      localStorage.setItem(INS_STORE_KEY, JSON.stringify(all.slice(0, 50)));
-    } catch (e) { /* storage off: the confirmation still shows */ }
-    S.paying = false;
-    go('done');
+      const { data } = await axios.post(`${API_BASE}${PURCHASE_URL}`, body, { headers });
+      S.booking = {
+        id: data.booking_reference, policyNo: data.policy_number, txn: data.payment_reference,
+        insurer: q.plan.insurer, plan: q.plan.name, cover: usd(q.plan.cover),
+        dest: S.dest, start: body.start_date, end: body.end_date,
+        travellers: body.travellers.map(t => ({ name: t.full_name })),
+        contact: { ...S.contact }, total: body.total_premium,
+        method: { upi: 'UPI', card: 'Card', net: 'Net banking', wallet: 'Wallet' }[S.pay],
+      };
+      S.paying = false;
+      go('done');
+    } catch (err) {
+      S.paying = false;
+      render();
+      const el = $('#insPayErr');
+      if (el) { el.textContent = apiError(err); el.hidden = false; }
+    }
   }
 
   /* ---------------- 5. done ---------------- */
@@ -474,7 +507,7 @@
       const err = $('#insPayErr');
       if (S.pay === 'upi' && !/^[\w.-]{2,}@[a-z]{2,}$/i.test(($('#insUpi')?.value || '').trim())) { err.textContent = 'Enter your UPI ID, e.g. yourname@okhdfcbank'; err.hidden = false; return; }
       if (!$('#insAgree').checked) { err.textContent = 'Tick the declaration to continue.'; err.hidden = false; return; }
-      S.paying = true; render(); setTimeout(completePayment, 1600);
+      S.paying = true; render(); completePayment();
     }
     else if (a === 'toast') toast(v);
     else if (a === 'restart') { S.travellers = []; S.planId = ''; S.booking = null; S.errors = {}; go('search'); }
