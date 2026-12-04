@@ -48,12 +48,20 @@ from app.services import customer_catalog_service as catalog
 from app.services import customer_pricing_service as pricing
 from app.services import customer_markup_service as markup
 from app.services import flight_supplier_service as flight_supplier
+from app.services import service_registry_service as registry
 from app.integrations.duffel.exceptions import (
     DuffelAPIError,
     DuffelNotConfigured,
     DuffelTimeout,
     DuffelTransportError,
 )
+from app.integrations.tbo.exceptions import (
+    TBOAPIError,
+    TBONotConfigured,
+    TBOTimeout,
+    TBOTransportError,
+)
+from app.services import hotel_supplier_service
 
 router = APIRouter(prefix="/api/customer", tags=["customer-bookings"])
 
@@ -65,6 +73,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 @router.get(
     "/flights/search",
+    dependencies=[Depends(registry.require_service_available("flights"))],
     summary="Search flights with the active supplier",
     description=(
         "Public. Returns ``{provider, currency, results}`` where ``results`` are internal "
@@ -85,14 +94,32 @@ def search_flights(request: Request):
     params = dict(request.query_params)
     try:
         return flight_supplier.search_flights(params)
-    except DuffelNotConfigured as exc:
+    except (DuffelNotConfigured, TBONotConfigured) as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
-    except DuffelTimeout as exc:
+    except (DuffelTimeout, TBOTimeout) as exc:
         raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, str(exc))
-    except (DuffelAPIError, DuffelTransportError) as exc:
+    except (DuffelAPIError, DuffelTransportError, TBOAPIError, TBOTransportError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
+
+
+@router.get(
+    "/suppliers",
+    summary="Which supplier is serving flights and hotels",
+    description=(
+        "Public. Returns ``{flights, hotels}`` naming the ACTIVE provider for each product "
+        "(``demo``/``duffel``/``tbo``/``mock`` for flights; ``catalogue``/``tbo``/``mock`` for "
+        "hotels). The frontend reads this once to decide whether to call a live supplier search "
+        "or fall back to its sample/catalogue path. Only the provider NAME is exposed — never a "
+        "credential, token or host — so it is safe for an unauthenticated page."
+    ),
+)
+def get_active_suppliers():
+    return {
+        "flights": flight_supplier.active_provider(),
+        "hotels": hotel_supplier_service.active_provider(),
+    }
 
 
 @router.get(
@@ -260,6 +287,7 @@ def validate_coupon(payload: CouponValidateRequest, db: Session = Depends(get_db
 # ---------------------------------------------------------------------------
 @router.post(
     "/bookings",
+    dependencies=[Depends(registry.require_service_available("flights"))],
     response_model=BookingResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a booking",
@@ -307,6 +335,7 @@ def create_booking(
 
 @router.post(
     "/bookings/multi-segment",
+    dependencies=[Depends(registry.require_service_available("flights"))],
     response_model=BookingResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a round-trip or multi-city booking",

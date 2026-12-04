@@ -3615,8 +3615,9 @@ const TravelExplore = (function () {
     const badge = document.querySelector('.tx-sample');
     if (badge) {
       if (!badge.dataset.was) badge.dataset.was = badge.textContent;
-      badge.textContent = (multi || state.trip === 'round') && typeof TravelData !== 'undefined' && TravelData.isSample('flights')
+      const sampleText = (multi || state.trip === 'round') && typeof TravelData !== 'undefined' && TravelData.isSample('flights')
         ? 'Sample schedule \u2014 demonstration data' : badge.dataset.was;
+      applySupplierBadge(badge, 'flights', sampleText);
     }
   }
 
@@ -3679,6 +3680,55 @@ const TravelExplore = (function () {
   /** Fetch and render one product's catalogue. Separate from init() so the
    *  error state's "Try again" can run it again without re-seeding the URL or
    *  binding a second set of listeners to every control on the page. */
+  /* A thin, unmissable bar shown ONLY when the active supplier is the mock
+     provider, so mock inventory is never mistaken for real availability. It is
+     self-contained (created once, toggled by provider) and does nothing on the
+     real demo/catalogue/TBO paths. */
+  /* The hero "Sample schedule"/"Sample rates" badge must tell the truth about
+     the active provider:
+       - mock     -> sample-grade data, relabel "Sample supplier data";
+       - a real live supplier (tbo/duffel) -> NOT sample, hide the badge;
+       - demo / catalogue (the default) -> keep the original sample label.
+     Reused for both the flights hero (re-rendered per search) and the hotels
+     badges (static), so one rule governs every ".tx-sample". */
+  function applySupplierBadge(badge, service, sampleText) {
+    if (!badge) return;
+    if (!badge.dataset.was) badge.dataset.was = badge.textContent;
+    const td = (typeof TravelData !== 'undefined') ? TravelData : null;
+    const provider = (td && td.provider) ? td.provider(service) : null;
+    /* Key off the PROVIDER NAME, not isSample(): catalogue hotels run with the
+       live flag on yet are still "Sample rates", so only a genuinely live
+       supplier (tbo/duffel) hides the badge. demo/catalogue (the defaults) and
+       an unknown provider keep their original label untouched. */
+    if (provider === 'mock') {
+      badge.hidden = false;
+      badge.textContent = 'Sample supplier data';
+    } else if (provider === 'tbo' || provider === 'duffel') {
+      badge.hidden = true;                                   // real live supplier — not "sample"
+    } else {
+      badge.hidden = false;
+      badge.textContent = sampleText || badge.dataset.was;   // demo / catalogue default — unchanged
+    }
+  }
+
+  function markSupplierMode(service) {
+    /* Relabel/hide every sample badge on the page to match the provider. */
+    document.querySelectorAll('.tx-sample').forEach(b => applySupplierBadge(b, service));
+    const isMock = typeof TravelData !== 'undefined' && TravelData.isMock && TravelData.isMock(service);
+    let bar = document.getElementById('jwMockBar');
+    if (!isMock) { if (bar) bar.remove(); return; }
+    if (!bar) {
+      bar = document.createElement('div');
+      bar.id = 'jwMockBar';
+      bar.setAttribute('role', 'status');
+      bar.style.cssText = 'position:sticky;top:0;z-index:2000;background:#7c2d12;color:#fff;'
+        + 'font:600 13px/1.4 system-ui,sans-serif;text-align:center;padding:8px 14px;';
+      document.body.insertBefore(bar, document.body.firstChild);
+    }
+    bar.textContent = 'Sample supplier data (mock mode) — not real inventory. '
+      + 'Set FLIGHT_SUPPLIER/HOTEL_SUPPLIER=tbo with live credentials for real results.';
+  }
+
   async function loadCatalogue(service) {
     try {
       if (service === 'flights') {
@@ -3688,6 +3738,7 @@ const TravelExplore = (function () {
            second "just render the schedule" branch is how the first paint and
            a later search ended up looking different. */
         await runFlightSearch();
+        markSupplierMode('flights');
         /* HOW THE SEAM IS HIDDEN.
 
            The hero above is pixel-identical to the landing page's — same nav,
@@ -3700,7 +3751,16 @@ const TravelExplore = (function () {
            page should land on the hero like any other. */
         if (state.seededFromUrl) revealResults();
       } else if (service === 'hotels') {
-        const rows = await TravelData.hotels();
+        /* Pass the stay criteria so a live supplier (TBO/mock) can search the
+           chosen destination. The catalogue endpoint ignores these params and
+           returns every property as before, so this is safe either way. */
+        const rows = await TravelData.hotels({
+          destination: state.dest || '',
+          check_in: state.checkIn || '',
+          check_out: state.checkOut || '',
+          adults: Number(state.guests) || 2,
+          rooms: Number(state.rooms) || 1,
+        });
         allHotels = rows;
         /* Started, not awaited: the saved set is a decoration on cards that
            should render at once, and a slow wishlist must not hold the grid. */
@@ -3718,6 +3778,7 @@ const TravelExplore = (function () {
         renderHotels(rows);
         renderHotelSummary();
         watchHotelSummary();
+        markSupplierMode('hotels');
         if (state.seededFromUrl) revealResults();
       } else if (service === 'cruises') {
         renderCruises(await TravelData.cruises());

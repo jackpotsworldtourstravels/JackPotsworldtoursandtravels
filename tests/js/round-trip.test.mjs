@@ -380,7 +380,11 @@ test('live mode is never reached by default, and a live row is neither sample no
   // supplier row means and that BOTH directions would be searched with the same party.
   const seen = [];
   c.fetch = async url => {
-    seen.push(String(url));
+    const u = String(url);
+    seen.push(u);
+    // The frontend reads /suppliers once to learn the active provider before it
+    // searches; answer that, then answer the searches themselves.
+    if (u.includes('/suppliers')) return { ok: true, json: async () => ({ flights: 'duffel', hotels: 'catalogue' }) };
     return { ok: true, json: async () => ({ results: [{ no: 'XX100', airline: 'Test Air', to: 'BLR', dep: '06:00', arr: '07:00', supplier: 'duffel' }] }) };
   };
   TD.config.useLiveApi.flights = true;
@@ -391,11 +395,14 @@ test('live mode is never reached by default, and a live row is neither sample no
   assert.equal(outs[0].priceBasis, 'party');
   assert.equal(backs[0].sample, false);
   assert.equal(backs[0].sampleReturn, false, 'a live feed never falls back to the sample return board');
-  assert.equal(seen.length, 2);
-  for (const u of seen) {
+  // Both directions are searched for the same party and cabin (the /suppliers
+  // bootstrap is a separate, once-only call and is excluded here).
+  const searches = seen.filter(u => u.includes('/flights/search'));
+  assert.equal(searches.length, 2);
+  for (const u of searches) {
     assert.match(u, /adults=2/); assert.match(u, /infants=1/); assert.match(u, /cabin=premium_economy/);
   }
-  assert.match(seen[1], /from=BLR/); assert.match(seen[1], /to=HYD/); assert.match(seen[1], /date=2030-01-12/);
+  assert.match(searches[1], /from=BLR/); assert.match(searches[1], /to=HYD/); assert.match(searches[1], /date=2030-01-12/);
 });
 
 /* ===================================================== 5. CHECKOUT HOLD, NO BROWSER */

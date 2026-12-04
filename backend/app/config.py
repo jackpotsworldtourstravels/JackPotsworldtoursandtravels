@@ -1,5 +1,6 @@
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
@@ -419,6 +420,59 @@ class Settings(BaseSettings):
     #: How long HDFC gets to answer. A timeout is "unknown", never "failed".
     hdfc_sg_timeout_seconds: float = 20.0
 
+    # -----------------------------------------------------------------------
+    # HDFC UAT audit login — email + password, NO OTP, ONE account only.
+    # -----------------------------------------------------------------------
+    # HDFC's security audit needs to sign into a dedicated test account with an
+    # email and a password. The normal customer sign-in is passwordless
+    # (/request-otp -> emailed code -> /verify-otp), and on a deployed host the
+    # code is ALWAYS emailed and never returned — which an auditor with no
+    # access to that mailbox cannot complete. This names the ONE customer id
+    # allowed to use POST /api/customer/auth/uat-login, which verifies a password
+    # with the existing customer_auth_service and issues the ORDINARY customer
+    # session, skipping only the OTP step — for this id and no other.
+    #
+    # FAIL-CLOSED, OFF BY DEFAULT. Unset / empty / anything that is not a plain
+    # integer disables the endpoint entirely (it answers 404, as if the route did
+    # not exist), so a fresh checkout, CI, and above all production — which never
+    # sets this — have no password-only login at all. Typed as a raw string, not
+    # int, on purpose: an int field makes pydantic REJECT an unparseable value and
+    # crash the process at boot, and a crash is NOT "disabled". Read
+    # ``hdfc_uat_login_customer_id_int`` (the property below) everywhere, never
+    # this raw field.
+    #
+    # It is ALSO refused on any production-looking host regardless of this value
+    # (see app/routers/customer_auth.py), so even copied into a production .env by
+    # mistake it cannot turn password-only login on there.
+    hdfc_uat_login_customer_id: str | None = None
+
+    @property
+    def hdfc_uat_login_customer_id_int(self) -> int | None:
+        """The single customer id allowed the UAT password login, or None (off).
+
+        Fail-closed: None / empty / whitespace / any non-integer value → None.
+        """
+        raw = (self.hdfc_uat_login_customer_id or "").strip()
+        if raw.isascii() and raw.isdigit():
+            return int(raw)
+        return None
+
+    #: EXPLICIT site-hostname allowlist for the UAT audit login (POST
+    #: /api/customer/auth/uat-login), ON TOP OF the production refusal above.
+    #: Comma-separated; each is compared case-insensitively against the request's
+    #: own Host — the external hostname the reverse proxy (Caddy) forwards
+    #: unchanged. Defaults to the UAT site and nothing else. Fail-closed: an empty
+    #: value allows NO host, so the endpoint stays 404 everywhere until a host is
+    #: named. The production hostname is deliberately absent and must never be
+    #: added here — password-only login belongs on UAT only.
+    uat_login_allowed_hosts: str = "uat.jackpotsworldtours.com"
+
+    @property
+    def uat_login_allowed_host_set(self) -> frozenset[str]:
+        """The lowercased hostnames the UAT password login may be served on."""
+        raw = self.uat_login_allowed_hosts or ""
+        return frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
+
 
     # -----------------------------------------------------------------------
     # Which emails actually leave the building.
@@ -696,6 +750,9 @@ class Settings(BaseSettings):
     # strictly server-side — it must never reach a browser — and is never
     # logged. Absent token is not an error: it simply means Duffel is
     # unavailable and the demo provider stays in force.
+    # FLIGHT_SUPPLIER: "demo" (default, client-side sample) | "duffel" | "tbo" |
+    # "mock". "mock" returns credential-free, clearly-labelled results in the TBO
+    # adapter shape for local/CI end-to-end verification — NEVER for production.
     flight_supplier: str = "demo"
     duffel_access_token: str | None = None
     duffel_api_base_url: str = "https://api.duffel.com"
@@ -704,6 +761,59 @@ class Settings(BaseSettings):
     #: Milliseconds Duffel waits for airline searches (2000–60000). Empty/0
     #: sends Duffel's own default rather than asserting one.
     duffel_supplier_timeout_ms: int = 20000
+
+    # ----------------------------------------------------- TBO / TEKTRAVELS -
+    # The CHOSEN sole supplier for BOTH flights and hotels (Travel Boutique
+    # Online). One Authenticate (the SharedData service) issues a TokenId that
+    # serves both products. The adapters live under integrations/tbo (flights +
+    # shared auth) and integrations/tbo_hotel (hotels).
+    #
+    # NOTHING HERE MAY EVER REACH A BROWSER. The username/password identify the
+    # API account; they are strictly server-side, never logged, and read in
+    # exactly one place — integrations/tbo/shared.py. The switches
+    # (flight_supplier_service / hotel_supplier_service) only go live when
+    # FLIGHT_SUPPLIER / HOTEL_SUPPLIER names "tbo", so a fresh checkout — with
+    # these four credentials unset — stays on the demo flights and catalogue
+    # hotels it serves today. Absent credentials are NOT an error.
+    #
+    # EndUserIp is the PUBLIC IP of the calling server and MUST be whitelisted
+    # with TBO or every call fails; it is a credential-grade setting, not a
+    # cosmetic one. ClientId and UserName are TBO-assigned per account and
+    # differ between UAT and production — do NOT default either to any value.
+    # For THIS account (per TBO's 23-Nov credentials email) the UAT ClientId is
+    # "ApiIntegrationNew" and the UAT UserName is "Jackpot". "HYDJ389" is a LIVE
+    # PRODUCTION User ID and must NEVER be used for UAT. The passwords live only
+    # in backend/.env (never here, never committed).
+    tbo_client_id: str | None = None
+    tbo_username: str | None = None
+    tbo_password: str | None = None
+    tbo_end_user_ip: str | None = None
+    tbo_timeout_seconds: float = 30.0
+    #: HOST BASES. These default to the DOCUMENTED PRODUCTION hosts for
+    #: reference and completeness. For SANDBOX testing they MUST be overridden
+    #: (in backend/.env) with the exact sandbox base URLs from the Postman
+    #: collection TBO issues with the account — sandbox paths/payloads are
+    #: identical; only host, credentials and ClientId differ. Because the four
+    #: credentials above are unset by default, no call is made to these hosts
+    #: until TBO is deliberately activated.
+    tbo_shared_base_url: str = "http://Sharedapi.tektravels.com/SharedData.svc/rest"
+    tbo_air_base_url: str = "http://api.tektravels.com/BookingEngineService_Air/AirService.svc/rest"
+    tbo_hotel_search_base_url: str = "https://affiliate.tektravels.com/HotelAPI"
+    tbo_hotel_book_base_url: str = "https://HotelBE.tektravels.com/hotelservice.svc/rest"
+    tbo_hotel_static_base_url: str = "http://api.tbotechnology.in/TBOHolidays_HotelAPI"
+
+    # ------------------------------------------------------- HOTEL SUPPLIER -
+    # The hotel SUPPLIER switch — the analogue of FLIGHT_SUPPLIER, which did not
+    # exist for hotels before TBO. "catalogue" (the default) is the DATABASE
+    # catalogue the site runs on today (customer_hotel_* tables): unchanged,
+    # and what a fresh checkout serves. "tbo" activates the live hotel adapter
+    # under integrations/tbo_hotel, and ONLY then are TBO credentials read.
+    # Hotelbeds remains a dormant CONTENT sync, not a booking supplier, and is
+    # unaffected by this switch.
+    # HOTEL_SUPPLIER: "catalogue" (default, DB) | "tbo" | "mock". "mock" returns
+    # credential-free, clearly-labelled supplier-shaped results for local/CI
+    # end-to-end verification — NEVER for production.
+    hotel_supplier: str = "catalogue"
 
     # ------------------------------------------------- GOOGLE SIGN-IN -------
     # "Continue with Google" for the customer portal, an ADDITIONAL method
@@ -728,6 +838,29 @@ class Settings(BaseSettings):
     google_pending_signup_ttl_minutes: int = 20
 
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
+
+    @model_validator(mode="after")
+    def _forbid_mock_supplier_when_deployed(self) -> "Settings":
+        """A deployed host must never serve the credential-free mock suppliers.
+
+        The mock flight/hotel providers exist only for local/CI end-to-end
+        verification; selecting one on a deployed host would serve synthetic
+        inventory to real customers. FAIL STARTUP with a clear error rather
+        than silently falling back, so the misconfiguration is caught at boot.
+        """
+        if self.deployed:
+            for var, value in (
+                ("FLIGHT_SUPPLIER", (self.flight_supplier or "").strip().lower()),
+                ("HOTEL_SUPPLIER", (self.hotel_supplier or "").strip().lower()),
+            ):
+                if value == "mock":
+                    raise ValueError(
+                        f"{var}=mock is not permitted when DEPLOYED=true. The mock "
+                        "supplier is credential-free and for local/CI only. Set "
+                        f"{var} to a real provider (flights: demo/duffel/tbo; "
+                        "hotels: catalogue/tbo) or unset it to use the default."
+                    )
+        return self
 
     # ---------------------------------------------------------------- CR-9 --
     #: Live chat fan-out and WebSocket tickets.
