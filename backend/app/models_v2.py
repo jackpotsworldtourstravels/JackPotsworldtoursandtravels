@@ -2291,6 +2291,209 @@ class TourPackageEnquiry(Base):
 
 
 # =====================================================================
+# Travel Insurance (migration 0107)
+# =====================================================================
+# Four tables behind the Travel Insurance page (insurance-flow.js) and the
+# admin Travel Insurance desk (admin-b2c-insurance.js). Same shape as
+# TourPackageEnquiry for the same reason: raised from a public page by someone
+# who may not be signed in, so contact details are plain columns. `customer_id`
+# is a plain column, NOT a foreign key, because the project's B2C/B2B isolation
+# check (verify_customer_portal.py) forbids an FK from a non-`customer*` table
+# into `customers`; the service checks it in Python.
+#
+# There is no insurer API yet: quotes, payments and policy numbers are entered
+# by the desk (or by the demo checkout) and stored here as plain values.
+INSURANCE_STATUSES = ("NEW", "QUOTED", "PAID", "ISSUED", "CANCELLED")
+
+
+class InsuranceEnquiry(Base):
+    """One travel-insurance request: a website purchase or an enquiry the desk works."""
+
+    __tablename__ = "insurance_enquiries"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: ``INS-0043``, allocated from ``seq_insurance_enquiry_number``.
+    enquiry_reference: Mapped[str] = mapped_column(String(40), nullable=False)
+    #: ``JPI-261204-3913`` for a website checkout; NULL for desk-created enquiries.
+    booking_reference: Mapped[Optional[str]] = mapped_column(String(40))
+    customer_id: Mapped[Optional[int]] = mapped_column(BigInteger)
+
+    customer_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    email: Mapped[str] = mapped_column(String(255), nullable=False)
+    mobile_number: Mapped[str] = mapped_column(String(30), nullable=False)
+    city: Mapped[Optional[str]] = mapped_column(String(100))
+
+    trip_type: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'single'"))
+    plan_type: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'regular'"))
+    destination: Mapped[str] = mapped_column(String(120), nullable=False)
+    start_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    number_of_travellers: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("1"))
+    #: ``website`` | ``phone`` | ``whatsapp`` | ``walk_in`` | ``email``.
+    source: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'website'"))
+    customer_note: Mapped[Optional[str]] = mapped_column(Text)
+
+    status: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'NEW'"))
+
+    # The plan the customer bought or the desk last quoted.
+    insurer: Mapped[Optional[str]] = mapped_column(String(80))
+    plan_name: Mapped[Optional[str]] = mapped_column(String(120))
+    sum_insured: Mapped[Optional[str]] = mapped_column(String(40))
+    base_premium: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    discount: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    gst: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    total_premium: Mapped[Optional[Decimal]] = mapped_column(Numeric(12, 2))
+    promo_code: Mapped[Optional[str]] = mapped_column(String(30))
+
+    payment_method: Mapped[Optional[str]] = mapped_column(String(30))
+    payment_reference: Mapped[Optional[str]] = mapped_column(String(80))
+    paid_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True))
+
+    policy_number: Mapped[Optional[str]] = mapped_column(String(60))
+    issued_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True))
+    cancelled_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True))
+    cancel_reason: Mapped[Optional[str]] = mapped_column(Text)
+
+    assigned_admin_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    admin_notes: Mapped[Optional[str]] = mapped_column(Text)
+
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+    assigned_admin: Mapped[Optional["User"]] = relationship(foreign_keys=[assigned_admin_id])
+    travellers: Mapped[list["InsuranceTraveller"]] = relationship(
+        back_populates="enquiry", cascade="all, delete-orphan", order_by="InsuranceTraveller.position",
+    )
+    quotes: Mapped[list["InsuranceQuote"]] = relationship(
+        back_populates="enquiry", cascade="all, delete-orphan", order_by="InsuranceQuote.created_at",
+    )
+    activity: Mapped[list["InsuranceActivity"]] = relationship(
+        back_populates="enquiry", cascade="all, delete-orphan", order_by="InsuranceActivity.created_at",
+    )
+
+    __table_args__ = (
+        UniqueConstraint("enquiry_reference", name="uq_insurance_enquiries_reference"),
+        UniqueConstraint("booking_reference", name="uq_insurance_enquiries_booking_reference"),
+        CheckConstraint(
+            "status IN ('NEW','QUOTED','PAID','ISSUED','CANCELLED')",
+            name="ck_insurance_enq_status",
+        ),
+        CheckConstraint("trip_type IN ('single','annual')", name="ck_insurance_enq_trip_type"),
+        CheckConstraint("plan_type IN ('regular','student')", name="ck_insurance_enq_plan_type"),
+        CheckConstraint("number_of_travellers BETWEEN 1 AND 9", name="ck_insurance_enq_travellers"),
+        CheckConstraint("end_date >= start_date", name="ck_insurance_enq_dates"),
+        Index("ix_insurance_enquiries_status", "status"),
+        Index("ix_insurance_enquiries_created_at", text("created_at DESC")),
+        Index("ix_insurance_enquiries_customer", "customer_id"),
+        Index("ix_insurance_enquiries_email", "email"),
+    )
+
+    def __repr__(self) -> str:
+        return f"<InsuranceEnquiry {self.enquiry_reference} {self.status}>"
+
+
+class InsuranceTraveller(Base):
+    """One insured person on an enquiry, in the order the customer entered them."""
+
+    __tablename__ = "insurance_travellers"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    enquiry_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("insurance_enquiries.id", ondelete="CASCADE"), nullable=False
+    )
+    position: Mapped[int] = mapped_column(SmallInteger, nullable=False, server_default=text("0"))
+    full_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    date_of_birth: Mapped[Optional[dt.date]] = mapped_column(Date)
+    gender: Mapped[Optional[str]] = mapped_column(String(10))
+    passport_number: Mapped[Optional[str]] = mapped_column(String(20))
+    nominee_name: Mapped[Optional[str]] = mapped_column(String(150))
+    nominee_relation: Mapped[Optional[str]] = mapped_column(String(40))
+    pre_existing_condition: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, server_default=text("false")
+    )
+
+    enquiry: Mapped["InsuranceEnquiry"] = relationship(back_populates="travellers")
+
+    __table_args__ = (Index("ix_insurance_travellers_enquiry", "enquiry_id"),)
+
+
+class InsuranceQuote(Base):
+    """A quotation the desk sent for an enquiry. Several per enquiry; the latest counts."""
+
+    __tablename__ = "insurance_quotes"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    enquiry_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("insurance_enquiries.id", ondelete="CASCADE"), nullable=False
+    )
+    insurer: Mapped[str] = mapped_column(String(80), nullable=False)
+    plan_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    sum_insured: Mapped[Optional[str]] = mapped_column(String(40))
+    premium: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    discount: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, server_default=text("0"))
+    gst: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False, server_default=text("0"))
+    total: Mapped[Decimal] = mapped_column(Numeric(12, 2), nullable=False)
+    valid_until: Mapped[Optional[dt.date]] = mapped_column(Date)
+    note: Mapped[Optional[str]] = mapped_column(Text)
+    #: Where it was sent, e.g. ``["email", "whatsapp"]``. Recorded only — no provider yet.
+    channels: Mapped[Optional[list[str]]] = mapped_column(JSONB)
+    sent_by_admin_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+    enquiry: Mapped["InsuranceEnquiry"] = relationship(back_populates="quotes")
+
+    __table_args__ = (
+        CheckConstraint("premium >= 0 AND discount >= 0 AND gst >= 0 AND total >= 0",
+                        name="ck_insurance_quote_amounts"),
+        Index("ix_insurance_quotes_enquiry", "enquiry_id"),
+    )
+
+
+class InsuranceActivity(Base):
+    """The enquiry's timeline: status events, customer/desk messages and uploaded documents."""
+
+    __tablename__ = "insurance_activity"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    enquiry_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("insurance_enquiries.id", ondelete="CASCADE"), nullable=False
+    )
+    #: ``event`` | ``message_in`` | ``message_out`` | ``document``.
+    kind: Mapped[str] = mapped_column(String(20), nullable=False)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    #: For ``message_out``: email / whatsapp / sms. For ``document``: policy / receipt / other.
+    channel: Mapped[Optional[str]] = mapped_column(String(20))
+    #: Path under ``uploads/`` for a ``document`` row; never a public URL.
+    file_path: Mapped[Optional[str]] = mapped_column(String(300))
+    file_name: Mapped[Optional[str]] = mapped_column(String(200))
+    actor_admin_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("users.user_id", ondelete="SET NULL")
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+    enquiry: Mapped["InsuranceEnquiry"] = relationship(back_populates="activity")
+
+    __table_args__ = (
+        CheckConstraint(
+            "kind IN ('event','message_in','message_out','document')", name="ck_insurance_activity_kind",
+        ),
+        Index("ix_insurance_activity_enquiry", "enquiry_id", "created_at"),
+    )
+
+
+# =====================================================================
 # Hotel Booking Guests (migration 0048)
 # =====================================================================
 # A booking-stage table, not an enquiry-stage one: it hangs off the

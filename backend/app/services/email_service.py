@@ -9,11 +9,18 @@ from app.config import settings
 logger = logging.getLogger("jackpots.email")
 
 
-def _send(to_email: str, subject: str, text_body: str, html_body: str) -> bool:
+def smtp_configured() -> bool:
+    return bool(settings.smtp_host and settings.smtp_from_email)
+
+
+def _send(to_email: str, subject: str, text_body: str, html_body: str, *,
+          attachments: list[tuple[str, bytes]] | None = None) -> bool:
     """Sends one email over SMTP. Returns True on success, False on any failure —
     callers must never let email delivery problems block the request itself
-    (e.g. password reset still has to respond generically either way)."""
-    if not settings.smtp_host or not settings.smtp_from_email:
+    (e.g. password reset still has to respond generically either way).
+
+    ``attachments`` is a list of ``(filename, pdf_bytes)``; only PDFs are sent."""
+    if not smtp_configured():
         logger.warning("SMTP not configured (smtp_host/smtp_from_email unset) — skipping email to %s.", to_email)
         return False
 
@@ -23,6 +30,8 @@ def _send(to_email: str, subject: str, text_body: str, html_body: str) -> bool:
     message["To"] = to_email
     message.set_content(text_body)
     message.add_alternative(html_body, subtype="html")
+    for filename, data in attachments or ():
+        message.add_attachment(data, maintype="application", subtype="pdf", filename=filename)
 
     try:
         with smtplib.SMTP(settings.smtp_host, settings.smtp_port, timeout=10) as server:

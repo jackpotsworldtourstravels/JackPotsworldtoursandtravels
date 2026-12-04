@@ -259,6 +259,13 @@ class P:
     # either scope approves a visa — "approved" records the authority's decision.
     B2C_VISA_VIEW = "b2c.visa.view"
     B2C_VISA_MANAGE = "b2c.visa.manage"
+    # Travel Insurance desk (B2C Admin), the same two-step shape as Visa. VIEW
+    # reads enquiries (traveller passports and nominees), quotes, the timeline
+    # and policy PDFs; MANAGE creates enquiries, sends quotations, records
+    # payments, uploads and issues policies, cancels and messages customers
+    # (each of which can email the customer).
+    B2C_INSURANCE_VIEW = "b2c.insurance.view"
+    B2C_INSURANCE_MANAGE = "b2c.insurance.manage"
 
 
 # Every B2C scope, for provisioning a B2C administrator and for tests. A user
@@ -274,6 +281,7 @@ B2C_SCOPES: frozenset[str] = frozenset({
     P.B2C_COUPONS_MANAGE, P.B2C_PRICING_MANAGE,
     P.B2C_SERVICES_VIEW, P.B2C_SERVICES_MANAGE,
     P.B2C_VISA_VIEW, P.B2C_VISA_MANAGE,
+    P.B2C_INSURANCE_VIEW, P.B2C_INSURANCE_MANAGE,
 })
 
 

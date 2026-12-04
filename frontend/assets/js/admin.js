@@ -198,7 +198,7 @@ const sectionTitles = {
   'b2c-reports': 'B2C Reports', 'b2c-analytics': 'B2C Analytics',
   'b2c-dashboard': 'B2C Dashboard',
   'b2c-coupons': 'Offers & Coupons', 'b2c-suppliers': 'Suppliers & Pricing',
-  'b2c-services': 'Service Management',
+  'b2c-services': 'Service Management', 'b2c-insurance': 'Travel Insurance',
   'visa-dashboard': 'Visa Dashboard', 'visa-enquiries': 'Visa Enquiries',
   'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
@@ -232,7 +232,7 @@ const B2C_RELOAD_ON_VISIT = new Set([
   'b2c-customers', 'b2c-bookings', 'b2c-refunds', 'b2c-reconciliation', 'b2c-reviews',
   'b2c-communication', 'b2c-activity', 'b2c-cat-flights', 'b2c-cat-hotels', 'b2c-cat-packages',
   'b2c-cat-destinations', 'b2c-reports', 'b2c-analytics', 'b2c-dashboard',
-  'b2c-coupons', 'b2c-suppliers', 'b2c-services',
+  'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-insurance',
   /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
   'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents',
 ]);
@@ -441,6 +441,10 @@ function loadSection(name) {
   /* Phase 1 Service Management. Defined in admin-b2c-services.js, loaded after
      this file. */
   if (name === 'b2c-services') return initB2CServices();
+  /* Travel Insurance desk. Defined in admin-b2c-insurance.js, loaded after
+     this file; on a direct link to #b2c-insurance it is not defined yet, and
+     that file starts the desk itself once it loads. */
+  if (name === 'b2c-insurance') return typeof initB2CInsurance === 'function' ? initB2CInsurance() : undefined;
   /* Visa Management. Defined in admin-visa.js (after visa-data.js), loaded
      after this file. Frontend-only phase: sample data, nothing persisted. */
   if (name === 'visa-dashboard') return initVisaDashboard();

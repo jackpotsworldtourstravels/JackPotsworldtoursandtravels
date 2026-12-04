@@ -26,6 +26,7 @@
      and re-points none of the tokens jp-ds owns. -->
 <link rel="stylesheet" href="../assets/css/sidebar-brand.css?v=20260815svc2">
 <link rel="stylesheet" href="../assets/css/live-support.css?v=20260909dg1">
+<link rel="stylesheet" href="../assets/css/admin-insurance.css?v=20261204ins2">
 <!-- The Merchant Portal's own stylesheet, scoped under `.cl-embed` by
      scripts/build_classic_embed_css.py. Manual Enquiry mounts the real
      merchant booking-enquiry form, so it needs the real merchant styles —
@@ -308,6 +309,9 @@
         <a href="#" class="nav-item" data-section="visa-types"><svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nav-label">Visa Types</span></a>
         <a href="#" class="nav-item" data-section="visa-documents"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg><span class="nav-label">Document Requirements</span></a>
         </div>
+        <!-- Travel Insurance desk (admin-b2c-insurance.js) → /api/admin/insurance (insurance.manage):
+             enquiries, quotations, payments, policies and customer emails. -->
+        <a href="#" class="nav-item" data-section="b2c-insurance"><svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg><span class="nav-label">Travel Insurance</span></a>
         <a href="#" class="nav-item" data-section="b2c-refunds"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="nav-label">Cancellations & Refunds</span></a>
       </div>
       <div class="nav-group">
@@ -1555,6 +1559,17 @@
       </div>
     </section>
 
+    <!-- ============== Travel Insurance (admin-b2c-insurance.js) ============== -->
+    <section class="section" id="section-b2c-insurance">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Travel Insurance</h2>
+          <span class="ops-sub">Enquiries, quotations, payments, policies and customer messages for travel insurance.</span>
+        </div>
+        <div id="insDeskBody"></div>
+      </div>
+    </section>
+
     <!-- ============== Offers & Coupons (admin-b2c-coupons.js) ============== -->
     <section class="section" id="section-b2c-coupons">
       <div class="panel">
@@ -2041,7 +2056,7 @@
 <!-- The enquiry rules and payload contract, shared with the Merchant Portal.
      MUST precede admin-manual-booking.js. -->
 <script src="../shared/booking-enquiry-core.js?v=20260915mb3"></script>
-<script src="../assets/js/admin.js?v=20261204visa1"></script>
+<script src="../assets/js/admin.js?v=20261204insvisa1"></script>
 <!-- Manual Booking. Needs BookingEnquiryCore (loaded above) for the rules
      and the payload, and admin.js for API_BASE/authHeaders. -->
 <!-- MANUAL ENQUIRY MOUNTS THE MERCHANT PORTAL'S FORM. Order matters:
@@ -2125,6 +2140,7 @@
 <!-- Visa Management. visa-data.js (VisaService API client) MUST precede admin-visa.js. -->
 <script src="../assets/js/visa-data.js?v=20261204visa3"></script>
 <script src="../assets/js/admin-visa.js?v=20261204visa3"></script>
+<script src="../assets/js/admin-b2c-insurance.js?v=20261204ins7"></script>
 <!-- Booking review + document verification (Phase 3). Also after admin.js. -->
 <script src="../assets/js/admin-bookings.js?v=20260815svc2"></script>
 <!-- The cancellation/reschedule settle dialog (M3). Its own screen was merged

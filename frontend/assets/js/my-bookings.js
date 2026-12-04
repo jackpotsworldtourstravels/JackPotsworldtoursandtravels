@@ -23,6 +23,46 @@ const MyBookings = (function () {
   let rows = [];
   let filter = 'all';
 
+  /* TRAVEL INSURANCE lives in its own API (backend/app/routers/insurance.py),
+     not in BookingStore, so its policies are fetched here and shown as cards
+     of kind 'insurance'. They have no ticket, payment or cancel flow on this
+     page: the card offers the policy PDF, and changes go through support. */
+  const INS_API_BASE = (['localhost', '127.0.0.1'].includes(location.hostname)
+                     && ['5500', '5501', '8420', '8425'].includes(location.port)) ? 'http://127.0.0.1:8000' : '';
+  const INS_STATUS = { ISSUED: 'Confirmed', PAID: 'Processing', QUOTED: 'Pending', NEW: 'Pending', CANCELLED: 'Cancelled' };
+  function customerHeaders() {
+    try {
+      const a = typeof getCustomerAuth === 'function' ? getCustomerAuth() : null;
+      return a && a.access ? { Authorization: `Bearer ${a.access}` } : {};
+    } catch (e) { return {}; }
+  }
+  async function insurancePolicies() {
+    const res = await axios.get(`${INS_API_BASE}/api/customer/insurance/policies`, { headers: customerHeaders() });
+    return res.data.map(p => ({
+      id: 'ins:' + p.enquiry_reference, kind: 'insurance', kindLabel: 'Travel Insurance', icon: 'insurance',
+      insRef: p.enquiry_reference, ref: p.booking_reference || p.enquiry_reference,
+      title: `${p.destination} travel insurance`,
+      subtitle: [p.insurer && p.plan_name ? `${p.insurer} · ${p.plan_name}` : '', p.sum_insured ? `${p.sum_insured} medical cover` : '']
+        .filter(Boolean).join(' · '),
+      travelDate: p.start_date, endDate: p.end_date, passengers: Array.from({ length: p.number_of_travellers }, () => ({})),
+      bookedAt: p.created_at, status: INS_STATUS[p.status] || p.status, total: p.total_premium,
+      policyNo: p.policy_number, hasPdf: p.status === 'ISSUED', demo: false,
+    }));
+  }
+  async function insurancePdf(b, btn) {
+    btn.disabled = true;
+    try {
+      const res = await axios.get(`${INS_API_BASE}/api/customer/insurance/policies/${encodeURIComponent(b.insRef)}/pdf`,
+        { headers: customerHeaders(), responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a'); a.href = url; a.download = `${String(b.policyNo || b.ref).replace(/\//g, '-')}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) {
+      showToast('We could not download this policy right now. Please try again.');
+    }
+    btn.disabled = false;
+  }
+
   /* WHICH BOOKINGS CAN STILL BE PAID.
      A booking only reaches this page unpaid when no gateway was available at
      the time it was made -- which is exactly the pilot case, where the
@@ -151,7 +191,8 @@ const MyBookings = (function () {
         <dl class="mbc-facts">
           <div><dt>Reference</dt><dd>${esc(b.ref || b.id)}</dd></div>
           ${b.pnr ? `<div><dt>PNR</dt><dd>${esc(b.pnr)}</dd></div>` : ''}
-          <div><dt>Travel date</dt><dd>${esc(fmt(b.travelDate))}</dd></div>
+          ${b.policyNo ? `<div><dt>Policy no.</dt><dd>${esc(b.policyNo)}</dd></div>` : ''}
+          <div><dt>${b.kind === 'insurance' ? 'Cover' : 'Travel date'}</dt><dd>${esc(fmt(b.travelDate))}${b.endDate ? ' – ' + esc(fmt(b.endDate)) : ''}</dd></div>
           <div><dt>Travellers</dt><dd>${esc((b.passengers || []).length || 1)}</dd></div>
           ${b.bookedAt ? `<div><dt>Booked</dt><dd>${esc(fmt(b.bookedAt))}</dd></div>` : ''}
         </dl>
@@ -161,12 +202,15 @@ const MyBookings = (function () {
         <span class="mbc-status is-${t}">${esc(b.status)}</span>
         <b class="mbc-total">${esc(money(b.total))}</b>
         <div class="mbc-actions">
+          ${b.kind === 'insurance' ? (b.hasPdf
+            ? `<button type="button" class="ds-btn ds-btn--primary ds-btn--sm" data-mb="inspdf" data-id="${esc(b.id)}">Policy PDF</button>`
+            : `<span class="mb-unpayable">${cancelled ? 'Cancelled' : 'Policy being issued'}</span>`) : `
           ${payable(b)
             ? `<button type="button" class="ds-btn ds-btn--primary ds-btn--sm" data-mb="pay" data-id="${esc(b.id)}">Pay now</button>`
             : (unpayableReason(b) ? `<span class="mb-unpayable">${esc(unpayableReason(b))}</span>` : '')}
           <button type="button" class="mbc-link" data-mb="view" data-id="${esc(b.id)}">Details</button>
           <button type="button" class="mbc-link" data-mb="ticket" data-id="${esc(b.id)}">Ticket</button>
-          ${cancelled ? '' : `<button type="button" class="mbc-link is-danger" data-mb="cancel" data-id="${esc(b.id)}">Cancel</button>`}
+          ${cancelled ? '' : `<button type="button" class="mbc-link is-danger" data-mb="cancel" data-id="${esc(b.id)}">Cancel</button>`}`}
         </div>
       </div>
     </article>`;
@@ -249,7 +293,7 @@ const MyBookings = (function () {
     const host = document.getElementById('mbTabs');
     if (!host) return;
     const kinds = [['all', 'All products']].concat(
-      Object.entries(BookingStore.KINDS).map(([k, v]) => [k, v.label + 's']));
+      Object.entries(BookingStore.KINDS).map(([k, v]) => [k, v.label + 's']), [['insurance', 'Travel insurance']]);
     const chips = kinds.map(([k, label]) => {
       const n = k === 'all' ? rows.length : rows.filter(b => b.kind === k).length;
       /* A filter that can only ever show nothing is noise — hide empty ones. */
@@ -278,7 +322,13 @@ const MyBookings = (function () {
     }
     if (host && typeof DS !== 'undefined' && !rows.length) DS.skeleton(host, 'row', 3);
     try {
-      rows = (await BookingStore.list()).filter(b => b.demo === false);
+      const [bookings, policies] = await Promise.all([
+        BookingStore.list(),
+        /* Insurance is a separate service: if it fails, show the bookings anyway. */
+        insurancePolicies().catch(() => []),
+      ]);
+      rows = bookings.filter(b => b.demo === false);
+      if (policies.length) rows = rows.concat(policies).sort((x, y) => String(y.bookedAt || '').localeCompare(String(x.bookedAt || '')));
     } catch (err) {
       if (host) state(host, { kind: navigator.onLine === false ? 'offline' : 'error', title: 'We could not load your bookings',
         actions: [{ label: 'Try again', onClick: () => refresh() }] });
@@ -366,6 +416,7 @@ const MyBookings = (function () {
       const b = rows.find(x => x.id === btn.dataset.id);
       if (!b) return;
 
+      if (act === 'inspdf') return insurancePdf(b, btn);
       if (act === 'pay') return startPayment(b);
       if (act === 'view') return openDetail(b);
       if (act === 'ticket') return BookingTicket.handle('download', b);

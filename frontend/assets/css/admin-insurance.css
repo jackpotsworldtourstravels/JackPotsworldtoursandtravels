@@ -1,0 +1,121 @@
+/* Admin — Travel Insurance desk (admin-b2c-insurance.js).
+   Every class is `ains-`. Colours come from the portal tokens (jp-ds.css) so the
+   desk follows light and dark mode with the rest of the portal; the status
+   tones are this screen's own and are restated for dark mode below. */
+.ains{
+  --a-blue:#1d4ed8;  --ab-blue:rgba(37,99,235,.12);
+  --a-amber:#b45309; --ab-amber:rgba(217,119,6,.14);
+  --a-green:#15803d; --ab-green:rgba(22,163,74,.12);
+  --a-red:#b91c1c;   --ab-red:rgba(220,38,38,.12);
+  --a-slate:var(--text-muted); --ab-slate:var(--hover-bg);
+  display:flex; flex-direction:column; gap:18px; font-family:var(--ff);
+}
+:root[data-theme="dark"] .ains{
+  --a-blue:#93b8ff;  --ab-blue:rgba(122,173,255,.16);
+  --a-amber:#fbbf24; --ab-amber:rgba(251,191,36,.16);
+  --a-green:#4ade80; --ab-green:rgba(74,222,128,.16);
+  --a-red:#f87171;   --ab-red:rgba(248,113,113,.16);
+}
+.ains *{box-sizing:border-box}
+.ains-tabs{display:flex; gap:6px; flex-wrap:wrap; border-bottom:1px solid var(--border-color); padding-bottom:10px}
+.ains-tab{background:none; border:1px solid transparent; border-radius:10px; padding:9px 14px; font:600 13px var(--ff); color:var(--text-muted); cursor:pointer; display:inline-flex; gap:8px; align-items:center}
+.ains-tab:hover{background:var(--hover-bg); color:var(--text-primary)}
+.ains-tab[aria-selected="true"]{background:var(--coral); color:#fff}
+.ains-tab b{font-size:11px; background:rgba(255,255,255,.22); border-radius:10px; padding:1px 7px}
+.ains-tab[aria-selected="false"] b{background:var(--hover-bg); color:var(--text-primary)}
+.ains-kpis{display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:12px}
+.ains-kpi{background:var(--card-bg); border:1px solid var(--border-color); border-radius:14px; padding:14px 16px; border-top:3px solid var(--tone,var(--coral))}
+.ains-kpi span{display:block; font-size:12px; font-weight:600; color:var(--text-muted)}
+.ains-kpi b{display:block; font-size:26px; font-weight:800; color:var(--text-primary); margin-top:4px}
+.ains-kpi small{font-size:12px; color:var(--text-muted)}
+.ains-card{background:var(--card-bg); border:1px solid var(--border-color); border-radius:14px; overflow:hidden}
+.ains-card__head{display:flex; align-items:center; gap:10px; flex-wrap:wrap; padding:14px 16px; border-bottom:1px solid var(--border-color)}
+.ains-card__head h3{margin:0; font-size:15px; font-weight:800; color:var(--text-primary); margin-right:auto}
+.ains-card__body{padding:16px 18px}
+.ains-pill{border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-primary); border-radius:20px; padding:6px 12px; font:600 12px var(--ff); cursor:pointer}
+.ains-pill[aria-pressed="true"]{background:var(--text-primary); color:var(--card-bg); border-color:var(--text-primary)}
+.ains-search{border:1px solid var(--border-color); border-radius:10px; padding:8px 12px; font:500 13px var(--ff); background:var(--card-bg); color:var(--text-primary); min-width:220px}
+.ains-scroll{overflow-x:auto}
+.ains table{width:100%; border-collapse:collapse}
+.ains th{text-align:left; font-size:11px; font-weight:700; letter-spacing:.5px; color:var(--text-muted); padding:11px 14px; background:var(--hover-bg); white-space:nowrap; text-transform:uppercase}
+.ains td{padding:12px 14px; border-top:1px solid var(--border-color); font-size:13px; color:var(--text-primary); white-space:nowrap; vertical-align:middle}
+.ains td small{display:block; color:var(--text-muted); font-size:12px}
+.ains tr.is-click{cursor:pointer}
+.ains tr.is-click:hover td{background:var(--hover-bg)}
+.ains-id{font-weight:700; color:var(--coral)}
+.ains-badge{display:inline-block; font-size:11px; font-weight:800; border-radius:12px; padding:3px 10px; color:var(--tone); background:var(--tone-bg)}
+.t-blue{--tone:var(--a-blue); --tone-bg:var(--ab-blue)}
+.t-amber{--tone:var(--a-amber); --tone-bg:var(--ab-amber)}
+.t-green{--tone:var(--a-green); --tone-bg:var(--ab-green)}
+.t-red{--tone:var(--a-red); --tone-bg:var(--ab-red)}
+.t-slate{--tone:var(--a-slate); --tone-bg:var(--ab-slate)}
+.t-solid{--tone:#fff; --tone-bg:var(--a-green)}
+.ains-btn{display:inline-flex; align-items:center; gap:6px; border-radius:10px; padding:9px 14px; font:700 13px var(--ff); cursor:pointer; border:1px solid var(--border-color); background:var(--card-bg); color:var(--text-primary)}
+.ains-btn:hover{border-color:var(--text-muted)}
+.ains-btn--primary{background:var(--coral); border-color:var(--coral); color:#fff}
+.ains-btn--primary:hover{filter:brightness(.95); border-color:var(--coral)}
+.ains-btn--danger{color:var(--a-red)}
+.ains-btn:disabled{opacity:.5; cursor:not-allowed}
+.ains-btn--sm{padding:6px 11px; font-size:12px}
+.ains-head{display:flex; align-items:center; gap:12px; flex-wrap:wrap}
+.ains-head .ains-actions{margin-left:auto; display:flex; gap:8px; flex-wrap:wrap}
+.ains-grid3{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:14px}
+.ains-kv{display:flex; justify-content:space-between; gap:12px; font-size:13px; padding:5px 0; color:var(--text-primary)}
+.ains-kv span{color:var(--text-muted)}
+.ains-kv b{text-align:right}
+.ains-h4{margin:0 0 8px; font-size:12px; font-weight:800; letter-spacing:.6px; color:var(--text-muted); text-transform:uppercase}
+.ains-split{display:flex; gap:14px; flex-wrap:wrap; align-items:flex-start}
+.ains-split > *{flex:1 1 340px; min-width:0}
+.ains-tl{list-style:none; margin:0; padding:0; display:flex; flex-direction:column; gap:12px}
+.ains-tl li{display:flex; gap:10px; font-size:13px; color:var(--text-primary)}
+.ains-tl i{width:10px; height:10px; border-radius:50%; background:var(--tone); margin-top:4px; flex:none}
+.ains-tl small{display:block; color:var(--text-muted); font-size:12px}
+.ains-form{display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:12px}
+.ains-in{display:flex; flex-direction:column; gap:6px; font-size:12px; font-weight:700; color:var(--text-muted)}
+.ains-in input,.ains-in select,.ains-in textarea{padding:10px 11px; border:1px solid var(--border-color); border-radius:10px; font:500 14px var(--ff); color:var(--text-primary); background:var(--card-bg)}
+.ains-in textarea{resize:vertical; line-height:1.5}
+.ains-in input[readonly]{background:var(--hover-bg); color:var(--text-muted)}
+.ains-in em{font-style:normal; color:var(--a-red); font-size:12px}
+.ains-span2{grid-column:span 2}
+.ains-span3{grid-column:1 / -1}
+.ains-chips{display:flex; gap:8px; flex-wrap:wrap}
+.ains-preview{border:1px solid var(--border-color); border-radius:12px; padding:14px; font-size:13px; line-height:1.55; color:var(--text-primary); display:flex; flex-direction:column; gap:8px}
+.ains-preview .ains-kv{padding:2px 0}
+.ains-preview__pay{background:var(--coral); color:#fff; text-align:center; border-radius:10px; padding:10px; font-weight:800}
+.ains-drop{border:2px dashed var(--border-color); border-radius:12px; padding:16px; text-align:center; font-size:13px; color:var(--text-muted); cursor:pointer; display:block}
+.ains-drop b{color:var(--text-primary); display:block}
+.ains-drop.is-done{border-color:var(--a-green); color:var(--a-green)}
+.ains-drop input{position:absolute; width:1px; height:1px; opacity:0}
+.ains-inbox{display:flex; gap:14px; flex-wrap:wrap; align-items:stretch}
+.ains-threads{flex:1 1 260px; max-width:330px; padding:0}
+.ains-thread{all:unset; box-sizing:border-box; display:block; width:100%; padding:13px 16px; border-bottom:1px solid var(--border-color); border-left:3px solid transparent; cursor:pointer; color:var(--text-primary)}
+.ains-thread:hover{background:var(--hover-bg)}
+.ains-thread[aria-current="true"]{border-left-color:var(--coral); background:var(--hover-bg)}
+.ains-thread small{display:block; color:var(--text-muted); font-size:12px; margin-top:3px; white-space:nowrap; overflow:hidden; text-overflow:ellipsis}
+.ains-chat{flex:999 1 420px; min-width:0; display:flex; flex-direction:column}
+.ains-msgs{padding:16px; display:flex; flex-direction:column; gap:10px; flex:1; max-height:420px; overflow:auto}
+.ains-msg{max-width:76%; padding:10px 13px; border-radius:12px; font-size:13px; line-height:1.5}
+.ains-msg small{display:block; font-size:11px; opacity:.75; margin-top:4px}
+.ains-msg.in{align-self:flex-start; background:var(--hover-bg); color:var(--text-primary); border-bottom-left-radius:3px}
+.ains-msg.out{align-self:flex-end; background:var(--coral); color:#fff; border-bottom-right-radius:3px}
+.ains-compose{border-top:1px solid var(--border-color); padding:12px 16px; display:flex; flex-direction:column; gap:10px}
+.ains-compose form{display:flex; gap:8px}
+.ains-compose input{flex:1; min-width:0; padding:10px 12px; border:1px solid var(--border-color); border-radius:10px; font:500 14px var(--ff); background:var(--card-bg); color:var(--text-primary)}
+.ains-note{font-size:12px; color:var(--text-muted)}
+.ains-toast{position:fixed; right:24px; bottom:24px; z-index:9999; background:#0f172a; color:#fff; padding:12px 16px; border-radius:12px; font:600 13px var(--ff); box-shadow:var(--shadow-lg); max-width:380px}
+.ains-empty{padding:28px; text-align:center; color:var(--text-muted); font-size:14px}
+@media (max-width:1100px){ .ains-kpis{grid-template-columns:repeat(3,minmax(0,1fr))} }
+@media (max-width:760px){
+  .ains-kpis{grid-template-columns:repeat(2,minmax(0,1fr))}
+  .ains-grid3,.ains-form{grid-template-columns:1fr}
+  .ains-span2{grid-column:auto}
+  .ains-threads{max-width:none}
+}
+
+/* View-only access (b2c.insurance.view without b2c.insurance.manage): the server
+   refuses every change, so the desk hides the controls that would make one. */
+.ains-ro-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; font-size: 13px;
+  background: var(--bg-secondary, #f4f6fa); color: var(--text-secondary, #4a5568); border: 1px solid var(--border-color, #e2e8f0); }
+.ains--ro :is([data-a="new"], [data-a="quote"], [data-a="markpaid"], [data-a="topolicy"], [data-a="cancel"],
+  [data-a="remind"], [data-a="chat"]),
+.ains--ro :is(#ainsQuote, #ainsNew, #ainsPay, #ainsIssue, #ainsCancel, #ainsSend, #ainsNotes) { display: none !important; }
