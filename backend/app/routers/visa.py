@@ -13,7 +13,6 @@ Public (no session):
 Admin (b2c.visa.view to read, b2c.visa.manage to change; super admin holds both):
   /api/admin/visa/...                              see each route
 """
-from __future__ import annotations
 
 import json
 import logging
