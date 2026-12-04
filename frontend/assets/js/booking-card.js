@@ -468,6 +468,39 @@ const BookingCard = (function () {
       + '</div></div>';
   }
 
+  /* VISA IS A MANUAL ENQUIRY, NOT A SEARCH.
+     There is no visa booking backend and no visa API: /visa explains the
+     options for a destination and takes an enquiry that the visa desk handles
+     by hand. So this panel asks the two things the Visa page opens with —
+     where, and how many travellers — and its own button NAVIGATES to /visa
+     with them. 'visa' is deliberately absent from SEARCHABLE, so the card's
+     Search button is hidden here (see paintSearchButton) and submit() can
+     never send a visa "search" to the host page's handler.
+     The destination list mirrors the active destinations in visa-data.js;
+     an unknown slug simply opens the Visa landing page. */
+  const VISA_DESTS = [
+    ['singapore', 'Singapore'], ['uae', 'Dubai (UAE)'], ['thailand', 'Thailand'],
+    ['indonesia', 'Bali (Indonesia)'], ['maldives', 'Maldives'], ['malaysia', 'Malaysia'],
+    ['sri-lanka', 'Sri Lanka'], ['uk', 'United Kingdom'], ['france', 'France'],
+    ['usa', 'United States'], ['australia', 'Australia'],
+  ];
+  function visaPanel() {
+    let trav = '';
+    for (let i = 1; i <= 9; i++) trav += '<option value="' + i + '">' + i + (i === 1 ? ' Traveller' : ' Travellers') + '</option>';
+    return panelOpen('visa')
+      + '<div class="search-fields cols-3 bc-visa-fields">'
+      + '<div class="field"><label for="vDest">Visa for</label><select id="vDest">'
+      + '<option value="">Choose a country</option>'
+      + VISA_DESTS.map(d => '<option value="' + d[0] + '">' + esc(d[1]) + '</option>').join('')
+      + '</select></div>'
+      + '<div class="field"><label for="vTrav">Travellers</label><select id="vTrav">' + trav + '</select></div>'
+      + '<div class="field bc-visa-go-cell"><a class="bc-enquire-go bc-visa-go" href="/visa" data-visa-go>'
+      + 'Check Visa Options</a></div>'
+      + '</div>'
+      + '<p class="bc-visa-note">Our visa desk reviews every enquiry by hand. Approval is decided by the destination country.</p>'
+      + '</div>';
+  }
+
   /* THE PRODUCT TABS, AND WHY ALL FOUR PANELS ARE BUILT.
 
      The card opens with a Flights / Hotels / Cruises / Tour Packages strip and
@@ -527,6 +560,7 @@ const BookingCard = (function () {
     flights: flightsPanel,
     hotels: hotelsPanel,
     packages: packagesPanel,
+    visa: visaPanel,
     gaming: gamingPanel,
   };
 
@@ -544,6 +578,9 @@ const BookingCard = (function () {
     { id: 'flights',  label: 'Flights',          icon: 'flights' },
     { id: 'hotels',   label: 'Hotels',           icon: 'hotels' },
     { id: 'packages', label: 'Tour Packages', icon: 'packages' },
+    /* Visa is back as a MANUAL ENQUIRY tab (visaPanel): its button opens /visa,
+       it never runs a search. Not in SEARCHABLE. */
+    { id: 'visa',     label: 'Visa',             icon: 'globe' },
     /* Gaming Tour Packages is disabled business scope (fail-closed). The tab is
        removed from the strip exactly as Cruises/Visa/Villas were — gamingPanel()
        stays defined but unreferenced, so nothing renders and no route opens. */
@@ -922,6 +959,11 @@ const BookingCard = (function () {
         ? 'Group deals'
         : (roomsBtnText() || '');
       return [main, join([dates, party])];
+    }
+
+    if (state.tab === 'visa') {
+      const sel = $('vDest');
+      return [(sel && sel.value && sel.options[sel.selectedIndex].text) || 'Visa', val('vTrav') ? val('vTrav') + ' traveller(s)' : ''];
     }
 
     if (state.tab === 'gaming') {
@@ -1945,6 +1987,18 @@ const BookingCard = (function () {
       activateTab(btn.dataset.tab);
       btn.focus();
     };
+    /* The Visa panel's own button carries the destination and travellers to
+       /visa. It is a link first (works with no script), enhanced here. */
+    const visaGo = root.querySelector('[data-visa-go]');
+    if (visaGo) visaGo.addEventListener('click', e => {
+      const dest = val('vDest'), trav = val('vTrav');
+      const q = [];
+      if (dest) q.push('dest=' + encodeURIComponent(dest));
+      if (trav && trav !== '1') q.push('travellers=' + encodeURIComponent(trav));
+      e.preventDefault();
+      window.location.href = '/visa' + (q.length ? '?' + q.join('&') : '');
+    });
+
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         if (btn.dataset.tab === 'gaming') { window.location.href = '/gaming-packages'; return; }

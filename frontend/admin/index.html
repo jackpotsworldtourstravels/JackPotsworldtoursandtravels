@@ -9,6 +9,8 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/admin.css?v=20261126dash3">
+<!-- Visa Management (admin-visa.js). Scoped .vza-* rules only. -->
+<link rel="stylesheet" href="../assets/css/admin-visa.css?v=20261204visa1">
 <!-- Shared design system. MUST stay last: it re-points admin.css's own tokens
      (--card-bg, --coral, --radius, …) at the JackPots palette, and those are
      :root rules of equal specificity, so source order is what decides them. -->
@@ -296,6 +298,15 @@
           <a href="#" class="nav-item" data-section="gaming-requests"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span class="nav-label">Customer Requests</span></a>
           <a href="#" class="nav-item" data-section="gaming-converted"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span class="nav-label">Converted Bookings</span></a>
           <a href="#" class="nav-item" data-section="gaming-closed"><svg class="icon" viewBox="0 0 24 24"><path d="M4 17V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="m9 10 3 3 3-3"/></svg><span class="nav-label">Closed Requests</span></a>
+        </div>
+        <!-- Visa Management (admin-visa.js). Frontend-only phase: sample data. -->
+        <button type="button" class="nav-item nav-subtoggle" data-subtoggle="visa-mgmt" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17h8"/></svg><span class="nav-label">Visa Management</span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-subgroup" data-subgroup="visa-mgmt" hidden>
+        <a href="#" class="nav-item" data-section="visa-dashboard"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Visa Dashboard</span></a>
+        <a href="#" class="nav-item" data-section="visa-enquiries"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg><span class="nav-label">Visa Enquiries</span></a>
+        <a href="#" class="nav-item" data-section="visa-destinations"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="nav-label">Destinations</span></a>
+        <a href="#" class="nav-item" data-section="visa-types"><svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nav-label">Visa Types</span></a>
+        <a href="#" class="nav-item" data-section="visa-documents"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg><span class="nav-label">Document Requirements</span></a>
         </div>
         <a href="#" class="nav-item" data-section="b2c-refunds"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span class="nav-label">Cancellations & Refunds</span></a>
       </div>
@@ -1566,6 +1577,53 @@
       </div>
     </section>
 
+    <!-- ============== Visa Management (admin-visa.js) — frontend-only phase, sample data ============== -->
+    <section class="section" id="section-visa-dashboard">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Dashboard</h2>
+          <span class="ops-sub">Manual visa enquiries at a glance — where each one is, and what needs attention.</span>
+        </div>
+        <div id="vzaDashBody" class="b2cd vza"></div>
+      </div>
+    </section>
+    <section class="section" id="section-visa-enquiries">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Enquiries</h2>
+          <span class="ops-sub">Every visa enquiry. Open one to review details and documents, add notes, request documents and record status changes.</span>
+        </div>
+        <div id="vzaEnqBody" class="b2cd vza"></div>
+      </div>
+    </section>
+    <section class="section" id="section-visa-destinations">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Destinations</h2>
+          <span class="ops-sub">Countries offered on the customer Visa page — visibility, trending and order.</span>
+        </div>
+        <div id="vzaDestBody" class="b2cd vza"></div>
+      </div>
+    </section>
+    <section class="section" id="section-visa-types">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Types</h2>
+          <span class="ops-sub">The visa options offered per destination — validity, entry, stay, processing time and indicative fee.</span>
+        </div>
+        <div id="vzaTypesBody" class="b2cd vza"></div>
+      </div>
+    </section>
+    <section class="section" id="section-visa-documents">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Document Requirements</h2>
+          <span class="ops-sub">Which documents the customer enquiry form asks for, per visa type, and which are required.</span>
+        </div>
+        <div id="vzaDocsBody" class="b2cd vza"></div>
+      </div>
+    </section>
+
     <!-- ============== Service Management (admin-b2c-services.js) ============== -->
     <section class="section" id="section-b2c-services">
       <div class="panel">
@@ -1841,6 +1899,8 @@
      Phone, and jp-ds.css §15's wide tier is sized for a ten-field grid. The
      class changes the width only — the frame, grid, inputs and footer are the
      same standard every other Admin dialog uses. -->
+<!-- Visa Management modals (admin-visa.js) -->
+<div class="modal-overlay" id="vzaModalOverlay"><div class="modal-card modal-lg" id="vzaModalBody" role="dialog" aria-modal="true"></div></div>
 <div class="modal-overlay" id="onboardMerchantModalOverlay">
   <!-- modal-lg, not modal-md: the Service / Product Access card added
        alongside Merchant Information needs the wide tier's two-column room
@@ -1981,7 +2041,7 @@
 <!-- The enquiry rules and payload contract, shared with the Merchant Portal.
      MUST precede admin-manual-booking.js. -->
 <script src="../shared/booking-enquiry-core.js?v=20260915mb3"></script>
-<script src="../assets/js/admin.js?v=20261124p14"></script>
+<script src="../assets/js/admin.js?v=20261204visa1"></script>
 <!-- Manual Booking. Needs BookingEnquiryCore (loaded above) for the rules
      and the payload, and admin.js for API_BASE/authHeaders. -->
 <!-- MANUAL ENQUIRY MOUNTS THE MERCHANT PORTAL'S FORM. Order matters:
@@ -2062,6 +2122,9 @@
 <script src="../assets/js/admin-b2c-coupons.js?v=20261125bug2"></script>
 <script src="../assets/js/admin-b2c-suppliers.js?v=20261124sp1"></script>
 <script src="../assets/js/admin-b2c-services.js?v=20261126sv1"></script>
+<!-- Visa Management. visa-data.js (sample data + VisaService) MUST precede admin-visa.js. -->
+<script src="../assets/js/visa-data.js?v=20261204visa2"></script>
+<script src="../assets/js/admin-visa.js?v=20261204visa1"></script>
 <!-- Booking review + document verification (Phase 3). Also after admin.js. -->
 <script src="../assets/js/admin-bookings.js?v=20260815svc2"></script>
 <!-- The cancellation/reschedule settle dialog (M3). Its own screen was merged

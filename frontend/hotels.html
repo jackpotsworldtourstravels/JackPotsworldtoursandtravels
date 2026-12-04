@@ -42,7 +42,7 @@
 <!-- One bar and one background for the whole booking journey - the tokens
      live here and service-page.css reads them. -->
 <link rel="stylesheet" href="assets/css/booking-shell.css?v=8fd75ece43">
-<link rel="stylesheet" href="assets/css/booking-card.css?v=16afdb1fb7">
+<link rel="stylesheet" href="assets/css/booking-card.css?v=c79c3e00cc">
 <link rel="stylesheet" href="assets/css/account-center.css?v=637c834af5">
 <link rel="stylesheet" href="assets/css/booking.css?v=a48fa3276d">
 <link rel="stylesheet" href="assets/css/payment.css?v=b3a38396fc">
@@ -87,7 +87,7 @@
 <script src="assets/js/rooms-selector.js?v=993822a02a"></script>
 <script src="assets/js/pax-selector.js?v=17e45f0e62"></script>
 <script src="assets/js/search-persist.js?v=89fe7a56d0"></script>
-<script src="assets/js/booking-card.js?v=1dbe6404d8"></script>
+<script src="assets/js/booking-card.js?v=92a71c9920"></script>
 <!-- The shared header, hero and footer. In <head> because all three are
      mounted inline, during parse — the same arrangement index.html and
      flights.html use, so nothing on this page renders a frame later than it
@@ -108,7 +108,7 @@
 <link rel="stylesheet" href="assets/css/jw-hotels.css?v=eef02dd20b">
 <script src="assets/js/jw-products.js?v=e71e592e1f" defer></script>
 
-<link rel="stylesheet" href="assets/css/service-directory.css?v=e010090116">
+<link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
 </head>
 <body class="sp-continuation jw-prod" data-sp-service="hotels">
 <a href="#spMain" class="skip-link">Skip to content</a>
@@ -341,18 +341,18 @@
 <script src="assets/js/hotel-image-map.js?v=7f2a787199"></script>
 <!-- airports.js, which travel-data.js reads, is loaded in <head> for the hero
      search card — so it already precedes this. -->
-<script src="assets/js/travel-data.js?v=e56fb8560c"></script>
+<script src="assets/js/travel-data.js?v=d56359478b"></script>
 <!-- Booking layer. travel-data/booking-data are the read seams, booking-store
      the write seam; booking-flow is the engine and booking-flows the five
      product configurations. travel-explore only says WHICH item was chosen. -->
 <script src="assets/js/booking-api.js?v=3a4c0e56eb"></script>
 <script src="assets/js/booking-data.js?v=1c1bd8477a"></script>
-<script src="assets/js/booking-store.js?v=f4fdf29856"></script>
+<script src="assets/js/booking-store.js?v=ebdfc503b2"></script>
 <script src="assets/js/booking-flow.js?v=7381545f10"></script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/booking-products.js?v=488b705693"></script>
-<script src="assets/js/booking-ticket.js?v=38d4dbdbc3"></script>
+<script src="assets/js/booking-products.js?v=44fad0d786"></script>
+<script src="assets/js/booking-ticket.js?v=60fc120e74"></script>
 <script src="assets/js/booking-flows.js?v=964b7793df"></script>
 <!-- search-widgets.js is in <head> with the hero card, above. -->
 <script src="assets/js/hotel-search.js?v=6ac0517cae"></script>
@@ -366,7 +366,7 @@
      against, so it loads first. -->
 <script src="assets/js/wishlist.js?v=a21282cdf4"></script>
 <script src="assets/js/filter-engine.js?v=55dfbd7c39"></script>
-<script src="assets/js/hotel-filters.js?v=52c1a67efd"></script>
+<script src="assets/js/hotel-filters.js?v=f2d3b5f79c"></script>
 <!-- search-strip.js removed: the obsolete SearchStrip results row is no longer
      mounted here (the premium BookingCard is the one results search card now). -->
 <script src="assets/js/hotel-details.js?v=9df56f9727"></script>
@@ -384,7 +384,7 @@
      this page needs the enquiry seam its search handler defers to. Before
      travel-explore.js, which is what calls it. -->
 <script src="assets/js/group-enquiry.js?v=8c3d2bb1c6"></script>
-<script src="assets/js/travel-explore.js?v=38e33616e4"></script>
+<script src="assets/js/travel-explore.js?v=228823601b"></script>
 <!-- hero-shell.js is in <head>; the header, hero and footer are mounted
      where they sit in the document. service-shell.js is gone with
      service-page.css — it built the navy shell this page no longer wears. -->
@@ -394,6 +394,6 @@
 <script>HeroShell.mountBookingFooter();</script>
 <script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
 
-<script src="assets/js/service-directory.js?v=40d09121fa"></script>
+<script src="assets/js/service-directory.js?v=ebf839850d"></script>
 </body>
 </html>

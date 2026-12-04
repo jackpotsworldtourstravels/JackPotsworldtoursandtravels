@@ -199,6 +199,8 @@ const sectionTitles = {
   'b2c-dashboard': 'B2C Dashboard',
   'b2c-coupons': 'Offers & Coupons', 'b2c-suppliers': 'Suppliers & Pricing',
   'b2c-services': 'Service Management',
+  'visa-dashboard': 'Visa Dashboard', 'visa-enquiries': 'Visa Enquiries',
+  'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
      admin-gaming-enquiries.js. Each gets its own topbar title even though
      all four share section-gaming-tour-enquiries. */
@@ -231,6 +233,8 @@ const B2C_RELOAD_ON_VISIT = new Set([
   'b2c-communication', 'b2c-activity', 'b2c-cat-flights', 'b2c-cat-hotels', 'b2c-cat-packages',
   'b2c-cat-destinations', 'b2c-reports', 'b2c-analytics', 'b2c-dashboard',
   'b2c-coupons', 'b2c-suppliers', 'b2c-services',
+  /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
+  'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents',
 ]);
 function navigateToSection(name, onArrive) {
   document.querySelectorAll('.nav-item[data-section]').forEach(l => l.classList.toggle('active', l.dataset.section === name));
@@ -437,6 +441,13 @@ function loadSection(name) {
   /* Phase 1 Service Management. Defined in admin-b2c-services.js, loaded after
      this file. */
   if (name === 'b2c-services') return initB2CServices();
+  /* Visa Management. Defined in admin-visa.js (after visa-data.js), loaded
+     after this file. Frontend-only phase: sample data, nothing persisted. */
+  if (name === 'visa-dashboard') return initVisaDashboard();
+  if (name === 'visa-enquiries') return initVisaEnquiries();
+  if (name === 'visa-destinations') return initVisaDestinations();
+  if (name === 'visa-types') return initVisaTypes();
+  if (name === 'visa-documents') return initVisaDocuments();
   /* Every module in the B2C Management tree has its own screen; there are no
      placeholder screens left to route. */
 }

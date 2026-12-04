@@ -8,20 +8,26 @@ NonCommercial or NoDerivatives licence is accepted.
 
 | Destination | Photographer | Licence | Source |
 | --- | --- | --- | --- |
+| `australia` | DXR | CC BY-SA 4.0 | [File:Sydney Opera House and Harbour Bridge, southeast view 20230224 1.jpg](https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_and_Harbour_Bridge,_southeast_view_20230224_1.jpg) |
 | `bali` | CEphoto, Uwe Aranas | CC BY-SA 3.0 | [File:Tanah-Lot Bali Indonesia Pura-Tanah-Lot-01.jpg](https://commons.wikimedia.org/wiki/File:Tanah-Lot_Bali_Indonesia_Pura-Tanah-Lot-01.jpg) |
 | `bengaluru` | DeepanjanGhosh | CC BY-SA 4.0 | [File:Vidhana Soudha LE.jpg](https://commons.wikimedia.org/wiki/File:Vidhana_Soudha_LE.jpg) |
 | `delhi` | Jakub Hałun | CC BY-SA 4.0 | [File:20191205 Grobowiec Humajuna w Delhi 1055 6794.jpg](https://commons.wikimedia.org/wiki/File:20191205_Grobowiec_Humajuna_w_Delhi_1055_6794.jpg) |
 | `dubai` | https://pixabay.com/users/bulletrain743-3598825/ | CC0 | [File:Downtown, Dubai (36714617205).jpg](https://commons.wikimedia.org/wiki/File:Downtown,_Dubai_(36714617205).jpg) |
+| `france` | Getfunky Paris | CC BY 2.0 | [File:Eiffel Tower and Pont Alexandre III at night.jpg](https://commons.wikimedia.org/wiki/File:Eiffel_Tower_and_Pont_Alexandre_III_at_night.jpg) |
 | `goa` | Nico Crisafulli from USA | CC BY 2.0 | [File:Palolem Beach (5580920479).jpg](https://commons.wikimedia.org/wiki/File:Palolem_Beach_(5580920479).jpg) |
 | `hyderabad` | Tarunsamanta | CC BY-SA 4.0 | [File:Charminar night view in Hyderabad 31.jpg](https://commons.wikimedia.org/wiki/File:Charminar_night_view_in_Hyderabad_31.jpg) |
 | `jaipur` | Rupeshsarkar | CC BY-SA 4.0 | [File:Hawa Mahal - Jaipur - Rajasthan - 001.jpg](https://commons.wikimedia.org/wiki/File:Hawa_Mahal_-_Jaipur_-_Rajasthan_-_001.jpg) |
 | `kashmir` | Suhail Skindar Sofi | CC BY-SA 4.0 | [File:Dal Lake Hazratbal Srinagar.jpg](https://commons.wikimedia.org/wiki/File:Dal_Lake_Hazratbal_Srinagar.jpg) |
 | `kolkata` | Subhrajyoti07 | CC BY-SA 4.0 | [File:Victoria Memorial situated in Kolkata.jpg](https://commons.wikimedia.org/wiki/File:Victoria_Memorial_situated_in_Kolkata.jpg) |
+| `malaysia` | Bruce Poon | CC BY-SA 4.0 | [File:Petronas twin towers at night.jpg](https://commons.wikimedia.org/wiki/File:Petronas_twin_towers_at_night.jpg) |
 | `maldives` | Adam Jones from Kelowna, BC, Canada | CC BY-SA 2.0 | [File:Beach Scene - Male - Maldives - 01 (14064527178).jpg](https://commons.wikimedia.org/wiki/File:Beach_Scene_-_Male_-_Maldives_-_01_(14064527178).jpg) |
 | `mumbai` | SriSriChinmaya | CC BY-SA 4.0 | [File:Gateway of India in the evening, Mumbai, India.jpg](https://commons.wikimedia.org/wiki/File:Gateway_of_India_in_the_evening,_Mumbai,_India.jpg) |
 | `singapore` | Supanut Arunoprayote | CC BY 4.0 | [File:Merlion (I).jpg](https://commons.wikimedia.org/wiki/File:Merlion_(I).jpg) |
+| `sri-lanka` | Gayomiw | CC BY-SA 4.0 | [File:Sigiriya Rock Fortress View from Pidurangala Rock.jpg](https://commons.wikimedia.org/wiki/File:Sigiriya_Rock_Fortress_View_from_Pidurangala_Rock.jpg) |
 | `thailand` | miketnorton | CC BY 2.0 | [File:Wat Arun Sunset.jpg](https://commons.wikimedia.org/wiki/File:Wat_Arun_Sunset.jpg) |
 | `tirupati` | Nikhilb239 | CC BY-SA 4.0 | [File:Tirumala 090615.jpg](https://commons.wikimedia.org/wiki/File:Tirumala_090615.jpg) |
+| `uk` | Fuzzypiggy | CC BY-SA 3.0 | [File:Tower Bridge at Dawn.jpg](https://commons.wikimedia.org/wiki/File:Tower_Bridge_at_Dawn.jpg) |
+| `usa` | William Warby | CC BY 2.0 | [File:Statue of Liberty, NY.jpg](https://commons.wikimedia.org/wiki/File:Statue_of_Liberty,_NY.jpg) |
 | `vijayawada` | Krishna Chaitanya Velaga | CC BY-SA 4.0 | [File:View of Temple at Praksam Barage with Night Lights.jpg](https://commons.wikimedia.org/wiki/File:View_of_Temple_at_Praksam_Barage_with_Night_Lights.jpg) |
 
 ## Maldives and Singapore (2026-09-28)

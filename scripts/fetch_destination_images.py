@@ -104,6 +104,15 @@ PHOTOS = {
     # Never a hotel as a city's picture (Marina Bay Sands was here).
     "singapore":  "File:Merlion (I).jpg",
     "thailand":   "File:Wat Arun Sunset.jpg",
+    # 2026-12 VISA SERVICE. Country slugs used by the Visa destination cards
+    # (visa-data.js `image`). One recognisable landmark per country, chosen by
+    # hand from Commons candidates and approved by the owner.
+    "malaysia":   "File:Petronas twin towers at night.jpg",
+    "sri-lanka":  "File:Sigiriya Rock Fortress View from Pidurangala Rock.jpg",
+    "uk":         "File:Tower Bridge at Dawn.jpg",
+    "france":     "File:Eiffel Tower and Pont Alexandre III at night.jpg",
+    "usa":        "File:Statue of Liberty, NY.jpg",
+    "australia":  "File:Sydney Opera House and Harbour Bridge, southeast view 20230224 1.jpg",
 }
 
 #: Where the 4:3 crop sits horizontally, 0 = hard left, 1 = hard right. Only for
