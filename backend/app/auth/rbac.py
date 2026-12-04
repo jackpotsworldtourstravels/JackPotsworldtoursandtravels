@@ -182,6 +182,11 @@ class P:
     # form is live.
     TOUR_PACKAGE_ENQUIRY_MANAGE = "tour_package.enquiry.manage"
 
+    # Travel Insurance desk. Same reasoning as the two enquiry queues above: a
+    # dedicated, Admin-only grant for working insurance enquiries, quotes,
+    # payments and policies.
+    INSURANCE_MANAGE = "insurance.manage"
+
     # Cross-cutting
     PROFILE_MANAGE = "profile.manage"
     NOTIFICATION_VIEW = "notification.view"
@@ -329,6 +334,7 @@ _ADMIN: frozenset[str] = frozenset({
     P.CATALOG_MANAGE,
     P.GAMING_ENQUIRY_MANAGE,
     P.TOUR_PACKAGE_ENQUIRY_MANAGE,
+    P.INSURANCE_MANAGE,
     P.REFUND_VIEW, P.REFUND_EXECUTE, P.REFUND_RECONCILE,
 })
 

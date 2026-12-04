@@ -1,0 +1,222 @@
+"""Travel Insurance — website checkout and admin desk, over HTTP.
+
+Real router + service + RBAC on the shared V2 SQLite harness. Proves:
+  * the public checkout stores an ISSUED purchase with travellers and a
+    three-event timeline, and refuses totals that don't add up;
+  * the admin routes need ``insurance.manage`` (ADMIN yes, SUPER_ADMIN no);
+  * the desk flow NEW → QUOTED → PAID → ISSUED, with GST worked out on the
+    server, the policy PDF stored and downloadable, and steps out of order
+    refused with 409;
+  * cancel, messages, counts, list filter and search.
+
+Files go to a temporary folder; nothing reaches PostgreSQL or a real insurer.
+"""
+from __future__ import annotations
+
+import datetime as dt
+from decimal import Decimal
+
+import pytest
+
+from app.auth.rate_limit import limiter
+from app.config import settings
+from app.models_v2 import UserRole
+from app.routers import insurance as router_mod
+from app.services import storage
+from tests._v2_harness import Harness
+
+BUY = "/api/customer/insurance/purchases"
+ADM = "/api/admin/insurance"
+PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
+
+
+@pytest.fixture()
+def h(monkeypatch, tmp_path):
+    harness = Harness(router_mod.router)
+    harness.app.state.limiter = limiter
+    monkeypatch.setattr(limiter, "enabled", False)
+    monkeypatch.setattr(settings, "upload_root", str(tmp_path))
+    monkeypatch.setattr(storage, "backend", storage.LocalStorage(tmp_path))
+    yield harness
+    harness.dispose()
+
+
+def _day(n: int) -> str:
+    return (dt.date.today() + dt.timedelta(days=n)).isoformat()
+
+
+def _purchase(**over):
+    body = {
+        "trip_type": "single", "plan_type": "regular", "destination": "Schengen Countries",
+        "start_date": _day(7), "end_date": _day(11),
+        "email": "asha@tt-qa.com", "mobile": "9876543210", "city": "Hyderabad",
+        "travellers": [
+            {"full_name": "Asha Rao", "date_of_birth": "1990-05-02", "gender": "F",
+             "passport_number": "k1234567", "nominee_name": "Ravi Rao", "nominee_relation": "Spouse"},
+            {"full_name": "Ravi Rao", "date_of_birth": "1988-01-10", "gender": "M",
+             "passport_number": "L7654321", "nominee_name": "Asha Rao", "nominee_relation": "Spouse"},
+        ],
+        "insurer": "HDFC ERGO", "plan_name": "Explorer Gold", "sum_insured": "$100K",
+        "base_premium": "2000.00", "discount": "500.00", "gst": "270.00", "total_premium": "1770.00",
+        "promo_code": "JPSAFE25", "payment_method": "upi",
+    }
+    body.update(over)
+    return body
+
+
+def _desk_enquiry(h, headers, **over):
+    body = {"customer_name": "Kiran Shah", "email": "kiran@tt-qa.com", "mobile": "9123456780",
+            "destination": "Thailand", "start_date": _day(20), "end_date": _day(27),
+            "number_of_travellers": 2, "source": "phone", "customer_note": "Family trip"}
+    body.update(over)
+    r = h.client.post(f"{ADM}/enquiries", json=body, headers=headers)
+    assert r.status_code == 201, r.text
+    return r.json()
+
+
+# ------------------------------------------------------------------ checkout
+def test_website_purchase_is_stored_issued(h):
+    r = h.client.post(BUY, json=_purchase())
+    assert r.status_code == 201, r.text
+    out = r.json()
+    assert out["status"] == "ISSUED"
+    assert out["enquiry_reference"] == "INS-0001"
+    assert out["booking_reference"].startswith("JPI-") and out["booking_reference"].endswith("-0001")
+    assert out["policy_number"].startswith("HDE/TRV/")
+    assert out["payment_reference"].startswith("pay_demo_")
+
+    admin = h.user(UserRole.ADMIN)
+    page = h.client.get(f"{ADM}/enquiries", headers=admin["headers"]).json()
+    assert page["total"] == 1
+    d = h.client.get(f"{ADM}/enquiries/{page['items'][0]['id']}", headers=admin["headers"]).json()
+    assert d["customer_name"] == "Asha Rao" and d["number_of_travellers"] == 2
+    assert d["source"] == "website" and Decimal(d["total_premium"]) == Decimal("1770.00")
+    assert [t["passport_number"] for t in d["travellers"]] == ["K1234567", "L7654321"]
+    assert len(d["activity"]) == 3
+
+
+def test_purchase_with_wrong_total_is_refused(h):
+    assert h.client.post(BUY, json=_purchase(total_premium="99.00")).status_code == 422
+
+
+def test_purchase_validation(h):
+    assert h.client.post(BUY, json=_purchase(end_date=_day(1))).status_code == 422
+    assert h.client.post(BUY, json=_purchase(mobile="12")).status_code == 422
+    bad = _purchase()
+    bad["travellers"][0]["passport_number"] = "12345"
+    assert h.client.post(BUY, json=bad).status_code == 422
+    assert h.client.post(BUY, json=_purchase(travellers=[])).status_code == 422
+
+
+def test_my_policies_needs_a_customer_session(h):
+    assert h.client.get("/api/customer/insurance/policies").status_code in (401, 403)
+
+
+# ------------------------------------------------------------- authorization
+def test_admin_routes_need_insurance_manage(h):
+    assert h.client.get(f"{ADM}/enquiries").status_code in (401, 403)
+    su = h.user(UserRole.SUPER_ADMIN)
+    assert h.client.get(f"{ADM}/enquiries", headers=su["headers"]).status_code == 403
+    admin = h.user(UserRole.ADMIN)
+    assert h.client.get(f"{ADM}/counts", headers=admin["headers"]).status_code == 200
+
+
+# ---------------------------------------------------------------- desk flow
+def test_desk_flow_new_to_issued(h):
+    admin = h.user(UserRole.ADMIN, name="Sneha Menon")
+    H = admin["headers"]
+    e = _desk_enquiry(h, H)
+    eid = e["id"]
+    assert e["status"] == "NEW" and e["enquiry_reference"].startswith("INS-")
+    assert e["assigned_admin_name"] == "Sneha Menon"
+
+    # Out of order: can't take payment or issue before a quote.
+    assert h.client.post(f"{ADM}/enquiries/{eid}/payment", headers=H,
+                         json={"method": "upi", "reference": "UTR123"}).status_code == 409
+
+    q = h.client.post(f"{ADM}/enquiries/{eid}/quotes", headers=H, json={
+        "insurer": "Tata AIG", "plan_name": "Travel Guard Essential", "sum_insured": "$50K",
+        "premium": "1000", "discount": "100", "channels": ["email", "whatsapp"],
+    })
+    assert q.status_code == 200, q.text
+    d = q.json()
+    assert d["status"] == "QUOTED"
+    assert Decimal(d["gst"]) == Decimal("162.00") and Decimal(d["total_premium"]) == Decimal("1062.00")
+    assert d["quotes"][0]["valid_until"] is not None
+
+    # Re-quote is allowed while QUOTED.
+    d = h.client.post(f"{ADM}/enquiries/{eid}/quotes", headers=H, json={
+        "insurer": "ICICI Lombard", "plan_name": "Travel Plus", "premium": "1200"}).json()
+    assert len(d["quotes"]) == 2 and d["insurer"] == "ICICI Lombard"
+
+    d = h.client.post(f"{ADM}/enquiries/{eid}/payment", headers=H,
+                      json={"method": "bank_transfer", "reference": "UTR998877"}).json()
+    assert d["status"] == "PAID" and d["payment_reference"] == "UTR998877"
+
+    # A non-PDF is refused; a short policy number is refused.
+    bad = h.client.post(f"{ADM}/enquiries/{eid}/issue", headers=H, data={"policy_number": "ICL/TRV/2026/77"},
+                        files={"file": ("p.png", b"\x89PNG\r\n\x1a\n0000", "image/png")})
+    assert bad.status_code == 415
+    short = h.client.post(f"{ADM}/enquiries/{eid}/issue", headers=H, data={"policy_number": "x1"},
+                          files={"file": ("policy.pdf", PDF, "application/pdf")})
+    assert short.status_code == 422
+
+    ok = h.client.post(f"{ADM}/enquiries/{eid}/issue", headers=H, data={"policy_number": "ICL/TRV/2026/0000771"},
+                       files={"file": ("policy.pdf", PDF, "application/pdf")})
+    assert ok.status_code == 200, ok.text
+    d = ok.json()
+    assert d["status"] == "ISSUED" and d["policy_number"] == "ICL/TRV/2026/0000771"
+    doc = next(a for a in d["activity"] if a["has_file"])
+    dl = h.client.get(f"{ADM}/enquiries/{eid}/documents/{doc['id']}", headers=H)
+    assert dl.status_code == 200 and dl.content == PDF
+    assert h.client.get(f"{ADM}/enquiries/{eid}/documents/999999", headers=H).status_code == 404
+
+    # Can't quote an issued policy.
+    assert h.client.post(f"{ADM}/enquiries/{eid}/quotes", headers=H, json={
+        "insurer": "Tata AIG", "plan_name": "X Plan", "premium": "10"}).status_code == 409
+
+    c = h.client.get(f"{ADM}/counts", headers=H).json()
+    assert c["issued"] == 1 and c["issued_this_month"] == 1
+    assert Decimal(str(c["premium_this_month"])) == Decimal(d["total_premium"])
+
+
+def test_cancel_messages_assign_and_notes(h):
+    admin = h.user(UserRole.ADMIN)
+    other = h.user(UserRole.ADMIN, name="Arjun Nair")
+    H = admin["headers"]
+    eid = _desk_enquiry(h, H)["id"]
+
+    d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
+                      json={"body": "Sharing plan options shortly", "channel": "whatsapp"}).json()
+    assert d["activity"][-1]["kind"] == "message_out"
+    d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
+                      json={"body": "Thanks!", "channel": "whatsapp", "direction": "in"}).json()
+    assert d["activity"][-1]["kind"] == "message_in"
+
+    d = h.client.patch(f"{ADM}/enquiries/{eid}", headers=H,
+                       json={"assigned_admin_id": other["id"], "admin_notes": "VIP"}).json()
+    assert d["assigned_admin_name"] == "Arjun Nair" and d["admin_notes"] == "VIP"
+    assert h.client.patch(f"{ADM}/enquiries/{eid}", headers=H,
+                          json={"assigned_admin_id": 123456789}).status_code == 422
+
+    assert h.client.post(f"{ADM}/enquiries/{eid}/cancel", headers=H, json={"reason": "no"}).status_code == 422
+    d = h.client.post(f"{ADM}/enquiries/{eid}/cancel", headers=H,
+                      json={"reason": "Customer changed plans"}).json()
+    assert d["status"] == "CANCELLED" and d["cancel_reason"] == "Customer changed plans"
+    assert h.client.post(f"{ADM}/enquiries/{eid}/cancel", headers=H,
+                         json={"reason": "again please"}).status_code == 409
+
+
+def test_list_filter_and_search(h):
+    admin = h.user(UserRole.ADMIN)
+    H = admin["headers"]
+    _desk_enquiry(h, H, customer_name="Zephyr Singh")
+    _desk_enquiry(h, H)
+    h.client.post(BUY, json=_purchase())
+
+    assert h.client.get(f"{ADM}/enquiries", headers=H, params={"status": "NEW"}).json()["total"] == 2
+    assert h.client.get(f"{ADM}/enquiries", headers=H, params={"status": "ISSUED"}).json()["total"] == 1
+    assert h.client.get(f"{ADM}/enquiries", headers=H, params={"status": "BOGUS"}).status_code == 422
+    assert h.client.get(f"{ADM}/enquiries", headers=H, params={"search": "zephyr"}).json()["total"] == 1
+    assert h.client.get(f"{ADM}/enquiries", headers=H, params={"search": "JPI-"}).json()["total"] == 1
+    assert h.client.get(f"{ADM}/enquiries/999999", headers=H).status_code == 404
