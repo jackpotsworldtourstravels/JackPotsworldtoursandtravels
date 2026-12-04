@@ -1,19 +1,19 @@
-/* Visa Service — customer pages (frontend-only phase)
+/* Visa Service — customer pages
    ============================================================================
-   One page, four views, chosen by the query string so no new routes are
+   One page, five views, chosen by the query string so no new routes are
    needed (the backend already serves /visa → visa.html):
 
      /visa                                   landing: search, trending, how it works
      /visa?dest=singapore                    destination: its visa types
      /visa?dest=singapore&type=sg-t30s&step=apply   the 8-section enquiry form
      (after submit)                          confirmation, rendered in place
+     /visa?track=JPW-VISA-…                  tracking: status, history, requested uploads
 
-   All data comes from VisaService (visa-data.js). Visa is a MANUAL service:
-   nothing here approves anything, and nothing here calls a visa API.
+   All data comes from VisaService (visa-data.js) → /api/visa/*. Visa is a
+   MANUAL service: nothing here approves anything, and nothing calls a visa API.
 
-   HONESTY RULE: VisaService.MODE === 'sample' means enquiries are not saved.
-   The confirmation screen says so plainly — it never claims the visa desk has
-   received the enquiry. Uploaded files never leave the browser. */
+   HONESTY RULE: the confirmation says "received" only when the server answered
+   persisted:true — i.e. the enquiry and its files are stored. */
 (function () {
   'use strict';
 
@@ -21,7 +21,6 @@
   const root = document.getElementById('mktRoot');
   if (!root || !VS) return;
 
-  const SAMPLE = VS.MODE === 'sample';
   const SUPPORT_PHONE = '+91 91778 47799';
   const SUPPORT_TEL = 'tel:+919177847799';
   const SUPPORT_MAIL = 'support@jackpotsworldtours.com';
@@ -95,19 +94,22 @@
       + '<div class="vz-search-grid">'
       + '<div class="mkt-field vz-ac"><span id="vzDestLbl">Destination country</span>'
       + '<input id="vzDest" type="text" role="combobox" aria-labelledby="vzDestLbl" aria-autocomplete="list" aria-expanded="false" aria-controls="vzDestList" placeholder="Type a country, e.g. Singapore">'
-      + '<ul class="vz-ac-list" id="vzDestList" role="listbox" hidden></ul></div>'
+      + '<div class="vz-drop" id="vzDrop" hidden></div></div>'
       + '<div class="mkt-field vz-trav"><span id="vzTravLbl">Travellers</span>'
       + '<button type="button" class="vz-trav-btn" id="vzTravBtn" aria-haspopup="dialog" aria-expanded="false" aria-labelledby="vzTravLbl vzTravBtn">' + esc(travLabel()) + '</button>'
       + travPopover() + '</div>'
       + '<button type="submit" class="mkt-search-btn">Check Visa Options</button>'
       + '</div>'
       + '<p class="vz-field-err" id="vzSearchErr" role="alert" hidden></p>'
+      + '<p class="vz-track-link">Already sent an enquiry? <a href="' + esc(url({ track: '' })) + '">Track it here</a></p>'
       + '</form>'
 
       + '<section class="vz-section" aria-labelledby="vzTrendH"><div class="mkt-toolbar"><div>'
-      + '<p class="mkt-eyebrow">Trending</p><h2 id="vzTrendH">Popular visa destinations</h2>'
-      + '<p class="mkt-muted">Where our travellers are heading this season.</p></div></div>'
-      + '<div class="vz-dest-grid">' + trending.map(destCard).join('') + '</div></section>'
+      + '<p class="mkt-eyebrow">Trending</p><h2 id="vzTrendH">Trending destinations</h2>'
+      + '<p class="mkt-muted">Where our travellers are heading this season. Tap a country to see its visa options.</p></div>'
+      + '<div class="vz-car-nav"><button type="button" data-car="-1" aria-label="Scroll trending destinations left">‹</button>'
+      + '<button type="button" data-car="1" aria-label="Scroll trending destinations right">›</button></div></div>'
+      + '<div class="vz-carousel"><div class="vz-car-track" id="vzCar">' + (trending.length ? trending : dests).map(carItem).join('') + '</div></div></section>'
 
       + '<section class="vz-section" aria-labelledby="vzHowH"><p class="mkt-eyebrow">How it works</p>'
       + '<h2 class="vz-h2" id="vzHowH">Four steps, one visa desk</h2><ol class="vz-steps">'
@@ -126,6 +128,13 @@
 
     bindAutocomplete(dests);
     bindTravellers();
+    bindCarousel();
+    /* Every country link carries the traveller count chosen in the search card. */
+    root.addEventListener('click', e => {
+      const a = e.target.closest('[data-go-dest]'); if (!a) return;
+      e.preventDefault();
+      location.href = url({ dest: a.dataset.goDest, travellers: travTotal() > 1 ? travTotal() : '' });
+    });
     document.getElementById('vzSearch').addEventListener('submit', e => {
       e.preventDefault();
       const input = document.getElementById('vzDest');
@@ -148,51 +157,79 @@
     return '<li class="vz-step"><span class="vz-step-n">' + n + '</span><h3>' + esc(t) + '</h3><p>' + esc(d) + '</p></li>';
   }
 
-  function destCard(d) {
-    return '<a class="vz-dest-card" href="' + esc(url({ dest: d.slug })) + '">'
-      + '<span class="vz-dest-img">' + thumb(d) + '</span>'
-      + '<span class="vz-dest-body"><span class="vz-dest-name">' + codeBadge(d) + esc(d.short) + '</span>'
-      + '<span class="vz-dest-meta">' + d.visaTypeCount + (d.visaTypeCount === 1 ? ' visa type' : ' visa types')
-      + ' · ' + esc(d.facts.processing || '') + '</span>'
-      + '<span class="vz-dest-price">' + (d.fromPrice ? 'From <b>' + inr(d.fromPrice) + '</b>' : 'Price on request') + '</span>'
-      + '</span></a>';
+  /* A round photo (or the country-code tile when there is no photo yet). */
+  const circ = d => '<span class="vz-circ">' + (d.imageSmall
+    ? '<img src="' + esc(d.imageSmall) + '" alt="" loading="lazy" decoding="async">'
+    : '<span class="vz-mono">' + esc(d.code) + '</span>') + '</span>';
+  const destHref = d => esc(url({ dest: d.slug }));
+
+  function carItem(d) {
+    return '<a class="vz-car-item" href="' + destHref(d) + '" data-go-dest="' + esc(d.slug) + '">' + circ(d)
+      + '<b>' + esc(d.short) + '</b><small>' + (d.fromPrice ? 'From ' + inr(d.fromPrice) : esc(d.facts.processing || 'Price on request')) + '</small></a>';
+  }
+
+  function bindCarousel() {
+    const track = document.getElementById('vzCar');
+    const btns = root.querySelectorAll('[data-car]');
+    if (!track) return;
+    const paint = () => {
+      btns[0].disabled = track.scrollLeft <= 4;
+      btns[1].disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+    };
+    btns.forEach(b => b.addEventListener('click', () => track.scrollBy({ left: +b.dataset.car * Math.max(200, track.clientWidth * 0.8) })));
+    track.addEventListener('scroll', paint, { passive: true });
+    window.addEventListener('resize', paint);
+    paint();
   }
 
   const matches = (d, q) => (d.name + ' ' + d.short + ' ' + d.code + ' ' + d.region).toLowerCase().indexOf(q) !== -1;
 
+  /* The destination field. Empty + focused → a panel of popular countries
+     (round photos) and trending ones; clicking any of them opens that
+     country's visa types. Typing → a filtered list (arrow keys + Enter). */
   function bindAutocomplete(dests) {
     const input = document.getElementById('vzDest');
-    const list = document.getElementById('vzDestList');
+    const drop = document.getElementById('vzDrop');
+    const trending = dests.filter(d => d.trending);
     let items = [], at = -1;
-    const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
+    const close = () => { drop.hidden = true; input.setAttribute('aria-expanded', 'false'); input.removeAttribute('aria-activedescendant'); at = -1; };
+    const panel = () => {
+      items = [];
+      drop.innerHTML = '<h4>Popular destinations</h4><div class="vz-pop-row">'
+        + dests.map(d => '<a class="vz-pop" href="' + destHref(d) + '" data-go-dest="' + esc(d.slug) + '">' + circ(d) + '<span>' + esc(d.short) + '</span></a>').join('')
+        + '</div>'
+        + (trending.length ? '<h4>Trending searches</h4><ul class="vz-trend-list">' + trending.slice(0, 5).map(d =>
+          '<li><a href="' + destHref(d) + '" data-go-dest="' + esc(d.slug) + '">' + circ(d) + '<span><b>' + esc(d.short) + '</b>'
+          + (d.facts.processing ? '<small>Visa in ' + esc(d.facts.processing) + '</small>' : '') + '</span></a></li>').join('') + '</ul>' : '');
+    };
+    const list = q => {
+      items = dests.filter(d => matches(d, q));
+      drop.innerHTML = '<ul class="vz-ac-list" id="vzDestList" role="listbox" aria-label="Matching countries">' + (items.length
+        ? items.map((d, i) => '<li role="option" id="vzOpt' + i + '" data-i="' + i + '" aria-selected="' + (i === at) + '" class="vz-ac-opt' + (i === at ? ' is-on' : '') + '">'
+          + circ(d) + '<span><b>' + esc(d.short) + '</b><small>' + esc(d.region) + ' · ' + d.visaTypeCount + (d.visaTypeCount === 1 ? ' visa type' : ' visa types') + '</small></span></li>').join('')
+        : '<li class="vz-ac-empty" role="option" aria-disabled="true">No matching country. We’re adding destinations regularly.</li>') + '</ul>';
+      if (at >= 0) input.setAttribute('aria-activedescendant', 'vzOpt' + at); else input.removeAttribute('aria-activedescendant');
+    };
     const paint = () => {
       const q = input.value.trim().toLowerCase();
-      items = q ? dests.filter(d => matches(d, q)) : dests.slice();
-      list.innerHTML = items.length
-        ? items.map((d, i) => '<li role="option" id="vzOpt' + i + '" data-i="' + i + '" aria-selected="' + (i === at) + '" class="vz-ac-opt' + (i === at ? ' is-on' : '') + '">'
-          + codeBadge(d) + '<span><b>' + esc(d.short) + '</b><small>' + esc(d.region) + ' · ' + d.visaTypeCount + ' visa types</small></span></li>').join('')
-        : '<li class="vz-ac-empty" role="option" aria-disabled="true">No matching country. We’re adding destinations regularly.</li>';
-      list.hidden = false; input.setAttribute('aria-expanded', 'true');
-      if (at >= 0) input.setAttribute('aria-activedescendant', 'vzOpt' + at);
+      if (q) list(q); else panel();
+      drop.hidden = false; input.setAttribute('aria-expanded', 'true');
     };
-    const pick = i => {
-      const d = items[i]; if (!d) return;
-      input.value = d.short; input.dataset.slug = d.slug; close();
-      document.getElementById('vzSearchErr').hidden = true; input.removeAttribute('aria-invalid');
-    };
+    const go = d => { location.href = url({ dest: d.slug, travellers: travTotal() > 1 ? travTotal() : '' }); };
     input.addEventListener('input', () => { delete input.dataset.slug; at = -1; paint(); });
     input.addEventListener('focus', paint);
+    input.addEventListener('click', paint);
     input.addEventListener('keydown', e => {
-      if (e.key === 'ArrowDown' || e.key === 'ArrowUp') {
-        e.preventDefault(); if (list.hidden) paint();
+      if ((e.key === 'ArrowDown' || e.key === 'ArrowUp') && input.value.trim()) {
+        e.preventDefault(); if (drop.hidden) paint();
         if (!items.length) return;
         at = e.key === 'ArrowDown' ? (at + 1) % items.length : (at - 1 + items.length) % items.length;
         paint();
         const el = document.getElementById('vzOpt' + at); if (el) el.scrollIntoView({ block: 'nearest' });
-      } else if (e.key === 'Enter' && !list.hidden && at >= 0) { e.preventDefault(); pick(at); }
+      } else if (e.key === 'Enter' && !drop.hidden && at >= 0 && items[at]) { e.preventDefault(); go(items[at]); }
       else if (e.key === 'Escape') close();
     });
-    list.addEventListener('mousedown', e => { const li = e.target.closest('[data-i]'); if (li) { e.preventDefault(); pick(+li.dataset.i); } });
+    drop.addEventListener('mousedown', e => { const li = e.target.closest('[data-i]'); if (li && items[+li.dataset.i]) { e.preventDefault(); go(items[+li.dataset.i]); } });
     document.addEventListener('click', e => { if (!e.target.closest('.vz-ac')) close(); });
   }
 
@@ -302,7 +339,7 @@
     ['passport', 'Passport details'], ['history', 'Travel history'], ['employment', 'Employment & finances'],
     ['documents', 'Documents'], ['declaration', 'Declaration'],
   ];
-  const files = {};   // doc code -> File (never uploaded anywhere in this phase)
+  const files = {};   // doc code -> File, sent with the enquiry on submit
 
   const fld = (id, label, input, opts) => {
     opts = opts || {};
@@ -394,7 +431,7 @@
         + fld('eSponsor', 'Who is paying for the trip?', sel('eSponsor', ['Self', 'Employer', 'Family member', 'Host / inviting party']), { req: true }))
 
       + sect(7, 'documents', 'Documents', '<div class="vz-uploads is-wide" id="vzUploads">' + uploadSlots(reqs) + '</div>',
-        'Upload clear scans or photos. ' + (SAMPLE ? '<b>In this preview your files stay on your device — nothing is uploaded.</b>' : ''))
+        'Upload clear scans or photos. Your files are sent securely with your enquiry and seen only by our visa desk.')
 
       + sect(8, 'declaration', 'Declaration',
         '<div class="vz-f is-wide" data-f="dTrue"><label class="vz-check"><input type="checkbox" id="dTrue"> I confirm the information I have given is true and complete. <span class="vz-star">*</span></label><small class="vz-err" id="dTrue_e" role="alert"></small></div>'
@@ -473,11 +510,15 @@
       box.hidden = true;
       const btn = $('vzSubmit'); btn.disabled = true; btn.textContent = 'Submitting…';
       try {
-        const res = await VS.submitEnquiry(collect(d, reqs));
+        const send = {};
+        reqs.forEach(r => { if (files[r.code]) send[r.code] = files[r.code]; });
+        const res = await VS.submitEnquiry(collect(d, reqs), send);
         renderConfirmation(d, await VS.getVisaType($('vType').value), res);
       } catch (err) {
         btn.disabled = false; btn.textContent = 'Submit Enquiry';
-        box.innerHTML = '<b>Something went wrong.</b> Please try again, or call us on ' + SUPPORT_PHONE + '.'; box.hidden = false;
+        box.innerHTML = '<b>Your enquiry was not sent.</b> ' + esc(err && err.message ? err.message : 'Please try again.')
+          + ' If it keeps happening, call us on ' + SUPPORT_PHONE + '.';
+        box.hidden = false; box.focus();
       }
     });
   }
@@ -621,7 +662,7 @@
       passport: { number: v('pNum'), type: v('pType'), issued: v('pIssue'), expiry: v('pExpiry'), country: v('pCountry'), place: v('pPlace') },
       history: { travelled: yes('hTravelled'), travelled_detail: v('hTravelDetail'), refused: yes('hRefused'), refused_detail: v('hRefusedDetail') },
       employment: { type: v('eType'), company: v('eCompany'), designation: v('eRole'), income: v('eIncome'), sponsor: v('eSponsor') },
-      // File NAMES only. The files themselves are not sent anywhere in this phase.
+      // For the confirmation screen only; the files themselves go up as multipart parts.
       documents: reqs.filter(r => files[r.code]).map(r => ({ doc: r.code, file: files[r.code].name, size: files[r.code].size })),
     };
   }
@@ -670,7 +711,10 @@
       + '<li><b>Application</b> — we guide you through submission to the authority.</li>'
       + '<li><b>Decision</b> — made by the ' + esc(d.short) + ' authorities. We keep you updated.</li></ol></div>'
       + '</div>'
+      + (res.persisted ? '<p class="vz-track-hint">Our visa desk will contact you. Keep your reference — you can '
+        + '<a href="' + esc(url({ track: res.reference })) + '">track this enquiry</a> and upload any documents we ask for, using the email address you gave.</p>' : '')
       + '<div class="vz-submit-row"><a class="vz-btn vz-btn-ghost" href="' + esc(url({})) + '">Explore more visas</a>'
+      + (res.persisted ? '<a class="vz-btn vz-btn-ghost" href="' + esc(url({ track: res.reference })) + '">Track enquiry</a>' : '')
       + '<a class="mkt-search-btn vz-cta" href="/">Back to home</a></div>'
       + '</div>' + DISCLAIMER + '</div>';
     window.scrollTo({ top: 0, behavior: 'smooth' });
@@ -680,11 +724,98 @@
     });
   }
 
+  /* ============================================================ TRACKING
+     Reference + the email used on the enquiry → status, customer-visible
+     history, and an upload slot for each document the desk has asked for.
+     The email is POSTed, never put in the URL. */
+  function renderTrack(ref) {
+    setTitle('Track your visa enquiry');
+    root.innerHTML = hero('Visa enquiry', 'Track your enquiry',
+      'Enter your reference number and the email address you used. You can see where your enquiry is and upload any documents our visa desk asks for.',
+      '<a href="/">Home</a><span aria-hidden="true">/</span><a href="' + esc(url({})) + '">Visa</a><span aria-hidden="true">/</span><span aria-current="page">Track</span>')
+      + '<div class="mkt-wrap"><form class="mkt-search-card vz-trackform" id="vzTrack" novalidate>'
+      + '<div class="vz-grid">'
+      + fld('tRef', 'Reference number', inp('tRef', 'text', 'maxlength="24" autocapitalize="characters" placeholder="JPW-VISA-261204-1234" value="' + esc(ref) + '"'), { req: true })
+      + fld('tEmail', 'Email address', inp('tEmail', 'email', 'maxlength="120" autocomplete="email"'), { req: true })
+      + '</div><div class="vz-submit-row"><button type="submit" class="mkt-search-btn" id="tGo">Show my enquiry</button></div>'
+      + '<p class="vz-field-err" id="tErr" role="alert" hidden></p></form>'
+      + '<div id="vzTrackOut" aria-live="polite"></div>' + DISCLAIMER + '</div>';
+    const $ = id => document.getElementById(id);
+    let who = null;
+    const show = data => { $('vzTrackOut').innerHTML = trackCard(data); bindTrackUploads(data); };
+    $('vzTrack').addEventListener('submit', async e => {
+      e.preventDefault();
+      const r = $('tRef').value.trim().toUpperCase(), m = $('tEmail').value.trim();
+      $('tErr').hidden = true;
+      if (!/^JPW-VISA-\d{6}-\d{4}$/.test(r)) { $('tErr').textContent = 'Enter the reference exactly as shown, e.g. JPW-VISA-261204-1234.'; $('tErr').hidden = false; return; }
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]{2,}$/.test(m)) { $('tErr').textContent = 'Enter the email address you used on the enquiry.'; $('tErr').hidden = false; return; }
+      $('tGo').disabled = true; $('tGo').textContent = 'Looking up…';
+      try { who = { ref: r, email: m }; show(await VS.trackEnquiry(r, m)); }
+      catch (err) { $('vzTrackOut').innerHTML = ''; $('tErr').textContent = err.message; $('tErr').hidden = false; }
+      finally { $('tGo').disabled = false; $('tGo').textContent = 'Show my enquiry'; }
+    });
+
+    function bindTrackUploads(data) {
+      const out = $('vzTrackOut');
+      out.querySelectorAll('input[type=file][data-up]').forEach(input => input.addEventListener('change', async () => {
+        const code = input.dataset.up, f = input.files && input.files[0];
+        const doc = data.documents.find(x => x.doc === code);
+        const err = out.querySelector('#tu_' + code + '_e');
+        err.textContent = '';
+        if (!f || !doc) return;
+        const ext = (f.name.split('.').pop() || '').toLowerCase();
+        if (doc.formats.indexOf(ext) === -1) { input.value = ''; err.textContent = 'Use ' + doc.formats.map(x => x.toUpperCase()).join(', ') + '.'; return; }
+        if (f.size > doc.maxMB * 1048576) { input.value = ''; err.textContent = 'The limit is ' + doc.maxMB + ' MB.'; return; }
+        const lbl = input.closest('label').querySelector('span'); lbl.textContent = 'Uploading…';
+        try { show(await VS.uploadRequested(who.ref, who.email, code, f)); }
+        catch (e2) { lbl.textContent = 'Choose file'; input.value = ''; err.textContent = e2.message; }
+      }));
+    }
+    if (ref) $('tEmail').focus();
+  }
+
+  function trackCard(t) {
+    const fmtDT = s => s ? new Date(s).toLocaleString('en-IN', { day: 'numeric', month: 'short', year: 'numeric', hour: '2-digit', minute: '2-digit' }) : '';
+    const stateText = { pending: 'Received — being checked', verified: 'Checked', reupload: 'Please upload again', requested: 'Please upload' };
+    const open = t.documents.filter(x => x.can_upload);
+    return '<div class="mkt-search-card vz-confirm vz-track">'
+      + '<div class="vz-confirm-head"><div><p class="mkt-eyebrow">' + esc(t.reference) + '</p>'
+      + '<h2 class="vz-h3">' + esc(t.dest_name) + ' — ' + esc(t.visa_type_name) + '</h2>'
+      + '<p><span class="vz-status" data-st="' + esc(t.status) + '">' + esc(t.status_label) + '</span> ' + esc(t.status_text) + '</p></div></div>'
+      + (open.length ? '<section class="vz-track-up"><h3 class="vz-h3">Documents we need from you</h3><div class="vz-uploads">'
+        + open.map(x => '<div class="vz-up"><div class="vz-up-info"><b>' + esc(x.name) + '</b>'
+          + (x.reason ? '<small class="vz-reason">' + esc(x.reason) + '</small>' : '')
+          + '<small>' + x.formats.map(f => f.toUpperCase()).join(', ') + ' · max ' + x.maxMB + ' MB</small>'
+          + '<small class="vz-err" id="tu_' + esc(x.doc) + '_e" role="alert"></small></div>'
+          + '<label class="vz-btn vz-btn-ghost vz-up-btn"><input type="file" data-up="' + esc(x.doc) + '" accept="' + x.formats.map(f => '.' + f).join(',') + '" class="vz-sr"><span>Choose file</span></label></div>').join('')
+        + '</div></section>' : '')
+      + '<div class="vz-confirm-grid"><dl class="vz-sum-dl vz-confirm-dl">'
+      + '<div><dt>Applicant</dt><dd>' + esc(t.full_name) + '</dd></div>'
+      + '<div><dt>Travellers</dt><dd>' + t.travellers + '</dd></div>'
+      + '<div><dt>Travel dates</dt><dd>' + fmtDate(t.arrival) + ' – ' + fmtDate(t.departure) + '</dd></div>'
+      + '<div><dt>Submitted</dt><dd>' + fmtDT(t.submitted_at) + '</dd></div></dl>'
+      + '<div><h3 class="vz-h3">History</h3><ol class="vz-timeline">' + t.timeline.slice().reverse().map(ev =>
+        '<li><b>' + esc(ev.label) + '</b><small>' + fmtDT(ev.at) + '</small>' + (ev.note ? '<p>' + esc(ev.note) + '</p>' : '') + '</li>').join('') + '</ol></div></div>'
+      + (t.documents.length ? '<h3 class="vz-h3">Your documents</h3><ul class="vz-doclist">' + t.documents.map(x =>
+        '<li><span>' + esc(x.name) + (x.file ? ' <small>' + esc(x.file) + '</small>' : '') + '</span><b data-state="' + esc(x.state) + '">' + esc(stateText[x.state] || x.state) + '</b></li>').join('') + '</ul>' : '')
+      + '</div>';
+  }
+
   /* ============================================================ router */
   const dest = qs.get('dest');
   const type = qs.get('type');
-  const route = !dest ? renderLanding()
+  const route = qs.has('track') ? renderTrack(qs.get('track') || '')
+    : !dest ? renderLanding()
     : (qs.get('step') === 'apply' && type) ? renderForm(dest, type)
       : renderDestination(dest);
-  Promise.resolve(route).then(mountIcons);
+  /* The intro (visa.html #vzIntro) plays for at least ~1.3s, then fades once
+     the page has rendered — or at once if anything failed. */
+  const intro = document.getElementById('vzIntro');
+  const dismiss = () => {
+    if (!intro || !intro.parentNode) return;
+    const reduce = window.matchMedia && matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const wait = Math.max(0, (reduce ? 500 : 1350) - performance.now());
+    setTimeout(() => { intro.classList.add('is-out'); setTimeout(() => intro.remove(), 400); }, wait);
+  };
+  Promise.resolve(route).then(mountIcons).finally(dismiss);
 })();

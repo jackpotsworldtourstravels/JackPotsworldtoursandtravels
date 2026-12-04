@@ -251,6 +251,14 @@ class P:
     # its own scope. Absent from every role default like the rest of b2c.*.
     B2C_SERVICES_VIEW = "b2c.services.view"
     B2C_SERVICES_MANAGE = "b2c.services.manage"
+    # Visa Management (B2C Admin): the manual visa enquiry desk. VIEW reads the
+    # enquiry queue (which holds passport numbers and passport scans) and the
+    # visa catalogue; MANAGE changes enquiry status, notes, document checks and
+    # requests (which email the customer), and edits the destinations / visa
+    # types / document requirements the public /visa page shows. Nothing under
+    # either scope approves a visa — "approved" records the authority's decision.
+    B2C_VISA_VIEW = "b2c.visa.view"
+    B2C_VISA_MANAGE = "b2c.visa.manage"
 
 
 # Every B2C scope, for provisioning a B2C administrator and for tests. A user
@@ -265,6 +273,7 @@ B2C_SCOPES: frozenset[str] = frozenset({
     P.B2C_CUSTOMERS_EXPORT, P.B2C_REVIEWS_MODERATE,
     P.B2C_COUPONS_MANAGE, P.B2C_PRICING_MANAGE,
     P.B2C_SERVICES_VIEW, P.B2C_SERVICES_MANAGE,
+    P.B2C_VISA_VIEW, P.B2C_VISA_MANAGE,
 })
 
 

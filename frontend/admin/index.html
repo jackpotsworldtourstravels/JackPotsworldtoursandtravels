@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/admin.css?v=20261126dash3">
 <!-- Visa Management (admin-visa.js). Scoped .vza-* rules only. -->
-<link rel="stylesheet" href="../assets/css/admin-visa.css?v=20261204visa1">
+<link rel="stylesheet" href="../assets/css/admin-visa.css?v=20261204visa3">
 <!-- Shared design system. MUST stay last: it re-points admin.css's own tokens
      (--card-bg, --coral, --radius, …) at the JackPots palette, and those are
      :root rules of equal specificity, so source order is what decides them. -->
@@ -299,7 +299,7 @@
           <a href="#" class="nav-item" data-section="gaming-converted"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg><span class="nav-label">Converted Bookings</span></a>
           <a href="#" class="nav-item" data-section="gaming-closed"><svg class="icon" viewBox="0 0 24 24"><path d="M4 17V7a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H6a2 2 0 0 1-2-2Z"/><path d="m9 10 3 3 3-3"/></svg><span class="nav-label">Closed Requests</span></a>
         </div>
-        <!-- Visa Management (admin-visa.js). Frontend-only phase: sample data. -->
+        <!-- Visa Management (admin-visa.js) → /api/admin/visa (b2c.visa.view / b2c.visa.manage). -->
         <button type="button" class="nav-item nav-subtoggle" data-subtoggle="visa-mgmt" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="2" width="16" height="20" rx="2"/><circle cx="12" cy="10" r="3"/><path d="M8 17h8"/></svg><span class="nav-label">Visa Management</span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
         <div class="nav-subgroup" data-subgroup="visa-mgmt" hidden>
         <a href="#" class="nav-item" data-section="visa-dashboard"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Visa Dashboard</span></a>
@@ -1577,7 +1577,7 @@
       </div>
     </section>
 
-    <!-- ============== Visa Management (admin-visa.js) — frontend-only phase, sample data ============== -->
+    <!-- ============== Visa Management (admin-visa.js) — manual visa enquiry desk ============== -->
     <section class="section" id="section-visa-dashboard">
       <div class="panel">
         <div class="panel-head">
@@ -2122,9 +2122,9 @@
 <script src="../assets/js/admin-b2c-coupons.js?v=20261125bug2"></script>
 <script src="../assets/js/admin-b2c-suppliers.js?v=20261124sp1"></script>
 <script src="../assets/js/admin-b2c-services.js?v=20261126sv1"></script>
-<!-- Visa Management. visa-data.js (sample data + VisaService) MUST precede admin-visa.js. -->
-<script src="../assets/js/visa-data.js?v=20261204visa2"></script>
-<script src="../assets/js/admin-visa.js?v=20261204visa1"></script>
+<!-- Visa Management. visa-data.js (VisaService API client) MUST precede admin-visa.js. -->
+<script src="../assets/js/visa-data.js?v=20261204visa3"></script>
+<script src="../assets/js/admin-visa.js?v=20261204visa3"></script>
 <!-- Booking review + document verification (Phase 3). Also after admin.js. -->
 <script src="../assets/js/admin-bookings.js?v=20260815svc2"></script>
 <!-- The cancellation/reschedule settle dialog (M3). Its own screen was merged

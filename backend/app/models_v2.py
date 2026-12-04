@@ -2469,6 +2469,204 @@ class PassportOcrFieldEdit(Base):
     )
 
 
+
+# ---------------------------------------------------------------------
+# Visa Service (migration 0106). A MANUAL enquiry desk: customers send details
+# and documents, staff review them by hand. No government/third-party visa API
+# is called anywhere, and nothing here approves a visa — "approved"/"rejected"
+# only RECORD the destination authority's decision.
+#
+# Catalogue keys are human strings (destination ``slug``, visa type ``code``,
+# document kind ``code``) because they appear in public URLs (/visa?dest=uae
+# &type=ae-t30) and in the admin screens; numeric ids would only add a lookup.
+# Enquiries hold NO foreign key to the catalogue: a destination or visa type
+# can be retired without touching enquiries about it, and the names shown are
+# snapshotted onto the enquiry at submit time.
+# ---------------------------------------------------------------------
+VISA_ENQUIRY_STATUSES = (
+    "new", "under_review", "documents_pending", "documents_received",
+    "processing", "approved", "rejected", "cancelled",
+)
+VISA_DOC_STATES = ("pending", "verified", "reupload", "requested")
+
+
+class VisaDestination(Base):
+    __tablename__ = "visa_destinations"
+
+    slug: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    short_name: Mapped[Optional[str]] = mapped_column(String(40))
+    country_code: Mapped[str] = mapped_column(String(2), nullable=False)
+    region: Mapped[str] = mapped_column(String(30), nullable=False)
+    #: Slug of a photo set under /assets/destinations (<slug>-480/-1600.webp).
+    image_slug: Mapped[Optional[str]] = mapped_column(String(60))
+    #: Storage key of a photo uploaded from the admin screen; wins over image_slug.
+    photo_key: Mapped[Optional[str]] = mapped_column(String(255))
+    tagline: Mapped[str] = mapped_column(String(120), nullable=False, server_default=text("''"))
+    intro: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    processing_note: Mapped[str] = mapped_column(String(60), nullable=False, server_default=text("''"))
+    passport_note: Mapped[str] = mapped_column(String(60), nullable=False, server_default=text("''"))
+    trending: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("99"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+
+class VisaDocumentKind(Base):
+    __tablename__ = "visa_document_kinds"
+
+    code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    help: Mapped[str] = mapped_column(String(160), nullable=False, server_default=text("''"))
+    #: Accepted extensions, e.g. ["pdf","jpg","jpeg","png"].
+    formats: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    max_mb: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("5"))
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("99"))
+
+    __table_args__ = (CheckConstraint("max_mb BETWEEN 1 AND 20", name="ck_visa_doc_kinds_max_mb"),)
+
+
+class VisaType(Base):
+    __tablename__ = "visa_types"
+
+    code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    destination_slug: Mapped[str] = mapped_column(
+        String(40), ForeignKey("visa_destinations.slug", ondelete="CASCADE", onupdate="CASCADE"), nullable=False)
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    category: Mapped[str] = mapped_column(String(20), nullable=False, server_default=text("'Tourist'"))
+    duration: Mapped[str] = mapped_column(String(40), nullable=False)
+    entry: Mapped[str] = mapped_column(String(20), nullable=False)
+    stay: Mapped[str] = mapped_column(String(60), nullable=False, server_default=text("''"))
+    processing: Mapped[str] = mapped_column(String(60), nullable=False)
+    #: Indicative fee per traveller in INR. NULL = "Price on request".
+    price_inr: Mapped[Optional[int]] = mapped_column(Integer)
+    tag: Mapped[Optional[str]] = mapped_column(String(30))
+    description: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    #: [{"doc": "<kind code>", "mandatory": bool, "enabled": bool}, ...] in display order.
+    requirements: Mapped[list] = mapped_column(JSONB, nullable=False, server_default=text("'[]'::jsonb"))
+    active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("99"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    __table_args__ = (
+        CheckConstraint("price_inr IS NULL OR price_inr >= 0", name="ck_visa_types_price"),
+        Index("ix_visa_types_destination", "destination_slug"),
+    )
+
+
+class VisaEnquiry(Base):
+    """One customer's visa enquiry. Public submission, so no customer FK —
+    contact details are plain columns, same reasoning as TourPackageEnquiry."""
+
+    __tablename__ = "visa_enquiries"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    reference: Mapped[str] = mapped_column(String(24), nullable=False)
+    destination_slug: Mapped[str] = mapped_column(String(40), nullable=False)
+    destination_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    visa_type_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    visa_type_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    travellers: Mapped[int] = mapped_column(Integer, nullable=False)
+    arrival_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    departure_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+
+    full_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    email: Mapped[str] = mapped_column(String(160), nullable=False)
+    mobile: Mapped[str] = mapped_column(String(20), nullable=False)
+    passport_number: Mapped[str] = mapped_column(String(20), nullable=False)
+    #: The rest of the form: applicant, contact, passport, travel, employment.
+    details: Mapped[dict] = mapped_column(JSONB, nullable=False, server_default=text("'{}'::jsonb"))
+
+    status: Mapped[str] = mapped_column(String(24), nullable=False, server_default=text("'new'"))
+    assigned_admin_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("users.user_id", ondelete="SET NULL"))
+    source: Mapped[str] = mapped_column(String(30), nullable=False, server_default=text("'b2c_website'"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    assigned_admin: Mapped[Optional["User"]] = relationship(foreign_keys=[assigned_admin_id])
+    documents: Mapped[list["VisaEnquiryDocument"]] = relationship(
+        back_populates="enquiry", cascade="all, delete-orphan", order_by="VisaEnquiryDocument.id")
+    events: Mapped[list["VisaEnquiryEvent"]] = relationship(
+        back_populates="enquiry", cascade="all, delete-orphan", order_by="VisaEnquiryEvent.id")
+
+    __table_args__ = (
+        UniqueConstraint("reference", name="uq_visa_enquiries_reference"),
+        CheckConstraint("travellers BETWEEN 1 AND 9", name="ck_visa_enquiries_travellers"),
+        CheckConstraint("departure_date >= arrival_date", name="ck_visa_enquiries_dates"),
+        CheckConstraint(
+            "status IN (" + ", ".join(f"'{s}'" for s in VISA_ENQUIRY_STATUSES) + ")",
+            name="ck_visa_enquiries_status"),
+        Index("ix_visa_enquiries_created_at", text("created_at DESC")),
+        Index("ix_visa_enquiries_status", "status"),
+    )
+
+
+class VisaEnquiryDocument(Base):
+    """One file slot on an enquiry. A row with no ``stored_path`` and state
+    ``requested`` is a document the desk has asked for that has not arrived."""
+
+    __tablename__ = "visa_enquiry_documents"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    enquiry_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("visa_enquiries.id", ondelete="CASCADE"), nullable=False)
+    doc_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    stored_path: Mapped[Optional[str]] = mapped_column(String(255))
+    original_filename: Mapped[Optional[str]] = mapped_column(String(255))
+    content_type: Mapped[Optional[str]] = mapped_column(String(60))
+    size_bytes: Mapped[Optional[int]] = mapped_column(BigInteger)
+    checksum: Mapped[Optional[str]] = mapped_column(String(64))
+    state: Mapped[str] = mapped_column(String(12), nullable=False, server_default=text("'pending'"))
+    #: Why a re-upload was asked for, or the desk's message with a request.
+    reason: Mapped[Optional[str]] = mapped_column(String(300))
+    uploaded_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True))
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now())
+
+    enquiry: Mapped["VisaEnquiry"] = relationship(back_populates="documents")
+
+    __table_args__ = (
+        UniqueConstraint("enquiry_id", "doc_code", name="uq_visa_enquiry_documents_slot"),
+        CheckConstraint(
+            "state IN (" + ", ".join(f"'{s}'" for s in VISA_DOC_STATES) + ")",
+            name="ck_visa_enquiry_documents_state"),
+    )
+
+
+class VisaEnquiryEvent(Base):
+    """The enquiry's timeline: status changes, internal notes, edits, document
+    requests and checks. ``customer_visible`` marks what the customer's
+    tracking page may show — internal notes never are."""
+
+    __tablename__ = "visa_enquiry_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    enquiry_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("visa_enquiries.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: The enquiry's status after this event.
+    status: Mapped[str] = mapped_column(String(24), nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    customer_visible: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    actor_user_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("users.user_id", ondelete="SET NULL"))
+    #: Display name at the time ("Website", "Customer", or the admin's name).
+    actor_label: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    enquiry: Mapped["VisaEnquiry"] = relationship(back_populates="events")
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('status','note','edit','request','doc','upload')", name="ck_visa_enquiry_events_kind"),
+        Index("ix_visa_enquiry_events_enquiry", "enquiry_id"),
+    )
+
 __all__ = [
     "Base",
     "User",
@@ -2519,4 +2717,10 @@ __all__ = [
     "OcrStatus",
     "PassportOcrExtraction",
     "PassportOcrFieldEdit",
+    "VisaDestination",
+    "VisaDocumentKind",
+    "VisaType",
+    "VisaEnquiry",
+    "VisaEnquiryDocument",
+    "VisaEnquiryEvent",
 ]

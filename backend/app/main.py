@@ -82,6 +82,7 @@ from app.routers import (
     tickets,
     tour_package_enquiries,
     payment_admin,
+    visa,
     wallet,
 )
 from app.services import activity_service, booking_completion_service, user_service
@@ -344,6 +345,9 @@ app.include_router(gaming_tour_enquiries.router)
 # (migration 0091). Same public, no-merchant shape as Gaming Tour above; no
 # Admin queue yet — see models_v2.TourPackageEnquiry.
 app.include_router(tour_package_enquiries.router)
+# Visa Service (migration 0106) — manual enquiry desk: public /api/visa/* and the
+# b2c.visa.view/manage admin queue. No visa API is called; see app.routers.visa.
+app.include_router(visa.router)
 # Group booking passenger manifests. Alongside enquiries because it is the same
 # workflow's upload step — it grants no new permission code, reusing
 # ticket.request/ticket.view exactly as the booking routes do.

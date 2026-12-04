@@ -476,8 +476,10 @@ const BookingCard = (function () {
      with them. 'visa' is deliberately absent from SEARCHABLE, so the card's
      Search button is hidden here (see paintSearchButton) and submit() can
      never send a visa "search" to the host page's handler.
-     The destination list mirrors the active destinations in visa-data.js;
-     an unknown slug simply opens the Visa landing page. */
+     VISA_DESTS is the no-network fallback; once the panel exists it is
+     replaced by the live list from /api/visa/catalogue (what the visa desk
+     has switched on in the Admin Portal). An unknown slug simply opens the
+     Visa landing page. */
   const VISA_DESTS = [
     ['singapore', 'Singapore'], ['uae', 'Dubai (UAE)'], ['thailand', 'Thailand'],
     ['indonesia', 'Bali (Indonesia)'], ['maldives', 'Maldives'], ['malaysia', 'Malaysia'],
@@ -1998,10 +2000,28 @@ const BookingCard = (function () {
       e.preventDefault();
       window.location.href = '/visa' + (q.length ? '?' + q.join('&') : '');
     });
+    /* Refresh the country list from the live visa catalogue. Same API_BASE
+       rule as the other pages: same-origin, except the static dev ports. */
+    const visaSel = root.querySelector('#vDest');
+    if (visaSel && window.fetch) {
+      const base = (['localhost', '127.0.0.1'].includes(location.hostname) && ['5500', '5501', '8420'].includes(location.port))
+        ? 'http://127.0.0.1:8000' : '';
+      fetch(base + '/api/visa/catalogue').then(r => (r.ok ? r.json() : null)).then(cat => {
+        if (!cat || !Array.isArray(cat.destinations) || !cat.destinations.length) return;
+        const keep = visaSel.value;
+        visaSel.innerHTML = '<option value="">Choose a country</option>' + cat.destinations
+          .slice().sort((a, b) => a.order - b.order)
+          .map(d => '<option value="' + esc(d.slug) + '">' + esc(d.short || d.name) + '</option>').join('');
+        if (keep) visaSel.value = keep;
+      }).catch(() => { /* keep the built-in list */ });
+    }
 
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         if (btn.dataset.tab === 'gaming') { window.location.href = '/gaming-packages'; return; }
+        /* Visa is a page of its own (search, popular and trending countries),
+           not a two-field panel — the /visa page opens with its own intro. */
+        if (btn.dataset.tab === 'visa') { window.location.href = '/visa'; return; }
         activateTab(btn.dataset.tab);
       });
       btn.addEventListener('keydown', e => {

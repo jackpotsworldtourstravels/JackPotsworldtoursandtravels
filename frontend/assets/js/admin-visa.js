@@ -1,26 +1,26 @@
-/* Admin Portal — Visa Management (frontend-only phase)
+/* Admin Portal — Visa Management
    ============================================================================
    Five sidebar items under B2C › Travel Operations › Visa Management:
      visa-dashboard · visa-enquiries (list + detail) · visa-destinations ·
      visa-types · visa-documents
    Registered in admin.js (sectionTitles, B2C_RELOAD_ON_VISIT, loadSection).
 
-   DATA: everything goes through window.VisaService (visa-data.js), the same
-   layer the customer /visa page uses. In this phase it is SAMPLE data held in
-   memory: enquiries submitted on the website do NOT arrive here, and edits made
-   here are lost on reload. Every screen says so in a banner — the brief forbids
-   implying persistence or sharing between the two portals.
+   DATA: everything goes through window.VisaService (visa-data.js) in admin
+   mode — /api/admin/visa/*. Enquiries submitted on the website arrive here;
+   every change is stored and written to the enquiry's history.
 
-   RBAC: edits are gated on `b2c.visa.manage` via adminCan() (super_admin passes
-   every check). That scope does not exist on the backend yet — it is named here
-   so the backend phase only has to create it. Visa is a manual service: no
-   screen here approves a visa; "Approved" records the authority's decision. */
+   RBAC (enforced by the backend): `b2c.visa.view` reads, `b2c.visa.manage`
+   changes; super_admin holds both. The buttons are disabled here without
+   manage only as a courtesy. Visa is a manual service: no screen here approves
+   a visa; "Approved" records the destination authority's decision. */
 (function () {
   'use strict';
 
   const VS = window.VisaService;
+  if (VS) VS.useAdmin();
   const SCOPE = 'b2c.visa.manage';
-  const STAFF = ['Rahul Sharma', 'Anita Nair', 'Farhan Ali'];
+  let staffCache = null;
+  const staff = () => (staffCache = staffCache || VS.listStaff().then(l => l.map(m => [String(m.id), m.name])).catch(() => { staffCache = null; return []; }));
   const PER_PAGE = 10;
   const esc = s => (typeof escapeHtml === 'function' ? escapeHtml(String(s == null ? '' : s))
     : String(s == null ? '' : s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c])));
@@ -28,8 +28,6 @@
   const fmtDate = s => s ? new Date(s.length <= 10 ? s + 'T00:00:00' : s).toLocaleDateString('en-IN', { day: '2-digit', month: 'short', year: 'numeric' }) : '—';
   const fmtDT = s => s ? new Date(s).toLocaleString('en-IN', { day: '2-digit', month: 'short', hour: '2-digit', minute: '2-digit' }) : '—';
   const can = () => (typeof adminCan === 'function' ? adminCan(SCOPE) : Promise.resolve(true));
-  const me = () => (typeof adminMe === 'function' ? adminMe() : Promise.resolve({}))
-    .then(m => m.full_name || m.name || m.email || 'Admin');
   /* A small status line of our own — the portal has no shared toast helper. */
   function toast(msg) {
     let t = document.getElementById('vzaToast');
@@ -39,9 +37,12 @@
   }
   const statusBadge = code => { const s = VS.statusOf(code); return `<span class="vza-st" data-st="${esc(s.code)}">${esc(s.label)}</span>`; };
 
-  const SAMPLE_BANNER = `<div class="vza-banner" role="note"><b>Sample data — frontend preview.</b>
-    Visa enquiries from the website are not connected to this screen yet, and changes made here are kept only until the page is reloaded.
-    Nothing is saved or sent to customers.</div>`;
+  /* A failed load shows the reason in the section instead of a blank screen. */
+  const failBox = err => `<div class="vza-banner" role="alert"><b>Could not load visa data.</b> ${esc(err && err.message ? err.message : 'Please try again.')}</div>`;
+  /* Every write goes through here: the server's message is shown, never swallowed. */
+  async function attempt(body, fn) {
+    try { return await fn(); } catch (err) { if (body) formErr(body, err.message); else toast(err.message); throw err; }
+  }
 
   /* -------------------------------------------------------------- modal */
   function modal(html, onMount) {
@@ -85,9 +86,9 @@
     const recent = enqs.slice().sort((a, b) => b.submitted_at.localeCompare(a.submitted_at)).slice(0, 6);
     const unassignedNew = enqs.filter(e => e.status === 'new' && !e.assigned_to).length;
 
-    host.innerHTML = SAMPLE_BANNER + `
+    host.innerHTML = `
       <div class="b2cd-kpis vza-kpis">
-        ${kpi('Total enquiries', enqs.length, 'All time (sample)', 'slate', 'all')}
+        ${kpi('Total enquiries', enqs.length, 'All time', 'slate', 'all')}
         ${kpi('New', count('new'), 'Awaiting first review', 'blue', 'new')}
         ${kpi('Documents pending', count('documents_pending'), 'Waiting on customer', 'amber', 'documents_pending')}
         ${kpi('In progress', open.length, 'Review → processing', 'indigo', 'open')}
@@ -129,7 +130,7 @@
   async function initVisaEnquiries() {
     if (detailId) return renderDetail(detailId);
     const host = document.getElementById('vzaEnqBody');
-    const [enqs, dests, types] = await Promise.all([VS.listEnquiries(), VS.listDestinations({ includeInactive: true }), VS.listVisaTypes(null, { includeInactive: true })]);
+    const [enqs, dests, types, STAFF] = await Promise.all([VS.listEnquiries(), VS.listDestinations({ includeInactive: true }), VS.listVisaTypes(null, { includeInactive: true }), staff()]);
     const destName = slug => (dests.find(d => d.slug === slug) || {}).short || slug;
     const typeName = id => (types.find(t => t.id === id) || {}).name || id;
     const OPEN = ['new', 'under_review', 'documents_pending', 'documents_received', 'processing'];
@@ -140,7 +141,7 @@
         if (listState.status === 'open' ? OPEN.indexOf(e.status) === -1 : (listState.status !== 'all' && e.status !== listState.status)) return false;
         if (listState.dest && e.dest !== listState.dest) return false;
         if (listState.type && e.visa_type !== listState.type) return false;
-        if (listState.assigned === '__none' ? !!e.assigned_to : (listState.assigned && e.assigned_to !== listState.assigned)) return false;
+        if (listState.assigned === '__none' ? !!e.assigned_to_id : (listState.assigned && String(e.assigned_to_id) !== listState.assigned)) return false;
         const day = e.submitted_at.slice(0, 10);
         if (listState.from && day < listState.from) return false;
         if (listState.to && day > listState.to) return false;
@@ -152,7 +153,7 @@
     const TABS = [['all', 'All'], ['open', 'Open']].concat(VS.STATUSES.map(s => [s.code, s.label]));
     const typesFor = slug => types.filter(t => !slug || t.dest === slug);
 
-    host.innerHTML = SAMPLE_BANNER + `
+    host.innerHTML = `
       <div class="vza-tabs" role="tablist" aria-label="Filter by status">${TABS.map(t => `<button type="button" role="tab" class="vza-tab${listState.status === t[0] ? ' is-on' : ''}" aria-selected="${listState.status === t[0]}" data-tab="${t[0]}">${esc(t[1])}<span>${tabCount(t[0])}</span></button>`).join('')}</div>
       <div class="filter-bar vza-filters">
         <input type="text" id="vzaQ" placeholder="Search reference, name, email, mobile, passport" value="${esc(listState.q)}" aria-label="Search enquiries">
@@ -176,7 +177,7 @@
       document.getElementById('vzaRows').innerHTML = slice.length ? slice.map(e => `<tr>
           <td class="vza-ref"><button type="button" class="vza-linkbtn" data-open="${esc(e.id)}">${esc(e.id)}</button></td>
           <td><b>${esc(e.applicant.full_name)}</b><small class="vza-sub">${esc(e.applicant.mobile)}</small></td>
-          <td>${esc(destName(e.dest))}<small class="vza-sub">${esc(typeName(e.visa_type))}</small></td>
+          <td>${esc(destName(e.dest))}<small class="vza-sub">${esc(e.visa_type_name || typeName(e.visa_type))}</small></td>
           <td class="num">${e.travellers}</td>
           <td>${fmtDate(e.arrival)}</td>
           <td>${fmtDT(e.submitted_at)}</td>
@@ -212,7 +213,7 @@
         e.arrival, e.departure, e.submitted_at, VS.statusOf(e.status).label, e.assigned_to]));
     const blob = new Blob(['﻿' + lines.map(r => r.map(cell).join(',')).join('\r\n')], { type: 'text/csv;charset=utf-8' });
     const a = document.createElement('a');
-    a.href = URL.createObjectURL(blob); a.download = 'visa-enquiries-sample.csv';
+    a.href = URL.createObjectURL(blob); a.download = 'visa-enquiries-' + new Date().toISOString().slice(0, 10) + '.csv';
     document.body.appendChild(a); a.click(); a.remove();
     setTimeout(() => URL.revokeObjectURL(a.href), 1000);
   }
@@ -222,17 +223,17 @@
     const host = document.getElementById('vzaEnqBody');
     const e = await VS.getEnquiry(id);
     if (!e) { detailId = null; return initVisaEnquiries(); }
-    const [d, t, manage] = await Promise.all([VS.getDestination(e.dest), VS.getVisaType(e.visa_type), can()]);
+    const [d, t, manage, STAFF] = await Promise.all([VS.getDestination(e.dest), VS.getVisaType(e.visa_type), can(), staff()]);
     document.getElementById('pageTitle').textContent = 'Visa Enquiry ' + e.id;
     const row = (k, v) => `<div><dt>${esc(k)}</dt><dd>${v == null || v === '' ? '<span class="vza-muted">—</span>' : esc(v)}</dd></div>`;
     const card = (title, inner, extra) => `<section class="b2cd-card vza-card"><div class="b2cd-card-head"><h3>${esc(title)}</h3>${extra || ''}</div>${inner}</section>`;
-    const docState = s => ({ verified: ['Verified', 'approved'], pending: ['To check', 'documents_received'], reupload: ['Re-upload asked', 'documents_pending'] }[s] || [s, 'cancelled']);
+    const docState = s => ({ verified: ['Verified', 'approved'], pending: ['To check', 'documents_received'], reupload: ['Re-upload asked', 'documents_pending'], requested: ['Requested', 'documents_pending'] }[s] || [s, 'cancelled']);
     const dis = manage ? '' : ' disabled title="You need the Visa management permission"';
 
-    host.innerHTML = SAMPLE_BANNER + `
+    host.innerHTML = `
       <div class="vza-dhead">
         <button type="button" class="btn btn-ghost btn-sm" id="vzaBack">← All enquiries</button>
-        <div class="vza-dtitle"><h2>${esc(e.applicant.full_name)}</h2><p><span class="vza-ref">${esc(e.id)}</span> · ${esc(d ? d.short : e.dest)} · ${esc(t ? t.name : e.visa_type)} · submitted ${fmtDT(e.submitted_at)}</p></div>
+        <div class="vza-dtitle"><h2>${esc(e.applicant.full_name)}</h2><p><span class="vza-ref">${esc(e.id)}</span> · ${esc(d ? d.short : e.dest_name)} · ${esc(e.visa_type_name)} · submitted ${fmtDT(e.submitted_at)}</p></div>
         <div class="vza-dstatus">${statusBadge(e.status)}</div>
         <div class="vza-dactions">
           <button type="button" class="btn btn-coral btn-sm" id="vzaUpd"${dis}>Update status</button>
@@ -242,29 +243,29 @@
       </div>
       <div class="vza-dgrid">
         <div class="vza-dmain">
-          ${card('Trip', `<dl class="vza-dl">${row('Destination', d ? d.name : e.dest)}${row('Visa type', t ? t.name + ' · ' + t.entry : e.visa_type)}${row('Travellers', e.travellers)}
+          ${card('Trip', `<dl class="vza-dl">${row('Destination', d ? d.name : e.dest_name)}${row('Visa type', e.visa_type_name)}${row('Travellers', e.travellers)}
             ${row('Arrival', fmtDate(e.arrival))}${row('Departure', fmtDate(e.departure))}${row('Purpose', e.travel.purpose)}
             ${row('Processing (indicative)', t && t.processing)}${row('Fee (per traveller)', t ? (t.price ? inr(t.price) : 'On request') : '')}</dl>`)}
           ${card('Applicant', `<dl class="vza-dl">${row('Full name', e.applicant.full_name)}${row('Gender', e.applicant.gender)}${row('Date of birth', fmtDate(e.applicant.dob))}
             ${row('Nationality', e.applicant.nationality)}${row('Residence', e.applicant.residence)}${row('Place of birth', e.applicant.birth_place)}${row('Marital status', e.applicant.marital)}</dl>`)}
           ${card('Contact', `<dl class="vza-dl">${row('Email', e.applicant.email)}${row('Mobile', e.applicant.mobile)}${row('WhatsApp', e.applicant.whatsapp)}
-            ${row('Address', e.applicant.address)}${row('City / State', e.applicant.city + ', ' + e.applicant.state)}${row('PIN', e.applicant.postal)}</dl>`)}
+            ${row('Address', e.applicant.address)}${row('City / State', [e.applicant.city, e.applicant.state].filter(Boolean).join(', '))}${row('PIN', e.applicant.postal)}${row('Country', e.applicant.country)}</dl>`)}
           ${card('Passport', `<dl class="vza-dl">${row('Number', e.passport.number)}${row('Type', e.passport.type)}${row('Issued', fmtDate(e.passport.issued))}
-            ${row('Expiry', fmtDate(e.passport.expiry))}${row('Issuing country', e.passport.country)}</dl>`)}
-          ${card('Travel history & employment', `<dl class="vza-dl">${row('Previous travel', e.travel.history)}${row('Accommodation', e.travel.accommodation)}
-            ${row('Occupation', e.employment.type)}${row('Company', e.employment.company)}${row('Designation', e.employment.designation)}${row('Monthly income', e.employment.income)}</dl>`)}
+            ${row('Expiry', fmtDate(e.passport.expiry))}${row('Issuing country', e.passport.country)}${row('Place of issue', e.passport.place)}</dl>`)}
+          ${card('Travel history & employment', `<dl class="vza-dl">${row('Previous travel', e.travel.history)}
+            ${row('Occupation', e.employment.type)}${row('Company', e.employment.company)}${row('Designation', e.employment.designation)}${row('Monthly income', e.employment.income)}${row('Paid by', e.employment.sponsor)}</dl>`)}
           ${card('Documents', `<div class="table-wrap"><table><thead><tr><th>Document</th><th>File</th><th>State</th><th></th></tr></thead><tbody>
             ${e.documents.map(x => { const st = docState(x.state); return `<tr><td>${esc(VS.docName(x.doc))}${x.reason ? `<small class="vza-sub">${esc(x.reason)}</small>` : ''}</td>
-              <td>${esc(x.file)}<small class="vza-sub">${esc(x.size)}</small></td><td><span class="vza-st" data-st="${st[1]}">${esc(st[0])}</span></td>
-              <td><button type="button" class="btn btn-ghost btn-sm" data-doc="${esc(x.doc)}">View</button></td></tr>`; }).join('')}</tbody></table></div>`,
+              <td>${x.uploaded ? `${esc(x.file)}<small class="vza-sub">${esc(x.size)}</small>` : '<span class="vza-muted">Waiting for customer</span>'}</td><td><span class="vza-st" data-st="${st[1]}">${esc(st[0])}</span></td>
+              <td>${x.uploaded ? `<button type="button" class="btn btn-ghost btn-sm" data-doc="${esc(x.doc)}">View</button>` : ''}</td></tr>`; }).join('') || '<tr><td colspan="4" class="vza-empty">No documents.</td></tr>'}</tbody></table></div>`,
             `<span class="vza-mini">${e.documents.filter(x => x.state === 'verified').length}/${e.documents.length} verified</span>`)}
         </div>
         <aside class="vza-dside">
-          ${card('Assignment', `<div class="form-field"><label for="vzaAssign">Visa executive</label><select id="vzaAssign"${dis}><option value="">Unassigned</option>${opts(STAFF, e.assigned_to)}</select></div>`)}
+          ${card('Assignment', `<div class="form-field"><label for="vzaAssign">Visa executive</label><select id="vzaAssign"${dis}><option value="">Unassigned</option>${opts(STAFF, e.assigned_to_id == null ? '' : e.assigned_to_id)}</select></div>`)}
           ${card('Internal notes', `<ul class="vza-notes">${e.notes.length ? e.notes.slice().reverse().map(n => `<li><p>${esc(n.text)}</p><small>${esc(n.by)} · ${fmtDT(n.at)}</small></li>`).join('') : '<li class="vza-muted">No notes yet.</li>'}</ul>
             <form id="vzaNoteForm" class="vza-noteform"><textarea id="vzaNote" rows="2" maxlength="1000" placeholder="Add a note — visible to staff only"${dis}></textarea>
             <button type="submit" class="btn btn-ghost btn-sm"${dis}>Add note</button></form>`)}
-          ${card('Status history', `<ol class="vza-hist">${e.history.slice().reverse().map(h => `<li>${statusBadge(h.status)}<small>${esc(h.by)} · ${fmtDT(h.at)}</small>${h.note ? `<p>${esc(h.note)}</p>` : ''}</li>`).join('')}</ol>`)}
+          ${card('Status history', `<ol class="vza-hist">${e.history.slice().reverse().map(h => `<li>${statusBadge(h.status)}<small>${esc(h.by)} · ${fmtDT(h.at)}${h.customer_visible ? ' · <span title="Shown on the customer\'s tracking page">customer sees this</span>' : ''}</small>${h.note ? `<p>${esc(h.note)}</p>` : ''}</li>`).join('')}</ol>`)}
         </aside>
       </div>`;
 
@@ -276,14 +277,15 @@
     document.getElementById('vzaEdit').addEventListener('click', () => editModal(e, refresh));
     host.querySelectorAll('[data-doc]').forEach(b => b.addEventListener('click', () => docModal(e, b.dataset.doc, refresh, true)));
     document.getElementById('vzaAssign').addEventListener('change', async ev => {
-      await VS.updateEnquiry(id, { assigned_to: ev.target.value }, ev.target.value ? 'Assigned to ' + ev.target.value : 'Unassigned', await me());
-      toast('Assignment updated (sample — not saved)'); refresh();
+      try { await attempt(null, () => VS.assign(id, ev.target.value ? Number(ev.target.value) : null)); } catch (err) { return refresh(); }
+      toast('Assignment saved'); refresh();
     });
     document.getElementById('vzaNoteForm').addEventListener('submit', async ev => {
       ev.preventDefault();
       const txt = document.getElementById('vzaNote').value.trim();
       if (!txt) return;
-      await VS.addNote(id, txt, await me()); toast('Note added (sample — not saved)'); refresh();
+      try { await attempt(null, () => VS.addNote(id, txt)); } catch (err) { return; }
+      toast('Note added'); refresh();
     });
   }
 
@@ -296,7 +298,7 @@
         </div>
         <p class="vza-hint" id="vzaStHint"></p>
         ${field('Note for the history', '<textarea id="vzaStNote" rows="3" maxlength="500" placeholder="What changed and why"></textarea>', true)}
-        <label class="vza-check"><input type="checkbox" disabled> Notify the customer by email / WhatsApp <span class="vza-muted">(not connected in this phase)</span></label>
+        <label class="vza-check"><input type="checkbox" id="vzaStNotify"> Email the customer about this change <span class="vza-muted">(your note is included; leave blank for a standard message)</span></label>
         <p class="vza-ferr" role="alert" hidden></p>
         <div class="modal-actions"><button type="submit" class="btn btn-coral">Save status</button><button type="button" class="btn btn-ghost" data-close>Cancel</button></div>
       </form>`, (body, close) => {
@@ -313,8 +315,9 @@
         const v = sel.value, note = body.querySelector('#vzaStNote').value.trim();
         if (v === e.status && !note) return formErr(body, 'Choose a different status or add a note.');
         if (['rejected', 'cancelled'].indexOf(v) !== -1 && !note) return formErr(body, 'Add a note explaining this status.');
-        await VS.updateStatus(e.id, v, note, await me());
-        close(); toast('Status updated to ' + VS.statusOf(v).label + ' (sample — not saved)'); done && done();
+        const notify = body.querySelector('#vzaStNotify').checked;
+        try { await attempt(body, () => VS.updateStatus(e.id, v, note, notify)); } catch (err) { return; }
+        close(); toast('Status updated to ' + VS.statusOf(v).label + (notify ? ' — customer emailed' : '')); done && done();
       });
     }));
   }
@@ -325,29 +328,30 @@
       <form class="vza-mbody" id="vzaRqForm">
         <p class="vza-mini">Tick what the customer still needs to send. The enquiry moves to <b>Documents Pending</b>.</p>
         <div class="vza-checks">${docs.map(d => { const has = e.documents.find(x => x.doc === d.code); const flag = has && has.state === 'reupload';
-          return `<label class="vza-check"><input type="checkbox" value="${esc(d.code)}"${flag ? ' checked' : ''}> ${esc(d.name)}${has ? ` <span class="vza-muted">(${has.state === 'verified' ? 'verified' : has.state === 'reupload' ? 're-upload asked' : 'received'})</span>` : ''}</label>`; }).join('')}</div>
+          return `<label class="vza-check"><input type="checkbox" value="${esc(d.code)}"${flag ? ' checked' : ''}> ${esc(d.name)}${has ? ` <span class="vza-muted">(${({ verified: 'verified', reupload: 're-upload asked', requested: 'already requested', pending: 'received' })[has.state] || has.state})</span>` : ''}</label>`; }).join('')}</div>
         ${field('Message to customer', '<textarea id="vzaRqMsg" rows="3" maxlength="600" placeholder="e.g. Please upload a photo with a plain white background."></textarea>', true)}
-        <p class="vza-mini vza-muted">Sending to the customer is not connected in this phase — the request is recorded in the history only.</p>
+        <label class="vza-check"><input type="checkbox" id="vzaRqNotify" checked> Email the customer a link to upload these</label>
         <p class="vza-ferr" role="alert" hidden></p>
         <div class="modal-actions"><button type="submit" class="btn btn-coral">Record request</button><button type="button" class="btn btn-ghost" data-close>Cancel</button></div>
       </form>`, (body, close) => {
       body.querySelector('#vzaRqForm').addEventListener('submit', async ev => {
         ev.preventDefault();
-        const picked = Array.prototype.slice.call(body.querySelectorAll('.vza-checks input:checked')).map(i => VS.docName(i.value));
+        const picked = Array.prototype.slice.call(body.querySelectorAll('.vza-checks input:checked')).map(i => i.value);
         if (!picked.length) return formErr(body, 'Tick at least one document.');
-        await VS.requestDocuments(e.id, picked, body.querySelector('#vzaRqMsg').value.trim(), await me());
-        close(); toast('Document request recorded (sample — not sent)'); done && done();
+        const notify = body.querySelector('#vzaRqNotify').checked;
+        try { await attempt(body, () => VS.requestDocuments(e.id, picked, body.querySelector('#vzaRqMsg').value.trim(), notify)); } catch (err) { return; }
+        close(); toast('Document request saved' + (notify ? ' — customer emailed' : '')); done && done();
       });
     });
   }
 
   function docModal(e, code, done, manage) {
     const x = e.documents.find(y => y.doc === code);
-    const isImg = /\.(jpe?g|png)$/i.test(x.file);
+    const isImg = /^image\//.test(x.content_type || '');
     modal(modalHead(VS.docName(code), esc(x.file) + ' · ' + esc(x.size)) + `
       <div class="vza-mbody">
-        <div class="vza-preview"><div class="vza-preview-ph"><b>${isImg ? 'Image' : 'PDF'} preview</b>
-          <span>Sample enquiry — there is no real file to show. Once uploads are stored, the file opens here.</span></div></div>
+        <div class="vza-preview" id="vzaPrev"><div class="vza-preview-ph"><b>Loading ${isImg ? 'image' : 'PDF'}…</b></div></div>
+        <p class="vza-mini"><a href="#" id="vzaDl">Download ${esc(x.file)}</a></p>
         ${x.reason ? `<p class="vza-mini">Last re-upload reason: ${esc(x.reason)}</p>` : ''}
         ${manage ? `${field('Reason (if asking for a re-upload)', '<input type="text" id="vzaDocReason" maxlength="200" placeholder="e.g. Background must be plain white">', true)}
         <p class="vza-ferr" role="alert" hidden></p>
@@ -355,11 +359,28 @@
           <button type="button" class="btn btn-ghost" data-act="reupload">Ask for re-upload</button><button type="button" class="btn btn-ghost" data-close>Close</button></div>`
         : '<div class="modal-actions"><button type="button" class="btn btn-ghost" data-close>Close</button></div>'}
       </div>`, (body, close) => {
+      /* The file is fetched with the admin's token and shown from a blob: URL,
+         so it never needs a public link. Revoked when the modal closes. */
+      let url = null;
+      const prev = body.querySelector('#vzaPrev');
+      VS.documentFile(e.id, code).then(blob => {
+        url = URL.createObjectURL(blob);
+        prev.innerHTML = isImg ? `<img src="${url}" alt="${esc(VS.docName(code))}" class="vza-preview-img">`
+          /* PDFs open in a new tab: the site CSP allows no framed blob: content (frame-src). */
+          : `<div class="vza-preview-ph"><b>PDF document</b><span>${esc(x.file)} · ${esc(x.size)}</span>
+              <button type="button" class="btn btn-coral btn-sm" id="vzaOpenPdf">Open PDF in a new tab</button></div>`;
+        const op = body.querySelector('#vzaOpenPdf');
+        if (op) op.addEventListener('click', () => window.open(url, '_blank', 'noopener'));
+        body.querySelector('#vzaDl').addEventListener('click', ev => { ev.preventDefault(); const a = document.createElement('a'); a.href = url; a.download = x.file || 'document'; document.body.appendChild(a); a.click(); a.remove(); });
+      }).catch(err => { prev.innerHTML = `<div class="vza-preview-ph"><b>Could not load the file</b><span>${esc(err.message)}</span></div>`; });
+      const ov = document.getElementById('vzaModalOverlay');
+      const obs = new MutationObserver(() => { if (!ov.classList.contains('open')) { if (url) URL.revokeObjectURL(url); obs.disconnect(); } });
+      obs.observe(ov, { attributes: true, attributeFilter: ['class'] });
       body.querySelectorAll('[data-act]').forEach(b => b.addEventListener('click', async () => {
         const reason = (body.querySelector('#vzaDocReason') || {}).value || '';
         if (b.dataset.act === 'reupload' && !reason.trim()) return formErr(body, 'Give the customer a reason for the re-upload.');
-        await VS.setDocumentState(e.id, code, b.dataset.act, reason.trim());
-        close(); toast(b.dataset.act === 'verified' ? 'Document marked verified (sample)' : 'Re-upload requested (sample)'); done && done();
+        try { await attempt(body, () => VS.setDocumentState(e.id, code, b.dataset.act, reason.trim(), true)); } catch (err) { return; }
+        close(); toast(b.dataset.act === 'verified' ? 'Document marked verified' : 'Re-upload requested — customer emailed'); done && done();
       }));
     });
   }
@@ -391,9 +412,11 @@
         if (!(n >= 1 && n <= 9)) return formErr(body, 'Travellers must be between 1 and 9.');
         if (!v('edArr') || !v('edDep') || v('edDep') < v('edArr')) return formErr(body, 'Departure must be on or after arrival.');
         if (!v('edReason')) return formErr(body, 'Give a reason for the change.');
-        await VS.updateEnquiry(e.id, { visa_type: v('edType'), travellers: n, arrival: v('edArr'), departure: v('edDep'),
-          applicant: { full_name: v('edName'), email: v('edEmail'), mobile: v('edMobile') }, travel: { purpose: v('edPurpose') } }, v('edReason'), await me());
-        close(); toast('Enquiry updated (sample — not saved)'); done && done();
+        try {
+          await attempt(body, () => VS.updateEnquiry(e.id, { visa_type: v('edType'), travellers: n, arrival: v('edArr'), departure: v('edDep'),
+            applicant: { full_name: v('edName'), email: v('edEmail'), mobile: v('edMobile') }, travel: { purpose: v('edPurpose') } }, v('edReason')));
+        } catch (err) { return; }
+        close(); toast('Enquiry updated'); done && done();
       });
     });
   }
@@ -403,21 +426,21 @@
     const host = document.getElementById('vzaDestBody');
     const [dests, manage] = await Promise.all([VS.listDestinations({ includeInactive: true }), can()]);
     const dis = manage ? '' : ' disabled';
-    host.innerHTML = SAMPLE_BANNER + `
+    host.innerHTML = `
       <div class="vza-toolbar"><p class="vza-mini">${dests.filter(d => d.active).length} of ${dests.length} destinations shown on the website. Trending ones appear on the Visa landing page.</p>
         <button type="button" class="btn btn-coral btn-sm" id="vzaAddDest"${dis}>+ Add destination</button></div>
       <div class="table-wrap"><table><thead><tr><th class="num">#</th><th>Destination</th><th>Region</th><th class="num">Visa types</th><th>From</th><th>Photo</th><th>Trending</th><th>Shown on site</th><th></th></tr></thead><tbody>
       ${dests.map(d => `<tr><td class="num">${d.order}</td><td><span class="vza-code">${esc(d.code)}</span> <b>${esc(d.short)}</b><small class="vza-sub">/visa?dest=${esc(d.slug)}</small></td>
         <td>${esc(d.region)}</td><td class="num">${d.visaTypeCount}</td><td>${d.fromPrice ? inr(d.fromPrice) : '<span class="vza-muted">On request</span>'}</td>
-        <td>${d.image ? '<span class="vza-st" data-st="approved">Yes</span>' : '<span class="vza-st" data-st="documents_pending">Photo needed</span>'}</td>
+        <td>${d.imageSmall ? `<img class="vza-thumb" src="${esc(d.imageSmall)}" alt="" loading="lazy">` : '<span class="vza-st" data-st="documents_pending">Photo needed</span>'}</td>
         <td><label class="vza-switch"><input type="checkbox" data-flag="trending" data-slug="${esc(d.slug)}"${d.trending ? ' checked' : ''}${dis}><span></span><i class="vza-sr">Trending</i></label></td>
         <td><label class="vza-switch"><input type="checkbox" data-flag="active" data-slug="${esc(d.slug)}"${d.active ? ' checked' : ''}${dis}><span></span><i class="vza-sr">Shown on site</i></label></td>
         <td><button type="button" class="btn btn-ghost btn-sm" data-edit="${esc(d.slug)}"${dis}>Edit</button></td></tr>`).join('')}
       </tbody></table></div>`;
     if (!manage) return;
     host.querySelectorAll('[data-flag]').forEach(cb => cb.addEventListener('change', async () => {
-      await VS.saveDestination({ slug: cb.dataset.slug, [cb.dataset.flag]: cb.checked }, false);
-      toast('Updated (sample — not saved)'); initVisaDestinations();
+      try { await attempt(null, () => VS.saveDestination({ slug: cb.dataset.slug, [cb.dataset.flag]: cb.checked }, false)); } catch (err) { return initVisaDestinations(); }
+      toast('Saved'); initVisaDestinations();
     }));
     document.getElementById('vzaAddDest').addEventListener('click', () => destModal(null));
     host.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', async () => destModal(await VS.getDestination(b.dataset.edit))));
@@ -442,11 +465,20 @@
         ${field('Intro (destination page)', `<textarea id="dIntro" rows="3" maxlength="400">${esc(d.intro)}</textarea>`, true)}
         <div class="vza-inline"><label class="vza-check"><input type="checkbox" id="dTrend"${d.trending ? ' checked' : ''}> Trending on the Visa page</label>
           <label class="vza-check"><input type="checkbox" id="dActive"${d.active ? ' checked' : ''}> Shown on the website</label></div>
-        <p class="vza-mini vza-muted">Photo upload is part of the backend phase; destinations without a photo show a code tile.</p>
+        ${isNew ? '<p class="vza-mini vza-muted">Add a photo after saving. Destinations without a photo show a code tile.</p>'
+          : `<div class="form-field vza-wide"><label for="dPhoto">Photo (JPEG, PNG or WebP, landscape)</label>
+            <div class="vza-inline">${d.imageSmall ? `<img class="vza-thumb vza-thumb--lg" src="${esc(d.imageSmall)}" alt="">` : ''}
+            <input type="file" id="dPhoto" accept="image/jpeg,image/png,image/webp">
+            ${d.hasUploadedPhoto ? '<button type="button" class="btn btn-ghost btn-sm" id="dPhotoRm">Remove uploaded photo</button>' : ''}</div>
+            <small class="vza-mini vza-muted">Replaces the photo on the Visa pages as soon as it is saved.</small></div>`}
         <p class="vza-ferr" role="alert" hidden></p>
         <div class="modal-actions"><button type="submit" class="btn btn-coral">${isNew ? 'Add destination' : 'Save'}</button><button type="button" class="btn btn-ghost" data-close>Cancel</button></div>
       </form>`, (body, close) => {
       const $ = id => body.querySelector('#' + id);
+      if ($('dPhotoRm')) $('dPhotoRm').addEventListener('click', async () => {
+        try { await attempt(body, () => VS.removeDestinationPhoto(d.slug)); } catch (err) { return; }
+        close(); toast('Uploaded photo removed'); initVisaDestinations();
+      });
       if (isNew) $('dName').addEventListener('input', () => { $('dSlug').value = $('dName').value.toLowerCase().replace(/\(.*?\)/g, '').trim().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, ''); });
       body.querySelector('#vzaDForm').addEventListener('submit', async ev => {
         ev.preventDefault();
@@ -455,11 +487,13 @@
         if (!/^[a-z0-9-]{2,40}$/.test(v('dSlug'))) return formErr(body, 'Slug: lowercase letters, numbers and hyphens.');
         if (!/^[A-Za-z]{2}$/.test(v('dCode'))) return formErr(body, 'Country code must be 2 letters.');
         try {
-          await VS.saveDestination({ name: v('dName'), short: v('dShort') || undefined, slug: v('dSlug'), code: v('dCode').toUpperCase(), region: v('dRegion'),
+          await attempt(body, () => VS.saveDestination({ name: v('dName'), short: v('dShort') || '', slug: v('dSlug'), code: v('dCode').toUpperCase(), region: v('dRegion'),
             order: parseInt(v('dOrder'), 10) || 99, tagline: v('dTag'), intro: v('dIntro'), facts: { processing: v('dProc'), passport: v('dPass') },
-            trending: $('dTrend').checked, active: $('dActive').checked }, isNew);
-        } catch (err) { return formErr(body, err.message); }
-        close(); toast((isNew ? 'Destination added' : 'Destination saved') + ' (sample — not saved)'); initVisaDestinations();
+            trending: $('dTrend').checked, active: $('dActive').checked }, isNew));
+          const photo = $('dPhoto') && $('dPhoto').files[0];
+          if (photo) await attempt(body, () => VS.uploadDestinationPhoto(v('dSlug'), photo));
+        } catch (err) { return; }
+        close(); toast(isNew ? 'Destination added' : 'Destination saved'); initVisaDestinations();
       });
     });
   }
@@ -471,7 +505,7 @@
     const [dests, types, manage] = await Promise.all([VS.listDestinations({ includeInactive: true }), VS.listVisaTypes(typesDest || null, { includeInactive: true }), can()]);
     const dn = slug => (dests.find(d => d.slug === slug) || {}).short || slug;
     const dis = manage ? '' : ' disabled';
-    host.innerHTML = SAMPLE_BANNER + `
+    host.innerHTML = `
       <div class="vza-toolbar"><div class="filter-bar"><select id="vzaTDest" aria-label="Destination"><option value="">All destinations</option>${opts(dests.map(d => [d.slug, d.short]), typesDest)}</select>
         <span class="vza-mini">${types.length} visa types</span></div>
         <button type="button" class="btn btn-coral btn-sm" id="vzaAddType"${dis}>+ Add visa type</button></div>
@@ -488,7 +522,8 @@
     host.querySelectorAll('[data-docs]').forEach(b => b.addEventListener('click', () => { docsTypeId = b.dataset.docs; navigateToSection('visa-documents'); }));
     if (!manage) return;
     host.querySelectorAll('[data-active]').forEach(cb => cb.addEventListener('change', async () => {
-      await VS.saveVisaType({ id: cb.dataset.active, active: cb.checked }, false); toast('Updated (sample — not saved)'); initVisaTypes();
+      try { await attempt(null, () => VS.saveVisaType({ id: cb.dataset.active, active: cb.checked }, false)); } catch (err) { return initVisaTypes(); }
+      toast('Saved'); initVisaTypes();
     }));
     document.getElementById('vzaAddType').addEventListener('click', () => typeModal(null, dests));
     host.querySelectorAll('[data-edit]').forEach(b => b.addEventListener('click', async () => typeModal(await VS.getVisaType(b.dataset.edit), dests)));
@@ -525,10 +560,10 @@
         const price = v('tPrice') === '' ? null : Number(v('tPrice'));
         if (price !== null && !(price >= 0)) return formErr(body, 'Fee must be a positive number.');
         const out = { dest: isNew ? v('tDest') : t.dest, name: v('tName'), category: v('tCat'), duration: v('tDur'), entry: v('tEntry'), stay: v('tStay'),
-          processing: v('tProc'), price: price, tag: v('tTag') || null, description: v('tDesc'), active: body.querySelector('#tActive').checked };
+          processing: v('tProc'), price: price, tag: v('tTag') || '', description: v('tDesc'), active: body.querySelector('#tActive').checked };
         if (!isNew) out.id = t.id;
-        await VS.saveVisaType(out, isNew);
-        close(); toast((isNew ? 'Visa type added' : 'Visa type saved') + ' (sample — not saved)'); initVisaTypes();
+        try { await attempt(body, () => VS.saveVisaType(out, isNew)); } catch (err) { return; }
+        close(); toast(isNew ? 'Visa type added' : 'Visa type saved'); initVisaTypes();
       });
     });
   }
@@ -544,7 +579,7 @@
     const dis = manage ? '' : ' disabled';
     const reqOf = code => t.requirements.find(r => r.doc === code);
 
-    host.innerHTML = SAMPLE_BANNER + `
+    host.innerHTML = `
       <div class="vza-toolbar"><div class="filter-bar"><label class="vza-mini" for="vzaDType">Visa type</label>
         <select id="vzaDType">${dests.map(d => { const ts = types.filter(x => x.dest === d.slug); return ts.length ? `<optgroup label="${esc(d.short)}">${opts(ts.map(x => [x.id, x.name + ' · ' + x.entry]), docsTypeId)}</optgroup>` : ''; }).join('')}</select></div>
         <button type="button" class="btn btn-ghost btn-sm" id="vzaAddDoc"${dis}>+ New document kind</button></div>
@@ -569,7 +604,8 @@
       const reqs = Array.prototype.slice.call(host.querySelectorAll('[data-en]')).filter(cb => cb.checked)
         .map(cb => ({ doc: cb.dataset.en, mandatory: host.querySelector('[data-mand="' + cb.dataset.en + '"]').value === '1', enabled: true }));
       if (!reqs.some(r => r.mandatory)) { document.getElementById('vzaReqState').textContent = 'At least one document must be required.'; return; }
-      await VS.saveRequirements(t.id, reqs); toast('Requirements saved (sample — not saved)'); initVisaDocuments();
+      try { await attempt(null, () => VS.saveRequirements(t.id, reqs)); } catch (err) { return; }
+      toast('Requirements saved'); initVisaDocuments();
     });
     document.getElementById('vzaAddDoc').addEventListener('click', () => docKindModal(null));
     host.querySelectorAll('[data-editdoc]').forEach(b => b.addEventListener('click', () => docKindModal(docs.find(d => d.code === b.dataset.editdoc))));
@@ -583,7 +619,7 @@
       <form class="vza-mbody" id="vzaKForm">
         <div class="form-grid">
           ${field('Document name', `<input type="text" id="kName" maxlength="60" value="${esc(d.name)}">`)}
-          ${field('Max file size (MB)', `<input type="number" id="kMax" min="1" max="20" value="${d.maxMB}">`)}
+          ${field('Max file size (MB, up to 10)', `<input type="number" id="kMax" min="1" max="10" value="${d.maxMB}">`)}
         </div>
         ${field('Help text for the customer', `<input type="text" id="kHelp" maxlength="120" value="${esc(d.help)}">`, true)}
         <fieldset class="vza-inline"><legend class="vza-mini">Accepted formats</legend>${FMT.map(f => `<label class="vza-check"><input type="checkbox" value="${f}"${d.formats.indexOf(f) !== -1 ? ' checked' : ''}> ${f.toUpperCase()}</label>`).join('')}</fieldset>
@@ -596,11 +632,10 @@
         const max = parseInt(body.querySelector('#kMax').value, 10);
         const formats = Array.prototype.slice.call(body.querySelectorAll('fieldset input:checked')).map(i => i.value);
         if (!name) return formErr(body, 'Name is required.');
-        if (!(max >= 1 && max <= 20)) return formErr(body, 'Max size must be 1–20 MB.');
+        if (!(max >= 1 && max <= 10)) return formErr(body, 'Max size must be 1–10 MB.');
         if (!formats.length) return formErr(body, 'Pick at least one format.');
-        const code = isNew ? name.toLowerCase().replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '').slice(0, 30) + '_' + Date.now().toString(36).slice(-3) : d.code;
-        await VS.saveDocument({ code: code, name: name, help: body.querySelector('#kHelp').value.trim(), formats: formats, maxMB: max });
-        close(); toast('Document kind saved (sample — not saved)'); initVisaDocuments();
+        try { await attempt(body, () => VS.saveDocument({ code: d.code, name: name, help: body.querySelector('#kHelp').value.trim(), formats: formats, maxMB: max }, isNew)); } catch (err) { return; }
+        close(); toast(isNew ? 'Document kind added' : 'Document kind saved'); initVisaDocuments();
       });
     });
   }
@@ -611,9 +646,14 @@
     if (link) detailId = null;
   }, true);
 
+  const HOSTS = { initVisaDashboard: 'vzaDashBody', initVisaEnquiries: 'vzaEnqBody', initVisaDestinations: 'vzaDestBody', initVisaTypes: 'vzaTypesBody', initVisaDocuments: 'vzaDocsBody' };
   const guard = fn => function () {
     if (!VS) { console.error('VisaService missing — load visa-data.js before admin-visa.js'); return; }
-    return fn.apply(this, arguments);
+    return Promise.resolve(fn.apply(this, arguments)).catch(err => {
+      const host = document.getElementById(HOSTS[fn.name]);
+      if (host) host.innerHTML = failBox(err);
+      console.error(err);
+    });
   };
   window.initVisaDashboard = guard(initVisaDashboard);
   window.initVisaEnquiries = guard(initVisaEnquiries);

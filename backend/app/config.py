@@ -141,6 +141,10 @@ class Settings(BaseSettings):
     #: Per-file cap, in megabytes. A passport scan is well under this.
     max_upload_mb: int = 10
 
+    #: Inbox alerted when a visa enquiry arrives or a customer uploads a
+    #: requested document. Unset = the business inbox the contact form uses.
+    visa_desk_email: str | None = None
+
     # Where those documents are actually stored: "local" (the machine's own
     # disk, at upload_root) or "s3". Use s3 wherever the server is disposable —
     # on EC2 an instance refresh takes its disk with it, and these files must

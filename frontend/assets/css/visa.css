@@ -244,3 +244,96 @@
   .vz-facts li { flex: 1 1 40%; }
   .mkt-search-head { flex-direction: column; align-items: flex-start; }
 }
+
+/* ---- Tracking (/visa?track=) -------------------------------------------- */
+.vz-track-link { margin: 10px 0 0; font-size: 13px; color: #5b6472; }
+.vz-track-link a, .vz-track-hint a { color: #c2410c; font-weight: 600; }
+.vz-track-hint { margin: 18px 0 0; font-size: 13.5px; color: #4b5563; }
+.vz-trackform { margin-bottom: 24px; }
+.vz-trackform .vz-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+.vz-track .vz-status { margin-right: 6px; }
+.vz-track-up { margin: 18px 0; padding: 16px; border-radius: 14px; background: #fff8eb; border: 1px solid #f1d59b; }
+.vz-track-up .vz-uploads { display: grid; gap: 10px; margin-top: 10px; }
+.vz-reason { color: #9a3412 !important; font-weight: 600; }
+.vz-timeline { list-style: none; margin: 10px 0 0; padding: 0 0 0 14px; border-left: 2px solid #eadfcb; display: grid; gap: 12px; }
+.vz-timeline li { position: relative; display: grid; gap: 2px; }
+.vz-timeline li::before { content: ''; position: absolute; left: -20px; top: 5px; width: 10px; height: 10px; border-radius: 50%; background: #f97316; }
+.vz-timeline b { font-size: 13.5px; color: #151b27; }
+.vz-timeline small { color: #747c88; font-size: 11.5px; }
+.vz-timeline p { margin: 2px 0 0; font-size: 13px; color: #374151; white-space: pre-wrap; }
+.vz-doclist { list-style: none; margin: 8px 0 0; padding: 0; display: grid; gap: 6px; }
+.vz-doclist li { display: flex; justify-content: space-between; gap: 12px; padding: 9px 12px; border: 1px solid #eee5d6; border-radius: 10px; font-size: 13px; }
+.vz-doclist small { color: #747c88; margin-left: 6px; }
+.vz-doclist b { font-size: 12px; white-space: nowrap; }
+.vz-doclist b[data-state="verified"] { color: #166534; }
+.vz-doclist b[data-state="reupload"], .vz-doclist b[data-state="requested"] { color: #b45309; }
+@media (max-width: 640px) { .vz-trackform .vz-grid { grid-template-columns: 1fr; } }
+[data-theme="dark"] .vz-track-up { background: rgba(180,83,9,.12); border-color: rgba(241,213,155,.35); }
+
+/* ---- Intro: passport opens, visa stamp lands (visa.html #vzIntro) -------- */
+.vz-intro { position: fixed; inset: 0; z-index: 9000; display: grid; place-content: center; justify-items: center; gap: 22px;
+  background: radial-gradient(circle at 50% 40%, #1c2b47 0%, #0b1324 70%); color: #e9d7b0; transition: opacity .35s ease, visibility .35s; }
+.vz-intro.is-out { opacity: 0; visibility: hidden; }
+.vz-intro-stage { perspective: 900px; }
+.vz-pp { position: relative; width: 132px; height: 180px; }
+.vz-pp-page, .vz-pp-cover { position: absolute; inset: 0; border-radius: 6px 12px 12px 6px; }
+.vz-pp-page { background: linear-gradient(180deg, #fbf7ee, #f1e8d6); box-shadow: 0 18px 40px rgba(0,0,0,.45); padding: 26px 18px; display: grid; align-content: start; gap: 12px; overflow: hidden; }
+.vz-pp-page i { display: block; height: 6px; border-radius: 3px; background: #e2d6bf; }
+.vz-pp-page i:nth-child(2) { width: 70%; } .vz-pp-page i:nth-child(4) { width: 55%; }
+.vz-pp-cover { display: grid; place-content: center; justify-items: center; gap: 12px; background: linear-gradient(160deg, #1f3a63, #132744);
+  border: 1px solid rgba(233,215,176,.35); transform-origin: left center; backface-visibility: hidden;
+  animation: vz-pp-open .7s cubic-bezier(.5,.05,.3,1) .15s forwards; }
+.vz-pp-emblem { width: 46px; height: 46px; color: #d9b873; }
+.vz-pp-cover b { font: 600 11px/1 var(--ds-sans, Montserrat, sans-serif); letter-spacing: .28em; color: #d9b873; }
+.vz-stamp { position: absolute; left: 50%; top: 58%; width: 86px; height: 86px; margin: -43px 0 0 -43px; border-radius: 50%;
+  border: 3px double #c2410c; color: #c2410c; display: grid; place-content: center; justify-items: center; gap: 2px;
+  opacity: 0; transform: scale(1.9) rotate(-14deg); animation: vz-stamp .28s cubic-bezier(.2,.9,.3,1.3) .85s forwards; }
+.vz-stamp b { font: 800 18px/1 var(--ds-sans, Montserrat, sans-serif); letter-spacing: .12em; }
+.vz-stamp small { font-size: 7px; letter-spacing: .08em; text-transform: uppercase; }
+.vz-intro-text { margin: 0; font-size: 13px; letter-spacing: .08em; opacity: 0; animation: vz-fade .4s ease .45s forwards; }
+@keyframes vz-pp-open { to { transform: rotateY(-165deg); } }
+@keyframes vz-stamp { to { opacity: .92; transform: scale(1) rotate(-14deg); } }
+@keyframes vz-fade { to { opacity: .85; } }
+@media (prefers-reduced-motion: reduce) {
+  .vz-pp-cover { animation: none; display: none; }
+  .vz-stamp { animation: none; opacity: .92; transform: rotate(-14deg); }
+  .vz-intro-text { animation: none; opacity: .85; }
+}
+
+/* ---- Destination dropdown: popular circles + trending list -------------- */
+.vz-drop { position: absolute; z-index: 30; top: calc(100% + 6px); left: 0; width: min(560px, calc(100vw - 32px)); max-height: 440px; overflow: auto;
+  padding: 14px 16px; border: 1px solid #e5e1da; border-radius: 14px; background: #fff; box-shadow: 0 22px 48px rgba(10,17,32,.18); }
+.vz-drop h4 { margin: 2px 0 10px; font: 600 12px var(--ds-sans, Montserrat, sans-serif); letter-spacing: .06em; text-transform: uppercase; color: #574526; }
+.vz-pop-row { display: flex; gap: 14px; overflow-x: auto; padding: 2px 2px 10px; scroll-snap-type: x mandatory; }
+.vz-pop { flex: 0 0 auto; width: 66px; display: grid; justify-items: center; gap: 6px; color: #151b27; font-size: 11.5px; text-align: center; scroll-snap-align: start; text-decoration: none; }
+.vz-pop .vz-circ { width: 54px; height: 54px; }
+.vz-pop:hover .vz-circ, .vz-pop:focus-visible .vz-circ { box-shadow: 0 0 0 3px #f4c58a; }
+.vz-circ { display: block; border-radius: 50%; overflow: hidden; background: #16263f; flex: 0 0 auto; transition: box-shadow .2s, transform .25s; }
+.vz-circ img { width: 100%; height: 100%; object-fit: cover; display: block; }
+.vz-circ .vz-mono { display: grid; place-items: center; width: 100%; height: 100%; color: #e9d7b0; font: 700 14px var(--ds-sans, Montserrat, sans-serif); }
+.vz-trend-list { list-style: none; margin: 4px 0 0; padding: 0; border-top: 1px solid #f0ebe2; }
+.vz-trend-list a { display: flex; align-items: center; gap: 12px; padding: 10px 4px; border-bottom: 1px solid #f0ebe2; color: #151b27; text-decoration: none; }
+.vz-trend-list a:hover, .vz-trend-list a:focus-visible { background: #fbf6ec; }
+.vz-trend-list .vz-circ { width: 34px; height: 34px; }
+.vz-trend-list b { display: block; font-size: 13.5px; }
+.vz-trend-list small { display: block; color: #0f766e; font-size: 11.5px; }
+.vz-drop .vz-ac-list { position: static; max-height: none; padding: 0; border: 0; box-shadow: none; }
+.vz-ac-opt .vz-circ { width: 34px; height: 34px; }
+
+/* ---- Trending destinations carousel ------------------------------------ */
+.vz-carousel { position: relative; }
+.vz-car-track { display: flex; gap: 22px; overflow-x: auto; scroll-behavior: smooth; scroll-snap-type: x mandatory; padding: 6px 4px 14px; scrollbar-width: none; }
+.vz-car-track::-webkit-scrollbar { display: none; }
+.vz-car-item { flex: 0 0 auto; width: 128px; display: grid; justify-items: center; gap: 8px; text-align: center; color: #151b27; text-decoration: none; scroll-snap-align: start; }
+.vz-car-item .vz-circ { width: 112px; height: 112px; box-shadow: 0 10px 24px rgba(10,17,32,.16); }
+.vz-car-item:hover .vz-circ, .vz-car-item:focus-visible .vz-circ { transform: translateY(-4px); box-shadow: 0 0 0 3px #f4c58a, 0 16px 30px rgba(10,17,32,.2); }
+.vz-car-item b { font-size: 14px; }
+.vz-car-item small { color: #747c88; font-size: 11.5px; margin-top: -4px; }
+.vz-car-nav { display: flex; gap: 8px; }
+.vz-car-nav button { width: 36px; height: 36px; border-radius: 50%; border: 1px solid #ddd5c6; background: #fff; color: #151b27; font-size: 18px; line-height: 1; cursor: pointer; }
+.vz-car-nav button:disabled { opacity: .35; cursor: default; }
+@media (max-width: 640px) {
+  .vz-car-item { width: 96px; } .vz-car-item .vz-circ { width: 84px; height: 84px; }
+  .vz-drop { left: -4px; }
+}
+[data-theme="dark"] .vz-drop { background: #141c2b; border-color: #2a3446; }
