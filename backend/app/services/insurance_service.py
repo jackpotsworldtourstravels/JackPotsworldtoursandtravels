@@ -328,6 +328,31 @@ def cancel(db: Session, row: InsuranceEnquiry, payload: s.CancelRequest, admin: 
     return get(db, row.id)
 
 
+def email_purchase(bind, enquiry_id: int) -> None:
+    """Emails a website buyer their confirmation with the policy PDF attached,
+    then records the outcome on the enquiry's timeline.
+
+    Runs as a background task after the checkout response, so the buyer never
+    waits on the mail server; it opens its own session on ``bind`` because the
+    request's session is closed by then. Never raises."""
+    from sqlalchemy.orm import Session as _Session
+    try:
+        with _Session(bind=bind) as db:
+            row = get(db, enquiry_id)
+            try:
+                chunks, filename = policy_pdf(row)
+                ok = insurance_mail.send_purchase(row, b"".join(chunks), filename,
+                                                  specimen=insurance_pdf.is_specimen(row))
+            except Exception:  # noqa: BLE001 — a delivery problem must not surface
+                logger.exception("Purchase email for %s failed.", row.enquiry_reference)
+                ok = False
+            _log(db, row, "event", insurance_mail.outcome(ok, "purchase confirmation with the policy PDF", row.email),
+                 channel="email")
+            db.commit()
+    except Exception:  # noqa: BLE001
+        logger.exception("Could not record the purchase email for enquiry %s.", enquiry_id)
+
+
 def add_message(db: Session, row: InsuranceEnquiry, payload: s.MessageCreate, admin: User) -> InsuranceEnquiry:
     """Logs the message on the timeline. An outgoing email-channel message is
     also emailed to the customer; WhatsApp/SMS have no provider yet, so the

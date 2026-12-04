@@ -224,7 +224,7 @@ SUITE = [
     # Travel Insurance: website checkout, policy PDF access, the admin desk flow
     # and its permission. Cleans up every row it creates. Skips when 0106 is absent.
     ("verify_insurance.py",
-     "Insurance: checkout, PDF access by token/owner, desk flow in order, insurance.manage"),
+     "Insurance: checkout, PDF access by token/owner, desk flow in order, b2c.insurance scopes, customer emails"),
     # LAST, always. Section 9 exhausts the auth rate-limit budget on purpose,
     # so any script running after it would fail on login rather than on its
     # own subject — the failure would look like a regression and would not be one.

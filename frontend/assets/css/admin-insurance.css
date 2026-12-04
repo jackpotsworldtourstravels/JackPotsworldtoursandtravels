@@ -111,3 +111,11 @@
   .ains-span2{grid-column:auto}
   .ains-threads{max-width:none}
 }
+
+/* View-only access (b2c.insurance.view without b2c.insurance.manage): the server
+   refuses every change, so the desk hides the controls that would make one. */
+.ains-ro-note { margin: 0 0 12px; padding: 10px 14px; border-radius: 10px; font-size: 13px;
+  background: var(--bg-secondary, #f4f6fa); color: var(--text-secondary, #4a5568); border: 1px solid var(--border-color, #e2e8f0); }
+.ains--ro :is([data-a="new"], [data-a="quote"], [data-a="markpaid"], [data-a="topolicy"], [data-a="cancel"],
+  [data-a="remind"], [data-a="chat"]),
+.ains--ro :is(#ainsQuote, #ainsNew, #ainsPay, #ainsIssue, #ainsCancel, #ainsSend, #ainsNotes) { display: none !important; }

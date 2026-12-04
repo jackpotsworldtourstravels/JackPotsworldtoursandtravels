@@ -6,7 +6,9 @@ Customer side:
   GET  /api/customer/insurance/policies/{reference}/pdf
                                            policy PDF: the owner signed in, or ?token=
 
-Admin side, every route requires ``insurance.manage`` (held by ADMIN):
+Admin side: reads need ``b2c.insurance.view`` or ``b2c.insurance.manage``, every change
+needs ``b2c.insurance.manage``. Like every ``b2c.*`` scope these are granted to
+each admin explicitly (Super Admin → B2C Access); a super admin holds them all:
   GET   /api/admin/insurance/enquiries            list, filter, search
   GET   /api/admin/insurance/counts               KPI cards
   POST  /api/admin/insurance/enquiries            desk-created enquiry
@@ -18,13 +20,13 @@ Admin side, every route requires ``insurance.manage`` (held by ADMIN):
 
 See `app.services.insurance_service` for the status flow.
 """
-from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
+from fastapi import APIRouter, BackgroundTasks, Depends, File, Form, HTTPException, Query, Request, UploadFile, status
 from fastapi.responses import StreamingResponse
 from sqlalchemy.orm import Session
 
 from app.auth.customer_deps import get_current_customer, get_current_customer_optional
 from app.auth.rate_limit import limiter
-from app.auth.rbac import P, require
+from app.auth.rbac import P, require_scope
 from app.database.session import get_db
 from app.models_customer import Customer
 from app.models_v2 import User
@@ -35,7 +37,8 @@ from app.services import activity_service, insurance_service as svc, storage
 router = APIRouter(tags=["travel-insurance"])
 
 ADMIN = "/api/admin/insurance"
-_manage = require(P.INSURANCE_MANAGE)
+_view = require_scope(P.B2C_INSURANCE_VIEW, P.B2C_INSURANCE_MANAGE)
+_manage = require_scope(P.B2C_INSURANCE_MANAGE)
 
 
 # ---------------------------------------------------------------------------
@@ -49,17 +52,20 @@ _manage = require(P.INSURANCE_MANAGE)
     description=(
         "Public. Called by the website once payment succeeds (a demo payment until the "
         "gateway is connected). Stores the purchase and returns the booking reference and "
-        "policy number. A signed-in customer's purchase is linked to their account."
+        "policy number. A signed-in customer's purchase is linked to their account. A "
+        "confirmation email with the policy PDF attached is sent after the response."
     ),
 )
 @limiter.limit("10/minute")
 def create_purchase(
     request: Request,
     payload: s.PurchaseCreate,
+    background: BackgroundTasks,
     db: Session = Depends(get_db),
     customer: Customer | None = Depends(get_current_customer_optional),
 ):
     row = svc.create_purchase(db, payload, customer_id=customer.customer_id if customer else None)
+    background.add_task(svc.email_purchase, db.get_bind(), row.id)
     return s.PurchaseResponse(
         enquiry_reference=row.enquiry_reference, booking_reference=row.booking_reference,
         policy_number=row.policy_number, payment_reference=row.payment_reference, status=row.status,
@@ -137,7 +143,7 @@ def list_enquiries(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     db: Session = Depends(get_db),
-    admin: User = Depends(_manage),
+    admin: User = Depends(_view),
 ):
     if status_filter and status_filter not in s.STATUSES:
         raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, f"Unknown status {status_filter!r}.")
@@ -146,7 +152,7 @@ def list_enquiries(
 
 
 @router.get(f"{ADMIN}/counts", response_model=s.EnquiryCounts, summary="Insurance desk KPIs")
-def counts(db: Session = Depends(get_db), admin: User = Depends(_manage)):
+def counts(db: Session = Depends(get_db), admin: User = Depends(_view)):
     return s.EnquiryCounts(**svc.counts(db))
 
 
@@ -160,7 +166,7 @@ def create_enquiry(payload: s.AdminEnquiryCreate, request: Request,
 
 
 @router.get(f"{ADMIN}/enquiries/{{enquiry_id}}", response_model=s.EnquiryDetail, summary="Enquiry detail")
-def get_enquiry(enquiry_id: int, db: Session = Depends(get_db), admin: User = Depends(_manage)):
+def get_enquiry(enquiry_id: int, db: Session = Depends(get_db), admin: User = Depends(_view)):
     return svc.detail(db, svc.get(db, enquiry_id))
 
 
@@ -224,14 +230,14 @@ def add_message(enquiry_id: int, payload: s.MessageCreate,
 
 @router.get(f"{ADMIN}/enquiries/{{enquiry_id}}/policy-pdf",
             summary="Download the policy PDF (uploaded insurer document, else the summary)")
-def admin_policy_pdf(enquiry_id: int, db: Session = Depends(get_db), admin: User = Depends(_manage)):
+def admin_policy_pdf(enquiry_id: int, db: Session = Depends(get_db), admin: User = Depends(_view)):
     return _pdf_response(svc.get(db, enquiry_id))
 
 
 @router.get(f"{ADMIN}/enquiries/{{enquiry_id}}/documents/{{activity_id}}",
             summary="Download an uploaded document")
 def download_document(enquiry_id: int, activity_id: int,
-                      db: Session = Depends(get_db), admin: User = Depends(_manage)):
+                      db: Session = Depends(get_db), admin: User = Depends(_view)):
     doc = svc.document(svc.get(db, enquiry_id), activity_id)
     try:
         fh = storage.backend.open(storage.validate_key(doc.file_path))

@@ -61,7 +61,7 @@
     const d = err && err.response && err.response.data && err.response.data.detail;
     if (Array.isArray(d) && d.length) return String(d[0].msg || 'Check the form').replace(/^Value error, /, '');
     if (typeof d === 'string') return d;
-    if (err && err.response && err.response.status === 403) return 'Your account does not have access to the insurance desk.';
+    if (err && err.response && err.response.status === 403) return 'Your account does not have access to the insurance desk. Ask a Super Admin to grant b2c.insurance.view (read) or b2c.insurance.manage (work enquiries).';
     return 'Could not reach the server. Try again.';
   }
 
@@ -124,13 +124,20 @@
   const S = {
     payFor: null, tab: 'enquiries', view: 'list', sel: null, filter: 'all', q: '', thread: null, errors: {}, draft: null,
     newForm: null, loading: false, loadError: '', busy: false, cancelling: false, issueFile: null, issueNo: '',
+    /* b2c.insurance.view alone is read-only: every action that changes an enquiry
+       or contacts the customer needs b2c.insurance.manage (the server enforces it). */
+    canManage: true,
   };
+  /* Actions and forms a view-only admin never sees. */
+  const WRITE_ACTIONS = new Set(['new', 'quote', 'markpaid', 'topolicy', 'cancel', 'nocancel', 'remind', 'nopay', 'pickpend', 'qins', 'tpl']);
+  const WRITE_FORMS = new Set(['ainsQuote', 'ainsNew', 'ainsPay', 'ainsIssue', 'ainsCancel', 'ainsNotes', 'ainsSend']);
 
   async function load() {
     S.loading = true; S.loadError = ''; render();
     try {
-      const [page, c] = await Promise.all([api('get', '/enquiries', null, { params: { page_size: 100 } }), api('get', '/counts')]);
-      list = page.items.map(adapt); counts = c;
+      const [page, c, may] = await Promise.all([api('get', '/enquiries', null, { params: { page_size: 100 } }), api('get', '/counts'),
+        typeof adminCan === 'function' ? adminCan('b2c.insurance.manage').catch(() => false) : Promise.resolve(true)]);
+      list = page.items.map(adapt); counts = c; S.canManage = !!may;
     } catch (err) { S.loadError = apiError(err); }
     S.loading = false; render();
   }
@@ -182,7 +189,8 @@
     else if (S.tab === 'payments') body = vPayments();
     else if (S.tab === 'policies') body = vPolicies();
     else body = vMessages();
-    host.innerHTML = `<div class="ains"${S.busy ? ' aria-busy="true"' : ''}>
+    host.innerHTML = `<div class="ains${S.canManage ? '' : ' ains--ro'}"${S.busy ? ' aria-busy="true"' : ''}>
+      ${S.canManage ? '' : '<p class="ains-ro-note" role="note">You have view-only access to the insurance desk. Quoting, payments, issuing, cancelling and messaging need the <code>b2c.insurance.manage</code> permission.</p>'}
       <div class="ains-tabs" role="tablist" aria-label="Insurance desk">${tabs.map(([k, l, n]) => `<button type="button" role="tab" class="ains-tab" data-a="tab" data-v="${k}" aria-selected="${S.tab === k}">${l}${n ? `<b>${n}</b>` : ''}</button>`).join('')}
         <span style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="ains-btn ains-btn--sm" data-a="reload" title="Reload from the server">↻ Refresh</button><button type="button" class="ains-btn ains-btn--primary" data-a="new">+ New enquiry</button></span></div>
       ${body}</div>`;
@@ -361,7 +369,7 @@
     const day0 = today();
     const pstat = p => p.status === 'Cancelled' ? ['Cancelled', 't-red'] : pd(p.end) < day0 ? ['Expired', 't-slate'] : pd(p.start) > day0 ? ['Upcoming', 't-blue'] : ['Active', 't-green'];
     const sug = e ? `${INSURERS[e.insurer]?.code || 'POL'}/TRV/${day0.getFullYear()}/` : '';
-    return `${e ? `<div class="ains-card"><div class="ains-card__head"><h3>Issue policy</h3>
+    return `${e && S.canManage ? `<div class="ains-card"><div class="ains-card__head"><h3>Issue policy</h3>
         ${pending.length > 1 ? `<label class="ains-note">Paid, waiting <select data-a="pickpend" style="margin-left:6px;padding:6px 8px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-primary)">${pending.map(x => `<option value="${x.id}" ${x.id === e.id ? 'selected' : ''}>${esc(x.ref)} · ${esc(x.name)}</option>`).join('')}</select></label>` : ''}</div>
         <form class="ains-card__body" id="ainsIssue" data-id="${e.id}" style="display:flex;flex-direction:column;gap:14px" novalidate>
           <div class="ains-note">${esc(e.ref)} · ${esc(e.name)} · ${esc(e.insurer)} ${esc(e.plan)} · Paid ${inr(e.amount)} ${fWhen(e.payment.date)}. Upload the policy the insurer sent.</div>
@@ -438,6 +446,7 @@
   function onClick(ev) {
     const b = ev.target.closest('[data-a]'); if (!b || !host.contains(b) || b.tagName === 'SELECT') return;
     const a = b.dataset.a, v = b.dataset.v, id = v ? +v : null;
+    if (!S.canManage && WRITE_ACTIONS.has(a)) return;
     const row = id ? list.find(x => x.id === id) : cur();
     if (a === 'tab') { S.tab = v; S.view = 'list'; S.errors = {}; S.payFor = null; render(`[data-a="tab"][data-v="${v}"]`); }
     else if (a === 'reload') { details.clear(); load(); }
@@ -484,6 +493,7 @@
   async function onSubmit(ev) {
     ev.preventDefault();
     const f = ev.target;
+    if (!S.canManage && WRITE_FORMS.has(f.id)) return;
     if (f.id === 'ainsQuote') {
       const d = S.draft; S.errors = {};
       if (!(+d.premium > 0)) S.errors.premium = 'Enter the premium';

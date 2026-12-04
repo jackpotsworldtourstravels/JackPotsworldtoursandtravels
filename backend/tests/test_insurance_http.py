@@ -3,7 +3,10 @@
 Real router + service + RBAC on the shared V2 SQLite harness. Proves:
   * the public checkout stores an ISSUED purchase with travellers and a
     three-event timeline, and refuses totals that don't add up;
-  * the admin routes need ``insurance.manage`` (ADMIN yes, SUPER_ADMIN no);
+  * the admin routes need an explicit ``b2c.insurance.*`` grant (view reads,
+    manage changes; a plain Admin is refused, a super admin is allowed);
+  * customers are emailed (purchase, quote, message, issued policy) and the
+    real outcome is on the timeline; a mail failure never undoes an action;
   * the desk flow NEW → QUOTED → PAID → ISSUED, with GST worked out on the
     server, the policy PDF stored and downloadable, and steps out of order
     refused with 409;
@@ -19,6 +22,7 @@ from decimal import Decimal
 import pytest
 
 from app.auth.rate_limit import limiter
+from app.auth.rbac import P
 from app.config import settings
 from app.models_v2 import UserRole
 from app.routers import insurance as router_mod
@@ -27,6 +31,8 @@ from tests._v2_harness import Harness
 
 BUY = "/api/customer/insurance/purchases"
 ADM = "/api/admin/insurance"
+#: The explicit grant a desk admin needs (b2c.* scopes are never role defaults).
+DESK = [P.B2C_INSURANCE_MANAGE]
 PDF = b"%PDF-1.4\n1 0 obj<<>>endobj\ntrailer<<>>\n%%EOF\n"
 
 
@@ -90,14 +96,21 @@ def test_website_purchase_is_stored_issued(h):
     assert out["policy_number"].startswith("HDE/TRV/")
     assert out["payment_reference"].startswith("pay_demo_")
 
-    admin = h.user(UserRole.ADMIN)
+    admin = h.user(UserRole.ADMIN, permissions=DESK)
     page = h.client.get(f"{ADM}/enquiries", headers=admin["headers"]).json()
     assert page["total"] == 1
     d = h.client.get(f"{ADM}/enquiries/{page['items'][0]['id']}", headers=admin["headers"]).json()
     assert d["customer_name"] == "Asha Rao" and d["number_of_travellers"] == 2
     assert d["source"] == "website" and Decimal(d["total_premium"]) == Decimal("1770.00")
     assert [t["passport_number"] for t in d["travellers"]] == ["K1234567", "L7654321"]
-    assert len(d["activity"]) == 3
+    # Bought, paid, issued — then the confirmation email, sent after the response.
+    assert len(d["activity"]) == 4
+    assert d["activity"][-1]["body"].startswith("Email delivered to asha@tt-qa.com: purchase confirmation")
+    mail = h.outbox[-1]
+    assert mail["to"] == "asha@tt-qa.com" and out["booking_reference"] in mail["subject"]
+    assert mail["attachments"][0][0].startswith("HDE-TRV-") and mail["attachments"][0][1][:5] == b"%PDF-"
+    for text in (out["policy_number"], "Asha Rao, Ravi Rao", "JPSAFE25", "₹1,770.00", "SPECIMEN"):
+        assert text in mail["text"] and text in mail["html"], text
 
 
 def test_purchase_with_wrong_total_is_refused(h):
@@ -118,17 +131,36 @@ def test_my_policies_needs_a_customer_session(h):
 
 
 # ------------------------------------------------------------- authorization
-def test_admin_routes_need_insurance_manage(h):
+def test_admin_routes_need_a_b2c_insurance_scope(h):
     assert h.client.get(f"{ADM}/enquiries").status_code in (401, 403)
-    su = h.user(UserRole.SUPER_ADMIN)
-    assert h.client.get(f"{ADM}/enquiries", headers=su["headers"]).status_code == 403
-    admin = h.user(UserRole.ADMIN)
-    assert h.client.get(f"{ADM}/counts", headers=admin["headers"]).status_code == 200
+    # A plain Admin without the grant is refused: b2c.* scopes are never role defaults.
+    plain = h.user(UserRole.ADMIN, name="No Grant")["headers"]
+    assert h.client.get(f"{ADM}/enquiries", headers=plain).status_code == 403
+    # A super admin holds every B2C scope.
+    su = h.user(UserRole.SUPER_ADMIN)["headers"]
+    assert h.client.get(f"{ADM}/counts", headers=su).status_code == 200
+    # VIEW reads everything but changes nothing.
+    viewer = h.user(UserRole.ADMIN, permissions=[P.B2C_INSURANCE_VIEW], name="Read Only")["headers"]
+    assert h.client.get(f"{ADM}/counts", headers=viewer).status_code == 200
+    manager = h.user(UserRole.ADMIN, permissions=DESK)["headers"]
+    eid = _desk_enquiry(h, manager)["id"]
+    assert h.client.get(f"{ADM}/enquiries/{eid}", headers=viewer).status_code == 200
+    for method, path, body in [
+        ("post", "/enquiries", {"customer_name": "X Y", "email": "x@tt-qa.com", "mobile": "9123456780",
+                                "destination": "Bali", "start_date": _day(5), "end_date": _day(6)}),
+        ("post", f"/enquiries/{eid}/quotes", {"insurer": "Tata AIG", "plan_name": "Plan A", "premium": "10"}),
+        ("post", f"/enquiries/{eid}/messages", {"body": "hi", "channel": "email"}),
+        ("post", f"/enquiries/{eid}/cancel", {"reason": "View-only try"}),
+        ("patch", f"/enquiries/{eid}", {"admin_notes": "x"}),
+    ]:
+        r = getattr(h.client, method)(f"{ADM}{path}", headers=viewer, json=body)
+        assert r.status_code == 403, (path, r.status_code)
+    assert h.outbox == []
 
 
 # ---------------------------------------------------------------- desk flow
 def test_desk_flow_new_to_issued(h):
-    admin = h.user(UserRole.ADMIN, name="Sneha Menon")
+    admin = h.user(UserRole.ADMIN, permissions=DESK, name="Sneha Menon")
     H = admin["headers"]
     e = _desk_enquiry(h, H)
     eid = e["id"]
@@ -196,8 +228,8 @@ def test_desk_flow_new_to_issued(h):
 
 
 def test_cancel_messages_assign_and_notes(h):
-    admin = h.user(UserRole.ADMIN)
-    other = h.user(UserRole.ADMIN, name="Arjun Nair")
+    admin = h.user(UserRole.ADMIN, permissions=DESK)
+    other = h.user(UserRole.ADMIN, permissions=DESK, name="Arjun Nair")
     H = admin["headers"]
     eid = _desk_enquiry(h, H)["id"]
 
@@ -227,7 +259,7 @@ def test_cancel_messages_assign_and_notes(h):
 
 
 def test_list_filter_and_search(h):
-    admin = h.user(UserRole.ADMIN)
+    admin = h.user(UserRole.ADMIN, permissions=DESK)
     H = admin["headers"]
     _desk_enquiry(h, H, customer_name="Zephyr Singh")
     _desk_enquiry(h, H)
@@ -258,7 +290,7 @@ def test_customer_pdf_needs_the_token_or_the_owner(h):
 
 
 def test_admin_pdf_serves_upload_else_summary(h):
-    admin = h.user(UserRole.ADMIN)
+    admin = h.user(UserRole.ADMIN, permissions=DESK)
     H = admin["headers"]
     h.client.post(BUY, json=_purchase())
     web_id = h.client.get(f"{ADM}/enquiries", headers=H).json()["items"][0]["id"]
@@ -286,7 +318,7 @@ def _quote(h, H, eid, channels=("email",)):
 
 
 def test_quote_is_emailed_to_the_customer(h):
-    H = h.user(UserRole.ADMIN)["headers"]
+    H = h.user(UserRole.ADMIN, permissions=DESK)["headers"]
     eid = _desk_enquiry(h, H)["id"]
     d = _quote(h, H, eid, channels=("email", "whatsapp"))
     assert len(h.outbox) == 1
@@ -302,7 +334,7 @@ def test_quote_is_emailed_to_the_customer(h):
 
 
 def test_email_message_is_sent_and_reply_is_not(h):
-    H = h.user(UserRole.ADMIN)["headers"]
+    H = h.user(UserRole.ADMIN, permissions=DESK)["headers"]
     eid = _desk_enquiry(h, H)["id"]
     d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
                       json={"body": "Line one" + chr(10) + "<b>not html</b>", "channel": "email"}).json()
@@ -315,7 +347,7 @@ def test_email_message_is_sent_and_reply_is_not(h):
 
 
 def test_issued_policy_is_emailed_with_the_pdf(h):
-    H = h.user(UserRole.ADMIN)["headers"]
+    H = h.user(UserRole.ADMIN, permissions=DESK)["headers"]
     eid = _desk_enquiry(h, H)["id"]
     _quote(h, H, eid)
     h.client.post(f"{ADM}/enquiries/{eid}/payment", headers=H, json={"method": "upi", "reference": "UTR123"})
@@ -329,7 +361,7 @@ def test_issued_policy_is_emailed_with_the_pdf(h):
 
 
 def test_a_mail_failure_is_shown_and_does_not_undo_the_action(h, monkeypatch):
-    H = h.user(UserRole.ADMIN)["headers"]
+    H = h.user(UserRole.ADMIN, permissions=DESK)["headers"]
     eid = _desk_enquiry(h, H)["id"]
     monkeypatch.setattr(email_service, "_send", lambda *a, **k: False)
     d = _quote(h, H, eid)
@@ -344,3 +376,15 @@ def test_a_mail_failure_is_shown_and_does_not_undo_the_action(h, monkeypatch):
     d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
                       json={"body": "Hello", "channel": "email"}).json()
     assert "not set up" in d["activity"][-1]["body"]
+
+
+def test_a_failed_purchase_email_does_not_break_checkout(h, monkeypatch):
+    def boom(*a, **k):
+        raise RuntimeError("smtp exploded")
+    monkeypatch.setattr(email_service, "_send", boom)
+    r = h.client.post(BUY, json=_purchase())
+    assert r.status_code == 201 and r.json()["status"] == "ISSUED"
+    H = h.user(UserRole.ADMIN, permissions=DESK)["headers"]
+    eid = h.client.get(f"{ADM}/enquiries", headers=H).json()["items"][0]["id"]
+    last = h.client.get(f"{ADM}/enquiries/{eid}", headers=H).json()["activity"][-1]["body"]
+    assert last.startswith("Email not sent to asha@tt-qa.com: purchase confirmation")

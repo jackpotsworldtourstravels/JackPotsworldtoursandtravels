@@ -10,8 +10,10 @@ WHAT THIS PROTECTS
 2. **The policy PDF reaches only its owner.** With the purchase's token it
    downloads; with a wrong token, no token, or another reference it is a 404,
    so a booking number alone reveals nothing.
-3. **The admin desk is a granular grant.** ``insurance.manage`` opens it; no
-   session is refused; a Super Admin (who manages admins, not desks) is refused.
+3. **The admin desk is a B2C grant.** ``b2c.insurance.view`` reads and
+   ``b2c.insurance.manage`` works it, granted to each admin explicitly; no
+   session is refused; a Super Admin holds every B2C scope. ``JPW_ADMIN_*``
+   must be an admin holding ``b2c.insurance.manage``.
 4. **The desk flow runs in order, and only in order.** New -> Quoted -> Paid
    -> Issued, with GST worked out on the server, a payment refused before a
    quote, the insurer's PDF stored on issue and served back byte for byte.
@@ -21,9 +23,10 @@ Every row this script creates uses a unique ``ins-verify-*`` email and is
 deleted at the end (files included), pass or fail.
 
 EMAIL. The desk now emails customers for real when the server has SMTP set
-up. This script keeps that to one message: quotes and messages go by WhatsApp
-(not connected, so nothing leaves), and the issued-policy email goes to an
-``@example.com`` address, a domain that accepts no mail (RFC 7505 null MX).
+up. This script keeps that to two messages: quotes and messages go by WhatsApp
+(not connected, so nothing leaves), and the purchase confirmation and the
+issued-policy email go to ``@example.com`` addresses, a domain that accepts no
+mail (RFC 7505 null MX).
 
 Skips with exit 0 when
 migration 0107 is not applied.
@@ -57,7 +60,7 @@ def day(n: int) -> str:
 def purchase(**over):
     body = {
         "trip_type": "single", "plan_type": "regular", "destination": "Schengen countries",
-        "start_date": day(7), "end_date": day(11), "email": f"{TAG}-web@tt-qa.com", "mobile": "9876543210",
+        "start_date": day(7), "end_date": day(11), "email": f"{TAG}-web@example.com", "mobile": "9876543210",
         "city": "Hyderabad",
         "travellers": [{"full_name": "Verify Traveller", "date_of_birth": "1990-05-02", "gender": "F",
                         "passport_number": "K1234567", "nominee_name": "Verify Nominee", "nominee_relation": "Spouse"}],
@@ -120,12 +123,26 @@ def main() -> int:
         print("\n=== 3. Who may open the desk ===")
         admin = H(login(*ADMIN))
         check("no session is refused", requests.get(f"{ADM}/enquiries").status_code in (401, 403))
-        check("an Admin can list enquiries", requests.get(f"{ADM}/enquiries", headers=admin).status_code == 200)
+        check("an Admin with b2c.insurance.manage can list enquiries",
+              requests.get(f"{ADM}/enquiries", headers=admin).status_code == 200)
         try:
             su = H(login(*SUPER))
-            check("a Super Admin is refused (403)", requests.get(f"{ADM}/enquiries", headers=su).status_code == 403)
+            check("a Super Admin holds the B2C scope (200)", requests.get(f"{ADM}/counts", headers=su).status_code == 200)
         except AssertionError as exc:
-            print(f"  SKIP  Super Admin refusal -- cannot sign the Super Admin in here ({str(exc)[:80]})")
+            print(f"  SKIP  Super Admin access -- cannot sign the Super Admin in here ({str(exc)[:80]})")
+        # The purchase confirmation is emailed after the checkout response; its
+        # real outcome lands on the timeline a moment later.
+        found = requests.get(f"{ADM}/enquiries?search={ref}", headers=admin).json().get("items", [])
+        last = ""
+        for _ in range(20):
+            if not found:
+                break
+            acts = requests.get(f"{ADM}/enquiries/{found[0]['id']}", headers=admin).json().get("activity", [])
+            last = acts[-1]["body"] if acts else ""
+            if last.startswith("Email "):
+                break
+            time.sleep(0.5)
+        check("the purchase confirmation email's outcome is recorded", "purchase confirmation" in last, last[:120])
 
         print("\n=== 4. Desk flow ===")
         r = requests.post(f"{ADM}/enquiries", headers=admin, json={

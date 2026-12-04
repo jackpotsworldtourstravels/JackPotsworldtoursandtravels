@@ -1,7 +1,8 @@
 """Emails the Travel Insurance desk sends to a customer.
 
-Three moments reach the customer's inbox: a quotation, a message the admin
-writes on the email channel, and the issued policy (PDF attached). Each goes
+Four moments reach the customer's inbox: a website purchase (confirmation,
+PDF attached), a quotation, a message the admin writes on the email channel,
+and a policy the desk issues (PDF attached). Each goes
 through ``email_service._send`` — the same SMTP account every other customer
 email uses — and never raises: the caller records the outcome on the
 enquiry's timeline, so the desk shows what really happened.
@@ -13,6 +14,7 @@ import datetime as dt
 import html
 from decimal import Decimal
 
+from app.config import settings
 from app.services import email_service
 
 BRAND = "JackPots World Tours & Travels"
@@ -138,6 +140,49 @@ def send_policy(row, pdf: bytes, filename: str) -> bool:
         f"{row.insurer or 'insurer'} policy schedule.", "", f"— {BRAND}",
     ])
     return email_service._send(row.email, subject, text, _wrap("Your policy is issued", inner),
+                               attachments=[(filename, pdf)])
+
+
+def send_purchase(row, pdf: bytes, filename: str, *, specimen: bool) -> bool:
+    """Confirmation for a policy bought on the website, policy PDF attached."""
+    subject = f"Your travel insurance is confirmed — booking {row.booking_reference}"
+    n = len(row.travellers) or row.number_of_travellers or 1
+    details = [("Booking ID", row.booking_reference), ("Policy number", row.policy_number or "—"),
+               ("Insurer", row.insurer or "—"), ("Plan", row.plan_name or "—")]
+    if row.sum_insured:
+        details.append(("Sum insured", row.sum_insured))
+    details += [("Destination", row.destination or "—"),
+                ("Cover", f"{_date(row.start_date)} – {_date(row.end_date)}"),
+                ("Insured", ", ".join(t.full_name for t in row.travellers) or f"{n} traveller{'s' if n != 1 else ''}")]
+    money = [("Premium", _inr(row.base_premium))]
+    if Decimal(row.discount or 0):
+        money.append(("Discount" + (f" ({row.promo_code})" if row.promo_code else ""), "− " + _inr(row.discount)))
+    money += [("GST (18%)", _inr(row.gst)), ("Total paid", _inr(row.total_premium))]
+    trips = f"{(settings.frontend_base_url or '').rstrip('/')}/my-bookings.html"
+    warn_text = ("IMPORTANT: this was a demo booking. The attached document is a SPECIMEN — "
+                 "it is not valid for travel, claims or a visa application.")
+    warn = (f'<p style="background:#fdecec;border:1px solid #f5b5b5;color:#9b1c1c;border-radius:8px;padding:12px 14px;">'
+            f"<b>Demo booking.</b> The attached document is a <b>SPECIMEN</b> — it is not valid for travel, "
+            f"claims or a visa application.</p>") if specimen else ""
+    inner = (
+        f"<p>Hi {html.escape(_first(row.customer_name))},</p>"
+        f"<p>Thank you for buying travel insurance with us. Your policy document is attached to this email as a PDF.</p>"
+        f"{warn}{_rows(details)}{_rows(money, bold_last=True)}"
+        f'<p>You can also download it any time from <a href="{html.escape(trips)}">My Trips</a> when signed in '
+        f"with this email address.</p>"
+        f"<p>For a claim or emergency assistance abroad, use the 24×7 helpline printed on your "
+        f"{html.escape(row.insurer or 'insurer')} policy schedule.</p>"
+    )
+    text = "\n".join([
+        f"Hi {_first(row.customer_name)},", "",
+        "Thank you for buying travel insurance with us. Your policy document is attached as a PDF.", "",
+        *([warn_text, ""] if specimen else []),
+        *[f"{k}: {v}" for k, v in details + money], "",
+        f"Download it any time from My Trips: {trips}", "",
+        f"For a claim or emergency assistance abroad, use the 24x7 helpline printed on your "
+        f"{row.insurer or 'insurer'} policy schedule.", "", f"— {BRAND}",
+    ])
+    return email_service._send(row.email, subject, text, _wrap("Your travel insurance is confirmed", inner),
                                attachments=[(filename, pdf)])
 
 
