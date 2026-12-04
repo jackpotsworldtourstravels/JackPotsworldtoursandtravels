@@ -24,6 +24,7 @@
      and re-points none of the tokens jp-ds owns. -->
 <link rel="stylesheet" href="../assets/css/sidebar-brand.css?v=20260815svc2">
 <link rel="stylesheet" href="../assets/css/live-support.css?v=20260909dg1">
+<link rel="stylesheet" href="../assets/css/admin-insurance.css?v=20261204ins1">
 <!-- The Merchant Portal's own stylesheet, scoped under `.cl-embed` by
      scripts/build_classic_embed_css.py. Manual Enquiry mounts the real
      merchant booking-enquiry form, so it needs the real merchant styles —
@@ -304,6 +305,13 @@
           <svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg>
           <span class="nav-label">Tour Package Enquiries</span>
           <span class="nav-badge" id="tpeNavBadge" hidden></span>
+        </a>
+        <!-- Travel Insurance desk (admin-b2c-insurance.js): enquiries,
+             quotations, payments, policies and customer messages. Demo data
+             until the insurer integration is live. -->
+        <a href="#" class="nav-item" data-section="b2c-insurance">
+          <svg class="icon" viewBox="0 0 24 24"><path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10Z"/><path d="m9 12 2 2 4-4"/></svg>
+          <span class="nav-label">Travel Insurance</span>
         </a>
       </div>
 
@@ -1615,6 +1623,17 @@
       </div>
     </section>
 
+    <!-- ============== Travel Insurance (admin-b2c-insurance.js) ============== -->
+    <section class="section" id="section-b2c-insurance">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Travel Insurance</h2>
+          <span class="ops-sub">Enquiries, quotations, payments, policies and customer messages for travel insurance.</span>
+        </div>
+        <div id="insDeskBody"></div>
+      </div>
+    </section>
+
     <!-- ============== Offers & Coupons (admin-b2c-coupons.js) ============== -->
     <section class="section" id="section-b2c-coupons">
       <div class="panel">
@@ -2133,6 +2152,7 @@
 <script src="../assets/js/admin-b2c-coupons.js?v=20261125bug2"></script>
 <script src="../assets/js/admin-b2c-suppliers.js?v=20261124sp1"></script>
 <script src="../assets/js/admin-b2c-services.js?v=20261126sv1"></script>
+<script src="../assets/js/admin-b2c-insurance.js?v=20261204ins2"></script>
 <!-- Booking review + document verification (Phase 3). Also after admin.js. -->
 <script src="../assets/js/admin-bookings.js?v=20260815svc2"></script>
 <!-- The cancellation/reschedule settle dialog (M3). Its own screen was merged
