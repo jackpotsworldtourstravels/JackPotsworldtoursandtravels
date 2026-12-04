@@ -232,3 +232,38 @@ def test_list_filter_and_search(h):
     assert h.client.get(f"{ADM}/enquiries", headers=H, params={"search": "zephyr"}).json()["total"] == 1
     assert h.client.get(f"{ADM}/enquiries", headers=H, params={"search": "JPI-"}).json()["total"] == 1
     assert h.client.get(f"{ADM}/enquiries/999999", headers=H).status_code == 404
+
+
+# ---------------------------------------------------------------- policy PDF
+def test_customer_pdf_needs_the_token_or_the_owner(h):
+    out = h.client.post(BUY, json=_purchase()).json()
+    ref, token = out["enquiry_reference"], out["download_token"]
+    url = f"/api/customer/insurance/policies/{ref}/pdf"
+
+    ok = h.client.get(url, params={"token": token})
+    assert ok.status_code == 200, ok.text
+    assert ok.content.startswith(b"%PDF") and ok.headers["content-type"] == "application/pdf"
+    assert "summary.pdf" in ok.headers["content-disposition"]
+
+    assert h.client.get(url).status_code == 404
+    assert h.client.get(url, params={"token": "0" * 40}).status_code == 404
+    assert h.client.get("/api/customer/insurance/policies/INS-9999/pdf", params={"token": token}).status_code == 404
+
+
+def test_admin_pdf_serves_upload_else_summary(h):
+    admin = h.user(UserRole.ADMIN)
+    H = admin["headers"]
+    h.client.post(BUY, json=_purchase())
+    web_id = h.client.get(f"{ADM}/enquiries", headers=H).json()["items"][0]["id"]
+    r = h.client.get(f"{ADM}/enquiries/{web_id}/policy-pdf", headers=H)
+    assert r.status_code == 200 and r.content.startswith(b"%PDF") and "summary.pdf" in r.headers["content-disposition"]
+
+    eid = _desk_enquiry(h, H)["id"]
+    assert h.client.get(f"{ADM}/enquiries/{eid}/policy-pdf", headers=H).status_code == 409
+    h.client.post(f"{ADM}/enquiries/{eid}/quotes", headers=H, json={"insurer": "Tata AIG", "plan_name": "Plus", "premium": "900"})
+    h.client.post(f"{ADM}/enquiries/{eid}/payment", headers=H, json={"method": "upi", "reference": "UTR777"})
+    h.client.post(f"{ADM}/enquiries/{eid}/issue", headers=H, data={"policy_number": "TAIG/TRV/2026/1234567"},
+                  files={"file": ("policy.pdf", PDF, "application/pdf")})
+    r = h.client.get(f"{ADM}/enquiries/{eid}/policy-pdf", headers=H)
+    assert r.status_code == 200 and r.content == PDF
+    assert h.client.get(f"{ADM}/enquiries/{eid}/policy-pdf").status_code in (401, 403)

@@ -11,7 +11,7 @@
      GET   /api/admin/insurance/enquiries/{id}            travellers, quotes, timeline
      POST  /api/admin/insurance/enquiries                 new desk enquiry
      POST  .../{id}/quotes | payment | issue | cancel | messages
-     GET   .../{id}/documents/{activity_id}               policy PDF download
+     GET   .../{id}/policy-pdf                            policy PDF (uploaded, else generated summary)
    Website purchases (insurance-flow.js) arrive in the same queue, already issued.
 
    No insurer, payment or email/WhatsApp provider is connected yet: quotes and
@@ -208,7 +208,7 @@
           ${can.quote ? `<button type="button" class="ains-btn ains-btn--primary" data-a="quote"${dis}>${e.quote ? 'Revise quotation' : 'Create quotation'}</button>` : ''}
           ${can.pay ? `<button type="button" class="ains-btn" data-a="markpaid"${dis}>Record payment</button>` : ''}
           ${can.issue ? `<button type="button" class="ains-btn ains-btn--primary" data-a="topolicy"${dis}>Upload policy</button>` : ''}
-          ${e.policyDocId ? `<button type="button" class="ains-btn" data-a="dl" data-v="${e.id}">Policy PDF</button>` : ''}
+          ${e.status === 'Issued' ? `<button type="button" class="ains-btn" data-a="dl" data-v="${e.id}">Policy PDF</button>` : ''}
           <button type="button" class="ains-btn" data-a="chat">Message customer</button>
           ${can.cancel && !S.cancelling ? `<button type="button" class="ains-btn ains-btn--danger" data-a="cancel"${dis}>${e.status === 'Issued' ? 'Cancel policy' : 'Cancel'}</button>` : ''}
         </div></div>
@@ -359,7 +359,7 @@
           <div><button type="submit" class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>${S.busy ? 'Uploading…' : 'Mark issued'}</button></div>
         </form></div>` : `<div class="ains-card ains-empty">Every paid enquiry has its policy. Nothing waiting.</div>`}
       <div class="ains-card"><div class="ains-card__head"><h3>All policies</h3></div><div class="ains-scroll"><table><thead><tr><th>Policy no.</th><th>Customer</th><th>Insurer · plan</th><th>Cover</th><th>Validity</th><th>Premium</th><th>Status</th><th></th></tr></thead><tbody>
-      ${all.map(p => { const [st, tn] = pstat(p); return `<tr><td><b>${esc(p.policyNo)}</b></td><td>${esc(p.name)}</td><td>${esc(p.insurer)} · ${esc(p.plan)}</td><td>${esc(p.cover || '—')}</td><td>${range(p.start, p.end)}</td><td><b>${inr(p.amount)}</b></td><td><span class="ains-badge ${tn}">${st}</span></td><td>${p.policyDocId ? `<button type="button" class="ains-btn ains-btn--sm" data-a="dl" data-v="${p.id}">Download</button> ` : ''}<button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${p.id}">Open</button></td></tr>`; }).join('')
+      ${all.map(p => { const [st, tn] = pstat(p); return `<tr><td><b>${esc(p.policyNo)}</b></td><td>${esc(p.name)}</td><td>${esc(p.insurer)} · ${esc(p.plan)}</td><td>${esc(p.cover || '—')}</td><td>${range(p.start, p.end)}</td><td><b>${inr(p.amount)}</b></td><td><span class="ains-badge ${tn}">${st}</span></td><td>${p.status === 'Issued' ? `<button type="button" class="ains-btn ains-btn--sm" data-a="dl" data-v="${p.id}">Download</button> ` : ''}<button type="button" class="ains-btn ains-btn--sm" data-a="open" data-v="${p.id}">Open</button></td></tr>`; }).join('')
         || `<tr><td colspan="8"><div class="ains-empty">No policies issued yet.</div></td></tr>`}
       </tbody></table></div></div>`;
   }
@@ -411,9 +411,10 @@
   }
   async function download(id) {
     const e = details.get(id) || list.find(x => x.id === id);
-    if (!e || !e.policyDocId) { toast('No policy PDF is stored for this enquiry.'); return; }
+    if (!e) return;
+    /* The insurer's uploaded PDF when there is one, otherwise the policy summary the server generates. */
     try {
-      const blob = await api('get', `/enquiries/${id}/documents/${e.policyDocId}`, null, { responseType: 'blob' });
+      const blob = await api('get', `/enquiries/${id}/policy-pdf`, null, { responseType: 'blob' });
       const url = URL.createObjectURL(blob);
       const a = document.createElement('a'); a.href = url; a.download = `${(e.policyNo || e.ref).replace(/\//g, '-')}.pdf`;
       document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);

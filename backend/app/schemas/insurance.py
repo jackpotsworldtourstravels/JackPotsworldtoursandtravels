@@ -123,6 +123,8 @@ class PurchaseResponse(BaseModel):
     policy_number: str
     payment_reference: str
     status: str
+    #: Lets this browser download the policy PDF without signing in.
+    download_token: str
 
 
 class CustomerPolicy(BaseModel):

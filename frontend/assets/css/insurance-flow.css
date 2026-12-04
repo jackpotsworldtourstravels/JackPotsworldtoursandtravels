@@ -192,7 +192,7 @@
 .ins-facts div > b{display:block; font-size:15px; font-weight:800; margin-top:4px}
 .ins-help{background:var(--ins-navy); color:#fff; border-radius:12px; padding:18px 22px; display:flex; justify-content:space-between; gap:12px; flex-wrap:wrap; align-items:center}
 .ins-help span{font-size:12px; font-weight:700; color:#f08a73; letter-spacing:.6px}
-.ins-help b{color:#fff; display:block; font-size:20px; font-weight:800; margin-top:4px}
+.ins-help b{color:#fff; display:block; font-size:17px; font-weight:800; margin-top:4px}
 .ins-toast{position:fixed; left:50%; bottom:24px; transform:translateX(-50%); background:var(--ins-navy); color:#fff; padding:12px 18px; border-radius:10px; font-size:14px; font-weight:600; z-index:50; box-shadow:0 10px 30px -10px rgba(0,0,0,.4)}
 
 @media (max-width:900px){

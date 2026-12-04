@@ -3,6 +3,8 @@
 Customer side:
   POST /api/customer/insurance/purchases   public; signed-in customers are linked
   GET  /api/customer/insurance/policies    the signed-in customer's policies
+  GET  /api/customer/insurance/policies/{reference}/pdf
+                                           policy PDF: the owner signed in, or ?token=
 
 Admin side, every route requires ``insurance.manage`` (held by ADMIN):
   GET   /api/admin/insurance/enquiries            list, filter, search
@@ -12,6 +14,7 @@ Admin side, every route requires ``insurance.manage`` (held by ADMIN):
   PATCH /api/admin/insurance/enquiries/{id}       assignment, internal notes
   POST  .../{id}/quotes | payment | issue | cancel | messages
   GET   .../{id}/documents/{activity_id}          download an uploaded document
+  GET   .../{id}/policy-pdf                       the insurer's PDF, else the generated summary
 
 See `app.services.insurance_service` for the status flow.
 """
@@ -60,6 +63,7 @@ def create_purchase(
     return s.PurchaseResponse(
         enquiry_reference=row.enquiry_reference, booking_reference=row.booking_reference,
         policy_number=row.policy_number, payment_reference=row.payment_reference, status=row.status,
+        download_token=svc.download_token(row),
     )
 
 
@@ -74,6 +78,41 @@ def my_policies(
 ):
     rows = svc.list_for_customer(db, customer_id=customer.customer_id, email=customer.email)
     return [s.CustomerPolicy.model_validate(r, from_attributes=True) for r in rows]
+
+
+def _pdf_response(row) -> StreamingResponse:
+    chunks, filename = svc.policy_pdf(row)
+    return StreamingResponse(chunks, media_type="application/pdf", headers={
+        "Content-Disposition": f'attachment; filename="{filename}"',
+        "X-Content-Type-Options": "nosniff", "Cache-Control": "private, no-store",
+    })
+
+
+@router.get(
+    "/api/customer/insurance/policies/{reference}/pdf",
+    summary="Download my policy PDF",
+    description=(
+        "The insurer's policy document when the desk uploaded one, otherwise the policy summary. "
+        "Allowed for the signed-in owner, or with the `token` the purchase response returned. "
+        "Anything else is a 404, so a reference alone reveals nothing."
+    ),
+)
+@limiter.limit("30/minute")
+def customer_policy_pdf(
+    request: Request,
+    reference: str,
+    token: str | None = Query(None, max_length=80),
+    db: Session = Depends(get_db),
+    customer: Customer | None = Depends(get_current_customer_optional),
+):
+    row = svc.get_by_reference(db, reference)
+    allowed = row is not None and (
+        svc.token_ok(row, token)
+        or (customer is not None and svc.owned_by(row, customer_id=customer.customer_id, email=customer.email))
+    )
+    if not allowed:
+        raise HTTPException(status.HTTP_404_NOT_FOUND, "No such policy.")
+    return _pdf_response(row)
 
 
 # ---------------------------------------------------------------------------
@@ -181,6 +220,12 @@ def cancel(enquiry_id: int, payload: s.CancelRequest, request: Request,
 def add_message(enquiry_id: int, payload: s.MessageCreate,
                 db: Session = Depends(get_db), admin: User = Depends(_manage)):
     return svc.detail(db, svc.add_message(db, svc.get(db, enquiry_id), payload, admin))
+
+
+@router.get(f"{ADMIN}/enquiries/{{enquiry_id}}/policy-pdf",
+            summary="Download the policy PDF (uploaded insurer document, else the summary)")
+def admin_policy_pdf(enquiry_id: int, db: Session = Depends(get_db), admin: User = Depends(_manage)):
+    return _pdf_response(svc.get(db, enquiry_id))
 
 
 @router.get(f"{ADMIN}/enquiries/{{enquiry_id}}/documents/{{activity_id}}",

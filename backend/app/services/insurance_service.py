@@ -18,6 +18,8 @@ a policy by hand. Every status change and message is written to
 from __future__ import annotations
 
 import datetime as dt
+import hashlib
+import hmac
 import secrets
 from decimal import ROUND_HALF_UP, Decimal
 
@@ -32,8 +34,9 @@ from app.models_v2 import (
     InsuranceTraveller,
     User,
 )
+from app.config import settings
 from app.schemas import insurance as s
-from app.services import document_service
+from app.services import document_service, insurance_pdf, storage
 
 SEQUENCE = "seq_insurance_enquiry_number"
 AUDIT_MODULE = "TravelInsurance"
@@ -333,6 +336,51 @@ def update(db: Session, row: InsuranceEnquiry, payload: s.EnquiryUpdate, admin: 
         row.admin_notes = fields["admin_notes"]
     db.commit()
     return get(db, row.id)
+
+
+# ---------------------------------------------------------------------------
+# Policy PDF
+# ---------------------------------------------------------------------------
+def download_token(row: InsuranceEnquiry) -> str:
+    """Lets a buyer who was not signed in download their own policy PDF.
+
+    An HMAC of the enquiry reference under the app's signing secret: it names
+    no person, cannot be forged without the secret, and is handed only to the
+    browser that completed the purchase (and to the signed-in owner)."""
+    msg = f"insurance-pdf:{row.enquiry_reference}".encode()
+    return hmac.new(settings.jwt_secret_key.encode(), msg, hashlib.sha256).hexdigest()[:40]
+
+
+def token_ok(row: InsuranceEnquiry, token: str | None) -> bool:
+    return bool(token) and hmac.compare_digest(download_token(row), token)
+
+
+def get_by_reference(db: Session, reference: str) -> InsuranceEnquiry | None:
+    return db.execute(
+        select(InsuranceEnquiry).where(InsuranceEnquiry.enquiry_reference == reference)
+        .options(selectinload(InsuranceEnquiry.travellers), selectinload(InsuranceEnquiry.activity))
+    ).scalar_one_or_none()
+
+
+def owned_by(row: InsuranceEnquiry, *, customer_id: int, email: str) -> bool:
+    return row.customer_id == customer_id or row.email.strip().lower() == (email or "").strip().lower()
+
+
+def policy_pdf(row: InsuranceEnquiry):
+    """The policy PDF for an issued enquiry: the insurer's uploaded document
+    when the desk attached one, otherwise the generated policy summary.
+    Returns ``(chunks, filename)``."""
+    if row.status != "ISSUED" or not row.policy_number:
+        raise HTTPException(http.HTTP_409_CONFLICT, "The policy has not been issued yet.")
+    base = row.policy_number.replace("/", "-")
+    docs = [a for a in row.activity if a.kind == "document" and a.channel == "policy" and a.file_path]
+    if docs:
+        try:
+            fh = storage.backend.open(storage.validate_key(docs[-1].file_path))
+            return storage.iter_chunks(fh), f"{base}.pdf"
+        except (storage.DocumentBytesMissing, storage.InvalidDocumentKey):
+            pass  # the file went missing: fall back to the summary rather than fail
+    return iter([insurance_pdf.render(row)]), f"{base}-summary.pdf"
 
 
 def document(row: InsuranceEnquiry, activity_id: int) -> InsuranceActivity:

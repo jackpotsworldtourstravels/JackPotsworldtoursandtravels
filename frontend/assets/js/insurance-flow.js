@@ -149,7 +149,7 @@
     <section class="ins-hero"><div class="ins-wrap">
       <p class="ins-hero__kicker">TRAVEL INSURANCE</p>
       <h1>International travel + medical insurance</h1>
-      <p>Visa-compliant plans from trusted insurers. Your policy arrives in your inbox within minutes.</p>
+      <p>Visa-compliant plans from trusted insurers. Download your policy the moment you pay.</p>
     </div></section>
     <div class="ins-wrap ins-card">
       <form class="ins-search" id="insSearch" novalidate>
@@ -440,7 +440,8 @@
     try {
       const { data } = await axios.post(`${API_BASE}${PURCHASE_URL}`, body, { headers });
       S.booking = {
-        id: data.booking_reference, policyNo: data.policy_number, txn: data.payment_reference,
+        id: data.booking_reference, ref: data.enquiry_reference, token: data.download_token,
+        policyNo: data.policy_number, txn: data.payment_reference,
         insurer: q.plan.insurer, plan: q.plan.name, cover: usd(q.plan.cover),
         dest: S.dest, start: body.start_date, end: body.end_date,
         travellers: body.travellers.map(t => ({ name: t.full_name })),
@@ -463,7 +464,7 @@
     if (!b) return viewSearch();
     return `<div class="ins-done">
       <div class="ins-done__head"><div class="ins-done__icon"><svg width="34" height="34" viewBox="0 0 24 24" fill="none" stroke="#0b6b4a" stroke-width="2.6" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6L9 17l-5-5"/></svg></div>
-        <div style="flex:1 1 300px"><h1>Your policy is issued</h1><p>We sent the policy and emergency card to ${esc(b.contact.email)} and ${esc(b.contact.mobile)}.</p></div></div>
+        <div style="flex:1 1 300px"><h1>Your policy is issued</h1><p>Download your policy below and keep your Booking ID handy. Signed in? It is also in My Trips.</p></div></div>
       <div class="ins-facts">
         <div><span>POLICY NUMBER</span><b>${esc(b.policyNo)}</b></div>
         <div><span>BOOKING ID</span><b>${esc(b.id)}</b></div>
@@ -473,13 +474,27 @@
         <div><span>INSURED</span><b>${b.travellers.map(t => esc(t.name)).join(', ')}</b></div>
       </div>
       <div class="ins-actions">
-        <button type="button" class="ins-btn ins-btn--primary" data-act="toast" data-v="Your policy PDF will download once the insurer connection is live.">Download policy PDF</button>
-        <button type="button" class="ins-btn ins-btn--ghost" data-act="toast" data-v="Your emergency card was emailed to ${esc(b.contact.email)}.">Emergency card</button>
+        <button type="button" class="ins-btn ins-btn--primary" data-act="pdf">Download policy PDF</button>
         <a class="ins-btn ins-btn--ghost" href="/my-bookings">View in My Trips</a>
       </div>
-      <div class="ins-help"><div><span>24×7 EMERGENCY HELPLINE · ${esc(b.insurer.toUpperCase())}</span><b>+91 22 6845 2000</b></div>
+      <div class="ins-help"><div><span>IN AN EMERGENCY ABROAD</span><b>Call the 24×7 helpline on your ${esc(b.insurer)} policy schedule</b></div>
         <button type="button" class="ins-btn ins-btn--light" data-act="restart">Insure another trip</button></div>
     </div>`;
+  }
+
+  /* The policy PDF, fetched with the token the purchase returned so it works
+     whether or not the buyer is signed in. */
+  async function downloadPolicy(btn) {
+    const b = S.booking; if (!b) return;
+    btn.disabled = true;
+    try {
+      const res = await axios.get(`${API_BASE}/api/customer/insurance/policies/${encodeURIComponent(b.ref)}/pdf`,
+        { params: { token: b.token }, responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a'); a.href = url; a.download = `${b.policyNo.replace(/\//g, '-')}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) { toast('We could not download the policy right now. Please try again.'); }
+    btn.disabled = false;
   }
 
   function toast(msg) {
@@ -510,6 +525,7 @@
       S.paying = true; render(); completePayment();
     }
     else if (a === 'toast') toast(v);
+    else if (a === 'pdf') downloadPolicy(b);
     else if (a === 'restart') { S.travellers = []; S.planId = ''; S.booking = null; S.errors = {}; go('search'); }
   });
   document.addEventListener('click', e => {
