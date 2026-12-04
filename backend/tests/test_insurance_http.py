@@ -22,7 +22,7 @@ from app.auth.rate_limit import limiter
 from app.config import settings
 from app.models_v2 import UserRole
 from app.routers import insurance as router_mod
-from app.services import storage
+from app.services import email_service, storage
 from tests._v2_harness import Harness
 
 BUY = "/api/customer/insurance/purchases"
@@ -37,6 +37,11 @@ def h(monkeypatch, tmp_path):
     monkeypatch.setattr(limiter, "enabled", False)
     monkeypatch.setattr(settings, "upload_root", str(tmp_path))
     monkeypatch.setattr(storage, "backend", storage.LocalStorage(tmp_path))
+    # Never reach a real mail server: record what would be sent.
+    harness.outbox = []
+    monkeypatch.setattr(email_service, "smtp_configured", lambda: True)
+    monkeypatch.setattr(email_service, "_send", lambda to, subject, text, html, attachments=None: harness.outbox.append(
+        {"to": to, "subject": subject, "text": text, "html": html, "attachments": attachments or []}) is None)
     yield harness
     harness.dispose()
 
@@ -198,7 +203,9 @@ def test_cancel_messages_assign_and_notes(h):
 
     d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
                       json={"body": "Sharing plan options shortly", "channel": "whatsapp"}).json()
-    assert d["activity"][-1]["kind"] == "message_out"
+    assert d["activity"][-2]["kind"] == "message_out"
+    # WhatsApp has no provider: the timeline says so instead of claiming it went out.
+    assert d["activity"][-1]["body"].startswith("WhatsApp not sent") and h.outbox == []
     d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
                       json={"body": "Thanks!", "channel": "whatsapp", "direction": "in"}).json()
     assert d["activity"][-1]["kind"] == "message_in"
@@ -267,3 +274,73 @@ def test_admin_pdf_serves_upload_else_summary(h):
     r = h.client.get(f"{ADM}/enquiries/{eid}/policy-pdf", headers=H)
     assert r.status_code == 200 and r.content == PDF
     assert h.client.get(f"{ADM}/enquiries/{eid}/policy-pdf").status_code in (401, 403)
+
+
+# ------------------------------------------------------------------ emails
+def _quote(h, H, eid, channels=("email",)):
+    r = h.client.post(f"{ADM}/enquiries/{eid}/quotes", headers=H, json={
+        "insurer": "Tata AIG", "plan_name": "Travel Guard Essential", "sum_insured": "$50,000",
+        "premium": "1000", "discount": "100", "note": "Covers adventure sports.", "channels": list(channels)})
+    assert r.status_code == 200, r.text
+    return r.json()
+
+
+def test_quote_is_emailed_to_the_customer(h):
+    H = h.user(UserRole.ADMIN)["headers"]
+    eid = _desk_enquiry(h, H)["id"]
+    d = _quote(h, H, eid, channels=("email", "whatsapp"))
+    assert len(h.outbox) == 1
+    mail = h.outbox[0]
+    assert mail["to"] == "kiran@tt-qa.com" and d["enquiry_reference"] in mail["subject"]
+    for text in ("Tata AIG", "Travel Guard Essential", "₹1,000.00", "₹100.00", "₹162.00", "₹1,062.00",
+                 "Covers adventure sports.", "Thailand"):
+        assert text in mail["text"] and text in mail["html"], text
+    bodies = [a["body"] for a in d["activity"][-2:]]
+    assert bodies[0].startswith("Email delivered to kiran@tt-qa.com")
+    assert bodies[1].startswith("WhatsApp not sent")
+    assert d["activity"][-2]["channel"] == "email"
+
+
+def test_email_message_is_sent_and_reply_is_not(h):
+    H = h.user(UserRole.ADMIN)["headers"]
+    eid = _desk_enquiry(h, H)["id"]
+    d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
+                      json={"body": "Line one" + chr(10) + "<b>not html</b>", "channel": "email"}).json()
+    assert len(h.outbox) == 1 and "Line one" in h.outbox[0]["text"]
+    assert "&lt;b&gt;not html&lt;/b&gt;" in h.outbox[0]["html"]
+    assert d["activity"][-1]["body"].startswith("Email delivered")
+    h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
+                  json={"body": "Customer said yes", "channel": "email", "direction": "in"})
+    assert len(h.outbox) == 1
+
+
+def test_issued_policy_is_emailed_with_the_pdf(h):
+    H = h.user(UserRole.ADMIN)["headers"]
+    eid = _desk_enquiry(h, H)["id"]
+    _quote(h, H, eid)
+    h.client.post(f"{ADM}/enquiries/{eid}/payment", headers=H, json={"method": "upi", "reference": "UTR123"})
+    r = h.client.post(f"{ADM}/enquiries/{eid}/issue", headers=H, data={"policy_number": "TAIG/TRV/2026/0000123"},
+                      files={"file": ("policy.pdf", PDF, "application/pdf")})
+    assert r.status_code == 200, r.text
+    mail = h.outbox[-1]
+    assert "TAIG/TRV/2026/0000123" in mail["subject"]
+    assert mail["attachments"] == [("TAIG-TRV-2026-0000123.pdf", PDF)]
+    assert r.json()["activity"][-1]["body"].startswith("Email delivered")
+
+
+def test_a_mail_failure_is_shown_and_does_not_undo_the_action(h, monkeypatch):
+    H = h.user(UserRole.ADMIN)["headers"]
+    eid = _desk_enquiry(h, H)["id"]
+    monkeypatch.setattr(email_service, "_send", lambda *a, **k: False)
+    d = _quote(h, H, eid)
+    assert d["status"] == "QUOTED"
+    assert d["activity"][-1]["body"].startswith("Email not sent to kiran@tt-qa.com")
+    assert "mail server" in d["activity"][-1]["body"]
+
+    def boom(*a, **k):
+        raise RuntimeError("smtp exploded")
+    monkeypatch.setattr(email_service, "_send", boom)
+    monkeypatch.setattr(email_service, "smtp_configured", lambda: False)
+    d = h.client.post(f"{ADM}/enquiries/{eid}/messages", headers=H,
+                      json={"body": "Hello", "channel": "email"}).json()
+    assert "not set up" in d["activity"][-1]["body"]

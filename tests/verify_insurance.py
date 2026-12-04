@@ -18,7 +18,14 @@ WHAT THIS PROTECTS
 5. **Cancel, messages and counts** change what the desk reads back.
 
 Every row this script creates uses a unique ``ins-verify-*`` email and is
-deleted at the end (files included), pass or fail. Skips with exit 0 when
+deleted at the end (files included), pass or fail.
+
+EMAIL. The desk now emails customers for real when the server has SMTP set
+up. This script keeps that to one message: quotes and messages go by WhatsApp
+(not connected, so nothing leaves), and the issued-policy email goes to an
+``@example.com`` address, a domain that accepts no mail (RFC 7505 null MX).
+
+Skips with exit 0 when
 migration 0106 is not applied.
 """
 import datetime as dt
@@ -122,7 +129,7 @@ def main() -> int:
 
         print("\n=== 4. Desk flow ===")
         r = requests.post(f"{ADM}/enquiries", headers=admin, json={
-            "customer_name": "Verify Desk", "email": f"{TAG}-desk@tt-qa.com", "mobile": "9123456780",
+            "customer_name": "Verify Desk", "email": f"{TAG}-desk@example.com", "mobile": "9123456780",
             "destination": "Thailand", "start_date": day(20), "end_date": day(27), "number_of_travellers": 2,
             "source": "phone", "customer_note": "verify_insurance.py"})
         check("desk enquiry is created as NEW", r.status_code == 201 and r.json()["status"] == "NEW", r.text[:200])
@@ -131,9 +138,11 @@ def main() -> int:
             f"{ADM}/enquiries/{eid}/payment", headers=admin, json={"method": "upi", "reference": "UTR1"}).status_code == 409)
         r = requests.post(f"{ADM}/enquiries/{eid}/quotes", headers=admin, json={
             "insurer": "Tata AIG", "plan_name": "Travel Guard Essential", "sum_insured": "$50,000",
-            "premium": "1000", "discount": "100", "channels": ["email", "whatsapp"]})
+            "premium": "1000", "discount": "100", "channels": ["whatsapp"]})
         d = r.json()
         check("quote moves it to QUOTED", r.status_code == 200 and d["status"] == "QUOTED", r.text[:200])
+        check("an unconnected channel is shown as not sent",
+              d.get("activity", [{}])[-1].get("body", "").startswith("WhatsApp not sent"))
         check("GST is worked out on the server (18% of 900)",
               D(d.get("gst", "0")) == D("162.00") and D(d.get("total_premium", "0")) == D("1062.00"))
         r = requests.post(f"{ADM}/enquiries/{eid}/payment", headers=admin, json={"method": "bank_transfer", "reference": "UTR998877"})
@@ -144,6 +153,8 @@ def main() -> int:
         r = requests.post(f"{ADM}/enquiries/{eid}/issue", headers=admin, data={"policy_number": "TAIG/TRV/2026/7654321"},
                           files={"file": ("policy.pdf", PDF, "application/pdf")})
         check("upload + issue moves it to ISSUED", r.status_code == 200 and r.json()["status"] == "ISSUED", r.text[:200])
+        last = r.json()["activity"][-1]["body"] if r.status_code == 200 else ""
+        check("issuing records the policy email's real outcome", last.startswith("Email "), last[:120])
         r = requests.get(f"{ADM}/enquiries/{eid}/policy-pdf", headers=admin)
         check("the desk gets the uploaded PDF back byte for byte", r.status_code == 200 and r.content == PDF)
         check("a quote on an issued policy is refused (409)", requests.post(
@@ -153,12 +164,13 @@ def main() -> int:
         print("\n=== 5. Cancel, messages, counts ===")
         before = requests.get(f"{ADM}/counts", headers=admin).json()
         r = requests.post(f"{ADM}/enquiries", headers=admin, json={
-            "customer_name": "Verify Cancel", "email": f"{TAG}-cancel@tt-qa.com", "mobile": "9123456781",
+            "customer_name": "Verify Cancel", "email": f"{TAG}-cancel@example.com", "mobile": "9123456781",
             "destination": "Japan", "start_date": day(30), "end_date": day(35)})
         cid = r.json()["id"]
         r = requests.post(f"{ADM}/enquiries/{cid}/messages", headers=admin,
                           json={"body": "Sharing options shortly", "channel": "whatsapp"})
-        check("a message is logged on the timeline", r.status_code == 200 and r.json()["activity"][-1]["kind"] == "message_out")
+        check("a message is logged on the timeline",
+              r.status_code == 200 and [a["kind"] for a in r.json()["activity"]][-2:] == ["message_out", "event"])
         r = requests.post(f"{ADM}/enquiries/{cid}/cancel", headers=admin, json={"reason": "Verify run cancellation"})
         check("cancel moves it to CANCELLED", r.status_code == 200 and r.json()["status"] == "CANCELLED")
         after = requests.get(f"{ADM}/counts", headers=admin).json()

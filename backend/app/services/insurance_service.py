@@ -18,6 +18,7 @@ a policy by hand. Every status change and message is written to
 from __future__ import annotations
 
 import datetime as dt
+import logging
 import hashlib
 import hmac
 import secrets
@@ -36,7 +37,9 @@ from app.models_v2 import (
 )
 from app.config import settings
 from app.schemas import insurance as s
-from app.services import document_service, insurance_pdf, storage
+from app.services import document_service, insurance_mail, insurance_pdf, storage
+
+logger = logging.getLogger("jackpots.insurance")
 
 SEQUENCE = "seq_insurance_enquiry_number"
 AUDIT_MODULE = "TravelInsurance"
@@ -270,9 +273,13 @@ def add_quote(db: Session, row: InsuranceEnquiry, payload: s.QuoteCreate, admin:
         row.assigned_admin_id = admin.user_id
     word = "Revised quote" if was == "QUOTED" else "Quote"
     _log(db, row, "event",
-         f"{word} sent: {payload.insurer} {payload.plan_name}, ₹{total:,.2f} "
-         f"via {', '.join(payload.channels)}", admin=admin)
+         f"{word} ready: {payload.insurer} {payload.plan_name}, ₹{total:,.2f}, "
+         f"for {', '.join(payload.channels)}", admin=admin)
     db.commit()
+    row = get(db, row.id)
+    quote = row.quotes[-1]
+    _deliver(db, row, admin, payload.channels, f"{word.lower()} {quote.insurer} {quote.plan_name}",
+             lambda: insurance_mail.send_quotation(row, quote))
     return get(db, row.id)
 
 
@@ -302,6 +309,12 @@ def issue_policy(db: Session, row: InsuranceEnquiry, *, policy_number: str, file
          file_path=stored.relative_path, file_name=stored.display_filename)
     _log(db, row, "event", f"Policy {policy_number} issued", admin=admin)
     db.commit()
+    row = get(db, row.id)
+
+    def send() -> bool:
+        chunks, filename = policy_pdf(row)
+        return insurance_mail.send_policy(row, b"".join(chunks), filename)
+    _deliver(db, row, admin, ["email"], f"policy {policy_number} with the PDF attached", send)
     return get(db, row.id)
 
 
@@ -316,11 +329,35 @@ def cancel(db: Session, row: InsuranceEnquiry, payload: s.CancelRequest, admin: 
 
 
 def add_message(db: Session, row: InsuranceEnquiry, payload: s.MessageCreate, admin: User) -> InsuranceEnquiry:
-    """Recorded only: there is no email/SMS/WhatsApp provider connected yet."""
+    """Logs the message on the timeline. An outgoing email-channel message is
+    also emailed to the customer; WhatsApp/SMS have no provider yet, so the
+    timeline says it was not sent. A customer's reply (direction "in") is
+    only recorded."""
     kind = "message_out" if payload.direction == "out" else "message_in"
     _log(db, row, kind, payload.body, admin=admin, channel=payload.channel)
     db.commit()
+    if payload.direction == "out":
+        row = get(db, row.id)
+        _deliver(db, row, admin, [payload.channel], "message", lambda: insurance_mail.send_message(row, payload.body))
     return get(db, row.id)
+
+
+def _deliver(db: Session, row: InsuranceEnquiry, admin: User, channels, what: str, send_email) -> None:
+    """Sends to the customer on each channel and writes the real outcome on the
+    timeline. Runs after the action itself is committed, so a mail problem
+    never undoes a quote, message or issued policy."""
+    for channel in dict.fromkeys(channels):
+        if channel == "email":
+            try:
+                ok = bool(send_email())
+            except Exception:  # noqa: BLE001 — a delivery problem must not fail the action
+                logger.exception("Insurance email for %s failed.", row.enquiry_reference)
+                ok = False
+            body = insurance_mail.outcome(ok, what, row.email)
+        else:
+            body = insurance_mail.not_connected(channel, what)
+        _log(db, row, "event", body, admin=admin, channel=channel)
+    db.commit()
 
 
 def update(db: Session, row: InsuranceEnquiry, payload: s.EnquiryUpdate, admin: User) -> InsuranceEnquiry:

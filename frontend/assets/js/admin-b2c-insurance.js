@@ -81,9 +81,23 @@
       lastMsg: r.last_message || null, msgCount: r.message_count || 0,
     };
   }
+  /* The delivery lines the server wrote for the latest action (they follow it on the timeline). */
+  const isDelivery = a => a.kind === 'event' && ['email', 'whatsapp', 'sms'].includes(a.channel);
+  function lastDeliveries(activity) {
+    const out = [];
+    for (let i = activity.length - 1; i >= 0 && isDelivery(activity[i]); i--) out.unshift(activity[i].body);
+    return out;
+  }
+  /* One short sentence for the toast: what really reached the customer. */
+  function sentNote(e) {
+    return (e.deliveries || []).map(b => /^Email delivered/.test(b) ? 'Email delivered to the customer.'
+      : /^Email not sent/.test(b) ? `Email NOT sent${b.includes('not set up') ? ' (email is not set up on the server)' : ' (mail server error)'}.`
+      : b.replace(/:.*$/, '') + ' (not connected yet).').join(' ');
+  }
   function adaptDetail(r) {
     const e = adapt(r);
-    const tone = a => a.kind === 'document' ? 't-green' : /cancel/i.test(a.body) ? 't-red'
+    const tone = a => / not sent/i.test(a.body) ? 't-red' : /^Email delivered/.test(a.body) ? 't-green'
+      : a.kind === 'document' ? 't-green' : /cancel/i.test(a.body) ? 't-red'
       : /payment|issued/i.test(a.body) ? 't-green' : /quote/i.test(a.body) ? 't-amber' : 't-slate';
     return {
       ...e, note: r.customer_note, adminNotes: r.admin_notes || '', cancelReason: r.cancel_reason,
@@ -93,7 +107,7 @@
         nominee: t.nominee_name ? `${t.nominee_name}${t.nominee_relation ? ` (${t.nominee_relation})` : ''}` : '—',
         ped: t.pre_existing_condition,
       })),
-      quotes: r.quotes,
+      quotes: r.quotes, deliveries: lastDeliveries(r.activity),
       timeline: r.activity.filter(a => a.kind === 'event' || a.kind === 'document')
         .map(a => ({ t: a.body + (a.file_name ? `: ${a.file_name}` : ''), w: a.created_at, tone: tone(a), by: a.actor_name })),
       messages: r.activity.filter(a => a.kind === 'message_in' || a.kind === 'message_out')
@@ -149,7 +163,7 @@
   function toast(msg) {
     document.querySelectorAll('.ains-toast').forEach(n => n.remove());
     const t = document.createElement('div'); t.className = 'ains-toast'; t.setAttribute('role', 'status'); t.textContent = msg;
-    document.body.appendChild(t); setTimeout(() => t.remove(), 3600);
+    document.body.appendChild(t); setTimeout(() => t.remove(), msg.length > 70 ? 6500 : 3600);
   }
   const badge = st => `<span class="ains-badge ${STATUS_TONE[st] || 't-slate'}">${esc(st)}</span>`;
   const wait = `<div class="ains-card ains-empty">Loading…</div>`;
@@ -261,7 +275,7 @@
             <label class="ains-in ains-span3">Note to customer<textarea rows="3" data-q="note">${esc(d.note)}</textarea></label>
           </div>
           <div class="ains-chips" style="align-items:center"><span class="ains-h4" style="margin:0">Send by</span>
-            <label><input type="checkbox" data-q="byEmail" ${d.byEmail ? 'checked' : ''}> Email</label><label><input type="checkbox" data-q="byWa" ${d.byWa ? 'checked' : ''}> WhatsApp</label><label><input type="checkbox" data-q="bySms" ${d.bySms ? 'checked' : ''}> SMS</label></div>
+            <label><input type="checkbox" data-q="byEmail" ${d.byEmail ? 'checked' : ''}> Email</label><label><input type="checkbox" data-q="byWa" ${d.byWa ? 'checked' : ''}> WhatsApp <span class="ains-note">(not connected)</span></label><label><input type="checkbox" data-q="bySms" ${d.bySms ? 'checked' : ''}> SMS <span class="ains-note">(not connected)</span></label></div>
           ${S.errors.send ? `<p class="ains-note" style="color:var(--a-red);margin:0" role="alert">${esc(S.errors.send)}</p>` : ''}
           <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>${S.busy ? 'Sending…' : 'Send quotation'}</button><button type="button" class="ains-btn" data-a="open" data-v="${e.id}">Cancel</button></div>
         </form>
@@ -383,7 +397,7 @@
         <div class="ains-msgs" id="ainsMsgs">${!e ? '<div class="ains-note">Loading…</div>' : e.messages.length ? e.messages.map(m => `<div class="ains-msg ${m.out ? 'out' : 'in'}">${esc(m.text)}<small>${m.out ? esc(m.by || 'Desk') : esc(fn)} · ${fWhen(m.w)} · ${esc(m.ch)}</small></div>`).join('') : '<div class="ains-note">No messages yet. Pick a template or write the first one.</div>'}</div>
         <div class="ains-compose"><div class="ains-chips"><span class="ains-h4" style="margin:0;align-self:center">Templates</span>${tpl.map(([l, t]) => `<button type="button" class="ains-pill" data-a="tpl" data-v="${esc(t)}">${l}</button>`).join('')}</div>
           <form id="ainsSend" style="flex-wrap:wrap"><label style="flex:1;display:flex;min-width:200px"><span style="position:absolute;left:-9999px">Reply</span><input id="ainsReply" placeholder="Write a message…" autocomplete="off"></label>
-            <label class="ains-note" style="display:flex;align-items:center;gap:6px">Via<select id="ainsCh" style="padding:8px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-primary)"><option value="whatsapp">WhatsApp</option><option value="email">Email</option><option value="sms">SMS</option></select></label>
+            <label class="ains-note" style="display:flex;align-items:center;gap:6px">Via<select id="ainsCh" style="padding:8px;border-radius:8px;border:1px solid var(--border-color);background:var(--card-bg);color:var(--text-primary)"><option value="email">Email</option><option value="whatsapp">WhatsApp (not connected)</option><option value="sms">SMS (not connected)</option></select></label>
             <label class="ains-note" style="display:flex;align-items:center;gap:6px"><input type="checkbox" id="ainsIn"> Customer's reply</label>
             <button class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>Log message</button></form>
           <div class="ains-note">Messages are saved on the enquiry. Sending by email, WhatsApp or SMS starts once those services are connected.</div></div></div>
@@ -406,8 +420,8 @@
     S.errors = {}; S.tab = 'enquiries'; S.view = 'quote'; S.sel = e.id; render();
   }
   function remind(e) {
-    const body = `Hi ${first(e.name)}, a reminder that your travel insurance quote for ${e.dest} (${inr(e.amount)}) is waiting. Pay with the link we sent to keep this price.`;
-    act(api('post', `/enquiries/${e.id}/messages`, { body, channel: 'whatsapp' }), `Reminder logged for ${e.name}.`);
+    const body = `Hi ${first(e.name)}, a reminder that your travel insurance quote for ${e.dest} (${inr(e.amount)}) is still waiting${e.quote && e.quote.validUntil ? ` and holds until ${fDate(pd(e.quote.validUntil))}` : ''}. Reply to this email and we will share the payment details.`;
+    act(api('post', `/enquiries/${e.id}/messages`, { body, channel: 'email' }), d => `Reminder for ${e.name}: ${sentNote(d)}`);
   }
   async function download(id) {
     const e = details.get(id) || list.find(x => x.id === id);
@@ -481,7 +495,7 @@
       const done = await act(api('post', `/enquiries/${S.sel}/quotes`, {
         insurer: d.insurer, plan_name: d.plan, sum_insured: '$' + cover.toLocaleString('en-IN'),
         premium: +d.premium, discount: +d.discount || 0, valid_until: d.validUntil || null, note: d.note || null, channels,
-      }), e => `Quotation of ${inr(e.amount)} saved for ${e.name}.`);
+      }), e => `Quotation of ${inr(e.amount)} saved for ${e.name}. ${sentNote(e)}`);
       if (done) { S.view = 'detail'; S.draft = null; render(); }
     } else if (f.id === 'ainsNew') {
       const n = S.newForm; S.errors = {};
@@ -514,7 +528,7 @@
       if (no.length < 8) S.errors.pol = 'Enter the policy number printed on the PDF';
       if (Object.keys(S.errors).length) { render(); return; }
       const fd = new FormData(); fd.append('policy_number', no); fd.append('file', S.issueFile);
-      const d = await act(api('post', `/enquiries/${id}/issue`, fd), e => `Policy ${e.policyNo} issued for ${e.name}.`);
+      const d = await act(api('post', `/enquiries/${id}/issue`, fd), e => `Policy ${e.policyNo} issued for ${e.name}. ${sentNote(e)}`);
       if (d) { S.issueFile = null; S.issueNo = ''; openDetail(d.id); }
     } else if (f.id === 'ainsCancel') {
       const reason = host.querySelector('#ainsCancelReason').value.trim(); S.errors = {};
@@ -527,7 +541,7 @@
       const i = host.querySelector('#ainsReply'); const txt = i.value.trim(); if (!txt) { i.focus(); return; }
       const d = await act(api('post', `/enquiries/${S.thread}/messages`, {
         body: txt, channel: host.querySelector('#ainsCh').value, direction: host.querySelector('#ainsIn').checked ? 'in' : 'out',
-      }));
+      }), e => host.querySelector('#ainsIn').checked ? 'Customer reply logged.' : sentNote(e) || 'Message logged.');
       if (d) { const m = host.querySelector('#ainsMsgs'); if (m) m.scrollTop = m.scrollHeight; const r = host.querySelector('#ainsReply'); if (r) r.focus(); }
     }
   }
