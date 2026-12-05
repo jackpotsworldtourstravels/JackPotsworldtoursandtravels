@@ -185,7 +185,7 @@ _SECURITY_HEADERS = {
     # Chart.js, pinned with SRI), Google Identity Services, Razorpay Checkout and
     # Google Fonts. Tightening script-src to nonces means moving those inline
     # blocks into files first. Images and media allow any https host because
-    # catalogue photos come from Wikimedia, Unsplash, Hotelbeds and others.
+    # catalogue photos come from Wikimedia, Unsplash and others.
     "Content-Security-Policy": "; ".join([
         "default-src 'self'",
         "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://checkout.razorpay.com",

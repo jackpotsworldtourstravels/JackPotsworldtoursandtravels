@@ -19,7 +19,7 @@ from pydantic import (
     model_validator,
 )
 
-from app.integrations.hotelbeds import image_url
+from app.services.stored_hotel_photos import image_url
 from app.person_names import GIVEN_NAME_MAX, compose_given_name
 
 GUEST_TYPES = ("adult", "child")

@@ -383,7 +383,7 @@ run the commands. Each `EXPO_PUBLIC_*` value is public; never put a secret in th
   endpoint is still needed before release (not added: backend changes need your approval).
 - **Signing out signs out everywhere.** The backend's logout revokes *every* token for the account, so signing
   out on the phone also signs the website out. That is the existing backend behaviour.
-- **Flights probe can only turn on when the backend names a supplier on a parameter-less call.** With the Duffel
+- **Flights probe can only turn on when the backend names a supplier on a parameter-less call.** With the TBO
   adapter active that call is refused with a 400, which the app reads as "off". Enabling flights for a real
   supplier needs a small backend addition (the provider on a cheap status route).
 - **Google sign-in is not built.** The backend accepts one Google client id (the website's). Native Android and

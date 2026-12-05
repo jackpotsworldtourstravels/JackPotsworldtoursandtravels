@@ -3703,7 +3703,7 @@ const TravelExplore = (function () {
     if (provider === 'mock') {
       badge.hidden = false;
       badge.textContent = 'Sample supplier data';
-    } else if (provider === 'tbo' || provider === 'duffel') {
+    } else if (provider === 'tbo') {
       badge.hidden = true;                                   // real live supplier — not "sample"
     } else {
       badge.hidden = false;

@@ -59,7 +59,7 @@ DEMO = "demo"
 #: be a live supplier is refused rather than trusted. TBO revalidates via
 #: FareQuote (flight_supplier_service.revalidate_offer_tbo) and its booking path
 #: is driven by tbo_flight_booking_service; both fail closed without credentials.
-SUPPORTED_LIVE_SUPPLIERS = ("duffel", "tbo")
+SUPPORTED_LIVE_SUPPLIERS = ("tbo",)
 #: Written to ``supplier_status`` while a captured payment waits for a supplier
 #: order. It is OUR marker, not a supplier status, and is cleared on resolution.
 RESERVATION_MISSING = "reservation_missing"
@@ -172,14 +172,6 @@ def assert_supplier_ready(booking) -> None:
         raise SupplierUnavailable("No supplier price on this booking.",
                                   code="supplier_price_missing")
 
-    from app.integrations.duffel.exceptions import (
-        DuffelAPIError,
-        DuffelNotConfigured,
-        DuffelOfferExpired,
-        DuffelPriceChanged,
-        DuffelTimeout,
-        DuffelTransportError,
-    )
     from app.integrations.tbo.exceptions import (
         TBOAPIError,
         TBONotConfigured,
@@ -191,20 +183,15 @@ def assert_supplier_ready(booking) -> None:
 
     try:
         supplier.revalidate_offer(offer_id, shown_amount=str(Decimal(str(shown))))
-    except DuffelOfferExpired as exc:
-        logger.warning("Flight checkout refused: %s offer expired (%s).", ref, exc)
-        raise SupplierUnavailable("The supplier offer has expired.",
-                                  code="supplier_offer_expired") from exc
-    except (DuffelPriceChanged, TBOPriceChanged) as exc:
+    except TBOPriceChanged as exc:
         logger.warning("Flight checkout refused: %s supplier price changed.", ref)
         raise SupplierUnavailable("The supplier price has changed.",
                                   code="supplier_price_changed") from exc
-    except (DuffelNotConfigured, TBONotConfigured) as exc:
+    except TBONotConfigured as exc:
         logger.error("Flight checkout refused: the flight supplier is not configured.")
         raise SupplierUnavailable("The flight supplier is not configured.",
                                   code="supplier_not_configured") from exc
-    except (DuffelTimeout, DuffelTransportError, DuffelAPIError,
-            TBOTimeout, TBOTransportError, TBOAPIError) as exc:
+    except (TBOTimeout, TBOTransportError, TBOAPIError) as exc:
         # FAIL CLOSED: not being able to ask is not permission to sell.
         logger.warning("Flight checkout refused: %s supplier unreachable (%s).",
                        ref, type(exc).__name__)

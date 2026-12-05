@@ -1,7 +1,7 @@
 """The flight supplier guard (``services/supplier_guard``).
 
 Nothing here touches a network, a real database or a supplier: HDFC's API is
-``FakeHDFC``, Duffel's revalidation is replaced, and every test gets its own
+``FakeHDFC``, TBO's revalidation is replaced, and every test gets its own
 in-memory SQLite database, so there is nothing shared to leak between tests or
 into any real environment.
 
@@ -27,13 +27,12 @@ import pytest
 from sqlalchemy import func, select
 
 import app.config
-from app.integrations.duffel.exceptions import (
-    DuffelAPIError,
-    DuffelNotConfigured,
-    DuffelOfferExpired,
-    DuffelPriceChanged,
-    DuffelTimeout,
-    DuffelTransportError,
+from app.integrations.tbo.exceptions import (
+    TBOAPIError,
+    TBONotConfigured,
+    TBOPriceChanged,
+    TBOTimeout,
+    TBOTransportError,
 )
 from app.models_customer import (
     Customer,
@@ -205,12 +204,12 @@ def test_start_checkout_under_live_hdfc_and_demo_supplier_opens_nothing(pdb, mon
 # 3. Live-supplier checkout: offer id, price, revalidation, fail closed
 # ===========================================================================
 def _live(monkeypatch):
-    _settings(monkeypatch, flight_supplier="duffel")
+    _settings(monkeypatch, flight_supplier="tbo")
 
 
 def test_live_supplier_flight_needs_an_offer_id(pdb, monkeypatch):
     _live(monkeypatch)
-    _, b, _, _ = _flight(pdb, supplier="duffel", supplier_total=decimal.Decimal("10.00"))
+    _, b, _, _ = _flight(pdb, supplier="tbo", supplier_total=decimal.Decimal("10.00"))
     with pytest.raises(G.SupplierUnavailable) as exc:
         G.assert_checkout_allowed(b, "hdfc")
     assert exc.value.code == "supplier_offer_missing"
@@ -218,14 +217,14 @@ def test_live_supplier_flight_needs_an_offer_id(pdb, monkeypatch):
 
 def test_live_supplier_flight_needs_the_price_shown(pdb, monkeypatch):
     _live(monkeypatch)
-    _, b, _, _ = _flight(pdb, supplier="duffel", offer_id="off_123")
+    _, b, _, _ = _flight(pdb, supplier="tbo", offer_id="off_123")
     with pytest.raises(G.SupplierUnavailable) as exc:
         G.assert_checkout_allowed(b, "hdfc")
     assert exc.value.code == "supplier_price_missing"
 
 
 def test_an_unbacked_flight_is_refused_while_a_live_supplier_is_active(pdb, monkeypatch):
-    """FLIGHT_SUPPLIER=duffel: even a booking with NO supplier reference is refused."""
+    """FLIGHT_SUPPLIER=tbo: even a booking with NO supplier reference is refused."""
     _live(monkeypatch)
     _, b, _, _ = _flight(pdb)
     with pytest.raises(G.SupplierUnavailable) as exc:
@@ -249,16 +248,15 @@ def _revalidate_raises(monkeypatch, exc):
 
 
 @pytest.mark.parametrize("exc,code", [
-    (DuffelOfferExpired(410, "gone", code="offer_expired"), "supplier_offer_expired"),
-    (DuffelPriceChanged("off_1", "10.00", "12.00", "GBP"), "supplier_price_changed"),
-    (DuffelNotConfigured("no token"), "supplier_not_configured"),
-    (DuffelTimeout("slow"), "supplier_unreachable"),
-    (DuffelTransportError("reset"), "supplier_unreachable"),
-    (DuffelAPIError(500, "boom"), "supplier_unreachable"),
+    (TBOPriceChanged("off_1", "10.00", "12.00", "GBP"), "supplier_price_changed"),
+    (TBONotConfigured("no token"), "supplier_not_configured"),
+    (TBOTimeout("slow"), "supplier_unreachable"),
+    (TBOTransportError("reset"), "supplier_unreachable"),
+    (TBOAPIError("boom", status=500), "supplier_unreachable"),
 ])
 def test_every_revalidation_failure_refuses_the_checkout(pdb, monkeypatch, exc, code):
     _live(monkeypatch)
-    _, b, _, _ = _flight(pdb, supplier="duffel", offer_id="off_1",
+    _, b, _, _ = _flight(pdb, supplier="tbo", offer_id="off_1",
                          supplier_total=decimal.Decimal("10.00"))
     _revalidate_raises(monkeypatch, exc)
     with pytest.raises(G.SupplierUnavailable) as e:
@@ -269,7 +267,7 @@ def test_every_revalidation_failure_refuses_the_checkout(pdb, monkeypatch, exc, 
 
 def test_a_passing_revalidation_allows_checkout_and_is_asked_once(pdb, monkeypatch):
     _live(monkeypatch)
-    _, b, _, _ = _flight(pdb, supplier="duffel", offer_id="off_1",
+    _, b, _, _ = _flight(pdb, supplier="tbo", offer_id="off_1",
                          supplier_total=decimal.Decimal("10.00"))
     calls = []
     monkeypatch.setattr(flight_supplier, "revalidate_offer",
@@ -280,11 +278,11 @@ def test_a_passing_revalidation_allows_checkout_and_is_asked_once(pdb, monkeypat
 
 def test_a_supplier_refusal_leaves_no_payment_row(pdb, monkeypatch):
     _live(monkeypatch)
-    c, b, pay, _ = _flight(pdb, supplier="duffel", offer_id="off_1",
+    c, b, pay, _ = _flight(pdb, supplier="tbo", offer_id="off_1",
                            supplier_total=decimal.Decimal("10.00"))
     pdb.delete(pay)
     pdb.commit()
-    _revalidate_raises(monkeypatch, DuffelTimeout("slow"))
+    _revalidate_raises(monkeypatch, TBOTimeout("slow"))
 
     class Hdfc:
         name = "hdfc"
@@ -305,7 +303,7 @@ def test_a_supplier_refusal_leaves_no_payment_row(pdb, monkeypatch):
 # ===========================================================================
 def test_captured_without_a_supplier_order_stays_pending_and_silent(monkeypatch, pdb, provider):
     _live(monkeypatch)
-    _, b, pay, oid = _flight(pdb, supplier="duffel", offer_id="off_1",
+    _, b, pay, oid = _flight(pdb, supplier="tbo", offer_id="off_1",
                              supplier_total=decimal.Decimal("10.00"))
     _pay(monkeypatch, pdb, provider, oid)
     b, pay = _reload(pdb, b, pay)
@@ -318,7 +316,7 @@ def test_captured_without_a_supplier_order_stays_pending_and_silent(monkeypatch,
 
 def test_duplicate_and_replayed_webhooks_add_nothing_when_held(monkeypatch, pdb, provider):
     _live(monkeypatch)
-    _, b, pay, oid = _flight(pdb, supplier="duffel", offer_id="off_1",
+    _, b, pay, oid = _flight(pdb, supplier="tbo", offer_id="off_1",
                              supplier_total=decimal.Decimal("10.00"))
     FakeHDFC(monkeypatch, {f"GET /orders/{oid}": FakeResponse(200, order_doc(oid))})
     body = webhook_body(oid, event_id="evt_dup")
@@ -338,7 +336,7 @@ def test_duplicate_and_replayed_webhooks_add_nothing_when_held(monkeypatch, pdb,
 
 def test_a_valid_supplier_order_id_confirms_once(monkeypatch, pdb, provider):
     _live(monkeypatch)
-    _, b, pay, oid = _flight(pdb, supplier="duffel", offer_id="off_1", order_id="ord_0000123",
+    _, b, pay, oid = _flight(pdb, supplier="tbo", offer_id="off_1", order_id="ord_0000123",
                              supplier_total=decimal.Decimal("10.00"))
     _pay(monkeypatch, pdb, provider, oid)
     _pay(monkeypatch, pdb, provider, oid)
@@ -350,7 +348,7 @@ def test_a_valid_supplier_order_id_confirms_once(monkeypatch, pdb, provider):
 @pytest.mark.parametrize("bad", ["", "  ", "x", "ab", "has space here", "a" * 81, "<script>"])
 def test_an_invalid_supplier_order_id_does_not_count(monkeypatch, pdb, provider, bad):
     _live(monkeypatch)
-    _, b, pay, oid = _flight(pdb, supplier="duffel", offer_id="off_1",
+    _, b, pay, oid = _flight(pdb, supplier="tbo", offer_id="off_1",
                              order_id=bad or None, supplier_total=decimal.Decimal("10.00"))
     _pay(monkeypatch, pdb, provider, oid)
     b, pay = _reload(pdb, b, pay)
@@ -372,7 +370,7 @@ def test_live_money_on_a_demo_flight_is_held_not_confirmed(monkeypatch, pdb, pro
 
 def test_amount_mismatch_still_confirms_nothing_on_a_live_supplier_flight(monkeypatch, pdb, provider):
     _live(monkeypatch)
-    _, b, pay, oid = _flight(pdb, supplier="duffel", offer_id="off_1", order_id="ord_0000123",
+    _, b, pay, oid = _flight(pdb, supplier="tbo", offer_id="off_1", order_id="ord_0000123",
                              supplier_total=decimal.Decimal("10.00"))
     FakeHDFC(monkeypatch, {f"GET /orders/{oid}": FakeResponse(200, order_doc(oid, amount=1))})
     events.handle(pdb, provider.name, provider.verify_webhook(webhook_body(oid), AUTH))
@@ -386,7 +384,7 @@ def test_amount_mismatch_still_confirms_nothing_on_a_live_supplier_flight(monkey
 # ===========================================================================
 def _held(monkeypatch, pdb, provider):
     _live(monkeypatch)
-    c, b, pay, oid = _flight(pdb, supplier="duffel", offer_id="off_1",
+    c, b, pay, oid = _flight(pdb, supplier="tbo", offer_id="off_1",
                              supplier_total=decimal.Decimal("10.00"))
     _pay(monkeypatch, pdb, provider, oid)
     return c, b, pay, oid
@@ -473,7 +471,7 @@ def test_readiness_blocks_live_with_a_demo_supplier(monkeypatch):
     assert _levels(checks)["FLIGHT_SUPPLIER"] == hdfc_readiness.BLOCK
     detail = next(c.detail for c in checks if c.name == "FLIGHT_SUPPLIER")
     assert "Hotels and packages are unaffected" in detail
-    _settings(monkeypatch, flight_supplier="duffel")
+    _settings(monkeypatch, flight_supplier="tbo")
     assert _levels(hdfc_readiness.evaluate())["FLIGHT_SUPPLIER"] == hdfc_readiness.PASS
 
 
@@ -510,10 +508,10 @@ def test_hotel_and_package_modules_do_not_use_the_guard():
 
 
 def test_a_live_supplier_deployment_does_not_stop_a_hotel_confirming(monkeypatch, hdb, booking, provider_hotel):
-    """FLIGHT_SUPPLIER=duffel and live payments must not change a hotel booking."""
+    """FLIGHT_SUPPLIER=tbo and live payments must not change a hotel booking."""
     from tests.test_hdfc_flow import OID, _confirmations as hotel_confirmations, _reload as hotel_reload
 
-    _settings(monkeypatch, flight_supplier="duffel", payment_environment="live")
+    _settings(monkeypatch, flight_supplier="tbo", payment_environment="live")
     FakeHDFC(monkeypatch, {f"GET /orders/{OID}": FakeResponse(200, order_doc(OID))})
     events.handle(hdb, provider_hotel.name, provider_hotel.verify_webhook(webhook_body(OID), AUTH))
     b, pay = hotel_reload(hdb, booking)

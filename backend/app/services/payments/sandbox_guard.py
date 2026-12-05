@@ -51,15 +51,6 @@ about NEW checkouts.
 Local development and CI run with DEPLOYED unset, so none of this applies to
 them, and neither does it apply to a laptop reaching UAT through a tunnel.
 
-RAZORPAY TEST KEYS
-A Razorpay ``rzp_test_`` key id on a deployed host is the same hazard: the
-checkout opens, nothing is charged, and the booking can look paid. The same gate
-(:func:`require_customer_access` / :func:`customer_may_use`) therefore refuses to
-open or resume a Razorpay checkout there -- see :func:`razorpay_test_key_blocked`.
-The factory is NOT touched, so a Razorpay payment opened earlier is still
-verified (webhook, return, reconcile, sweep). There is no allowlist for it: a
-Razorpay test key on a deployed host is simply refused.
-
 TRUSTBRICK TEST KEYS (rzp_test_...) ON A DEPLOYED HOST
 TrustBrick holds the Razorpay merchant account, so the mode a TrustBrick
 checkout runs in is TrustBrick's, not ours. The only place this platform learns
@@ -103,7 +94,6 @@ logger = logging.getLogger(__name__)
 
 #: The provider whose sandbox is detectable from configuration today.
 _HDFC = "hdfc"
-_RAZORPAY = "razorpay"
 _TRUSTBRICK = "trustbrick"
 _TEST_KEY_PREFIX = "rzp_test_"
 
@@ -275,18 +265,6 @@ def is_test_key(key) -> bool:
     return str(key or "").strip().lower().startswith(_TEST_KEY_PREFIX)
 
 
-def razorpay_test_key_blocked(provider_name: str | None, settings=None) -> bool:
-    """Is this Razorpay checkout refused because the key id is a TEST key on a deployed host?
-
-    Judged from RAZORPAY_KEY_ID alone, never from the secret. A missing or
-    malformed key id is not "a test key": the adapter's own validation owns that.
-    """
-    s = _settings(settings)
-    if (provider_name or "").lower() != _RAZORPAY or not bool(getattr(s, "deployed", False)):
-        return False
-    return is_test_key(getattr(s, "razorpay_key_id", None))
-
-
 def _learned_key_state(provider) -> str | None:
     """``"fresh"`` / ``"expired"`` for a TEST key the adapter holds, else ``None``.
 
@@ -349,8 +327,6 @@ def customer_may_use(provider_name: str | None, customer, provider=None) -> bool
     request). Never a value taken from the request body or query string.
     """
     name = (provider_name or "").lower()
-    if name == _RAZORPAY and razorpay_test_key_blocked(name):
-        return False
     if name == _TRUSTBRICK:
         return not trustbrick_test_key_blocked(provider)
     if not restricted(provider_name):
@@ -396,16 +372,6 @@ def require_customer_access(provider, customer) -> None:
             )
     if customer_may_use(name, customer, provider):
         return
-    if name_l == _RAZORPAY and razorpay_test_key_blocked(name):
-        logger.error(
-            "Razorpay checkout refused: RAZORPAY_KEY_ID is a test key (rzp_test_...) on "
-            "a deployed host (DEPLOYED=true). Configure the live key, or use a "
-            "non-deployed environment for test keys."
-        )
-        raise SandboxPaymentsBlocked(
-            "RAZORPAY_KEY_ID is a test key on a deployed host (DEPLOYED=true); "
-            "new Razorpay checkouts are refused."
-        )
     if name_l == _TRUSTBRICK:
         # No key value in the log: the prefix is the whole diagnosis.
         logger.error(
