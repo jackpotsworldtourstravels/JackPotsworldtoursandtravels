@@ -1,0 +1,70 @@
+/* Admin Portal — Cab Management (admin-cab.js). Scoped to .cba-* classes and
+   the six #section-cab-* screens. Most of the look comes from admin.css
+   (.panel, .b2cd KPI/cards, .filter-bar, .table-wrap, .pagination, modals) and
+   admin-visa.css (.vza-* tabs, detail grid, history, modal head, toast), which
+   the portal already loads; this file adds only what cabs need. Uses admin.css
+   tokens so light and dark themes both work. */
+
+.cba-banner { margin-bottom: 14px; }
+.cba-kpis { grid-template-columns: repeat(7, minmax(0, 1fr)); }
+.cba-reset { margin: 16px 0 0; display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+
+/* booking status */
+.cba-st { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: rgba(100,116,139,.14); color: #475569; }
+.cba-st[data-st="pending"] { background: rgba(180,83,9,.13); color: #92400e; }
+.cba-st[data-st="confirmed"] { background: rgba(37,99,235,.12); color: #1d4ed8; }
+.cba-st[data-st="driver_assigned"] { background: rgba(79,70,229,.12); color: #4338ca; }
+.cba-st[data-st="on_trip"] { background: rgba(13,148,136,.13); color: #0f766e; }
+.cba-st[data-st="completed"] { background: rgba(22,163,74,.13); color: #15803d; }
+.cba-st[data-st="cancelled"] { background: rgba(220,38,38,.12); color: #b91c1c; }
+.cba-bar[data-st="pending"] { background: #d97706 !important; } .cba-bar[data-st="confirmed"] { background: #2563eb !important; }
+.cba-bar[data-st="driver_assigned"] { background: #4f46e5 !important; } .cba-bar[data-st="on_trip"] { background: #0d9488 !important; }
+.cba-bar[data-st="completed"] { background: #16a34a !important; } .cba-bar[data-st="cancelled"] { background: #dc2626 !important; }
+.cba-bar[data-st="no_show"] { background: #94a3b8 !important; }
+
+/* payment / refund / availability pills */
+.cba-pay, .cba-ref, .cba-av { display: inline-block; padding: 3px 10px; border-radius: 999px; font-size: 11.5px; font-weight: 700; white-space: nowrap; background: rgba(100,116,139,.14); color: #475569; }
+.cba-pay[data-pay="demo_paid"], .cba-ref[data-ref="refunded"], .cba-av[data-av="available"] { background: rgba(22,163,74,.13); color: #15803d; }
+.cba-pay[data-pay="pending"], .cba-ref[data-ref="initiated"], .cba-ref[data-ref="processing"], .cba-av[data-av="maintenance"] { background: rgba(180,83,9,.13); color: #92400e; }
+.cba-pay[data-pay="failed"], .cba-ref[data-ref="rejected"], .cba-av[data-av="inactive"] { background: rgba(220,38,38,.12); color: #b91c1c; }
+.cba-pay[data-pay="refunded"], .cba-av[data-av="on_trip"] { background: rgba(13,148,136,.13); color: #0f766e; }
+[data-theme="dark"] .cba-st, [data-theme="dark"] .cba-pay, [data-theme="dark"] .cba-ref, [data-theme="dark"] .cba-av { filter: brightness(1.5); }
+
+.cba-web { color: #a97936 !important; font-weight: 700 !important; }
+.cba-chip { display: inline-flex; align-items: center; gap: 8px; margin: 0 0 10px; padding: 6px 12px; border-radius: 999px; background: rgba(217,178,111,.18); color: var(--text-primary); font-size: 12.5px; }
+.cba-table td { vertical-align: top; }
+.cba-plate { display: inline-block; padding: 1px 7px; border: 1.5px solid var(--text-primary); border-radius: 5px; font-size: 11.5px; font-weight: 800; letter-spacing: .06em; white-space: nowrap; color: var(--text-primary); }
+.cba-nonac { color: #b45309; font-weight: 700; }
+
+/* detail */
+.cba-vd { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 18px; }
+.cba-vd b { color: var(--text-primary); }
+.cba-lbl { margin: 0 0 3px; color: var(--text-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .05em; }
+.cba-fr { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; font-size: 13px; color: var(--text-primary); border-bottom: 1px dashed var(--border-color); }
+.cba-fr b { white-space: nowrap; }
+.cba-fr.is-save { color: #15803d; }
+.cba-fr.is-total { border-bottom: 0; border-top: 2px solid var(--text-primary); margin-top: 4px; padding-top: 10px; font-size: 15px; font-weight: 800; }
+.cba-dl2 { grid-template-columns: repeat(2, minmax(0, 1fr)) !important; }
+.cba-acts { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+.cba-acts .btn { justify-content: center; }
+.cba-pol { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; }
+.cba-pol div { padding: 10px 12px; border: 1px solid var(--border-color); border-radius: 10px; }
+.cba-pol span { display: block; color: var(--text-muted); font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: .04em; }
+.cba-pol b { font-size: 17px; color: var(--text-primary); }
+.cba-h3 { margin: 6px 0 0; font-size: 14px; color: var(--text-primary); }
+
+/* pricing */
+.cba-prc input { width: 100%; min-width: 80px; box-sizing: border-box; padding: 8px 10px; border-radius: 9px; border: 1.5px solid var(--border-color); background: var(--card-bg); color: var(--text-primary); font: 600 13px var(--ff, inherit); }
+.cba-prc input:focus { outline: none; border-color: var(--coral); }
+.cba-prc th[scope="row"] { text-align: left; white-space: nowrap; }
+.cba-prc-grid { margin-top: 16px; }
+.cba-prc-grid .form-grid { grid-template-columns: 1fr; margin-bottom: 0; }
+.cba-preview { display: grid; grid-template-columns: 1fr auto; gap: 6px 12px; align-items: baseline; margin: 10px 0 0; font-size: 13px; color: var(--text-muted); }
+.cba-preview b { font-size: 20px; color: var(--text-primary); text-align: right; }
+.cba-prc-actions { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin-top: 16px; }
+
+@media (max-width: 1400px) { .cba-kpis { grid-template-columns: repeat(4, minmax(0, 1fr)); } }
+@media (max-width: 760px) {
+  .cba-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  .cba-vd, .cba-acts, .cba-pol, .cba-dl2 { grid-template-columns: 1fr !important; }
+}

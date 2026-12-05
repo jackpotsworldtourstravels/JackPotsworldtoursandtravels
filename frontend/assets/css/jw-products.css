@@ -1231,6 +1231,11 @@ body.jw-prod .mbc.is-cancelled { opacity: .72; }
 .mbc-link.is-danger { color: var(--ds-danger); border-color: rgba(163, 48, 42, .35); }
 .mbc-link:focus-visible { outline: none; box-shadow: var(--ds-ring); border-radius: 4px; }
 body.jw-prod .mb-unpayable { font-size: 11px; font-weight: 700; letter-spacing: .06em; color: var(--ds-muted); }
+/* Cab bookings (frontend demo phase, kept in this browser by CabStore): the
+   "Demo booking" fact, and the note shown above them when signed out. */
+body.jw-prod .mbc-demo { color: var(--ds-gold-ink); font-weight: 700; }
+.mb-note { margin: 0 0 14px; padding: 10px 14px; border-radius: 10px; border: 1px solid rgba(217, 178, 111, .45); background: rgba(217, 178, 111, .1); font-size: 13px; color: var(--ds-ink); }
+.mb-note a { color: var(--ds-gold-ink); font-weight: 700; }
 body.jw-prod .mb-list .ds-state { background: var(--ds-white); border-radius: var(--ds-r-lg); box-shadow: var(--ds-sh-1); max-width: none; }
 
 @media (max-width: 860px) {

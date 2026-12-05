@@ -38,7 +38,7 @@
 <script src="assets/js/jw-system.js?v=984b118582"></script>
 <!-- The product pages' layer: the payment screen, the buttons and the
      cards' arrival ([data-ds-results]). Scoped to body.jw-prod. -->
-<link rel="stylesheet" href="assets/css/jw-products.css?v=09c5d21a68">
+<link rel="stylesheet" href="assets/css/jw-products.css?v=6dcfe49d3d">
 <script src="assets/js/jw-products.js?v=e71e592e1f" defer></script>
 <script src="assets/js/jw-header.js?v=a8f1b0c32c"></script>
 </head>
@@ -82,6 +82,9 @@
     <div class="mb-tabs" id="mbTabs" role="group" aria-label="Filter by product"></div>
     <!-- Filled by my-bookings.js from the SERVER's bookings (flights, hotels,
          tour packages). Local demo rows are not listed on this page. -->
+    <!-- Cab bookings are kept in this browser (frontend demo phase), so they
+         list even signed out; this says why the rest is missing. -->
+    <p class="mb-note" id="mbNote" hidden></p>
     <div class="mb-list" id="mbList" data-ds-results></div>
   </section>
 </main>
@@ -116,7 +119,10 @@
 <script src="assets/js/booking-ticket.js?v=60fc120e74"></script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/my-bookings.js?v=83b3cb229b"></script>
+<!-- Cab bookings (frontend demo phase): CabStore, the browser store /cabs
+     writes to. Before my-bookings.js, which lists them beside the rest. -->
+<script src="assets/js/cab-data.js?v=4e50f9c55d"></script>
+<script src="assets/js/my-bookings.js?v=a300fc43a7"></script>
 <!-- service-shell.js still runs: it owns this page's theme toggle and its
      .sp-* furniture. It renders NO header here any more - there is no
      #spHeader on the page - so the one nav bar is hero-shell.js's below,

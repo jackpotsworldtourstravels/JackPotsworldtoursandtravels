@@ -11,6 +11,8 @@
 <link rel="stylesheet" href="../assets/css/admin.css?v=20261126dash3">
 <!-- Visa Management (admin-visa.js). Scoped .vza-* rules only. -->
 <link rel="stylesheet" href="../assets/css/admin-visa.css?v=20261205vsup1">
+<!-- Cab Management (admin-cab.js). Scoped .cba-* rules only. -->
+<link rel="stylesheet" href="../assets/css/admin-cab.css?v=2ab86eb3b0">
 <!-- Shared design system. MUST stay last: it re-points admin.css's own tokens
      (--card-bg, --coral, --radius, …) at the JackPots palette, and those are
      :root rules of equal specificity, so source order is what decides them. -->
@@ -309,6 +311,16 @@
         <a href="#" class="nav-item" data-section="visa-types"><svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nav-label">Visa Types</span></a>
         <a href="#" class="nav-item" data-section="visa-documents"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg><span class="nav-label">Document Requirements</span></a>
         <a href="#" class="nav-item" data-section="visa-support"><svg class="icon" viewBox="0 0 24 24"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19c0 1.5-1.5 2.5-4 2.5h-2"/></svg><span class="nav-label">Visa Support</span></a>
+        </div>
+        <!-- Cab Management (admin-cab.js) — FRONTEND DEMO PHASE: CabStore (cab-data.js), browser storage shared with /cabs. No backend yet. -->
+        <button type="button" class="nav-item nav-subtoggle" data-subtoggle="cab-mgmt" aria-expanded="false"><svg class="icon" viewBox="0 0 24 24"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M5 12h14"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg><span class="nav-label">Cab Management</span><span class="nav-badge" id="cbaNavBadge" hidden></span><svg class="icon nav-chevron" viewBox="0 0 24 24"><path d="M9 6l6 6-6 6"/></svg></button>
+        <div class="nav-subgroup" data-subgroup="cab-mgmt" hidden>
+        <a href="#" class="nav-item" data-section="cab-dashboard"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span class="nav-label">Cab Dashboard</span></a>
+        <a href="#" class="nav-item" data-section="cab-bookings"><svg class="icon" viewBox="0 0 24 24"><path d="M9 6h11M9 12h11M9 18h11M4 6h.01M4 12h.01M4 18h.01"/></svg><span class="nav-label">Cab Bookings</span></a>
+        <a href="#" class="nav-item" data-section="cab-drivers"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21a8 8 0 0 1 16 0"/></svg><span class="nav-label">Drivers</span></a>
+        <a href="#" class="nav-item" data-section="cab-vehicles"><svg class="icon" viewBox="0 0 24 24"><path d="M5 17h14v-5l-2-5H7l-2 5z"/><path d="M5 12h14"/><circle cx="8" cy="17" r="2"/><circle cx="16" cy="17" r="2"/></svg><span class="nav-label">Vehicles</span></a>
+        <a href="#" class="nav-item" data-section="cab-suppliers"><svg class="icon" viewBox="0 0 24 24"><path d="M3 21h18M5 21V7l7-4 7 4v14M9 21v-6h6v6"/></svg><span class="nav-label">Cab Suppliers</span></a>
+        <a href="#" class="nav-item" data-section="cab-pricing"><svg class="icon" viewBox="0 0 24 24"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z"/><circle cx="7.5" cy="7.5" r="1.5"/></svg><span class="nav-label">Cab Pricing</span></a>
         </div>
         <!-- Travel Insurance (admin-b2c-insurance.js) → /api/admin/insurance (b2c.insurance.view / b2c.insurance.manage):
              dashboard, enquiries, quotations, payments, policies, messages and the Insurers & Plans catalogue. -->
@@ -1660,6 +1672,62 @@
       </div>
     </section>
 
+    <!-- ============== Cab Management (admin-cab.js) — frontend demo phase, CabStore browser data ============== -->
+    <section class="section" id="section-cab-dashboard">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Cab Dashboard</h2>
+          <span class="ops-sub">Cab bookings at a glance — confirmations, pending payments, trips, cancellations and driver availability.</span>
+        </div>
+        <div id="cbaDashBody" class="b2cd vza cba"></div>
+      </div>
+    </section>
+    <section class="section" id="section-cab-bookings">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Cab Bookings</h2>
+          <span class="ops-sub">Every cab booking. Open one to assign a driver and vehicle, update its status, cancel it or record the refund.</span>
+        </div>
+        <div id="cbaBkBody" class="b2cd vza cba"></div>
+      </div>
+    </section>
+    <section class="section" id="section-cab-drivers">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Drivers</h2>
+          <span class="ops-sub">Chauffeurs available for cab assignments — contact details, vehicle, availability and completed trips.</span>
+        </div>
+        <div id="cbaDrvBody" class="b2cd vza cba"></div>
+      </div>
+    </section>
+    <section class="section" id="section-cab-vehicles">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Vehicles</h2>
+          <span class="ops-sub">The cab fleet — model, registration, category, capacity, AC and availability.</span>
+        </div>
+        <div id="cbaVehBody" class="b2cd vza cba"></div>
+      </div>
+    </section>
+    <section class="section" id="section-cab-suppliers">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Cab Suppliers</h2>
+          <span class="ops-sub">Partner cab operators and our own fleet — their vehicles, drivers and bookings.</span>
+        </div>
+        <div id="cbaSupBody" class="b2cd vza cba"></div>
+      </div>
+    </section>
+    <section class="section" id="section-cab-pricing">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Cab Pricing</h2>
+          <span class="ops-sub">Base fare, per-km rate, driver allowance, night, toll and cancellation charges used for new customer searches.</span>
+        </div>
+        <div id="cbaPrcBody" class="b2cd vza cba"></div>
+      </div>
+    </section>
+
     <!-- ============== Service Management (admin-b2c-services.js) ============== -->
     <section class="section" id="section-b2c-services">
       <div class="panel">
@@ -1935,6 +2003,8 @@
      Phone, and jp-ds.css §15's wide tier is sized for a ten-field grid. The
      class changes the width only — the frame, grid, inputs and footer are the
      same standard every other Admin dialog uses. -->
+<!-- Cab Management modal (admin-cab.js) -->
+<div class="modal-overlay" id="cbaModalOverlay"><div class="modal-card modal-lg" id="cbaModalBody" role="dialog" aria-modal="true"></div></div>
 <!-- Visa Management modals (admin-visa.js) -->
 <div class="modal-overlay" id="vzaModalOverlay"><div class="modal-card modal-lg" id="vzaModalBody" role="dialog" aria-modal="true"></div></div>
 <div class="modal-overlay" id="onboardMerchantModalOverlay">
@@ -2077,7 +2147,7 @@
 <!-- The enquiry rules and payload contract, shared with the Merchant Portal.
      MUST precede admin-manual-booking.js. -->
 <script src="../shared/booking-enquiry-core.js?v=20260915mb3"></script>
-<script src="../assets/js/admin.js?v=20261205vsup1"></script>
+<script src="../assets/js/admin.js?v=20261205cab1"></script>
 <!-- Manual Booking. Needs BookingEnquiryCore (loaded above) for the rules
      and the payload, and admin.js for API_BASE/authHeaders. -->
 <!-- MANUAL ENQUIRY MOUNTS THE MERCHANT PORTAL'S FORM. Order matters:
@@ -2161,6 +2231,9 @@
 <!-- Visa Management. visa-data.js (VisaService API client) MUST precede admin-visa.js. -->
 <script src="../assets/js/visa-data.js?v=20261205vsup1"></script>
 <script src="../assets/js/admin-visa.js?v=20261205vsup1"></script>
+<!-- Cab Management (frontend demo). cab-data.js (CabStore, browser storage shared with /cabs) MUST precede admin-cab.js. -->
+<script src="../assets/js/cab-data.js?v=4e50f9c55d"></script>
+<script src="../assets/js/admin-cab.js?v=25f1605f3f"></script>
 <script src="../assets/js/admin-b2c-insurance.js?v=20261205insmenu3"></script>
 <!-- Booking review + document verification (Phase 3). Also after admin.js. -->
 <script src="../assets/js/admin-bookings.js?v=20260815svc2"></script>

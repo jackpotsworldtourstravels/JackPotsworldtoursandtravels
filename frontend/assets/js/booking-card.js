@@ -503,6 +503,19 @@ const BookingCard = (function () {
       + '</div>';
   }
 
+  /* CABS has its own page (/cabs) with four trip types, location
+     autocomplete, results, demo payment and My Bookings. The tab click
+     navigates there; this panel exists only because every tab must have one
+     (the card builds TABS.map(t => PANELS[t.id]())) and as a no-script
+     fallback link. Never in SEARCHABLE. */
+  function cabsPanel() {
+    return panelOpen('cabs')
+      + '<div class="bc-enquire">'
+      + '<p>One-way and round-trip outstation cabs, local rentals by the hour and airport transfers across Telangana and Andhra Pradesh.</p>'
+      + '<a class="bc-enquire-go" href="/cabs">Search Cabs</a>'
+      + '</div></div>';
+  }
+
   /* THE PRODUCT TABS, AND WHY ALL FOUR PANELS ARE BUILT.
 
      The card opens with a Flights / Hotels / Cruises / Tour Packages strip and
@@ -563,6 +576,7 @@ const BookingCard = (function () {
     hotels: hotelsPanel,
     packages: packagesPanel,
     visa: visaPanel,
+    cabs: cabsPanel,
     gaming: gamingPanel,
   };
 
@@ -583,6 +597,10 @@ const BookingCard = (function () {
     /* Visa is back as a MANUAL ENQUIRY tab (visaPanel): its button opens /visa,
        it never runs a search. Not in SEARCHABLE. */
     { id: 'visa',     label: 'Visa',             icon: 'globe' },
+    /* Cabs opens its own page (/cabs: One Way, Round Trip, Local Rental and
+       Airport Transfer search), exactly as Visa does. Not in SEARCHABLE and
+       no panel: the tab click navigates (see the tab click handler). */
+    { id: 'cabs',     label: 'Cabs',             icon: 'cabs' },
     /* Gaming Tour Packages is disabled business scope (fail-closed). The tab is
        removed from the strip exactly as Cruises/Visa/Villas were — gamingPanel()
        stays defined but unreferenced, so nothing renders and no route opens. */
@@ -1986,6 +2004,7 @@ const BookingCard = (function () {
        relies on it — app.js's voice search among them. */
     const goToTab = btn => {
       if (btn.dataset.tab === 'gaming') { window.location.href = '/gaming-packages'; return; }
+      if (btn.dataset.tab === 'cabs') { window.location.href = '/cabs'; return; }
       activateTab(btn.dataset.tab);
       btn.focus();
     };
@@ -2022,6 +2041,8 @@ const BookingCard = (function () {
         /* Visa is a page of its own (search, popular and trending countries),
            not a two-field panel — the /visa page opens with its own intro. */
         if (btn.dataset.tab === 'visa') { window.location.href = '/visa'; return; }
+        /* Cabs is a page of its own too: trip types, autocomplete and results. */
+        if (btn.dataset.tab === 'cabs') { window.location.href = '/cabs'; return; }
         activateTab(btn.dataset.tab);
       });
       btn.addEventListener('keydown', e => {
@@ -2438,7 +2459,7 @@ const BookingCard = (function () {
          but PANELS is checked anyway — a value from an older build must not pick
          a panel that no longer exists. */
       const savedTab = JPSearchStore.loadTab();
-      if (savedTab && PANELS[savedTab] && savedTab !== 'gaming') state.tab = savedTab;
+      if (savedTab && PANELS[savedTab] && savedTab !== 'gaming' && savedTab !== 'cabs') state.tab = savedTab;
     }
     /* ?tab=flights|hotels|packages: the site header's product links, clicked
        from any other page, land here asking for that product's card. It beats

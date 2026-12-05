@@ -204,6 +204,8 @@ const sectionTitles = {
   'ins-plans': 'Insurers & Plans',
   'visa-dashboard': 'Visa Dashboard', 'visa-enquiries': 'Visa Enquiries',
   'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements', 'visa-support': 'Visa Support',
+  'cab-dashboard': 'Cab Dashboard', 'cab-bookings': 'Cab Bookings', 'cab-drivers': 'Drivers',
+  'cab-vehicles': 'Vehicles', 'cab-suppliers': 'Cab Suppliers', 'cab-pricing': 'Cab Pricing',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
      admin-gaming-enquiries.js. Each gets its own topbar title even though
      all four share section-gaming-tour-enquiries. */
@@ -242,6 +244,8 @@ const B2C_RELOAD_ON_VISIT = new Set([
   'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-insurance',
   /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
   'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents', 'visa-support',
+  /* Cab Management (admin-cab.js) re-renders from CabStore on each visit. */
+  'cab-dashboard', 'cab-bookings', 'cab-drivers', 'cab-vehicles', 'cab-suppliers', 'cab-pricing',
 ]);
 function navigateToSection(name, onArrive) {
   /* The single Travel Insurance item became a menu (2026-12-05); a remembered
@@ -465,6 +469,14 @@ function loadSection(name) {
   if (name === 'visa-types') return initVisaTypes();
   if (name === 'visa-documents') return initVisaDocuments();
   if (name === 'visa-support') return initVisaSupport();
+  /* Cab Management. Defined in admin-cab.js (after cab-data.js), loaded after
+     this file. Frontend demo phase: browser-storage data shared with /cabs. */
+  if (name === 'cab-dashboard') return initCabDashboard();
+  if (name === 'cab-bookings') return initCabBookings();
+  if (name === 'cab-drivers') return initCabDrivers();
+  if (name === 'cab-vehicles') return initCabVehicles();
+  if (name === 'cab-suppliers') return initCabSuppliers();
+  if (name === 'cab-pricing') return initCabPricing();
   /* Every module in the B2C Management tree has its own screen; there are no
      placeholder screens left to route. */
 }
