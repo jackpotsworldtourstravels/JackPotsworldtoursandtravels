@@ -25,12 +25,13 @@ import secrets
 from decimal import ROUND_HALF_UP, Decimal
 
 from fastapi import HTTPException, UploadFile, status as http
-from sqlalchemy import func, or_, select
+from sqlalchemy import func, or_, select, true
 from sqlalchemy.orm import Session, selectinload
 
 from app.models_v2 import (
     InsuranceActivity,
     InsuranceEnquiry,
+    InsurancePlan,
     InsuranceQuote,
     InsuranceTraveller,
     User,
@@ -229,6 +230,173 @@ def counts(db: Session) -> dict:
         "issued_this_month": issued_month,
         "premium_this_month": _money(Decimal(premium_month)),
     }
+
+
+_SOURCE_NAMES = {"website": "Website", "phone": "Phone", "whatsapp": "WhatsApp",
+                 "walk_in": "Walk-in", "email": "Email"}
+
+
+def dashboard(db: Session, *, days: int | None) -> s.Dashboard:
+    """Figures for Travel Insurance → Dashboard.
+
+    The pipeline counts and alerts are always current; enquiries, premium,
+    policies, sources, destinations and insurers cover the last ``days`` days
+    (all time when ``days`` is None)."""
+    E = InsuranceEnquiry
+    now = _now()
+    today = now.date()
+    since = now - dt.timedelta(days=days) if days else None
+
+    def in_period(col):
+        return col >= since if since is not None else true()
+
+    c = counts(db)
+    quoted_amount = db.scalar(
+        select(func.coalesce(func.sum(E.total_premium), 0)).where(E.status == "QUOTED")) or 0
+    enquiries = db.scalar(select(func.count()).select_from(E).where(in_period(E.created_at))) or 0
+    sold = (E.status.in_(("PAID", "ISSUED")), E.paid_at.is_not(None), in_period(E.paid_at))
+    premium = db.scalar(select(func.coalesce(func.sum(E.total_premium), 0)).where(*sold)) or 0
+    issued = db.scalar(select(func.count()).select_from(E).where(
+        E.status == "ISSUED", E.issued_at.is_not(None), in_period(E.issued_at))) or 0
+    starting = db.scalar(select(func.count()).select_from(E).where(
+        E.status == "ISSUED", E.start_date >= today, E.start_date <= today + dt.timedelta(days=7))) or 0
+
+    # Alerts: what the desk should look at now.
+    new_waiting = db.scalar(select(func.count()).select_from(E).where(
+        E.status == "NEW", E.created_at <= now - dt.timedelta(hours=24))) or 0
+    latest_quote = (select(InsuranceQuote.enquiry_id, func.max(InsuranceQuote.id).label("qid"))
+                    .group_by(InsuranceQuote.enquiry_id).subquery())
+    expiring = db.scalar(
+        select(func.count()).select_from(E)
+        .join(latest_quote, latest_quote.c.enquiry_id == E.id)
+        .join(InsuranceQuote, InsuranceQuote.id == latest_quote.c.qid)
+        .where(E.status == "QUOTED", InsuranceQuote.valid_until.is_not(None),
+               InsuranceQuote.valid_until <= today + dt.timedelta(days=2))) or 0
+    latest_msg = (select(InsuranceActivity.enquiry_id, func.max(InsuranceActivity.id).label("aid"))
+                  .where(InsuranceActivity.kind.in_(("message_in", "message_out")))
+                  .group_by(InsuranceActivity.enquiry_id).subquery())
+    unanswered = db.scalar(
+        select(func.count()).select_from(latest_msg)
+        .join(InsuranceActivity, InsuranceActivity.id == latest_msg.c.aid)
+        .join(E, E.id == latest_msg.c.enquiry_id)
+        .where(InsuranceActivity.kind == "message_in", E.status != "CANCELLED")) or 0
+
+    def plural(n: int, one: str, many: str) -> str:
+        return f"{n} {one if n == 1 else many}"
+
+    alerts = [a for a in (
+        s.DashboardAlert(key="new_waiting", count=new_waiting, screen="enquiries", status="NEW",
+                         text=f"{plural(new_waiting, 'new enquiry has', 'new enquiries have')} waited over 24 hours for a quote"),
+        s.DashboardAlert(key="quote_expiring", count=expiring, screen="quotations",
+                         text=f"{plural(expiring, 'quote expires', 'quotes expire')} within 2 days, unpaid"),
+        s.DashboardAlert(key="policy_pending", count=c["paid"], screen="policies",
+                         text=f"{plural(c['paid'], 'customer has', 'customers have')} paid and {'is' if c['paid'] == 1 else 'are'} waiting for the policy"),
+        s.DashboardAlert(key="unanswered", count=unanswered, screen="messages",
+                         text=f"{plural(unanswered, 'customer message is', 'customer messages are')} waiting for a reply"),
+        s.DashboardAlert(key="starting_soon", count=starting, screen="policies",
+                         text=f"{plural(starting, 'insured trip starts', 'insured trips start')} in the next 7 days"),
+    ) if a.count]
+
+    def grouped(col, *where, amount: bool = False, limit: int | None = None) -> list[s.NameCount]:
+        stmt = (select(col, func.count(), func.coalesce(func.sum(E.total_premium), 0))
+                .where(col.is_not(None), *where).group_by(col)
+                .order_by(func.count().desc(), col))
+        if limit:
+            stmt = stmt.limit(limit)
+        return [s.NameCount(name=str(n), count=k, amount=_money(Decimal(a)) if amount else Decimal("0"))
+                for n, k, a in db.execute(stmt).all()]
+
+    by_source = [s.NameCount(name=_SOURCE_NAMES.get(r.name, r.name), count=r.count)
+                 for r in grouped(E.source, in_period(E.created_at))]
+    top_dest = grouped(E.destination, in_period(E.created_at), limit=5)
+    top_ins = grouped(E.insurer, *sold, amount=True, limit=5)
+
+    recent = db.execute(
+        select(E).order_by(E.created_at.desc(), E.id.desc()).limit(6)
+        .options(selectinload(E.quotes), selectinload(E.activity))
+    ).scalars().all()
+
+    return s.Dashboard(
+        period_days=days, counts=s.EnquiryCounts(**c), quoted_amount=_money(Decimal(quoted_amount)),
+        enquiries_in_period=enquiries, premium_collected=_money(Decimal(premium)),
+        policies_issued=issued, starting_soon=starting, alerts=alerts,
+        by_source=by_source, top_destinations=top_dest, top_insurers=top_ins,
+        recent=items(db, list(recent)),
+    )
+
+
+# ---------------------------------------------------------------------------
+# Insurers & Plans catalogue
+# ---------------------------------------------------------------------------
+def _plans_stmt():
+    return select(InsurancePlan).order_by(InsurancePlan.sort_order, InsurancePlan.insurer, InsurancePlan.name)
+
+
+def website_plans(db: Session) -> list[InsurancePlan]:
+    """The plans the website lists: active and marked for the website."""
+    return list(db.execute(
+        _plans_stmt().where(InsurancePlan.is_active.is_(True), InsurancePlan.on_website.is_(True))
+    ).scalars().all())
+
+
+def list_plans(db: Session) -> list[s.PlanOut]:
+    rows = db.execute(_plans_stmt()).scalars().all()
+    sold = {(i, n): k for i, n, k in db.execute(
+        select(InsuranceEnquiry.insurer, InsuranceEnquiry.plan_name, func.count())
+        .where(InsuranceEnquiry.status.in_(("PAID", "ISSUED")))
+        .group_by(InsuranceEnquiry.insurer, InsuranceEnquiry.plan_name)
+    ).all()}
+    return [s.PlanOut.model_validate(r).model_copy(update={"sold": sold.get((r.insurer, r.name), 0)})
+            for r in rows]
+
+
+def _plan_out(db: Session, plan_id: int) -> s.PlanOut:
+    return next(p for p in list_plans(db) if p.id == plan_id)
+
+
+def get_plan(db: Session, plan_id: int) -> InsurancePlan:
+    row = db.get(InsurancePlan, plan_id)
+    if row is None:
+        raise HTTPException(http.HTTP_404_NOT_FOUND, "No such plan.")
+    return row
+
+
+def _plan_clash(db: Session, *, code: str | None, insurer: str, name: str, exclude: int | None) -> None:
+    clauses = [(func.lower(InsurancePlan.insurer) == insurer.lower()) & (func.lower(InsurancePlan.name) == name.lower())]
+    if code:
+        clauses.append(InsurancePlan.code == code)
+    stmt = select(InsurancePlan).where(or_(*clauses))
+    if exclude is not None:
+        stmt = stmt.where(InsurancePlan.id != exclude)
+    clash = db.execute(stmt).scalars().first()
+    if clash is not None:
+        what = "code" if code and clash.code == code else "name for this insurer"
+        raise HTTPException(http.HTTP_409_CONFLICT, f"Another plan already uses this {what}.")
+
+
+def create_plan(db: Session, payload: s.PlanIn) -> s.PlanOut:
+    _plan_clash(db, code=payload.code, insurer=payload.insurer, name=payload.name, exclude=None)
+    now = _now()
+    row = InsurancePlan(**payload.model_dump(), created_at=now, updated_at=now)
+    db.add(row)
+    db.commit()
+    return _plan_out(db, row.id)
+
+
+def update_plan(db: Session, row: InsurancePlan, payload: s.PlanUpdate) -> s.PlanOut:
+    fields = payload.model_dump(exclude_unset=True)
+    for required in ("insurer", "name", "sum_insured_usd", "base_price", "per_day_price",
+                     "student_only", "on_website", "is_active", "sort_order"):
+        if required in fields and fields[required] is None:
+            raise HTTPException(http.HTTP_422_UNPROCESSABLE_ENTITY, f"{required.replace('_', ' ').capitalize()} cannot be empty.")
+    if "insurer" in fields or "name" in fields:
+        _plan_clash(db, code=None, insurer=fields.get("insurer", row.insurer),
+                    name=fields.get("name", row.name), exclude=row.id)
+    for k, v in fields.items():
+        setattr(row, k, v)
+    row.updated_at = _now()
+    db.commit()
+    return _plan_out(db, row.id)
 
 
 def create_by_desk(db: Session, payload: s.AdminEnquiryCreate, admin: User) -> InsuranceEnquiry:

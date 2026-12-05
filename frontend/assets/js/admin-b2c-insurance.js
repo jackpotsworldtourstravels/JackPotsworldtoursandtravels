@@ -1,9 +1,13 @@
 /* Admin — B2C Travel Insurance desk
    ============================================================================
-   One section, five tabs: Enquiries (KPIs + queue + enquiry record),
-   Quotations, Payments, Policies and Messages. The desk can create an enquiry
-   for a walk-in or phone customer, send a quotation, record a payment, upload
-   the insurer's policy PDF and mark it issued, cancel, and log messages.
+   One section, seven screens, each its own item in the sidebar's Travel
+   Insurance menu (like Visa Management): Dashboard, Enquiries (queue +
+   enquiry record), Quotations, Payments, Policies, Messages, and Insurers &
+   Plans. The desk can create an enquiry for a walk-in or phone customer, send
+   a quotation, record a payment, upload the insurer's policy PDF and mark it
+   issued, cancel, log messages, and edit the plans catalogue.
+     GET   /api/admin/insurance/dashboard?days=30         Dashboard figures
+     GET   /api/admin/insurance/plans · POST · PATCH /{id} Insurers & Plans
 
    Everything is stored on the server (backend/app/routers/insurance.py):
      GET   /api/admin/insurance/enquiries?page_size=100   the queue (newest 100)
@@ -40,8 +44,9 @@
   const range = (a, b) => { const x = pd(a), y = pd(b); return x.getMonth() === y.getMonth() && x.getFullYear() === y.getFullYear() ? `${String(x.getDate()).padStart(2, '0')}–${String(y.getDate()).padStart(2, '0')} ${MON[x.getMonth()]}` : `${String(x.getDate()).padStart(2, '0')} ${MON[x.getMonth()]} – ${String(y.getDate()).padStart(2, '0')} ${MON[y.getMonth()]}`; };
   const first = name => String(name || '').split(' ')[0];
 
-  /* The insurers and plans the desk quotes from: [plan, medical cover in USD, indicative premium per traveller for ~5 days]. */
-  const INSURERS = {
+  /* The insurers and plans the desk quotes from: [plan, medical cover in USD, indicative premium per traveller for ~5 days].
+     Replaced by the active plans in Insurers & Plans (GET /plans) once they load; this list is the fallback. */
+  let INSURERS = {
     'Tata AIG': { code: 'TAIG', plans: [['Travel Guard Essential', 50000, 690], ['Travel Guard Plus', 100000, 1020]] },
     'ICICI Lombard': { code: 'ICL', plans: [['Overseas Travel Plus', 100000, 742], ['Overseas Travel Max', 250000, 1290]] },
     'HDFC ERGO': { code: 'HDE', plans: [['Explorer Silver', 50000, 610], ['Explorer Gold', 100000, 934]] },
@@ -122,15 +127,60 @@
   let counts = null;
   const details = new Map();
   const S = {
-    payFor: null, tab: 'enquiries', view: 'list', sel: null, filter: 'all', q: '', thread: null, errors: {}, draft: null,
+    /* Which menu screen is open: dashboard | enquiries | quotes | payments | policies | messages | plans. */
+    days: 30, dash: null, dashErr: '', plans: null, plansErr: '', planForm: null,
+    payFor: null, tab: 'dashboard', view: 'list', sel: null, filter: 'all', q: '', thread: null, errors: {}, draft: null,
     newForm: null, loading: false, loadError: '', busy: false, cancelling: false, issueFile: null, issueNo: '',
     /* b2c.insurance.view alone is read-only: every action that changes an enquiry
        or contacts the customer needs b2c.insurance.manage (the server enforces it). */
     canManage: true,
   };
   /* Actions and forms a view-only admin never sees. */
-  const WRITE_ACTIONS = new Set(['new', 'quote', 'markpaid', 'topolicy', 'cancel', 'nocancel', 'remind', 'nopay', 'pickpend', 'qins', 'tpl']);
-  const WRITE_FORMS = new Set(['ainsQuote', 'ainsNew', 'ainsPay', 'ainsIssue', 'ainsCancel', 'ainsNotes', 'ainsSend']);
+  const WRITE_ACTIONS = new Set(['new', 'quote', 'markpaid', 'topolicy', 'cancel', 'nocancel', 'remind', 'nopay', 'pickpend', 'qins', 'tpl',
+    'plannew', 'planedit', 'plantoggle']);
+  const WRITE_FORMS = new Set(['ainsQuote', 'ainsNew', 'ainsPay', 'ainsIssue', 'ainsCancel', 'ainsNotes', 'ainsSend', 'ainsPlan']);
+
+  /* ---------- the Travel Insurance menu ---------- */
+  const SCREENS = {
+    dashboard: ['ins-dashboard', 'Insurance Dashboard', 'Where every enquiry stands, what needs attention and what is selling.'],
+    enquiries: ['ins-enquiries', 'Insurance Enquiries', 'Every enquiry from the website and the desk. Open one to quote, record a payment, issue the policy or message the customer.'],
+    quotes: ['ins-quotations', 'Quotations', 'The latest quotation on each enquiry, and which ones are about to expire unpaid.'],
+    payments: ['ins-payments', 'Payments', 'Payments received, and quotations still waiting to be paid.'],
+    policies: ['ins-policies', 'Policies', 'Issue the policy for paid enquiries, and find any policy already issued.'],
+    messages: ['ins-messages', 'Messages', 'Conversations with customers by email, WhatsApp and SMS.'],
+    plans: ['ins-plans', 'Insurers & Plans', 'The plans the desk quotes from and the website lists. Hide a plan to take it off the website at once.'],
+  };
+  /* Menu item name (after "ins-") → screen key. */
+  const FROM_MENU = { dashboard: 'dashboard', enquiries: 'enquiries', quotations: 'quotes', payments: 'payments', policies: 'policies', messages: 'messages', plans: 'plans' };
+  const deskOpen = () => { const sec = document.getElementById('section-b2c-insurance'); return !!(sec && sec.classList.contains('active')); };
+  /* Keep the sidebar, page title and the desk heading on the screen shown, also
+     when the desk moves itself (Record payment → Payments, and so on). */
+  function syncChrome() {
+    const [item, title, sub] = SCREENS[S.tab] || SCREENS.dashboard;
+    const t = document.getElementById('insDeskTitle'); if (t) t.textContent = title;
+    const st = document.getElementById('insDeskSub'); if (st) st.textContent = sub;
+    const c = counts || {};
+    const unread = list.filter(e => e.lastMsg && e.lastMsg.kind === 'message_in' && e.status !== 'Cancelled').length;
+    [['enquiries', c.new], ['policies', c.paid], ['messages', unread]].forEach(([k, n]) => {
+      const b = document.querySelector(`[data-ins-badge="${k}"]`);
+      if (b) { b.hidden = !n; b.textContent = n || ''; }
+    });
+    if (!deskOpen()) return;
+    document.querySelectorAll('.nav-item[data-section^="ins-"]').forEach(l => l.classList.toggle('active', l.dataset.section === item));
+    const pt = document.getElementById('pageTitle');
+    if (pt && typeof sectionTitles !== 'undefined' && sectionTitles[item]) pt.textContent = sectionTitles[item];
+    try { localStorage.setItem('admin_nav_section', item); } catch (e) { /* storage off */ }
+  }
+  /* Open another screen of the desk, optionally with an enquiry status filter. */
+  function go(tab, status) {
+    S.tab = tab; S.view = 'list'; S.errors = {}; S.payFor = null; S.planForm = null;
+    /* Alerts carry the server's status code (NEW), the KPI cards the label (New). */
+    if (tab === 'enquiries') S.filter = STATUS[status] || status || 'all';
+    if (tab === 'dashboard') loadDash();
+    if (tab === 'plans') loadPlans();
+    render();
+    window.scrollTo({ top: 0 });
+  }
 
   async function load() {
     S.loading = true; S.loadError = ''; render();
@@ -140,6 +190,26 @@
       list = page.items.map(adapt); counts = c; S.canManage = !!may;
     } catch (err) { S.loadError = apiError(err); }
     S.loading = false; render();
+    if (!S.loadError) { if (S.tab === 'dashboard') loadDash(); loadPlans(); }
+  }
+  async function loadDash() {
+    S.dashErr = '';
+    try { S.dash = await api('get', '/dashboard', null, { params: { days: S.days } }); } catch (err) { S.dashErr = apiError(err); }
+    if (S.tab === 'dashboard') render();
+  }
+  async function loadPlans() {
+    S.plansErr = '';
+    try { S.plans = await api('get', '/plans'); usePlans(S.plans); } catch (err) { S.plansErr = apiError(err); }
+    if (S.tab === 'plans') render();
+  }
+  /* The desk quotes from the active catalogue plans; the built-in list stays if there are none. */
+  function usePlans(rows) {
+    const out = {};
+    rows.filter(p => p.is_active).forEach(p => {
+      const ins = out[p.insurer] || (out[p.insurer] = { code: (INSURERS[p.insurer] && INSURERS[p.insurer].code) || p.code.split('-')[0].toUpperCase(), plans: [] });
+      ins.plans.push([p.name, p.sum_insured_usd, Math.round(+p.base_price + 5 * +p.per_day_price)]);
+    });
+    if (Object.keys(out).length) INSURERS = out;
   }
   async function refreshCounts() { try { counts = await api('get', '/counts'); } catch (e) { /* keep the old figures */ } }
   async function openDetail(id, view = 'detail') {
@@ -178,38 +248,155 @@
   /* ---------- render ---------- */
   function render(focus) {
     if (!host) return;
-    const c = counts || { new: 0, quoted: 0, paid: 0 };
-    const unread = list.filter(e => e.lastMsg && e.lastMsg.kind === 'message_in').length;
-    const tabs = [['enquiries', 'Enquiries', c.new], ['quotes', 'Quotations', c.quoted], ['payments', 'Payments', 0], ['policies', 'Policies', c.paid], ['messages', 'Messages', unread]];
+    syncChrome();
     let body;
+    const failed = msg => `<div class="ains-card ains-empty">${esc(msg)}<div style="margin-top:12px"><button type="button" class="ains-btn" data-a="reload">Try again</button></div></div>`;
     if (S.loading && !list.length) body = wait;
-    else if (S.loadError) body = `<div class="ains-card ains-empty">${esc(S.loadError)}<div style="margin-top:12px"><button type="button" class="ains-btn" data-a="reload">Try again</button></div></div>`;
+    else if (S.loadError) body = failed(S.loadError);
+    else if (S.tab === 'dashboard') body = S.dashErr ? failed(S.dashErr) : vDashboard();
     else if (S.tab === 'enquiries') body = S.view === 'detail' ? vDetail() : S.view === 'quote' ? vQuote() : S.view === 'new' ? vNew() : vList();
     else if (S.tab === 'quotes') body = vQuotes();
     else if (S.tab === 'payments') body = vPayments();
     else if (S.tab === 'policies') body = vPolicies();
+    else if (S.tab === 'plans') body = S.plansErr ? failed(S.plansErr) : vPlans();
     else body = vMessages();
     host.innerHTML = `<div class="ains${S.canManage ? '' : ' ains--ro'}"${S.busy ? ' aria-busy="true"' : ''}>
-      ${S.canManage ? '' : '<p class="ains-ro-note" role="note">You have view-only access to the insurance desk. Quoting, payments, issuing, cancelling and messaging need the <code>b2c.insurance.manage</code> permission.</p>'}
-      <div class="ains-tabs" role="tablist" aria-label="Insurance desk">${tabs.map(([k, l, n]) => `<button type="button" role="tab" class="ains-tab" data-a="tab" data-v="${k}" aria-selected="${S.tab === k}">${l}${n ? `<b>${n}</b>` : ''}</button>`).join('')}
-        <span style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="ains-btn ains-btn--sm" data-a="reload" title="Reload from the server">↻ Refresh</button><button type="button" class="ains-btn ains-btn--primary" data-a="new">+ New enquiry</button></span></div>
+      ${S.canManage ? '' : '<p class="ains-ro-note" role="note">You have view-only access to Travel Insurance. Quoting, payments, issuing, cancelling, messaging and editing plans need the <code>b2c.insurance.manage</code> permission.</p>'}
+      <div class="ains-bar">${S.tab === 'dashboard' ? `<label class="ains-note" style="display:flex;align-items:center;gap:8px">Period<select data-a="days" class="ains-select">${[[7, 'Last 7 days'], [30, 'Last 30 days'], [90, 'Last 90 days'], [0, 'All time']].map(([v, l]) => `<option value="${v}" ${S.days === v ? 'selected' : ''}>${l}</option>`).join('')}</select></label>` : ''}
+        <span style="margin-left:auto;display:flex;gap:8px;align-items:center"><button type="button" class="ains-btn ains-btn--sm" data-a="reload" title="Reload from the server">↻ Refresh</button>
+        ${S.tab === 'plans' ? '<button type="button" class="ains-btn ains-btn--primary" data-a="plannew">+ New plan</button>' : '<button type="button" class="ains-btn ains-btn--primary" data-a="new">+ New enquiry</button>'}</span></div>
       ${body}</div>`;
     if (focus) { const el = host.querySelector(focus); if (el) el.focus(); }
   }
 
+  /* ---------- Dashboard ---------- */
+  const bars = (rows, tone) => {
+    const max = Math.max(1, ...rows.map(r => r.count));
+    return rows.length ? `<ul class="ains-bars">${rows.map(r => `<li><span>${esc(r.name)}</span><i style="--w:${Math.max(4, Math.round(r.count / max * 100))}%;--c:${r.tone || tone}"></i><b>${r.count}${r.amount && +r.amount ? ` · ${inr(r.amount)}` : ''}</b></li>`).join('')}</ul>`
+      : '<div class="ains-empty">Nothing in this period yet.</div>';
+  };
+  function vDashboard() {
+    const d = S.dash;
+    if (!d) return wait;
+    const c = d.counts;
+    const per = d.period_days ? `Last ${d.period_days} days` : 'All time';
+    const kpis = [
+      ['Enquiries', d.enquiries_in_period, per, 'var(--a-blue)', 'enquiries', ''],
+      ['New, not quoted', c.new, 'Reply within 2 hours', 'var(--a-blue)', 'enquiries', 'New'],
+      ['Quoted, awaiting payment', c.quoted, `${inr(d.quoted_amount)} quoted`, 'var(--a-amber)', 'quotes', ''],
+      ['Paid, policy pending', c.paid, 'Issue within 24 hours', 'var(--coral)', 'policies', ''],
+      ['Policies issued', d.policies_issued, per, 'var(--a-green)', 'policies', ''],
+      ['Premium collected', inr(d.premium_collected), per, 'var(--a-green)', 'payments', ''],
+      ['Trips starting in 7 days', d.starting_soon, 'Insured, issued policies', 'var(--text-muted)', 'policies', ''],
+      ['Cancelled', c.cancelled, 'All time', 'var(--a-red)', 'enquiries', 'Cancelled'],
+    ];
+    const screen = { quotations: 'quotes' };
+    const status = [['New', c.new, 'var(--a-blue)'], ['Quoted', c.quoted, 'var(--a-amber)'], ['Paid', c.paid, 'var(--coral)'], ['Issued', c.issued, 'var(--a-green)'], ['Cancelled', c.cancelled, 'var(--a-red)']]
+      .map(([name, count, tone]) => ({ name, count, tone }));
+    const recent = d.recent.map(adapt);
+    return `<div class="ains-kpis ains-kpis--4">${kpis.map(([l, v, s, col, tab, f]) => `<button type="button" class="ains-kpi" style="--tone:${col}" data-a="go" data-v="${tab}" data-f="${f}"><span>${l}</span><b>${esc(v)}</b><small>${esc(s)}</small></button>`).join('')}</div>
+      <div class="ains-split">
+        <div class="ains-card"><div class="ains-card__head"><h3>Needs attention</h3></div>
+          ${d.alerts.length ? `<ul class="ains-alerts">${d.alerts.map(a => `<li><button type="button" data-a="go" data-v="${screen[a.screen] || a.screen}" data-f="${esc(a.status || '')}"><b>${a.count}</b><span>${esc(a.text.replace(/^\d+ /, ''))}</span><em>Open →</em></button></li>`).join('')}</ul>`
+            : '<div class="ains-empty">Nothing needs attention right now.</div>'}</div>
+        <div class="ains-card"><div class="ains-card__head"><h3>Enquiries by status</h3><span class="ains-note">Now</span></div><div class="ains-card__body">${bars(status)}</div></div>
+      </div>
+      <div class="ains-grid3">
+        <div class="ains-card"><div class="ains-card__head"><h3>Where enquiries come from</h3><span class="ains-note">${per}</span></div><div class="ains-card__body">${bars(d.by_source, 'var(--a-blue)')}</div></div>
+        <div class="ains-card"><div class="ains-card__head"><h3>Top destinations</h3><span class="ains-note">${per}</span></div><div class="ains-card__body">${bars(d.top_destinations, 'var(--coral)')}</div></div>
+        <div class="ains-card"><div class="ains-card__head"><h3>Top insurers</h3><span class="ains-note">Paid · ${per.toLowerCase()}</span></div><div class="ains-card__body">${bars(d.top_insurers, 'var(--a-green)')}</div></div>
+      </div>
+      <div class="ains-card"><div class="ains-card__head"><h3>Recent enquiries</h3><button type="button" class="ains-btn ains-btn--sm" data-a="go" data-v="enquiries" data-f="">View all</button></div>
+        <div class="ains-scroll"><table><thead><tr><th>Enquiry</th><th>Customer</th><th>Destination</th><th>Travel dates</th><th>Source</th><th>Amount</th><th>Status</th><th>Received</th></tr></thead><tbody>
+        ${recent.map(e => `<tr class="is-click" data-a="open" data-v="${e.id}" tabindex="0"><td class="ains-id">${esc(e.ref)}</td><td><b>${esc(e.name)}</b><small>${esc(e.phone)}</small></td><td>${esc(e.dest)}</td><td>${range(e.start, e.end)}</td><td>${esc(e.source)}</td><td><b>${inr(e.amount)}</b></td><td>${badge(e.status)}</td><td>${fWhen(e.received)}</td></tr>`).join('')
+          || '<tr><td colspan="8"><div class="ains-empty">No insurance enquiries yet.</div></td></tr>'}
+        </tbody></table></div></div>`;
+  }
+
+  /* ---------- Insurers & Plans ---------- */
+  const usd = n => '$' + Number(n).toLocaleString('en-IN');
+  const sw = (p, field, on, label) => `<button type="button" class="ains-switch" role="switch" aria-checked="${on}" aria-label="${esc(label)}" data-a="plantoggle" data-v="${p.id}" data-f="${field}"${S.busy || !S.canManage ? ' disabled' : ''}></button>`;
+  function vPlans() {
+    if (!S.plans) return wait;
+    const groups = {};
+    S.plans.forEach(p => { (groups[p.insurer] = groups[p.insurer] || []).push(p); });
+    return `${S.planForm ? vPlanForm() : ''}
+      <div class="ains-inscards">${Object.entries(groups).map(([n, ps]) => `<div class="ains-card ains-card__body"><b>${esc(n)}</b>
+        <small>${ps.length} plan${ps.length === 1 ? '' : 's'} · ${ps.filter(p => p.is_active && p.on_website).length} on the website</small>
+        <small>${ps.reduce((a, p) => a + p.sold, 0)} sold</small></div>`).join('')}</div>
+      <div class="ains-card"><div class="ains-card__head"><h3>Plans</h3><span class="ains-note">Price per traveller: fixed part + per travel day, before the destination factor the website adds.</span></div>
+        <div class="ains-scroll"><table class="ains-plans"><thead><tr><th>Plan</th><th>Insurer</th><th>Medical cover</th><th>Price per traveller</th><th>7-day trip</th><th>Sold</th><th>On website</th><th>Active</th><th></th></tr></thead><tbody>
+        ${S.plans.map(p => `<tr${p.is_active ? '' : ' class="is-off"'}><td><b>${esc(p.name)}</b>${p.tag ? ` <span class="ains-badge t-amber">${esc(p.tag)}</span>` : ''}${p.student_only ? ' <span class="ains-badge t-blue">Students</span>' : ''}<small>${esc((p.perks || []).join(' · ') || p.code)}</small></td>
+          <td>${esc(p.insurer)}</td><td>${usd(p.sum_insured_usd)}</td><td>${inr(p.base_price)} + ${inr(p.per_day_price)}/day</td><td><b>${inr(+p.base_price + 7 * +p.per_day_price)}</b></td><td>${p.sold}</td>
+          <td>${sw(p, 'on_website', p.on_website, `Show ${p.name} on the website`)}</td><td>${sw(p, 'is_active', p.is_active, `${p.name} offered`)}</td>
+          <td>${S.canManage ? `<button type="button" class="ains-btn ains-btn--sm" data-a="planedit" data-v="${p.id}">Edit</button>` : ''}</td></tr>`).join('')
+          || '<tr><td colspan="9"><div class="ains-empty">No plans yet. Add the first one with + New plan.</div></td></tr>'}
+        </tbody></table></div></div>
+      <p class="ains-note" style="margin:0">A plan shows on the website only when it is both Active and On website. Switching a plan off never changes a quotation or policy already made.</p>`;
+  }
+  function vPlanForm() {
+    const f = S.planForm, er = S.errors;
+    const inp = (k, l, attrs = '') => `<label class="ains-in">${l}<input data-p="${k}" value="${esc(f[k])}" ${attrs} ${er[k] ? 'aria-invalid="true"' : ''}>${er[k] ? `<em>${esc(er[k])}</em>` : ''}</label>`;
+    const insurers = [...new Set((S.plans || []).map(p => p.insurer))];
+    return `<form class="ains-card ains-card__body" id="ainsPlan" novalidate style="display:flex;flex-direction:column;gap:14px">
+      <h3 style="margin:0;font-size:17px;color:var(--text-primary)">${f.id ? `Edit ${esc(f.name)}` : 'New plan'}</h3>
+      <div class="ains-form">
+        ${inp('insurer', 'Insurer', 'list="ainsInsurers" placeholder="e.g. Tata AIG"')}<datalist id="ainsInsurers">${insurers.map(n => `<option value="${esc(n)}">`).join('')}</datalist>
+        ${inp('name', 'Plan name', 'placeholder="e.g. Travel Guard Essential"')}
+        ${f.id ? `<label class="ains-in">Code<input value="${esc(f.code)}" readonly></label>` : inp('code', 'Code (website id)', 'placeholder="e.g. tata-ess"')}
+        ${inp('sum_insured_usd', 'Medical cover (US$)', 'type="number" min="1"')}${inp('base_price', 'Fixed price per traveller (₹)', 'type="number" min="0"')}${inp('per_day_price', 'Price per travel day (₹)', 'type="number" min="0"')}
+        ${inp('tag', 'Ribbon (optional)', 'placeholder="e.g. RECOMMENDED"')}${inp('sort_order', 'Display order', 'type="number" min="0"')}
+        <label class="ains-in">Shown to<select data-p="student_only"><option value="0" ${f.student_only ? '' : 'selected'}>Everyone</option><option value="1" ${f.student_only ? 'selected' : ''}>Students only</option></select></label>
+        <label class="ains-in ains-span3">Selling points (one per line, up to 6)<textarea rows="3" data-p="perks">${esc(f.perks)}</textarea></label>
+        <label class="ains-in ains-span3">More benefits (one per line, "Label: value")<textarea rows="4" data-p="benefits" ${er.benefits ? 'aria-invalid="true"' : ''}>${esc(f.benefits)}</textarea>${er.benefits ? `<em>${esc(er.benefits)}</em>` : ''}</label>
+      </div>
+      <div class="ains-chips" style="align-items:center"><label><input type="checkbox" data-p="is_active" ${f.is_active ? 'checked' : ''}> Active (the desk can quote it)</label><label><input type="checkbox" data-p="on_website" ${f.on_website ? 'checked' : ''}> On the website</label></div>
+      ${er.form ? `<p class="ains-note" style="color:var(--a-red);margin:0" role="alert">${esc(er.form)}</p>` : ''}
+      <div style="display:flex;gap:8px;flex-wrap:wrap"><button type="submit" class="ains-btn ains-btn--primary"${S.busy ? ' disabled' : ''}>${f.id ? 'Save plan' : 'Add plan'}</button><button type="button" class="ains-btn" data-a="plancancel">Cancel</button></div>
+    </form>`;
+  }
+  function planDraft(p) {
+    return p ? { id: p.id, code: p.code, insurer: p.insurer, name: p.name, sum_insured_usd: p.sum_insured_usd, base_price: +p.base_price, per_day_price: +p.per_day_price,
+      tag: p.tag || '', sort_order: p.sort_order, student_only: p.student_only, perks: (p.perks || []).join('\n'),
+      benefits: Object.entries(p.benefits || {}).map(([k, v]) => `${k}: ${v}`).join('\n'), is_active: p.is_active, on_website: p.on_website }
+      : { id: null, code: '', insurer: '', name: '', sum_insured_usd: 100000, base_price: 400, per_day_price: 60, tag: '', sort_order: ((S.plans || []).length + 1) * 10,
+        student_only: false, perks: '', benefits: '', is_active: true, on_website: true };
+  }
+  async function savePlan() {
+    const f = S.planForm; S.errors = {};
+    if (f.insurer.trim().length < 2) S.errors.insurer = 'Enter the insurer';
+    if (f.name.trim().length < 2) S.errors.name = 'Enter the plan name';
+    if (!f.id && !/^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$/.test(f.code.trim().toLowerCase())) S.errors.code = 'Lower-case letters, digits and dashes, e.g. tata-ess';
+    if (!(+f.sum_insured_usd > 0)) S.errors.sum_insured_usd = 'Enter the cover';
+    if (!(+f.base_price >= 0) || f.base_price === '') S.errors.base_price = 'Enter 0 or more';
+    if (!(+f.per_day_price >= 0) || f.per_day_price === '') S.errors.per_day_price = 'Enter 0 or more';
+    const benefits = {};
+    String(f.benefits).split('\n').map(l => l.trim()).filter(Boolean).forEach(l => {
+      const i = l.indexOf(':'); if (i < 1) S.errors.benefits = `Write "${l}" as Label: value`; else benefits[l.slice(0, i).trim()] = l.slice(i + 1).trim();
+    });
+    if (Object.keys(S.errors).length) { render('#ainsPlan [aria-invalid="true"]'); return; }
+    const body = { insurer: f.insurer.trim(), name: f.name.trim(), sum_insured_usd: +f.sum_insured_usd, base_price: +f.base_price, per_day_price: +f.per_day_price,
+      tag: f.tag.trim() || null, sort_order: +f.sort_order || 0, student_only: !!f.student_only,
+      perks: String(f.perks).split('\n').map(l => l.trim()).filter(Boolean), benefits, is_active: !!f.is_active, on_website: !!f.on_website };
+    if (!f.id) body.code = f.code.trim().toLowerCase();
+    if (await planCall(f.id ? api('patch', `/plans/${f.id}`, body) : api('post', '/plans', body), p => `${p.insurer} ${p.name} ${f.id ? 'saved' : 'added'}.`)) S.planForm = null;
+    render();
+  }
+  async function planCall(promise, okMsg) {
+    if (S.busy) return null;
+    S.busy = true; render();
+    try { const p = await promise; await loadPlans(); toast(okMsg(p)); return p; }
+    catch (err) { const m = apiError(err); if (S.planForm) S.errors.form = m; toast(m); return null; }
+    finally { S.busy = false; render(); }
+  }
+
   function vList() {
     const c = counts || {};
-    const open = list.filter(e => e.status === 'Quoted').reduce((a, e) => a + (e.amount || 0), 0);
-    const conv = c.total ? Math.round((c.issued / c.total) * 100) + '%' : '—';
-    const kpis = [['New enquiries', c.new ?? 0, 'Reply within 2 hours', 'var(--a-blue)'], ['Quotes awaiting payment', c.quoted ?? 0, inr(open) + ' open', 'var(--a-amber)'],
-      ['Paid, policy pending', c.paid ?? 0, 'Issue within 24 hours', 'var(--coral)'], ['Policies issued', c.issued ?? 0, `${inr(c.premium_this_month || 0)} premium this month`, 'var(--a-green)'],
-      ['Conversion rate', conv, 'Enquiry to policy, all time', 'var(--text-muted)']];
     const order = ['all', 'New', 'Quoted', 'Paid', 'Issued', 'Cancelled'];
     const byStatus = { all: c.total ?? list.length, New: c.new, Quoted: c.quoted, Paid: c.paid, Issued: c.issued, Cancelled: c.cancelled };
     const q = S.q.toLowerCase();
     const rows = list.filter(e => (S.filter === 'all' || e.status === S.filter) && (!q || [e.ref, e.bookingRef, e.name, e.phone, e.email, e.dest, e.policyNo].join(' ').toLowerCase().includes(q)));
-    return `<div class="ains-kpis">${kpis.map(([l, v, s, col]) => `<div class="ains-kpi" style="--tone:${col}"><span>${l}</span><b>${v}</b><small>${esc(s)}</small></div>`).join('')}</div>
-      <div class="ains-card"><div class="ains-card__head"><h3>Enquiries</h3>
+    return `<div class="ains-card"><div class="ains-card__head"><h3>Enquiries</h3>
         ${order.map(f => `<button type="button" class="ains-pill" data-a="filter" data-v="${f}" aria-pressed="${S.filter === f}">${f === 'all' ? 'All' : f} · ${byStatus[f] ?? 0}</button>`).join('')}
         <label><span style="position:absolute;left:-9999px">Search enquiries</span><input class="ains-search" id="ainsQ" type="search" value="${esc(S.q)}" placeholder="Search name, phone, enquiry or policy"></label></div>
         <div class="ains-scroll"><table><thead><tr><th>Enquiry</th><th>Customer</th><th>Destination</th><th>Travel dates</th><th>Pax</th><th>Source</th><th>Amount</th><th>Status</th><th>Received</th></tr></thead><tbody>
@@ -414,8 +601,9 @@
 
   /* ---------- actions ---------- */
   function startQuote(e) {
-    const ins = e.insurer && INSURERS[e.insurer] ? e.insurer : 'ICICI Lombard';
-    const p = INSURERS[ins].plans.find(x => x[0] === e.plan) || INSURERS[ins].plans[e.dest === 'United States' || e.dest === 'Canada' ? 1 : 0];
+    const ins = e.insurer && INSURERS[e.insurer] ? e.insurer : INSURERS['ICICI Lombard'] ? 'ICICI Lombard' : Object.keys(INSURERS)[0];
+    const pl = INSURERS[ins].plans;
+    const p = pl.find(x => x[0] === e.plan) || (e.dest === 'United States' || e.dest === 'Canada' ? [...pl].sort((a, b) => b[1] - a[1])[0] : pl[0]);
     const days = Math.max(1, Math.round((pd(e.end) - pd(e.start)) / 86400000) + 1);
     const last = e.quotes && e.quotes.length ? e.quotes[e.quotes.length - 1] : null;
     S.draft = {
@@ -448,7 +636,16 @@
     const a = b.dataset.a, v = b.dataset.v, id = v ? +v : null;
     if (!S.canManage && WRITE_ACTIONS.has(a)) return;
     const row = id ? list.find(x => x.id === id) : cur();
-    if (a === 'tab') { S.tab = v; S.view = 'list'; S.errors = {}; S.payFor = null; render(`[data-a="tab"][data-v="${v}"]`); }
+    if (a === 'go') go(v, b.dataset.f || '');
+    else if (a === 'plannew') { S.planForm = planDraft(null); S.errors = {}; render('[data-p="insurer"]'); }
+    else if (a === 'planedit') { S.planForm = planDraft((S.plans || []).find(p => p.id === id)); S.errors = {}; render('[data-p="name"]'); window.scrollTo({ top: 0 }); }
+    else if (a === 'plancancel') { S.planForm = null; S.errors = {}; render(); }
+    else if (a === 'plantoggle') {
+      const p = (S.plans || []).find(x => x.id === id); const field = b.dataset.f;
+      if (p) planCall(api('patch', `/plans/${id}`, { [field]: !p[field] }), r => field === 'on_website'
+        ? `${r.name} is ${r.on_website ? 'now shown on' : 'hidden from'} the website${r.on_website && !r.is_active ? ' once it is active again' : ''}.`
+        : `${r.name} is ${r.is_active ? 'active again' : 'switched off: the desk cannot quote it and the website hides it'}.`);
+    }
     else if (a === 'reload') { details.clear(); load(); }
     else if (a === 'filter') { S.filter = v; render(`[data-a="filter"][data-v="${v}"]`); }
     else if (a === 'open') openDetail(id);
@@ -476,10 +673,13 @@
       const pv = host.querySelector('#ainsPrev'); if (pv) pv.innerHTML = previewHtml(details.get(S.sel), S.draft);
     }
     if (t.dataset.n && S.newForm) S.newForm[t.dataset.n] = t.value;
+    if (t.dataset.p && S.planForm) S.planForm[t.dataset.p] = t.type === 'checkbox' ? t.checked : t.dataset.p === 'student_only' ? t.value === '1' : t.value;
     if (t.id === 'ainsPolNo') S.issueNo = t.value;
   }
   function onChange(ev) {
     const t = ev.target;
+    if (t.dataset.a === 'days') { S.days = +t.value; S.dash = null; render(); loadDash(); return; }
+    if (t.dataset.p && S.planForm) { onInput(ev); return; }
     if (t.dataset.a === 'pickpend') { S.sel = +t.value; S.errors = {}; S.issueFile = null; S.issueNo = ''; render(); return; }
     if (t.dataset.q === 'plan' && S.draft) { S.draft.plan = t.value; const pv = host.querySelector('#ainsPrev'); if (pv) pv.innerHTML = previewHtml(details.get(S.sel), S.draft); }
     if (t.dataset.doc && t.files[0]) {
@@ -494,6 +694,7 @@
     ev.preventDefault();
     const f = ev.target;
     if (!S.canManage && WRITE_FORMS.has(f.id)) return;
+    if (f.id === 'ainsPlan') { await savePlan(); return; }
     if (f.id === 'ainsQuote') {
       const d = S.draft; S.errors = {};
       if (!(+d.premium > 0)) S.errors.premium = 'Enter the premium';
@@ -556,9 +757,14 @@
     }
   }
 
-  window.initB2CInsurance = function () {
+  /* Called by admin.js for each Travel Insurance menu item with its screen
+     (dashboard, enquiries, quotations, payments, policies, messages, plans). */
+  window.initB2CInsurance = function (screen) {
     host = document.getElementById('insDeskBody');
     if (!host) return;
+    S.tab = FROM_MENU[screen] || 'dashboard';
+    S.view = 'list'; S.errors = {}; S.payFor = null; S.planForm = null; S.cancelling = false;
+    if (S.tab === 'enquiries') S.filter = 'all';
     if (!wired) {
       host.addEventListener('click', onClick);
       host.addEventListener('keydown', ev => { if (ev.key === 'Enter' && ev.target.matches('tr[data-a="open"]')) onClick(ev); });
@@ -575,5 +781,9 @@
      navigation before this file has loaded, so its call to initB2CInsurance
      fails. If the section is already the active one by now, start it here. */
   const section = document.getElementById('section-b2c-insurance');
-  if (section && section.classList.contains('active') && !host) window.initB2CInsurance();
+  if (section && section.classList.contains('active') && !host) {
+    let last = '';
+    try { last = localStorage.getItem('admin_nav_section') || ''; } catch (e) { /* storage off */ }
+    window.initB2CInsurance(last.startsWith('ins-') ? last.slice(4) : 'dashboard');
+  }
 })();

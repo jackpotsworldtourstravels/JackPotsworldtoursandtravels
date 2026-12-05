@@ -11,6 +11,12 @@ needs ``b2c.insurance.manage``. Like every ``b2c.*`` scope these are granted to
 each admin explicitly (Super Admin → B2C Access); a super admin holds them all:
   GET   /api/admin/insurance/enquiries            list, filter, search
   GET   /api/admin/insurance/counts               KPI cards
+  GET   /api/admin/insurance/dashboard?days=30    Dashboard: pipeline, alerts, sources, top lists
+  GET   /api/admin/insurance/plans                Insurers & Plans catalogue
+  POST  /api/admin/insurance/plans                add a plan
+  PATCH /api/admin/insurance/plans/{id}           edit, or show/hide on the website
+Public:
+  GET   /api/insurance/plans                      the plans the website lists
   POST  /api/admin/insurance/enquiries            desk-created enquiry
   GET   /api/admin/insurance/enquiries/{id}       detail + travellers, quotes, timeline
   PATCH /api/admin/insurance/enquiries/{id}       assignment, internal notes
@@ -156,6 +162,61 @@ def counts(db: Session = Depends(get_db), admin: User = Depends(_view)):
     return s.EnquiryCounts(**svc.counts(db))
 
 
+@router.get(f"{ADMIN}/dashboard", response_model=s.Dashboard, summary="Travel Insurance dashboard")
+def dashboard(
+    days: int | None = Query(30, description="Period for enquiries, premium, sources, destinations and "
+                                             "insurers: 7, 30 or 90 days; 0 for all time."),
+    db: Session = Depends(get_db),
+    admin: User = Depends(_view),
+):
+    if days not in (0, 7, 30, 90):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "Period must be 7, 30, 90 or 0 (all time).")
+    return svc.dashboard(db, days=days or None)
+
+
+# ---- Insurers & Plans ------------------------------------------------------
+@router.get("/api/insurance/plans", response_model=list[s.PublicPlan], summary="Plans on the website")
+def public_plans(db: Session = Depends(get_db)):
+    """Public. The active plans marked for the website, in display order."""
+    return [s.PublicPlan.model_validate(p) for p in svc.website_plans(db)]
+
+
+@router.get(f"{ADMIN}/plans", response_model=list[s.PlanOut], summary="Insurers & Plans catalogue")
+def list_plans(db: Session = Depends(get_db), admin: User = Depends(_view)):
+    return svc.list_plans(db)
+
+
+@router.post(f"{ADMIN}/plans", response_model=s.PlanOut, status_code=status.HTTP_201_CREATED,
+             summary="Add a plan")
+def create_plan(payload: s.PlanIn, request: Request,
+                db: Session = Depends(get_db), admin: User = Depends(_manage)):
+    out = svc.create_plan(db, payload)
+    _audit_plan(db, request, admin, out.id, f"added plan {out.insurer} {out.name}")
+    return out
+
+
+@router.patch(f"{ADMIN}/plans/{{plan_id}}", response_model=s.PlanOut,
+              summary="Edit a plan, or show/hide it on the website")
+def update_plan(plan_id: int, payload: s.PlanUpdate, request: Request,
+                db: Session = Depends(get_db), admin: User = Depends(_manage)):
+    out = svc.update_plan(db, svc.get_plan(db, plan_id), payload)
+    _audit_plan(db, request, admin, plan_id,
+                f"changed plan {out.insurer} {out.name}: " + ", ".join(sorted(payload.model_fields_set)))
+    return out
+
+
+def _audit_plan(db: Session, request: Request, admin: User, plan_id: int, action: str) -> None:
+    meta = activity_service.request_context(request)
+    activity_service.log_activity(
+        db, admin.user_id, "Insurance plan updated", meta["ip_address"],
+        activity_type="Update", module=svc.AUDIT_MODULE,
+        description=f"{admin.full_name}: {action}",
+        reference_id=plan_id, browser=meta["browser"], device=meta["device"],
+        merchant_id=getattr(admin, "merchant_id", None), details={"action": action},
+    )
+
+
+# ---- Enquiries -------------------------------------------------------------
 @router.post(f"{ADMIN}/enquiries", response_model=s.EnquiryDetail, status_code=status.HTTP_201_CREATED,
              summary="Create an enquiry taken by phone, WhatsApp, email or walk-in")
 def create_enquiry(payload: s.AdminEnquiryCreate, request: Request,

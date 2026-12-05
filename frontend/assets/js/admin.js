@@ -199,6 +199,9 @@ const sectionTitles = {
   'b2c-dashboard': 'B2C Dashboard',
   'b2c-coupons': 'Offers & Coupons', 'b2c-suppliers': 'Suppliers & Pricing',
   'b2c-services': 'Service Management', 'b2c-insurance': 'Travel Insurance',
+  'ins-dashboard': 'Insurance Dashboard', 'ins-enquiries': 'Insurance Enquiries', 'ins-quotations': 'Insurance Quotations',
+  'ins-payments': 'Insurance Payments', 'ins-policies': 'Insurance Policies', 'ins-messages': 'Insurance Messages',
+  'ins-plans': 'Insurers & Plans',
   'visa-dashboard': 'Visa Dashboard', 'visa-enquiries': 'Visa Enquiries',
   'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
@@ -215,6 +218,10 @@ const sectionTitles = {
 const SECTION_ALIAS = {
   'gaming-new': 'gaming-tour-enquiries', 'gaming-requests': 'gaming-tour-enquiries',
   'gaming-converted': 'gaming-tour-enquiries', 'gaming-closed': 'gaming-tour-enquiries',
+  /* The Travel Insurance menu: seven screens of one desk (admin-b2c-insurance.js). */
+  'ins-dashboard': 'b2c-insurance', 'ins-enquiries': 'b2c-insurance', 'ins-quotations': 'b2c-insurance',
+  'ins-payments': 'b2c-insurance', 'ins-policies': 'b2c-insurance', 'ins-messages': 'b2c-insurance',
+  'ins-plans': 'b2c-insurance',
 };
 const loadedSections = new Set();
 
@@ -237,6 +244,9 @@ const B2C_RELOAD_ON_VISIT = new Set([
   'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents',
 ]);
 function navigateToSection(name, onArrive) {
+  /* The single Travel Insurance item became a menu (2026-12-05); a remembered
+     or linked 'b2c-insurance' opens its dashboard. */
+  if (name === 'b2c-insurance') name = 'ins-dashboard';
   document.querySelectorAll('.nav-item[data-section]').forEach(l => l.classList.toggle('active', l.dataset.section === name));
   /* Reveal the accordion section this item lives under (B2B / B2C) so a jump
      from a Quick Action, a queue link or a restored route lands with its parent
@@ -445,6 +455,8 @@ function loadSection(name) {
      this file; on a direct link to #b2c-insurance it is not defined yet, and
      that file starts the desk itself once it loads. */
   if (name === 'b2c-insurance') return typeof initB2CInsurance === 'function' ? initB2CInsurance() : undefined;
+  /* Each Travel Insurance menu item opens the desk at its own screen. */
+  if (name.startsWith('ins-')) return typeof initB2CInsurance === 'function' ? initB2CInsurance(name.slice(4)) : undefined;
   /* Visa Management. Defined in admin-visa.js (after visa-data.js), loaded
      after this file. Frontend-only phase: sample data, nothing persisted. */
   if (name === 'visa-dashboard') return initVisaDashboard();

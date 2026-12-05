@@ -77,6 +77,8 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         # The enquiry/track POSTs carry their own @limiter.limit.
         ("GET", r"/api/visa/catalogue", "catalogue"),
         ("GET", rf"/api/visa/destinations/{_SEG}/photo", "catalogue"),
+        # Travel Insurance: the plans the website lists.
+        ("GET", r"/api/insurance/plans", "catalogue"),
     ]
 ]
 

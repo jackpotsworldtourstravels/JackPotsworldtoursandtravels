@@ -317,3 +317,146 @@ class EnquiryCounts(BaseModel):
     cancelled: int
     issued_this_month: int
     premium_this_month: Decimal
+
+
+# ---------------------------------------------------------------------------
+# Dashboard
+# ---------------------------------------------------------------------------
+class NameCount(BaseModel):
+    name: str
+    count: int
+    amount: Decimal = Decimal("0")
+
+
+class DashboardAlert(BaseModel):
+    #: ``new_waiting`` | ``quote_expiring`` | ``policy_pending`` | ``unanswered`` | ``starting_soon``.
+    key: str
+    count: int
+    text: str
+    #: The desk screen that deals with it: enquiries, quotations, policies or messages.
+    screen: str
+    #: For ``enquiries``: the status filter to open it with.
+    status: str | None = None
+
+
+class Dashboard(BaseModel):
+    #: ``None`` = all time; else the number of days the period figures cover.
+    period_days: int | None
+    #: Current pipeline, whatever the period.
+    counts: EnquiryCounts
+    quoted_amount: Decimal
+    #: Created in the period.
+    enquiries_in_period: int
+    #: Premium of paid or issued enquiries (not cancelled) paid in the period.
+    premium_collected: Decimal
+    policies_issued: int
+    starting_soon: int
+    alerts: list[DashboardAlert]
+    by_source: list[NameCount]
+    top_destinations: list[NameCount]
+    top_insurers: list[NameCount]
+    recent: list[EnquiryItem]
+
+
+# ---------------------------------------------------------------------------
+# Insurers & Plans catalogue
+# ---------------------------------------------------------------------------
+_CODE_RE = re.compile(r"^[a-z0-9][a-z0-9-]{1,38}[a-z0-9]$")
+
+
+def _clean_tag(v: object) -> object:
+    if v is None or (isinstance(v, str) and not v.strip()):
+        return None
+    return str(v).strip().upper()
+
+
+def _clean_perks(v: list[str] | None) -> list[str] | None:
+    if v is None:
+        return None
+    v = [p.strip() for p in v if p and p.strip()]
+    if any(len(p) > 120 for p in v):
+        raise ValueError("Each selling point must be at most 120 characters")
+    return v
+
+
+def _clean_benefits(v: dict[str, str] | None) -> dict[str, str] | None:
+    if v is None:
+        return None
+    out = {str(k).strip(): str(x).strip() for k, x in v.items() if str(k).strip()}
+    if len(out) > 12 or any(len(k) > 60 or len(x) > 60 for k, x in out.items()):
+        raise ValueError("At most 12 benefits, each label and value up to 60 characters")
+    return out
+
+
+class PlanIn(_In):
+    code: str = Field(min_length=3, max_length=40)
+    insurer: str = Field(min_length=2, max_length=80)
+    name: str = Field(min_length=2, max_length=120)
+    sum_insured_usd: int = Field(gt=0, le=10_000_000)
+    base_price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
+    per_day_price: Decimal = Field(ge=0, max_digits=10, decimal_places=2)
+    tag: str | None = Field(default=None, max_length=40)
+    student_only: bool = False
+    perks: list[str] = Field(default_factory=list, max_length=6)
+    benefits: dict[str, str] = Field(default_factory=dict)
+    on_website: bool = True
+    is_active: bool = True
+    sort_order: int = Field(default=0, ge=0, le=100_000)
+
+    @field_validator("code")
+    @classmethod
+    def _code(cls, v: str) -> str:
+        v = v.strip().lower()
+        if not _CODE_RE.match(v):
+            raise ValueError("Code must be lower-case letters, digits and dashes, e.g. icici-plus")
+        return v
+
+    _tag = field_validator("tag", mode="before")(classmethod(lambda cls, v: _clean_tag(v)))
+    _perks = field_validator("perks")(classmethod(lambda cls, v: _clean_perks(v)))
+    _benefits = field_validator("benefits")(classmethod(lambda cls, v: _clean_benefits(v)))
+
+
+class PlanUpdate(_In):
+    """Any subset of the plan's fields; the code never changes."""
+
+    insurer: str | None = Field(default=None, min_length=2, max_length=80)
+    name: str | None = Field(default=None, min_length=2, max_length=120)
+    sum_insured_usd: int | None = Field(default=None, gt=0, le=10_000_000)
+    base_price: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    per_day_price: Decimal | None = Field(default=None, ge=0, max_digits=10, decimal_places=2)
+    tag: str | None = Field(default=None, max_length=40)
+    student_only: bool | None = None
+    perks: list[str] | None = Field(default=None, max_length=6)
+    benefits: dict[str, str] | None = None
+    on_website: bool | None = None
+    is_active: bool | None = None
+    sort_order: int | None = Field(default=None, ge=0, le=100_000)
+
+    _tag = field_validator("tag", mode="before")(classmethod(lambda cls, v: _clean_tag(v)))
+    _perks = field_validator("perks")(classmethod(lambda cls, v: _clean_perks(v)))
+    _benefits = field_validator("benefits")(classmethod(lambda cls, v: _clean_benefits(v)))
+
+class PublicPlan(BaseModel):
+    """A plan as the website lists it."""
+
+    model_config = {"from_attributes": True}
+    code: str
+    insurer: str
+    name: str
+    sum_insured_usd: int
+    base_price: Decimal
+    per_day_price: Decimal
+    tag: str | None
+    student_only: bool
+    perks: list[str] | None
+    benefits: dict[str, str] | None
+
+
+class PlanOut(PublicPlan):
+    id: int
+    on_website: bool
+    is_active: bool
+    sort_order: int
+    #: Enquiries paid or issued on this plan (matched by insurer and plan name).
+    sold: int = 0
+    updated_at: dt.datetime
