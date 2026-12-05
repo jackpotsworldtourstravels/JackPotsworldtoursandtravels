@@ -143,3 +143,38 @@
   .vza-dstatus, .vza-dactions { justify-self: start; justify-content: flex-start; }
   .vza-dl, .vza-checks { grid-template-columns: 1fr; }
 }
+
+/* ---- Visa Support: "Talk to an expert" call-back requests ---- */
+.vza-st[data-st="cb-new"] { background: rgba(37,99,235,.12); color: #1d4ed8; }
+.vza-st[data-st="cb-contacted"] { background: rgba(79,70,229,.12); color: #4338ca; }
+.vza-st[data-st="cb-not_reachable"] { background: rgba(180,83,9,.13); color: #92400e; }
+.vza-st[data-st="cb-resolved"] { background: rgba(22,163,74,.13); color: #15803d; }
+.vza-skpis { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; margin-bottom: 14px; }
+.vza-skpi { padding: 12px 14px; }
+.vza-skpi b { display: block; font-size: 22px; color: var(--text-primary); }
+.vza-skpi span { font-size: 12px; color: var(--text-muted); }
+.vza-sgrid { display: grid; grid-template-columns: minmax(0, 1fr) 330px; gap: 16px; align-items: start; }
+.vza-sgrid .vza-table td, .vza-sgrid .vza-table th { white-space: nowrap; }
+.vza-srow { cursor: pointer; }
+.vza-srow:hover td { background: rgba(169,121,54,.05); }
+.vza-srow.is-sel td { background: rgba(169,121,54,.1); }
+.vza-srow:focus-visible { outline: 2px solid #d9b26f; outline-offset: -2px; }
+.vza-sdetail { padding: 16px; position: sticky; top: 12px; }
+.vza-sname { margin: 2px 0; font-size: 17px; color: var(--text-primary); }
+.vza-srows { margin: 10px 0 0; }
+.vza-srows > div { display: flex; justify-content: space-between; gap: 10px; padding: 7px 0; border-bottom: 1px dashed var(--border-color, #e6e1d8); font-size: 13px; }
+.vza-srows dt { color: var(--text-muted); }
+.vza-srows dd { margin: 0; font-weight: 600; color: var(--text-primary); text-align: right; }
+.vza-scall { display: flex; gap: 8px; margin: 12px 0 4px; }
+.vza-scall .btn { flex: 1; justify-content: center; text-align: center; text-decoration: none; }
+.vza-sform .form-field { margin-top: 10px; }
+.vza-sform select, .vza-sform textarea { width: 100%; box-sizing: border-box; }
+.vza-sbtns { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+.vza-shist { margin: 16px 0 6px; font-size: 12px; text-transform: uppercase; letter-spacing: .06em; color: var(--text-muted); }
+.vza-stl { list-style: none; margin: 0; padding: 0; font-size: 12.5px; }
+.vza-stl li { position: relative; padding: 6px 0 8px 14px; border-left: 2px solid var(--border-color, #e6e1d8); }
+.vza-stl li::before { content: ""; position: absolute; left: -5px; top: 11px; width: 8px; height: 8px; border-radius: 50%; background: #a97936; }
+.vza-stl p { margin: 2px 0; color: var(--text-primary); }
+.vza-stl small { color: var(--text-muted); font-size: 11px; }
+@media (max-width: 1180px) { .vza-sgrid { grid-template-columns: 1fr; } .vza-sdetail { position: static; } }
+@media (max-width: 760px) { .vza-skpis { grid-template-columns: repeat(2, minmax(0, 1fr)); } }

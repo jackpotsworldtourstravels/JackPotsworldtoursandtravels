@@ -146,6 +146,24 @@ def track_upload(
     return svc.customer_view(db, e)
 
 
+@router.post("/api/visa/callbacks", status_code=status.HTTP_201_CREATED, summary="Request a call from a visa expert",
+             description="Public. The \"Talk to an expert\" popup: country (catalogue slug or `other`), full name and "
+                         "a 10-digit Indian mobile. Stored for Admin → Visa Support; the visa desk is emailed.")
+@limiter.limit("5/minute")
+def request_callback(request: Request, body: s.VisaCallbackCreate, background: BackgroundTasks,
+                     db: Session = Depends(get_db)):
+    c = svc.create_callback(db, body)
+    background.add_task(_bg(
+        email_service.send_visa_desk_alert,
+        f"Visa call-back request – {c.country_name} – {c.reference}",
+        f"Call-back requested — {c.reference}",
+        [("Country", c.country_name), ("Name", c.full_name), ("Mobile", "+91 " + c.mobile),
+         ("Source", "Talk to an expert (Visa page)")],
+        reply_to=None, admin_link=f"{_site()}/admin/",
+    ))
+    return {"reference": c.reference, "persisted": True}
+
+
 @router.get("/api/visa/destinations/{slug}/photo", summary="Destination photo (uploaded)",
             response_class=StreamingResponse)
 def destination_photo(slug: str, db: Session = Depends(get_db)):
@@ -176,6 +194,26 @@ def admin_catalogue(db: Session = Depends(get_db), _: User = Depends(VIEW)):
 @router.get(f"{A}/staff", summary="Staff who can work visa enquiries")
 def staff(db: Session = Depends(get_db), _: User = Depends(VIEW)):
     return svc.list_staff(db)
+
+
+@router.get(f"{A}/callbacks", summary="\"Talk to an expert\" call-back requests, newest first")
+def list_callbacks(db: Session = Depends(get_db), _: User = Depends(VIEW)):
+    return svc.list_callbacks(db)
+
+
+@router.get(f"{A}/callbacks/{{reference}}", summary="Call-back request detail with its history")
+def callback_detail(reference: str, db: Session = Depends(get_db), _: User = Depends(VIEW)):
+    return svc.callback_dict(svc.get_callback(db, reference), events=True)
+
+
+@router.patch(f"{A}/callbacks/{{reference}}", summary="Update a call-back request (status, assignee, call note)")
+def update_callback(reference: str, body: s.VisaCallbackUpdate, db: Session = Depends(get_db),
+                    actor: User = Depends(MANAGE)):
+    c = svc.get_callback(db, reference)
+    changed = svc.update_callback(db, c, body, actor)
+    _audit(db, actor, "visa_callback_update", c.reference, "updated " + ", ".join(changed),
+           {"status": c.status, "assigned_admin_id": c.assigned_admin_id})
+    return svc.callback_dict(c, events=True)
 
 
 @router.get(f"{A}/enquiries", summary="All visa enquiries, newest first")

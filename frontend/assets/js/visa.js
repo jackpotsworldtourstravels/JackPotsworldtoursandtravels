@@ -101,34 +101,49 @@
       + '<button type="submit" class="mkt-search-btn">Check Visa Options</button>'
       + '</div>'
       + '<p class="vz-field-err" id="vzSearchErr" role="alert" hidden></p>'
-      + '<p class="vz-track-link">Already sent an enquiry? <a href="' + esc(url({ track: '' })) + '">Track it here</a></p>'
+      + '<div class="vz-search-foot">'
+      + (trending.length ? '<div class="vz-quick" aria-label="Popular countries">' + trending.slice(0, 5).map(d =>
+        '<a href="' + destHref(d) + '" data-go-dest="' + esc(d.slug) + '">' + esc(d.short) + '</a>').join('') + '</div>' : '<span></span>')
+      + '<p class="vz-track-link">Already sent an enquiry? <a href="' + esc(url({ track: '' })) + '">Track it here</a></p></div>'
       + '</form>'
 
-      + '<section class="vz-section" aria-labelledby="vzTrendH"><div class="mkt-toolbar"><div>'
-      + '<p class="mkt-eyebrow">Trending</p><h2 id="vzTrendH">Trending destinations</h2>'
-      + '<p class="mkt-muted">Where our travellers are heading this season. Tap a country to see its visa options.</p></div>'
-      + '<div class="vz-car-nav"><button type="button" data-car="-1" aria-label="Scroll trending destinations left">‹</button>'
-      + '<button type="button" data-car="1" aria-label="Scroll trending destinations right">›</button></div></div>'
-      + '<div class="vz-carousel"><div class="vz-car-track" id="vzCar">' + (trending.length ? trending : dests).map(carItem).join('') + '</div></div></section>'
+      + rail('time', 'Plan by your dates', 'Find a visa by when you travel',
+        'Typical processing times from our visa desk. Tap a country to see its visa types.', timeTabs(dests))
 
-      + '<section class="vz-section" aria-labelledby="vzHowH"><p class="mkt-eyebrow">How it works</p>'
+      + '<section class="vz-trust" aria-label="Why book your visa with us">'
+      + trustItem('M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M10 3a4 4 0 1 1 0 8 4 4 0 0 1 0-8M16 11l2 2 4-4', 'Every file checked by a person', 'A visa specialist reviews each document before submission.')
+      + trustItem('M12 3a9 9 0 1 1 0 18 9 9 0 0 1 0-18M12 7v5l3 2', 'Track your enquiry anytime', 'One reference number, live status and document requests.')
+      + trustItem('M7 11V7a5 5 0 0 1 10 0v4M5 11h14v10H5z', 'Documents kept secure', 'Uploads are stored privately and seen only by our visa desk.')
+      + '</section>'
+
+      + '<section class="vz-expert" aria-labelledby="vzExpertH">'
+      + '<span class="vz-expert-art" aria-hidden="true">' + HEADSET + '</span>'
+      + '<div><p class="mkt-eyebrow">Not sure which visa you need?</p><h2 id="vzExpertH">Talk to a visa expert</h2>'
+      + '<p>Tell us where you are going and we will call you back. No forms to fill in, no documents needed yet.</p></div>'
+      + '<button type="button" class="mkt-search-btn vz-expert-btn" data-open-expert>Talk to an expert</button></section>'
+
+      + rail('region', 'Explore', 'Browse by region', 'From quick Asian getaways to long-haul trips.', regionTabs(dests))
+
+      + '<section class="vz-panel" aria-labelledby="vzHowH"><p class="mkt-eyebrow">How it works</p>'
       + '<h2 class="vz-h2" id="vzHowH">Four steps, one visa desk</h2><ol class="vz-steps">'
-      + step('1', 'Choose your visa', 'Pick the destination and the visa type that fits your trip.')
-      + step('2', 'Send your enquiry', 'Share traveller, passport and trip details and upload your documents.')
+      + step('1', 'Choose your visa', 'Pick the country and the visa type that fits your trip.')
+      + step('2', 'Send your enquiry', 'Share traveller and trip details and upload your documents.')
       + step('3', 'We review it', 'A visa specialist checks everything and tells you if anything is missing.')
       + step('4', 'Application & updates', 'We guide the submission and keep you posted until the decision.')
       + '</ol></section>'
 
-      + '<section class="vz-section vz-all" aria-labelledby="vzAllH"><p class="mkt-eyebrow">All destinations</p>'
+      + '<section class="vz-panel vz-all" aria-labelledby="vzAllH"><p class="mkt-eyebrow">All destinations</p>'
       + '<h2 class="vz-h2" id="vzAllH">Countries we assist with</h2><div class="vz-chip-row">'
       + dests.map(d => '<a class="vz-chip" href="' + esc(url({ dest: d.slug })) + '">' + codeBadge(d) + esc(d.short) + '</a>').join('')
       + '</div></section>'
       + DISCLAIMER
-      + '</div>';
+      + '</div>'
+      + expertDialog(dests);
 
     bindAutocomplete(dests);
     bindTravellers();
-    bindCarousel();
+    bindRails(dests);
+    bindExpert(dests);
     /* Every country link carries the traveller count chosen in the search card. */
     root.addEventListener('click', e => {
       const a = e.target.closest('[data-go-dest]'); if (!a) return;
@@ -163,23 +178,198 @@
     : '<span class="vz-mono">' + esc(d.code) + '</span>') + '</span>';
   const destHref = d => esc(url({ dest: d.slug }));
 
-  function carItem(d) {
-    return '<a class="vz-car-item" href="' + destHref(d) + '" data-go-dest="' + esc(d.slug) + '">' + circ(d)
-      + '<b>' + esc(d.short) + '</b><small>' + (d.fromPrice ? 'From ' + inr(d.fromPrice) : esc(d.facts.processing || 'Price on request')) + '</small></a>';
+  /* ---------- rows of photo cards ("rails"), each with filter tabs ---------- */
+  /* Upper bound of "3–5 working days" → 5. Unparseable ("Varies — interview based") → Infinity. */
+  const maxDays = d => {
+    const m = String((d.facts && d.facts.processing) || '').match(/(\d+)\s*(?:[–-]\s*(\d+))?\s*(working\s+)?days?/i);
+    return m ? +(m[2] || m[1]) : Infinity;
+  };
+  const FAST_DAYS = 7;
+  const REGION_ORDER = ['Asia', 'Middle East', 'Europe', 'Africa', 'Americas', 'Oceania'];
+
+  function timeTabs(dests) {
+    const fast = dests.filter(d => maxDays(d) <= FAST_DAYS).length;
+    return [{ key: 'all', label: 'All', n: dests.length },
+      { key: 'fast', label: 'Ready within a week', n: fast },
+      { key: 'slow', label: 'Allow 3–6 weeks', n: dests.length - fast }].filter(t => t.n);
+  }
+  function regionTabs(dests) {
+    const regions = Array.from(new Set(dests.map(d => d.region)));
+    regions.sort((a, b) => (REGION_ORDER.indexOf(a) + 1 || 99) - (REGION_ORDER.indexOf(b) + 1 || 99));
+    return regions.map(r => ({ key: r, label: r, n: dests.filter(d => d.region === r).length }));
+  }
+  const railFilter = (group, key) => d => group === 'time'
+    ? (key === 'all' || (key === 'fast' ? maxDays(d) <= FAST_DAYS : maxDays(d) > FAST_DAYS))
+    : d.region === key;
+
+  function rail(group, eyebrow, title, sub, tabs) {
+    const id = 'vzRail_' + group;
+    return '<section class="vz-panel vz-rail" data-rail="' + group + '" aria-labelledby="' + id + 'H">'
+      + '<div class="vz-rail-head"><div><p class="mkt-eyebrow">' + esc(eyebrow) + '</p><h2 class="vz-h2" id="' + id + 'H">' + esc(title) + '</h2>'
+      + '<p class="mkt-muted">' + esc(sub) + '</p></div>'
+      + '<div class="vz-car-nav"><button type="button" data-car="-1" aria-label="Scroll left">‹</button>'
+      + '<button type="button" data-car="1" aria-label="Scroll right">›</button></div></div>'
+      + '<div class="vz-tabs" role="tablist" aria-label="' + esc(title) + '">' + tabs.map((t, i) =>
+        '<button type="button" role="tab" id="' + id + '_t' + i + '" aria-controls="' + id + '_p" aria-selected="' + (i === 0) + '" tabindex="' + (i === 0 ? 0 : -1) + '" data-tab="' + esc(t.key) + '">'
+        + esc(t.label) + '<i>' + t.n + '</i></button>').join('') + '</div>'
+      + '<div class="vz-card-track" role="tabpanel" id="' + id + '_p" aria-labelledby="' + id + '_t0"></div></section>';
   }
 
-  function bindCarousel() {
-    const track = document.getElementById('vzCar');
-    const btns = root.querySelectorAll('[data-car]');
-    if (!track) return;
-    const paint = () => {
-      btns[0].disabled = track.scrollLeft <= 4;
-      btns[1].disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+  const shortDays = p => String(p || '').replace(/\s*working days?/i, ' days');
+  function destCard(d) {
+    const photo = d.imageSmall ? ' style="background-image:url(\'' + esc(d.imageSmall) + '\')"' : '';
+    return '<a class="vz-dcard' + (d.imageSmall ? '' : ' is-plain') + '" href="' + destHref(d) + '" data-go-dest="' + esc(d.slug) + '"' + photo + '>'
+      + '<span class="vz-dcard-code" aria-hidden="true">' + esc(d.code) + '</span>'
+      + (d.trending ? '<span class="vz-dcard-tag">Popular</span>' : '')
+      + '<span class="vz-dcard-body"><b>' + esc(d.short) + '</b><small>' + esc(d.tagline || '') + '</small>'
+      + '<span class="vz-dcard-meta"><span><em>Visa in</em>' + esc(shortDays(d.facts.processing) || 'On request') + '</span>'
+      + '<span><em>' + (d.fromPrice ? 'From' : 'Fee') + '</em>' + (d.fromPrice ? inr(d.fromPrice) : 'On request') + '</span></span></span></a>';
+  }
+
+  function bindRails(dests) {
+    root.querySelectorAll('[data-rail]').forEach(sec => {
+      const group = sec.dataset.rail;
+      const track = sec.querySelector('.vz-card-track');
+      const tabs = Array.from(sec.querySelectorAll('[role="tab"]'));
+      const btns = sec.querySelectorAll('[data-car]');
+      const paintNav = () => {
+        btns[0].disabled = track.scrollLeft <= 4;
+        btns[1].disabled = track.scrollLeft + track.clientWidth >= track.scrollWidth - 4;
+      };
+      const show = tab => {
+        tabs.forEach(t => { const on = t === tab; t.setAttribute('aria-selected', String(on)); t.tabIndex = on ? 0 : -1; });
+        track.setAttribute('aria-labelledby', tab.id);
+        track.innerHTML = dests.filter(railFilter(group, tab.dataset.tab)).map(destCard).join('');
+        track.scrollLeft = 0;
+        paintNav();
+      };
+      sec.querySelector('.vz-tabs').addEventListener('click', e => { const t = e.target.closest('[role="tab"]'); if (t) show(t); });
+      sec.querySelector('.vz-tabs').addEventListener('keydown', e => {
+        const i = tabs.indexOf(document.activeElement);
+        if (i < 0 || (e.key !== 'ArrowRight' && e.key !== 'ArrowLeft')) return;
+        e.preventDefault();
+        const next = tabs[(i + (e.key === 'ArrowRight' ? 1 : -1) + tabs.length) % tabs.length];
+        next.focus(); show(next);
+      });
+      btns.forEach(b => b.addEventListener('click', () => track.scrollBy({ left: +b.dataset.car * Math.max(220, track.clientWidth * 0.8) })));
+      track.addEventListener('scroll', paintNav, { passive: true });
+      window.addEventListener('resize', paintNav);
+      if (tabs[0]) show(tabs[0]);
+    });
+  }
+
+  function trustItem(path, title, text) {
+    return '<div><svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + path + '"/></svg>'
+      + '<p><b>' + esc(title) + '</b><span>' + esc(text) + '</span></p></div>';
+  }
+
+  /* ---------- "Talk to an expert": intro → call-back form → thank you ---------- */
+  const HEADSET = '<svg viewBox="0 0 64 64"><circle cx="32" cy="24" r="10"/><path d="M14 56c0-10 8-17 18-17s18 7 18 17"/>'
+    + '<path d="M19 25a13 13 0 0 1 26 0"/><rect x="15" y="23" width="6" height="10" rx="3"/><rect x="43" y="23" width="6" height="10" rx="3"/>'
+    + '<path d="M46 33c0 5-4 8-9 8h-3"/></svg>';
+  /* A visa expert (person with a headset) and a question bubble. */
+  const EXPERT_ART = '<svg viewBox="-4 0 120 96" aria-hidden="true"><circle cx="56" cy="52" r="40" class="bg"/>'
+    + '<path class="body" d="M24 92c0-17 14-28 32-28s32 11 32 28z"/>'
+    + '<path class="collar" d="M47 65l9 11 9-11"/><path class="neck" d="M50 56h12v10l-6 6-6-6z"/>'
+    + '<circle class="face" cx="56" cy="42" r="15"/>'
+    + '<path class="hair" d="M41 40c0-11 7-17 15-17s15 6 15 17c-4-5-9-7-15-7-5 0-11 2-15 7z"/>'
+    + '<circle class="eye" cx="51" cy="43" r="1.6"/><circle class="eye" cx="61" cy="43" r="1.6"/><path class="smile" d="M52 49c2.5 2 5.5 2 8 0"/>'
+    + '<path class="hs" d="M39 42a17 17 0 0 1 34 0"/><rect class="hsp" x="36" y="39" width="6" height="11" rx="3"/><rect class="hsp" x="70" y="39" width="6" height="11" rx="3"/>'
+    + '<path class="hs" d="M73 50c0 6-4 9-10 9h-2"/>'
+    + '<g class="bub"><path d="M80 8h28a6 6 0 0 1 6 6v13a6 6 0 0 1-6 6H94l-7 7v-7h-7a6 6 0 0 1-6-6V14a6 6 0 0 1 6-6z"/>'
+    + '<path class="q" d="M90 16.5a4.5 4.5 0 1 1 6 4.2c-1.3.6-2 1.4-2 2.8"/><circle class="qd" cx="94" cy="28" r="1.3"/></g></svg>';
+
+  function expertDialog(dests) {
+    return '<div class="vz-xp" id="vzXp" hidden><div class="vz-xp-card" role="dialog" aria-modal="true" aria-labelledby="vzXpTitle">'
+      + '<button type="button" class="vz-xp-close" data-xp-close aria-label="Close">×</button>'
+      + '<div class="vz-xp-step" data-xp="1">'
+      + '<h2 id="vzXpTitle">Have questions?</h2><p class="vz-xp-kicker">Get help</p>'
+      + '<div class="vz-xp-art">' + EXPERT_ART + '</div>'
+      + '<p>Speak with our visa desk. A specialist will look at your trip, answer your questions and tell you exactly what to prepare.</p>'
+      + '<button type="button" class="mkt-search-btn vz-xp-full" data-xp-go="2">Get expert visa help</button></div>'
+      + '<form class="vz-xp-step vz-xp-form" data-xp="2" novalidate hidden>'
+      + '<h2>Request a call back</h2><p class="vz-xp-small">Our visa desk will call you during working hours.</p>'
+      + '<label class="vz-xp-f"><span>Country you are travelling to</span><select id="vzXpCountry" required>'
+      + '<option value="">Select a country</option>' + dests.map(d => '<option value="' + esc(d.slug) + '">' + esc(d.short) + '</option>').join('')
+      + '<option value="other">Other / not sure yet</option></select></label>'
+      + '<label class="vz-xp-f"><span>Full name</span><input id="vzXpName" required maxlength="100" autocomplete="name" placeholder="As on your passport"></label>'
+      + '<label class="vz-xp-f"><span>Mobile number</span><span class="vz-xp-tel"><b>+91</b>'
+      + '<input id="vzXpMobile" required inputmode="numeric" maxlength="16" autocomplete="tel-national" placeholder="10-digit mobile"></span></label>'
+      + '<p class="vz-field-err" id="vzXpErr" role="alert" hidden></p>'
+      + '<button type="submit" class="mkt-search-btn vz-xp-full" id="vzXpSubmit">Submit</button>'
+      + '<p class="vz-xp-fine">We use these details only to call you about your visa.</p></form>'
+      + '<div class="vz-xp-step vz-xp-done" data-xp="3" hidden><span class="vz-xp-tick"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></span>'
+      + '<h2 tabindex="-1">Thank you!</h2><p>Our visa expert will get in touch with you soon.</p>'
+      + '<button type="button" class="mkt-search-btn vz-xp-full" data-xp-close>Done</button></div>'
+      + '</div></div>';
+  }
+
+  function bindExpert(dests) {
+    const xp = root.querySelector('#vzXp');
+    if (!xp) return;
+    /* Lift the dialog out of the page wrapper so no ancestor's stacking
+       context can put it under the sticky site header. */
+    document.querySelectorAll('body > #vzXp').forEach(n => n.remove());
+    document.body.appendChild(xp);
+    const form = xp.querySelector('form');
+    const err = document.getElementById('vzXpErr');
+    const submit = document.getElementById('vzXpSubmit');
+    let opener = null;
+    const show = n => {
+      xp.querySelectorAll('.vz-xp-step').forEach(s => { s.hidden = s.dataset.xp !== String(n); });
+      const first = xp.querySelector('[data-xp="' + n + '"]').querySelector(n === 3 ? 'h2' : 'select, button:not(.vz-xp-close)');
+      if (first) first.focus();
     };
-    btns.forEach(b => b.addEventListener('click', () => track.scrollBy({ left: +b.dataset.car * Math.max(200, track.clientWidth * 0.8) })));
-    track.addEventListener('scroll', paint, { passive: true });
-    window.addEventListener('resize', paint);
-    paint();
+    const open = btn => {
+      opener = btn; form.reset(); err.hidden = true; submit.disabled = false;
+      if (btn.dataset.country) document.getElementById('vzXpCountry').value = btn.dataset.country;
+      xp.hidden = false; document.body.classList.add('vz-xp-lock'); show(1);
+    };
+    const close = () => {
+      xp.hidden = true; document.body.classList.remove('vz-xp-lock');
+      if (opener) opener.focus();
+    };
+    root.addEventListener('click', e => { const b = e.target.closest('[data-open-expert]'); if (b) open(b); });
+    xp.addEventListener('click', e => {
+      if (e.target === xp || e.target.closest('[data-xp-close]')) close();
+      const go = e.target.closest('[data-xp-go]'); if (go) show(+go.dataset.xpGo);
+    });
+    xp.addEventListener('keydown', e => {
+      if (e.key === 'Escape') { e.preventDefault(); close(); return; }
+      if (e.key !== 'Tab') return;          // keep focus inside the dialog
+      const f = Array.from(xp.querySelectorAll('button, select, input, [tabindex="-1"]')).filter(el => !el.closest('[hidden]') && !el.disabled);
+      if (!f.length) return;
+      const firstEl = f[0], last = f[f.length - 1];
+      if (e.shiftKey && document.activeElement === firstEl) { e.preventDefault(); last.focus(); }
+      else if (!e.shiftKey && document.activeElement === last) { e.preventDefault(); firstEl.focus(); }
+    });
+    const mobile = document.getElementById('vzXpMobile');
+    /* Digits only; a pasted "+91 98450 22310" or "098450 22310" keeps the 10-digit number. */
+    mobile.addEventListener('input', () => {
+      let v = mobile.value.replace(/\D/g, '');
+      if (v.length > 10 && v.indexOf('91') === 0) v = v.slice(2);
+      else if (v.length > 10 && v.charAt(0) === '0') v = v.slice(1);
+      mobile.value = v.slice(0, 10);
+    });
+    form.addEventListener('submit', async e => {
+      e.preventDefault();
+      const country = document.getElementById('vzXpCountry').value;
+      const name = document.getElementById('vzXpName').value.trim();
+      const msg = !country ? 'Please choose the country you are travelling to.'
+        : name.length < 2 ? 'Please enter your full name.'
+          : !/^[6-9]\d{9}$/.test(mobile.value) ? 'Please enter a valid 10-digit Indian mobile number.' : '';
+      err.textContent = msg; err.hidden = !msg;
+      if (msg) return;
+      submit.disabled = true; submit.textContent = 'Sending…';
+      try {
+        await VS.requestCallback(country, name, mobile.value);
+        show(3);
+      } catch (ex) {
+        err.textContent = ex.message || 'Something went wrong. Please try again.'; err.hidden = false;
+      } finally {
+        submit.disabled = false; submit.textContent = 'Submit';
+      }
+    });
   }
 
   const matches = (d, q) => (d.name + ' ' + d.short + ' ' + d.code + ' ' + d.region).toLowerCase().indexOf(q) !== -1;
@@ -274,6 +464,7 @@
     const reqs = {};
     await Promise.all(types.map(t => VS.requirementsFor(t.id).then(r => { reqs[t.id] = r; })));
     const travellers = clampInt(qs.get('travellers'), 1, 9, 1);
+    const allDests = await VS.listDestinations();
 
     root.innerHTML = '<section class="mkt-hero vz-hero vz-hero--dest"' + (d.imageLarge ? ' style="--vz-bg:url(\'' + esc(d.imageLarge) + '\')"' : '') + '>'
       + '<div class="mkt-hero__inner">'
@@ -294,10 +485,13 @@
       + '</div>'
       + '<section class="vz-section vz-help"><div><h2 class="vz-h2">Not sure which visa you need?</h2>'
       + '<p class="mkt-muted">Talk to our visa desk — we’ll recommend the right type for your trip.</p></div>'
-      + '<div class="vz-help-actions"><a class="vz-btn vz-btn-dark" href="' + SUPPORT_TEL + '">Call ' + SUPPORT_PHONE + '</a>'
+      + '<div class="vz-help-actions"><button type="button" class="vz-btn vz-btn-dark" data-open-expert data-country="' + esc(d.slug) + '">Talk to an expert</button>'
+      + '<a class="vz-btn vz-btn-ghost" href="' + SUPPORT_TEL + '">Call ' + SUPPORT_PHONE + '</a>'
       + '<a class="vz-btn vz-btn-ghost" href="mailto:' + SUPPORT_MAIL + '?subject=' + encodeURIComponent(d.short + ' visa enquiry') + '">Email us</a></div></section>'
       + DISCLAIMER
-      + '</div>';
+      + '</div>'
+      + expertDialog(allDests);
+    bindExpert(allDests);
 
     root.querySelectorAll('[data-docs-toggle]').forEach(b => b.addEventListener('click', () => {
       const box = document.getElementById(b.getAttribute('aria-controls'));

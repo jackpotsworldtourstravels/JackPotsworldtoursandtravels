@@ -294,3 +294,52 @@ class VisaDocumentKindIn(BaseModel):
         if bad:
             raise ValueError("Formats must be pdf, jpg, jpeg or png.")
         return sorted(set(v), key=["pdf", "jpg", "jpeg", "png"].index)
+
+
+# ---------------------------------------------------------- "Talk to an expert"
+_IN_MOBILE = re.compile(r"^[6-9]\d{9}$")
+CALLBACK_OTHER = "other"
+
+
+class VisaCallbackCreate(BaseModel):
+    """The Visa page's call-back form: a catalogue country (or "other"), a name, an Indian mobile."""
+    country: str = Field(max_length=40)
+    full_name: str = Field(max_length=100)
+    mobile: str = Field(max_length=20)
+
+    @field_validator("full_name")
+    @classmethod
+    def _name(cls, v: str) -> str:
+        v = " ".join(v.split())
+        if len(v) < 2 or not re.search(r"[A-Za-z]", v):
+            raise ValueError("Please enter your full name.")
+        return v
+
+    @field_validator("mobile")
+    @classmethod
+    def _mobile(cls, v: str) -> str:
+        digits = re.sub(r"[\s-]", "", v)
+        if digits.startswith("+91"):
+            digits = digits[3:]
+        elif len(digits) == 12 and digits.startswith("91"):
+            digits = digits[2:]
+        if not _IN_MOBILE.match(digits):
+            raise ValueError("Please enter a valid 10-digit Indian mobile number.")
+        return digits
+
+    @field_validator("country")
+    @classmethod
+    def _country(cls, v: str) -> str:
+        v = v.strip().lower()
+        if v != CALLBACK_OTHER and not _SLUG.match(v):
+            raise ValueError("Please choose the country you are travelling to.")
+        return v
+
+
+class VisaCallbackUpdate(BaseModel):
+    """Staff update from the Visa Support page. Every field is optional; at least one must change."""
+    status: Optional[Literal["new", "contacted", "not_reachable", "resolved"]] = None
+    #: Send to change the assignee; null unassigns. Omit to leave it as is.
+    admin_id: Optional[int] = None
+    assign: bool = False
+    note: str = Field(default="", max_length=2000)

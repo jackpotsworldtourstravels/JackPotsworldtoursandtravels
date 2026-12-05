@@ -2918,6 +2918,68 @@ class VisaEnquiryEvent(Base):
         Index("ix_visa_enquiry_events_enquiry", "enquiry_id"),
     )
 
+
+VISA_CALLBACK_STATUSES = ("new", "contacted", "not_reachable", "resolved")
+
+
+class VisaCallback(Base):
+    """A "Talk to a visa expert" call-back request from the Visa page: just a
+    country, a name and a mobile number. The visa desk calls the customer back
+    and records the outcome here (Admin → Visa Management → Visa Support).
+    Reference format JPW-VSUP-YYMMDD-NNNN."""
+
+    __tablename__ = "visa_callbacks"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    reference: Mapped[str] = mapped_column(String(24), nullable=False, unique=True)
+    #: The catalogue country, or NULL for "Other / not sure yet" (or a since-deleted country).
+    destination_slug: Mapped[Optional[str]] = mapped_column(
+        String(40), ForeignKey("visa_destinations.slug", ondelete="SET NULL"))
+    #: Name shown to staff, snapshotted at submit time.
+    country_name: Mapped[str] = mapped_column(String(80), nullable=False)
+    full_name: Mapped[str] = mapped_column(String(100), nullable=False)
+    mobile: Mapped[str] = mapped_column(String(20), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), nullable=False, server_default=text("'new'"))
+    source: Mapped[str] = mapped_column(String(30), nullable=False, server_default=text("'talk_to_expert'"))
+    assigned_admin_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("users.user_id", ondelete="SET NULL"))
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+    updated_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    assigned_admin: Mapped[Optional["User"]] = relationship(foreign_keys=[assigned_admin_id])
+    events: Mapped[list["VisaCallbackEvent"]] = relationship(
+        back_populates="callback", cascade="all, delete-orphan", order_by="VisaCallbackEvent.id")
+
+    __table_args__ = (
+        CheckConstraint("status IN ('new','contacted','not_reachable','resolved')", name="ck_visa_callbacks_status"),
+        Index("ix_visa_callbacks_status_created", "status", "created_at"),
+    )
+
+
+class VisaCallbackEvent(Base):
+    """History of a call-back request: received, status changes, call notes, assignment."""
+
+    __tablename__ = "visa_callback_events"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    callback_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("visa_callbacks.id", ondelete="CASCADE"), nullable=False)
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    #: The request's status after this event.
+    status: Mapped[str] = mapped_column(String(16), nullable=False)
+    note: Mapped[str] = mapped_column(Text, nullable=False, server_default=text("''"))
+    actor_user_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger, ForeignKey("users.user_id", ondelete="SET NULL"))
+    actor_label: Mapped[str] = mapped_column(String(100), nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+    callback: Mapped["VisaCallback"] = relationship(back_populates="events")
+
+    __table_args__ = (
+        CheckConstraint("kind IN ('created','status','note','assign')", name="ck_visa_callback_events_kind"),
+        Index("ix_visa_callback_events_callback", "callback_id"),
+    )
+
 __all__ = [
     "Base",
     "User",
@@ -2974,4 +3036,6 @@ __all__ = [
     "VisaEnquiry",
     "VisaEnquiryDocument",
     "VisaEnquiryEvent",
+    "VisaCallback",
+    "VisaCallbackEvent",
 ]

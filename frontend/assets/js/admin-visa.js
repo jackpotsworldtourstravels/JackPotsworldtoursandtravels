@@ -2,7 +2,7 @@
    ============================================================================
    Five sidebar items under B2C › Travel Operations › Visa Management:
      visa-dashboard · visa-enquiries (list + detail) · visa-destinations ·
-     visa-types · visa-documents
+     visa-types · visa-documents · visa-support ("Talk to an expert" call-backs)
    Registered in admin.js (sectionTitles, B2C_RELOAD_ON_VISIT, loadSection).
 
    DATA: everything goes through window.VisaService (visa-data.js) in admin
@@ -640,13 +640,123 @@
     });
   }
 
+  /* ======================================================= VISA SUPPORT
+     "Talk to an expert" call-back requests from the Visa page. Staff call the
+     customer back, then record the outcome: status, a call note, the assignee. */
+  const CB_STATUSES = [['new', 'New'], ['contacted', 'Contacted'], ['not_reachable', 'Not reachable'], ['resolved', 'Resolved']];
+  const cbBadge = (code, label) => `<span class="vza-st" data-st="cb-${esc(code)}">${esc(label)}</span>`;
+  const supState = { status: 'all', q: '', country: '', assigned: '', sel: null };
+
+  async function initVisaSupport() {
+    const host = document.getElementById('vzaSupBody');
+    const [data, STAFF, manage] = await Promise.all([VS.listCallbacks(), staff(), can()]);
+    const items = data.items;
+    const countries = Array.from(new Set(items.map(c => c.country))).sort();
+    const filtered = () => {
+      const q = supState.q.trim().toLowerCase();
+      return items.filter(c => (supState.status === 'all' || c.status === supState.status)
+        && (!supState.country || c.country === supState.country)
+        && (supState.assigned === '__none' ? !c.assigned_admin_id : (!supState.assigned || String(c.assigned_admin_id) === supState.assigned))
+        && (!q || (c.reference + ' ' + c.full_name + ' ' + c.mobile).toLowerCase().indexOf(q) !== -1));
+    };
+    if (!supState.sel || !items.some(c => c.reference === supState.sel)) {
+      const first = items.find(c => c.status === 'new') || items[0];
+      supState.sel = first ? first.reference : null;
+    }
+    const avg = data.stats.avg_minutes_to_first_call;
+    const kpi = (n, label) => `<div class="b2cd-card vza-skpi"><b>${n}</b><span>${esc(label)}</span></div>`;
+
+    host.innerHTML = `
+      <div class="vza-skpis">${kpi(data.counts.new, 'New · waiting for a call')}${kpi(data.stats.contacted_today, 'Contacted today')}
+        ${kpi(data.counts.not_reachable, 'Not reachable')}${kpi(avg == null ? '—' : (avg < 60 ? avg + ' min' : (avg / 60).toFixed(1) + ' h'), 'Average time to first call (7 days)')}</div>
+      <div class="vza-tabs" role="tablist" aria-label="Filter by status">${[['all', 'All']].concat(CB_STATUSES).map(t =>
+        `<button type="button" role="tab" class="vza-tab${supState.status === t[0] ? ' is-on' : ''}" aria-selected="${supState.status === t[0]}" data-stab="${t[0]}">${esc(t[1])}<span>${data.counts[t[0]] || 0}</span></button>`).join('')}</div>
+      <div class="filter-bar vza-filters">
+        <input type="text" id="vzaSQ" placeholder="Search name, mobile or reference" value="${esc(supState.q)}" aria-label="Search call-back requests">
+        <select id="vzaSCountry" aria-label="Country"><option value="">All countries</option>${opts(countries, supState.country)}</select>
+        <select id="vzaSAssign" aria-label="Assigned to"><option value="">Anyone</option><option value="__none"${supState.assigned === '__none' ? ' selected' : ''}>Unassigned</option>${opts(STAFF, supState.assigned)}</select>
+      </div>
+      <div class="vza-sgrid">
+        <div class="table-wrap"><table class="vza-table"><thead><tr><th>Reference</th><th>Name</th><th>Mobile</th><th>Country</th><th>Status</th><th>Requested</th><th>Assigned</th></tr></thead>
+        <tbody id="vzaSRows"></tbody></table></div>
+        <aside class="b2cd-card vza-sdetail" id="vzaSDetail" aria-live="polite"></aside>
+      </div>`;
+
+    const paintRows = () => {
+      const rows = filtered();
+      document.getElementById('vzaSRows').innerHTML = rows.length ? rows.map(c => `<tr class="vza-srow${c.reference === supState.sel ? ' is-sel' : ''}" data-sel="${esc(c.reference)}" tabindex="0">
+          <td class="vza-ref">${esc(c.reference)}</td><td><b>${esc(c.full_name)}</b></td><td>${esc(c.mobile_display)}</td>
+          <td>${esc(c.country)}</td><td>${cbBadge(c.status, c.status_label)}</td><td>${fmtDT(c.created_at)}</td>
+          <td>${c.assigned_name ? esc(c.assigned_name) : '<span class="vza-muted">Unassigned</span>'}</td></tr>`).join('')
+        : `<tr><td colspan="7" class="vza-empty">${items.length ? 'No requests match these filters.' : 'No call-back requests yet. They appear here when a customer uses “Talk to an expert” on the Visa page.'}</td></tr>`;
+    };
+
+    const paintDetail = async () => {
+      const box = document.getElementById('vzaSDetail');
+      if (!supState.sel) { box.innerHTML = '<p class="vza-muted">Select a request to call the customer and record the outcome.</p>'; return; }
+      box.innerHTML = '<p class="vza-muted">Loading…</p>';
+      let c;
+      try { c = await VS.getCallback(supState.sel); } catch (err) { box.innerHTML = failBox(err); return; }
+      const dis = manage ? '' : ' disabled title="You need the Visa management permission"';
+      const tel = '+91' + c.mobile;
+      box.innerHTML = `
+        <p class="vza-sub">${esc(c.reference)}</p><h3 class="vza-sname">${esc(c.full_name)}</h3>
+        <p class="vza-sub">Requested ${fmtDT(c.created_at)} · from “Talk to an expert”</p>
+        <dl class="vza-srows"><div><dt>Mobile</dt><dd>${esc(c.mobile_display)}</dd></div><div><dt>Country</dt><dd>${esc(c.country)}</dd></div>
+          <div><dt>Status</dt><dd>${cbBadge(c.status, c.status_label)}</dd></div></dl>
+        <div class="vza-scall"><a class="btn btn-coral btn-sm" href="tel:${esc(tel)}">Call</a>
+          <a class="btn btn-ghost btn-sm" href="https://wa.me/91${esc(c.mobile)}" target="_blank" rel="noopener noreferrer">WhatsApp</a></div>
+        <form id="vzaSForm" class="vza-sform">
+          <div class="form-field"><label for="vzaSAs">Assign to</label><select id="vzaSAs"${dis}><option value="">Unassigned</option>${opts(STAFF, c.assigned_admin_id == null ? '' : String(c.assigned_admin_id))}</select></div>
+          <div class="form-field"><label for="vzaSSt">Status</label><select id="vzaSSt"${dis}>${opts(CB_STATUSES, c.status)}</select></div>
+          <div class="form-field"><label for="vzaSNote">Call note (internal)</label><textarea id="vzaSNote" rows="3" maxlength="2000" placeholder="e.g. Travelling 20 Jan with family of 4 — sent the Tourist visa link"${dis}></textarea></div>
+          <p class="vza-ferr" hidden></p>
+          <div class="vza-sbtns"><button type="submit" class="btn btn-coral btn-sm"${dis}>Save</button>
+            ${c.dest ? `<a class="btn btn-ghost btn-sm" href="/visa?dest=${encodeURIComponent(c.dest)}" target="_blank" rel="noopener">Open ${esc(c.country)} visas</a>` : ''}</div>
+        </form>
+        <h4 class="vza-shist">History</h4>
+        <ol class="vza-stl">${c.events.slice().reverse().map(ev => `<li><b>${esc(ev.kind === 'created' ? 'Request received' : ev.kind === 'status' ? 'Status → ' + ev.status_label : ev.kind === 'assign' ? ev.note : 'Call note')}</b>
+          ${ev.note && ev.kind !== 'assign' && ev.kind !== 'created' ? `<p>${esc(ev.note)}</p>` : ''}<small>${fmtDT(ev.at)} · ${esc(ev.by)}</small></li>`).join('')}</ol>`;
+
+      document.getElementById('vzaSForm').addEventListener('submit', async e => {
+        e.preventDefault();
+        const body = box;
+        const patch = {};
+        const as = document.getElementById('vzaSAs').value;
+        if (as !== (c.assigned_admin_id == null ? '' : String(c.assigned_admin_id))) { patch.assign = true; patch.admin_id = as ? +as : null; }
+        const st = document.getElementById('vzaSSt').value;
+        if (st !== c.status) patch.status = st;
+        const note = document.getElementById('vzaSNote').value.trim();
+        if (note) patch.note = note;
+        if (!Object.keys(patch).length) return formErr(body, 'Change the status, the assignee or add a call note first.');
+        formErr(body, '');
+        try { await attempt(body, () => VS.updateCallback(c.reference, patch)); } catch (err) { return; }
+        toast('Call-back request updated');
+        initVisaSupport();
+      });
+    };
+
+    paintRows();
+    paintDetail();
+
+    host.querySelectorAll('[data-stab]').forEach(b => b.addEventListener('click', () => { supState.status = b.dataset.stab; initVisaSupport(); }));
+    let t;
+    document.getElementById('vzaSQ').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { supState.q = e.target.value; paintRows(); }, 200); });
+    document.getElementById('vzaSCountry').addEventListener('change', e => { supState.country = e.target.value; paintRows(); });
+    document.getElementById('vzaSAssign').addEventListener('change', e => { supState.assigned = e.target.value; paintRows(); });
+    const rowsEl = document.getElementById('vzaSRows');
+    const pick = tr => { supState.sel = tr.dataset.sel; paintRows(); paintDetail(); };
+    rowsEl.addEventListener('click', e => { const tr = e.target.closest('[data-sel]'); if (tr) pick(tr); });
+    rowsEl.addEventListener('keydown', e => { const tr = e.target.closest('[data-sel]'); if (tr && (e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); pick(tr); } });
+  }
+
   /* Leaving the Enquiries screen from the sidebar always returns to the list. */
   document.addEventListener('click', e => {
     const link = e.target.closest && e.target.closest('.nav-item[data-section="visa-enquiries"]');
     if (link) detailId = null;
   }, true);
 
-  const HOSTS = { initVisaDashboard: 'vzaDashBody', initVisaEnquiries: 'vzaEnqBody', initVisaDestinations: 'vzaDestBody', initVisaTypes: 'vzaTypesBody', initVisaDocuments: 'vzaDocsBody' };
+  const HOSTS = { initVisaDashboard: 'vzaDashBody', initVisaEnquiries: 'vzaEnqBody', initVisaDestinations: 'vzaDestBody', initVisaTypes: 'vzaTypesBody', initVisaDocuments: 'vzaDocsBody', initVisaSupport: 'vzaSupBody' };
   const guard = fn => function () {
     if (!VS) { console.error('VisaService missing — load visa-data.js before admin-visa.js'); return; }
     return Promise.resolve(fn.apply(this, arguments)).catch(err => {
@@ -660,4 +770,5 @@
   window.initVisaDestinations = guard(initVisaDestinations);
   window.initVisaTypes = guard(initVisaTypes);
   window.initVisaDocuments = guard(initVisaDocuments);
+  window.initVisaSupport = guard(initVisaSupport);
 })();

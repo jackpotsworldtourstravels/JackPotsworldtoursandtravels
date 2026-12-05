@@ -10,7 +10,7 @@
 <link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="../assets/css/admin.css?v=20261126dash3">
 <!-- Visa Management (admin-visa.js). Scoped .vza-* rules only. -->
-<link rel="stylesheet" href="../assets/css/admin-visa.css?v=20261204visa3">
+<link rel="stylesheet" href="../assets/css/admin-visa.css?v=20261205vsup1">
 <!-- Shared design system. MUST stay last: it re-points admin.css's own tokens
      (--card-bg, --coral, --radius, …) at the JackPots palette, and those are
      :root rules of equal specificity, so source order is what decides them. -->
@@ -308,6 +308,7 @@
         <a href="#" class="nav-item" data-section="visa-destinations"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/></svg><span class="nav-label">Destinations</span></a>
         <a href="#" class="nav-item" data-section="visa-types"><svg class="icon" viewBox="0 0 24 24"><path d="M4 6h16M4 12h16M4 18h10"/></svg><span class="nav-label">Visa Types</span></a>
         <a href="#" class="nav-item" data-section="visa-documents"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><path d="m9 15 2 2 4-4"/></svg><span class="nav-label">Document Requirements</span></a>
+        <a href="#" class="nav-item" data-section="visa-support"><svg class="icon" viewBox="0 0 24 24"><path d="M4 14v-3a8 8 0 0 1 16 0v3"/><rect x="3" y="13" width="4" height="6" rx="2"/><rect x="17" y="13" width="4" height="6" rx="2"/><path d="M19 19c0 1.5-1.5 2.5-4 2.5h-2"/></svg><span class="nav-label">Visa Support</span></a>
         </div>
         <!-- Travel Insurance (admin-b2c-insurance.js) → /api/admin/insurance (b2c.insurance.view / b2c.insurance.manage):
              dashboard, enquiries, quotations, payments, policies, messages and the Insurers & Plans catalogue. -->
@@ -1640,6 +1641,15 @@
         <div id="vzaTypesBody" class="b2cd vza"></div>
       </div>
     </section>
+    <section class="section" id="section-visa-support">
+      <div class="panel">
+        <div class="panel-head">
+          <h2>Visa Support</h2>
+          <span class="ops-sub">Call-back requests from “Talk to an expert” on the Visa page. Call the customer, then record the outcome.</span>
+        </div>
+        <div id="vzaSupBody" class="b2cd vza"></div>
+      </div>
+    </section>
     <section class="section" id="section-visa-documents">
       <div class="panel">
         <div class="panel-head">
@@ -2067,7 +2077,7 @@
 <!-- The enquiry rules and payload contract, shared with the Merchant Portal.
      MUST precede admin-manual-booking.js. -->
 <script src="../shared/booking-enquiry-core.js?v=20260915mb3"></script>
-<script src="../assets/js/admin.js?v=20261205insmenu1"></script>
+<script src="../assets/js/admin.js?v=20261205vsup1"></script>
 <!-- Manual Booking. Needs BookingEnquiryCore (loaded above) for the rules
      and the payload, and admin.js for API_BASE/authHeaders. -->
 <!-- MANUAL ENQUIRY MOUNTS THE MERCHANT PORTAL'S FORM. Order matters:
@@ -2149,8 +2159,8 @@
 <script src="../assets/js/admin-b2c-suppliers.js?v=20261124sp1"></script>
 <script src="../assets/js/admin-b2c-services.js?v=20261126sv1"></script>
 <!-- Visa Management. visa-data.js (VisaService API client) MUST precede admin-visa.js. -->
-<script src="../assets/js/visa-data.js?v=20261204visa3"></script>
-<script src="../assets/js/admin-visa.js?v=20261204visa3"></script>
+<script src="../assets/js/visa-data.js?v=20261205vsup1"></script>
+<script src="../assets/js/admin-visa.js?v=20261205vsup1"></script>
 <script src="../assets/js/admin-b2c-insurance.js?v=20261205insmenu3"></script>
 <!-- Booking review + document verification (Phase 3). Also after admin.js. -->
 <script src="../assets/js/admin-bookings.js?v=20260815svc2"></script>

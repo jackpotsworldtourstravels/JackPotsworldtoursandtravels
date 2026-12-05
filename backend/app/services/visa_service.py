@@ -29,7 +29,8 @@ from sqlalchemy.orm import Session, selectinload
 from app.auth.rbac import P, has_b2c_scope
 from app.models_v2 import (
     User, UserRole, UserStatus,
-    VisaDestination, VisaDocumentKind, VisaEnquiry, VisaEnquiryDocument, VisaEnquiryEvent, VisaType,
+    VisaCallback, VisaCallbackEvent, VisaDestination, VisaDocumentKind, VisaEnquiry, VisaEnquiryDocument,
+    VisaEnquiryEvent, VisaType,
 )
 from app.schemas import visa as s
 from app.services import document_service, storage
@@ -670,3 +671,121 @@ def customer_upload(db: Session, e: VisaEnquiry, code: str, upload: UploadFile) 
     if old:
         _discard(old)
     return kind.name, cleared
+
+
+# ======================================================= "Talk to an expert"
+CALLBACK_LABELS = {"new": "New", "contacted": "Contacted", "not_reachable": "Not reachable", "resolved": "Resolved"}
+CALLBACK_OTHER_NAME = "Other / not sure yet"
+
+
+def _new_callback_reference(db: Session) -> str:
+    ymd = dt.datetime.now(IST).strftime("%y%m%d")
+    for _ in range(20):
+        ref = f"JPW-VSUP-{ymd}-{random.randint(1000, 9999)}"
+        if db.scalar(select(VisaCallback.id).where(VisaCallback.reference == ref)) is None:
+            return ref
+    _bad("Could not allocate a reference — please try again.", http.HTTP_503_SERVICE_UNAVAILABLE)
+
+
+def _cb_event(c: VisaCallback, kind: str, note: str, actor: Optional[User], label: Optional[str] = None) -> None:
+    c.events.append(VisaCallbackEvent(
+        kind=kind, status=c.status, note=note[:2000],
+        actor_user_id=actor.user_id if actor else None,
+        actor_label=label or (actor.full_name if actor else "System"),
+    ))
+    c.updated_at = _now()
+
+
+def create_callback(db: Session, body: s.VisaCallbackCreate) -> VisaCallback:
+    slug, name = None, CALLBACK_OTHER_NAME
+    if body.country != s.CALLBACK_OTHER:
+        d = db.get(VisaDestination, body.country)
+        if d is None or not d.active:
+            _bad("Please choose the country you are travelling to.", 422)
+        slug, name = d.slug, d.name
+    c = VisaCallback(reference=_new_callback_reference(db), destination_slug=slug, country_name=name,
+                     full_name=body.full_name, mobile=body.mobile, status="new")
+    db.add(c)
+    _cb_event(c, "created", "Requested a call back from “Talk to an expert” on the Visa page.", None, label="Website")
+    db.commit()
+    db.refresh(c)
+    return c
+
+
+def callback_dict(c: VisaCallback, *, events: bool = False) -> dict:
+    out = {
+        "reference": c.reference, "country": c.country_name, "dest": c.destination_slug,
+        "full_name": c.full_name, "mobile": c.mobile, "mobile_display": f"+91 {c.mobile[:5]} {c.mobile[5:]}",
+        "status": c.status, "status_label": CALLBACK_LABELS.get(c.status, c.status),
+        "source": c.source, "assigned_admin_id": c.assigned_admin_id,
+        "assigned_name": c.assigned_admin.full_name if c.assigned_admin else None,
+        "created_at": _iso(c.created_at), "updated_at": _iso(c.updated_at),
+    }
+    if events:
+        out["events"] = [{"kind": ev.kind, "status": ev.status, "status_label": CALLBACK_LABELS.get(ev.status, ev.status),
+                          "note": ev.note, "by": ev.actor_label, "at": _iso(ev.created_at)} for ev in c.events]
+    return out
+
+
+def _aware(ts: dt.datetime) -> dt.datetime:
+    return ts if ts.tzinfo else ts.replace(tzinfo=dt.timezone.utc)
+
+
+def list_callbacks(db: Session) -> dict:
+    rows = db.scalars(select(VisaCallback).options(selectinload(VisaCallback.assigned_admin),
+                                                   selectinload(VisaCallback.events))
+                      .order_by(VisaCallback.created_at.desc(), VisaCallback.id.desc())).all()
+    counts = {k: 0 for k in CALLBACK_LABELS}
+    for c in rows:
+        counts[c.status] = counts.get(c.status, 0) + 1
+    today = dt.datetime.now(IST).date()
+    week_ago = _now() - dt.timedelta(days=7)
+    contacted_today, waits = 0, []
+    for c in rows:
+        first = next((ev for ev in c.events if ev.kind == "status"), None)
+        if first is not None:
+            if _aware(first.created_at).astimezone(IST).date() == today and first.status != "new":
+                contacted_today += 1
+            if _aware(c.created_at) >= week_ago:
+                waits.append((_aware(first.created_at) - _aware(c.created_at)).total_seconds() / 60)
+    return {
+        "items": [callback_dict(c) for c in rows],
+        "counts": {"all": len(rows), **counts},
+        "stats": {"contacted_today": contacted_today,
+                  "avg_minutes_to_first_call": round(sum(waits) / len(waits)) if waits else None},
+    }
+
+
+def get_callback(db: Session, reference: str) -> VisaCallback:
+    c = db.scalar(select(VisaCallback).where(VisaCallback.reference == reference.strip().upper()))
+    if c is None:
+        _bad("Call-back request not found.", http.HTTP_404_NOT_FOUND)
+    return c
+
+
+def update_callback(db: Session, c: VisaCallback, body: s.VisaCallbackUpdate, actor: User) -> list[str]:
+    changed: list[str] = []
+    if body.assign and body.admin_id != c.assigned_admin_id:
+        if body.admin_id is None:
+            c.assigned_admin_id = None
+            _cb_event(c, "assign", "Unassigned", actor)
+        else:
+            staff = {m["id"]: m["name"] for m in list_staff(db)}
+            if body.admin_id not in staff:
+                _bad("That staff member cannot work the visa desk.")
+            c.assigned_admin_id = body.admin_id
+            _cb_event(c, "assign", "Assigned to " + staff[body.admin_id], actor)
+        changed.append("assignee")
+    note = body.note.strip()
+    if body.status and body.status != c.status:
+        c.status = body.status
+        _cb_event(c, "status", note, actor)
+        changed.append("status")
+    elif note:
+        _cb_event(c, "note", note, actor)
+        changed.append("note")
+    if not changed:
+        _bad("Nothing was changed.")
+    db.commit()
+    db.refresh(c)
+    return changed

@@ -139,6 +139,17 @@
       return call('POST', '/api/visa/track/upload', fd);
     },
 
+    /** "Talk to an expert": country = catalogue slug or 'other'. */
+    requestCallback(country, fullName, mobile) {
+      return call('POST', '/api/visa/callbacks', { country: country, full_name: fullName, mobile: mobile });
+    },
+
+    /* ---------- admin: Visa Support (call-back requests) ---------- */
+    listCallbacks() { return call('GET', '/api/admin/visa/callbacks'); },
+    getCallback(ref) { return call('GET', '/api/admin/visa/callbacks/' + enc(ref)); },
+    /** patch = { status?, note?, assign?: true, admin_id? } */
+    updateCallback(ref, patch) { return call('PATCH', '/api/admin/visa/callbacks/' + enc(ref), patch); },
+
     /* ---------- admin: enquiries ---------- */
     listEnquiries() { return call('GET', '/api/admin/visa/enquiries'); },
     getEnquiry(ref) { return call('GET', '/api/admin/visa/enquiries/' + enc(ref)).catch(e => { if (e.status === 404) return null; throw e; }); },

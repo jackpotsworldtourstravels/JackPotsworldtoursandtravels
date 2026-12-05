@@ -203,7 +203,7 @@ const sectionTitles = {
   'ins-payments': 'Insurance Payments', 'ins-policies': 'Insurance Policies', 'ins-messages': 'Insurance Messages',
   'ins-plans': 'Insurers & Plans',
   'visa-dashboard': 'Visa Dashboard', 'visa-enquiries': 'Visa Enquiries',
-  'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements',
+  'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements', 'visa-support': 'Visa Support',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
      admin-gaming-enquiries.js. Each gets its own topbar title even though
      all four share section-gaming-tour-enquiries. */
@@ -241,7 +241,7 @@ const B2C_RELOAD_ON_VISIT = new Set([
   'b2c-cat-destinations', 'b2c-reports', 'b2c-analytics', 'b2c-dashboard',
   'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-insurance',
   /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
-  'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents',
+  'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents', 'visa-support',
 ]);
 function navigateToSection(name, onArrive) {
   /* The single Travel Insurance item became a menu (2026-12-05); a remembered
@@ -464,6 +464,7 @@ function loadSection(name) {
   if (name === 'visa-destinations') return initVisaDestinations();
   if (name === 'visa-types') return initVisaTypes();
   if (name === 'visa-documents') return initVisaDocuments();
+  if (name === 'visa-support') return initVisaSupport();
   /* Every module in the B2C Management tree has its own screen; there are no
      placeholder screens left to route. */
 }

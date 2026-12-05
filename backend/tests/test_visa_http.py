@@ -325,3 +325,70 @@ def test_destination_photo_upload_and_serve(h):
     r = h.client.post(f"{ADM}/destinations/saudi-arabia/photo", files={"file": ("p.pdf", PDF, "application/pdf")},
                       headers=m["headers"])
     assert r.status_code == 415
+
+
+# ---------------------------------------------------- "Talk to an expert"
+def test_callback_request_stored_and_desk_alerted(h, sent):
+    r = h.client.post("/api/visa/callbacks", json={"country": "uae", "full_name": "  Priya   Menon ",
+                                                   "mobile": "+91 98450-22310"})
+    assert r.status_code == 201, r.text
+    ref = r.json()["reference"]
+    assert re.fullmatch(r"JPW-VSUP-\d{6}-\d{4}", ref) and r.json()["persisted"] is True
+    desk = [x for x in sent if x[0] == "desk"]
+    assert desk and ref in desk[-1][1][0] and ("Mobile", "+91 9845022310") in desk[-1][1][2]
+
+    su = h.user(UserRole.SUPER_ADMIN)
+    body = h.client.get(f"{ADM}/callbacks", headers=su["headers"]).json()
+    item = body["items"][0]
+    assert item["reference"] == ref and item["full_name"] == "Priya Menon" and item["mobile"] == "9845022310"
+    assert item["country"] == "Dubai (United Arab Emirates)" and item["status"] == "new"
+    assert body["counts"]["new"] == 1 and body["counts"]["all"] == 1
+
+    # "Other / not sure yet" needs no catalogue country.
+    r = h.client.post("/api/visa/callbacks", json={"country": "other", "full_name": "Arjun Reddy", "mobile": "9000177452"})
+    assert r.status_code == 201
+    assert h.client.get(f"{ADM}/callbacks/{r.json()['reference']}", headers=su["headers"]).json()["country"] == "Other / not sure yet"
+
+
+@pytest.mark.parametrize("payload, msg", [
+    ({"country": "uae", "full_name": "Priya", "mobile": "12345"}, "10-digit"),
+    ({"country": "uae", "full_name": "Priya", "mobile": "5845022310"}, "10-digit"),
+    ({"country": "uae", "full_name": "1", "mobile": "9845022310"}, "full name"),
+    ({"country": "saudi-arabia", "full_name": "Priya", "mobile": "9845022310"}, "country"),  # inactive
+    ({"country": "atlantis", "full_name": "Priya", "mobile": "9845022310"}, "country"),
+])
+def test_callback_validation(h, payload, msg):
+    r = h.client.post("/api/visa/callbacks", json=payload)
+    assert r.status_code == 422
+    assert msg in r.text
+
+
+def test_callback_desk_workflow_and_scopes(h):
+    ref = h.client.post("/api/visa/callbacks", json={"country": "uae", "full_name": "Kavya Rao",
+                                                     "mobile": "8123456021"}).json()["reference"]
+    plain = h.user(UserRole.ADMIN)
+    viewer = _staff(h, "b2c.visa.view")
+    m = _staff(h, "b2c.visa.manage", name="Laxmi Devi")
+    assert h.client.get(f"{ADM}/callbacks", headers=plain["headers"]).status_code == 403
+    assert h.client.get(f"{ADM}/callbacks", headers=viewer["headers"]).status_code == 200
+    assert h.client.patch(f"{ADM}/callbacks/{ref}", json={"status": "contacted"},
+                          headers=viewer["headers"]).status_code == 403
+
+    r = h.client.patch(f"{ADM}/callbacks/{ref}", json={"assign": True, "admin_id": m["id"]}, headers=m["headers"])
+    assert r.status_code == 200 and r.json()["assigned_name"] == "Laxmi Devi"
+    r = h.client.patch(f"{ADM}/callbacks/{ref}", json={"status": "contacted", "note": "Travelling 20 Jan, family of 4"},
+                       headers=m["headers"])
+    out = r.json()
+    assert out["status"] == "contacted" and out["status_label"] == "Contacted"
+    kinds = [(e["kind"], e["by"]) for e in out["events"]]
+    assert kinds == [("created", "Website"), ("assign", "Laxmi Devi"), ("status", "Laxmi Devi")]
+    assert out["events"][-1]["note"] == "Travelling 20 Jan, family of 4"
+
+    r = h.client.patch(f"{ADM}/callbacks/{ref}", json={"note": "Sent Tourist visa link"}, headers=m["headers"])
+    assert r.json()["events"][-1]["kind"] == "note"
+    assert h.client.patch(f"{ADM}/callbacks/{ref}", json={}, headers=m["headers"]).status_code == 400
+    assert h.client.patch(f"{ADM}/callbacks/{ref}", json={"assign": True, "admin_id": plain["id"]},
+                          headers=m["headers"]).status_code == 400
+    lst = h.client.get(f"{ADM}/callbacks", headers=m["headers"]).json()
+    assert lst["counts"]["contacted"] == 1 and lst["stats"]["contacted_today"] == 1
+    assert h.client.get(f"{ADM}/callbacks/JPW-VSUP-000000-0000", headers=m["headers"]).status_code == 404
