@@ -34,6 +34,7 @@ from sqlalchemy import (
     func,
     text,
 )
+from sqlalchemy import JSON as sa_JSON
 from sqlalchemy.dialects.postgresql import INET, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
 
@@ -2490,6 +2491,53 @@ class InsuranceActivity(Base):
             "kind IN ('event','message_in','message_out','document')", name="ck_insurance_activity_kind",
         ),
         Index("ix_insurance_activity_enquiry", "enquiry_id", "created_at"),
+    )
+
+
+class InsurancePlan(Base):
+    """A plan in the Insurers & Plans catalogue (migration 0108).
+
+    The desk quotes from the active plans; the website's plan list shows the
+    active plans marked ``on_website``. Prices are per traveller, in rupees:
+    ``base_price`` plus ``per_day_price`` for each travel day, before the
+    destination factor the website applies. Enquiries keep the insurer and plan
+    NAME they were sold with, so editing or switching off a plan never changes
+    a quote or policy already made."""
+
+    __tablename__ = "insurance_plans"
+
+    id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: Stable slug the website uses, e.g. ``icici-plus``.
+    code: Mapped[str] = mapped_column(String(40), nullable=False)
+    insurer: Mapped[str] = mapped_column(String(80), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    #: Medical cover in US dollars.
+    sum_insured_usd: Mapped[int] = mapped_column(Integer, nullable=False)
+    base_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    per_day_price: Mapped[Decimal] = mapped_column(Numeric(10, 2), nullable=False)
+    #: Ribbon on the website card, e.g. ``RECOMMENDED``.
+    tag: Mapped[Optional[str]] = mapped_column(String(40))
+    student_only: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("false"))
+    #: Three short selling points shown on the card.
+    perks: Mapped[Optional[list[str]]] = mapped_column(JSONB)
+    #: The "more benefits" table: label -> value. Plain JSON, not JSONB, so the
+    #: labels keep the order the desk typed them in (JSONB sorts object keys).
+    benefits: Mapped[Optional[dict]] = mapped_column(sa_JSON)
+    on_website: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=text("true"))
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_insurance_plans_code"),
+        UniqueConstraint("insurer", "name", name="uq_insurance_plans_insurer_name"),
+        CheckConstraint("sum_insured_usd > 0 AND base_price >= 0 AND per_day_price >= 0",
+                        name="ck_insurance_plans_amounts"),
     )
 
 

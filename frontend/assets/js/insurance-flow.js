@@ -3,7 +3,8 @@
    ============================================================================
    Search card → plan comparison → traveller details → payment → policy issued,
    all on /insurance. No insurer or payment gateway is connected yet:
-     - plans and premiums come from INS_PLANS and insPremium() (demo prices);
+     - plans come from the admin's Insurers & Plans (GET /api/insurance/plans, see
+    loadPlans; INS_PLANS is the fallback) and premiums from insPremium();
      - "payment" takes no money (no gateway call);
      - the finished purchase IS saved for real: POST /api/customer/insurance/purchases
        stores it on the server, which returns the booking id and policy number,
@@ -44,7 +45,7 @@
   ];
 
   /* base = fixed part, day = per travel day, both per traveller in rupees. */
-  const INS_PLANS = [
+  let INS_PLANS = [
     { id: 'tata-ess', code: 'TATA', insurer: 'Tata AIG', name: 'Travel Guard Essential', cover: 50000, base: 290, day: 39, tag: '',
       perks: ['Cashless hospitalisation abroad', 'Checked-in baggage loss ₹15,000', 'Flight delay ₹3,000 (after 6 hours)'],
       more: { 'Trip cancellation': '₹25,000', 'Passport loss': '₹5,000', 'Personal accident': '₹5,00,000', 'Adventure sports': 'Not covered', 'Deductible': '$100', 'Schengen compliant': 'No' } },
@@ -577,5 +578,23 @@
     }
   });
 
+  /* The plans come from Travel Insurance -> Insurers & Plans in the admin
+     (GET /api/insurance/plans: active plans marked for the website). The list
+     above stays if that cannot be reached or returns nothing. */
+  async function loadPlans() {
+    try {
+      const { data } = await axios.get(`${API_BASE}/api/insurance/plans`);
+      if (!Array.isArray(data) || !data.length) return;
+      INS_PLANS = data.map(p => ({
+        id: p.code, code: p.code.split('-')[0].toUpperCase(), insurer: p.insurer, name: p.name, cover: p.sum_insured_usd,
+        base: +p.base_price, day: +p.per_day_price, tag: p.tag || '', studentOnly: !!p.student_only,
+        perks: p.perks || [], more: p.benefits || {},
+      }));
+      if (S.planId && !INS_PLANS.some(p => p.id === S.planId)) S.planId = '';
+      if (S.step === 'plans') render();
+    } catch (e) { /* keep the built-in list */ }
+  }
+
   render();
+  loadPlans();
 })();
