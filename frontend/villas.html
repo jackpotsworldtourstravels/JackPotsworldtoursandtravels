@@ -20,7 +20,22 @@
 </script>
 <link rel="icon" href="assets/images/favicon.ico">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- THE SIGNATURE THEME, before first paint (docs/web-redesign/HANDOFF.md,
+     section 10 part 14: boards *Today). The Light/Dark switch in the header
+     (signature-base.js) stores the choice under jw-home-theme, the key every
+     Signature page reads, so the pages agree. -->
+<script>
+  (function (d) {
+    try {
+      var t = localStorage.getItem('jw-home-theme');
+      if (t === 'dark' || t === 'light') d.setAttribute('data-sig-theme', t);
+    } catch (e) {}
+  })(document.documentElement);
+</script>
+<!-- Montserrat is still the face of the shared header and popups; the
+     Signature design adds Plus Jakarta Sans (interface) and Cormorant
+     Garamond (display headlines). -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/jp-icons.css?v=ac55704b59">
 <!-- main.css supplies the landing page's navigation bar, which this page now
      wears too (hero-shell.js). Loaded FIRST so service-page.css still wins on
@@ -46,12 +61,20 @@
      the reveal pre-states are set before the first paint. -->
 <link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=a8f1b0c32c"></script>
+<script src="assets/js/jw-header.js?v=5690082753"></script>
 
 <link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
 <link rel="stylesheet" href="assets/css/marketplace-services.css?v=ad384f5b75">
+
+<!-- THE SIGNATURE SHEETS, LAST: signature-base.css is the layer shared with
+     the landing page and the other Signature pages (tokens, header, popups;
+     body.sig); mkt-signature.css dresses the preview services page that
+     marketplace-services.js draws (body.sig-mkt). Its markup, handlers and
+     sample data are unchanged. -->
+<link rel="stylesheet" href="assets/css/signature-base.css?v=0da58d65db">
+<link rel="stylesheet" href="assets/css/mkt-signature.css?v=980e92cea4">
 </head>
-<body class="mkt-page" data-sp-service="villas" data-marketplace-service="villas">
+<body class="mkt-page sig sig-mkt" data-sp-service="villas" data-marketplace-service="villas">
 <a href="#spMain" class="skip-link">Skip to content</a>
 
 <!-- The landing page's navigation bar, same as index.html and flights.html.
@@ -83,13 +106,17 @@
 <script src="assets/js/account-center.js?v=a37ba0eb22"></script>
 <script src="assets/js/jp-icons.js?v=4f07b31ef1"></script>
 <script src="assets/js/site-footer.js?v=66aefe27d0"></script>
-<script src="assets/js/hero-shell.js?v=4016f4fe8c"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <script src="assets/js/service-shell.js?v=b760958358"></script>
 <script>HeroShell.mountHeader('/villas');</script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
 <script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
 <script src="assets/js/service-directory.js?v=ebf839850d"></script>
-<script src="assets/js/marketplace-services.js?v=4bd082dad9"></script>
+<script src="assets/js/marketplace-services.js?v=58ce2d8cf3"></script>
+<!-- Last, so everything they arrange already exists: the Light/Dark switch
+     (shared) and the preview-services arrangement (mkt-signature.js). -->
+<script src="assets/js/signature-base.js?v=6c49847c40"></script>
+<script src="assets/js/mkt-signature.js?v=1065f6071d"></script>
 </body>
 </html>

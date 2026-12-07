@@ -1,0 +1,656 @@
+/* ===========================================================================
+   ins-signature.css — TRAVEL INSURANCE IN THE SIGNATURE DESIGN
+   ===========================================================================
+   Boards I1–I5 (docs/web-redesign/boards/Ins*.html, HANDOFF §7c and §10
+   part 12) on insurance.html, which insurance-flow.js draws into #mktRoot:
+   search → plans → traveller details → payment → policy issued.
+   Presentation only: the markup, ids, data-act hooks and data are the
+   script's own; ins-signature.js moves the step title into a photo hero and
+   the facts and stepper into a card under it, nothing more.
+
+   Every rule starts with body.sig.sig-ins #mktRoot.ins, which outweighs
+   insurance-flow.css (single classes) without !important; the one exception
+   is the grey (#44506a) the script writes into a few style="" attributes.
+   insurance-flow.css's own --ins-* tokens are pointed at the Signature ones,
+   so anything not restyled below still follows the palette and dark mode.
+   The icons in tiles are SVGs in the theme's link colour (--ins-ic-*).
+
+   1. tokens, page, header      5. traveller details
+   2. the photo hero            6. the price summary and promo code
+   3. I1 search + below         7. payment
+   4. the step card, the plans  8. policy issued
+                                9. narrower widths
+   =========================================================================== */
+
+/* ==========================================================================
+   1. TOKENS, PAGE, HEADER
+   ========================================================================== */
+body.sig.sig-ins { --good: #1E7B4F; --goodbg: #E8F5EE; --warn: #9A5B00; --warnbg: #FFF4E0; --bad: #C0392B; }
+html[data-sig-theme="dark"] body.sig.sig-ins { --good: #7FC8A0; --goodbg: rgba(127, 200, 160, .12); --warn: #E8B866; --warnbg: rgba(232, 184, 102, .12); --bad: #F08A7A; }
+/* The icon tokens (generated from the boards' paths). */
+body.sig.sig-ins {
+  --ins-ic-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z'/%3E%3C/svg%3E");
+  --ins-ic-plane: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/%3E%3C/svg%3E");
+  --ins-ic-headset: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z'/%3E%3C/svg%3E");
+  --ins-ic-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'/%3E%3C/svg%3E");
+  --ins-ic-mail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6'/%3E%3C/svg%3E");
+  --ins-ic-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4'/%3E%3C/svg%3E");
+  --ins-ic-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'/%3E%3C/svg%3E");
+  --ins-ic-card: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5h20v14H2zM2 10h20M6 15h4'/%3E%3C/svg%3E");
+  --ins-ic-bank: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3'/%3E%3C/svg%3E");
+  --ins-ic-wallet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%238A6A1F' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E");
+  --ins-ic-user-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1D35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'/%3E%3C/svg%3E");
+  --ins-ic-phone-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1D35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'/%3E%3C/svg%3E");
+  --ins-ic-card-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1D35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5h20v14H2zM2 10h20M6 15h4'/%3E%3C/svg%3E");
+  --ins-ic-bank-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1D35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3'/%3E%3C/svg%3E");
+  --ins-ic-wallet-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%230B1D35' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E");
+  --ins-ic-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6478' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ins-mk-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  --ins-mk-edit: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4z'/%3E%3C/svg%3E");
+  --ins-mk-sliders: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'/%3E%3C/svg%3E");
+  --ins-mk-back: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 12H5M12 19l-7-7 7-7'/%3E%3C/svg%3E");
+  --ins-mk-lock: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M5 11h14v10H5zM8 11V7a4 4 0 0 1 8 0v4'/%3E%3C/svg%3E");
+}
+html[data-sig-theme="dark"] body.sig.sig-ins {
+  --ins-ic-heart: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z'/%3E%3C/svg%3E");
+  --ins-ic-plane: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M17.8 19.2 16 11l3.5-3.5C21 6 21.5 4 21 3c-1-.5-3 0-4.5 1.5L13 8 4.8 6.2c-.5-.1-.9.1-1.1.5l-.3.5c-.2.5-.1 1 .3 1.3L9 12l-2 3H4l-1 1 3 2 2 3 1-1v-3l3-2 3.5 5.3c.3.4.8.5 1.3.3l.5-.2c.4-.3.6-.7.5-1.2z'/%3E%3C/svg%3E");
+  --ins-ic-headset: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 18v-6a9 9 0 0 1 18 0v6M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z'/%3E%3C/svg%3E");
+  --ins-ic-user: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'/%3E%3C/svg%3E");
+  --ins-ic-mail: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6'/%3E%3C/svg%3E");
+  --ins-ic-shield: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10zM9 12l2 2 4-4'/%3E%3C/svg%3E");
+  --ins-ic-phone: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'/%3E%3C/svg%3E");
+  --ins-ic-card: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5h20v14H2zM2 10h20M6 15h4'/%3E%3C/svg%3E");
+  --ins-ic-bank: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3'/%3E%3C/svg%3E");
+  --ins-ic-wallet: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23CDB88A' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E");
+  --ins-ic-user-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315171C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z'/%3E%3C/svg%3E");
+  --ins-ic-phone-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315171C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 2h10a2 2 0 0 1 2 2v16a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2V4a2 2 0 0 1 2-2zM12 18h.01'/%3E%3C/svg%3E");
+  --ins-ic-card-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315171C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 5h20v14H2zM2 10h20M6 15h4'/%3E%3C/svg%3E");
+  --ins-ic-bank-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315171C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M3 10h18M5 6l7-3 7 3M4 10v11M20 10v11M8 14v3M12 14v3M16 14v3'/%3E%3C/svg%3E");
+  --ins-ic-wallet-on: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%2315171C' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E");
+  --ins-ic-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8B2A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+body.sig.sig-ins { background: var(--bg); }
+body.sig.sig-ins #spMain { background: var(--bg); }
+/* The page is drawn by script after the first paint: until then the footer
+   would sit right under the header and be pushed off the screen when the page
+   arrives (a whole-screen layout shift). The main area holds a screen's
+   height from the start, so the footer begins below the fold. */
+body.sig.sig-ins #spMain { min-height: 100vh; }
+/* booking-shell.css paints the bar navy on every service page; over the
+   photograph it is clear, and it takes its usual fill once it compacts. */
+body.sig.sig-ins #siteHeader.jw-hdr.is-over:not(.is-compact) { background: transparent; }
+/* The boards draw no services strip on this flow (as on /flights). */
+body.sig.sig-ins #jwServiceDirectory { display: none; }
+
+body.sig.sig-ins #mktRoot.ins {
+  --ins-ink: var(--text); --ins-muted: var(--muted); --ins-line: var(--border); --ins-line-2: var(--fieldbd);
+  --ins-paper: var(--bg); --ins-card: var(--surface); --ins-coral: var(--accent); --ins-coral-dk: var(--accent);
+  --ins-coral-soft: var(--chip); --ins-ok: var(--good); --ins-ok-bg: var(--goodbg); --ins-err: var(--bad);
+  --ins-navy: var(--band); --ins-navy-2: var(--band);
+  position: relative; overflow-x: clip; padding-bottom: 72px;
+  background: var(--bg); color: var(--text); font-family: var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+body.sig.sig-ins #mktRoot.ins [style*="color:#44506a"] { color: var(--muted) !important; }
+body.sig.sig-ins #mktRoot.ins .ins-wrap { max-width: 1240px; padding: 0 24px; }
+body.sig.sig-ins #mktRoot.ins .ins-btn { border-radius: 12px; padding: 12px 18px; font: 800 14px var(--sg-sans); letter-spacing: 0; transition: filter .2s, transform .2s, border-color .2s; }
+body.sig.sig-ins #mktRoot.ins .ins-btn--primary { border: 0; background: var(--accent); color: var(--onaccent); }
+body.sig.sig-ins #mktRoot.ins .ins-btn--primary:hover { background: var(--accent); color: var(--onaccent); filter: brightness(1.05); }
+body.sig.sig-ins #mktRoot.ins .ins-btn--ghost { border: 1px solid var(--fieldbd); background: transparent; color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-btn--ghost:hover { border-color: var(--accent); color: var(--link); }
+body.sig.sig-ins #mktRoot.ins .ins-link { color: var(--link); font: 800 13px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-eyebrow { font: 800 12px var(--sg-sans); letter-spacing: .08em; color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-err-line { color: var(--bad); font: 700 13px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-h2 { font-family: var(--sg-serif); font-weight: 600; font-size: 40px; line-height: 1; letter-spacing: 0; color: var(--text); margin: 0 0 16px; }
+
+/* ==========================================================================
+   2. THE PHOTO HERO — I1's .ins-hero, and the .ins-sg-hero ins-signature.js
+   builds for the other steps. The destination photo (--ins-photo), a shade,
+   the top fade the bar sits on, the fade into the page at the foot.
+   ========================================================================== */
+body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero) {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; margin: 0; padding: 0;
+  min-height: 350px; background: #07111F; color: #fff;
+}
+body.sig.sig-ins #mktRoot.ins .ins-hero { min-height: 430px; }
+body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero)::before {
+  content: ''; position: absolute; inset: 0; z-index: -1; width: auto; height: auto; border: 0; border-radius: 0;
+  background: var(--ins-photo, none) center 45% / cover no-repeat;
+  animation: sgKen 24s ease-in-out infinite alternate;
+}
+body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero)::after {
+  content: ''; position: absolute; inset: 0; z-index: -1; width: auto; height: auto; border: 0; border-radius: 0;
+  background:
+    linear-gradient(180deg, var(--top) 0%, var(--top) 9%, rgba(0, 0, 0, 0) 240px),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 92%) bottom / 100% 170px no-repeat,
+    linear-gradient(180deg, rgba(7, 17, 31, 0) 0%, rgba(7, 17, 31, .1) 40%, rgba(7, 17, 31, .45) 80%, rgba(7, 17, 31, .35) 100%);
+}
+body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero) > :is(.ins-wrap, .ins-sg-hero__in) {
+  position: relative; width: 100%; max-width: 1240px; margin: 0 auto; padding: 130px 24px 0; box-sizing: border-box;
+  display: flex; flex-direction: column; gap: 10px;
+}
+/* The search card overlaps the photo's foot by 110px: on I1 the text keeps
+   clear of it however many lines the headline takes. */
+body.sig.sig-ins #mktRoot.ins .ins-hero > .ins-wrap { padding-bottom: 136px; }
+body.sig.sig-ins #mktRoot.ins :is(.ins-hero__kicker, .ins-sg-eyebrow) {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--hero-gold);
+  animation: sgRise .7s var(--sg-ease) both;
+}
+body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero) h1 {
+  margin: 0; max-width: 900px; font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98;
+  letter-spacing: -.005em; color: #fff; text-shadow: 0 2px 30px rgba(0, 0, 0, .25); text-wrap: balance;
+  animation: sgRise .7s var(--sg-ease) .1s both;
+}
+body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero) h1 em { font-style: italic; color: var(--hero-gold); }
+body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero) h1:focus { outline: none; }
+body.sig.sig-ins #mktRoot.ins .ins-hero p:not(.ins-hero__kicker) {
+  margin: 0; max-width: 640px; font: 500 16px/1.5 var(--sg-sans); color: rgba(255, 255, 255, .9);
+  text-shadow: 0 1px 14px rgba(7, 17, 31, .75); animation: sgRise .7s var(--sg-ease) .15s both;
+}
+
+/* ==========================================================================
+   3. I1 · THE SEARCH CARD, AND WHAT IS BELOW IT
+   ========================================================================== */
+body.sig.sig-ins #mktRoot.ins .ins-card { position: relative; z-index: 2; margin-top: -110px; }
+body.sig.sig-ins #mktRoot.ins .ins-search {
+  display: flex; flex-direction: column; gap: 16px; padding: 20px 28px; border: 1px solid var(--border); border-radius: 22px;
+  background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .22);
+  animation: sgRise .7s var(--sg-ease) .15s both;
+}
+/* Single / Annual and Regular / Student: two-part pills. */
+body.sig.sig-ins #mktRoot.ins :is(.ins-search__top, .ins-plantype) { display: flex; align-items: center; gap: 0; flex-wrap: wrap; margin: 0; }
+body.sig.sig-ins #mktRoot.ins .ins-radio {
+  gap: 8px; padding: 9px 18px; border: 1px solid var(--border); border-radius: 0; background: var(--field); color: var(--text);
+  font: 800 13px var(--sg-sans); letter-spacing: 0; transition: background-color .2s, color .2s;
+}
+body.sig.sig-ins #mktRoot.ins .ins-radio::before { content: none; display: none; }
+body.sig.sig-ins #mktRoot.ins .ins-radio:has(+ .ins-radio) { border-radius: 999px 0 0 999px; border-right: 0; }
+body.sig.sig-ins #mktRoot.ins .ins-radio + .ins-radio { border-radius: 0 999px 999px 0; border-left: 0; }
+body.sig.sig-ins #mktRoot.ins .ins-radio[aria-pressed="true"] { border-color: var(--pill); background: var(--pill); color: var(--pilltext); }
+body.sig.sig-ins #mktRoot.ins .ins-new { padding: 1px 6px; border: 0; border-radius: 999px; background: var(--chip); color: var(--chiptext); font: 800 10px var(--sg-sans); letter-spacing: .04em; }
+body.sig.sig-ins #mktRoot.ins .ins-radio[aria-pressed="true"] .ins-new { background: var(--accent); color: var(--onaccent); }
+body.sig.sig-ins #mktRoot.ins .ins-offer {
+  margin-left: auto; align-items: center; padding: 8px 14px; border-radius: 999px; background: var(--chip); color: var(--chiptext);
+  font: 600 13px var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins .ins-offer svg { stroke: var(--link); }
+body.sig.sig-ins #mktRoot.ins .ins-offer b { color: var(--text); }
+
+body.sig.sig-ins #mktRoot.ins .ins-fields { grid-template-columns: 1.3fr 1fr 1fr 1.1fr; gap: 12px; border: 0; border-radius: 0; }
+body.sig.sig-ins #mktRoot.ins .ins-field {
+  padding: 14px 18px; border: 1px solid var(--fieldbd); border-radius: 16px; background: var(--surface);
+  transition: border-color .2s;
+}
+body.sig.sig-ins #mktRoot.ins .ins-field:last-child { border-right: 1px solid var(--fieldbd); }
+body.sig.sig-ins #mktRoot.ins .ins-field:hover, body.sig.sig-ins #mktRoot.ins .ins-field:focus-within { border-color: var(--accent); }
+body.sig.sig-ins #mktRoot.ins .ins-field__label { font: 800 12px var(--sg-sans); letter-spacing: .08em; color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-field__value { margin-top: 4px; font: 800 26px/1.15 var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-field__value b { font-size: 26px; font-weight: 800; }
+body.sig.sig-ins #mktRoot.ins .ins-field__value small { font-size: 16px; font-weight: 700; }
+body.sig.sig-ins #mktRoot.ins .ins-field__sub { margin-top: 2px; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-counter { gap: 12px; margin-top: 6px; }
+body.sig.sig-ins #mktRoot.ins .ins-counter button {
+  display: grid; place-items: center; flex: none; width: 34px; height: 34px; padding: 0; border: 1.5px solid var(--fieldbd); border-radius: 50%;
+  background: var(--surface); color: var(--text); font: 700 18px/1 var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins .ins-counter button[data-act="inc"] { border-color: var(--fieldbd); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-counter button:hover:not(:disabled) { border-color: var(--accent); color: var(--link); }
+body.sig.sig-ins #mktRoot.ins .ins-counter b { font: 800 24px var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-counter span { font: 700 14px var(--sg-sans); color: var(--text); }
+/* The destination list. */
+body.sig.sig-ins #mktRoot.ins .ins-dd {
+  width: 320px; padding: 8px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+  box-shadow: var(--sg-shadow); color: var(--text);
+}
+body.sig.sig-ins #mktRoot.ins .ins-dd input { padding: 11px 12px; border: 1px solid var(--fieldbd); border-radius: 12px; background: var(--field); color: var(--text); font: 600 14px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-dd__opt { border-radius: 10px; font: 700 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-dd__opt:hover, body.sig.sig-ins #mktRoot.ins .ins-dd__opt:focus-visible { background: var(--field); }
+body.sig.sig-ins #mktRoot.ins .ins-dd__opt[aria-selected="true"] { background: var(--chip); color: var(--chiptext); }
+body.sig.sig-ins #mktRoot.ins .ins-dd__opt span { color: var(--muted); }
+/* "Type of plan" with the call to action at the end of the same row. */
+body.sig.sig-ins #mktRoot.ins .ins-plantype { min-height: 52px; padding-right: 210px; }
+body.sig.sig-ins #mktRoot.ins .ins-plantype .ins-eyebrow { margin-right: 14px !important; }
+body.sig.sig-ins #mktRoot.ins .ins-cta { position: absolute; right: 52px; bottom: 20px; margin: 0; justify-content: flex-end; }
+body.sig.sig-ins #mktRoot.ins .ins-cta .ins-btn {
+  padding: 16px 26px; border-radius: 14px; box-shadow: none;
+  font: 800 16px var(--sg-sans); letter-spacing: .02em;
+}
+body.sig.sig-ins #mktRoot.ins .ins-search .ins-err-line { margin: -6px 0 0; }
+
+/* Below the card: the promises, the cover, the claim steps, the questions. */
+body.sig.sig-ins #mktRoot.ins .ins-below { gap: 48px; padding: 26px 24px 0; }
+body.sig.sig-ins #mktRoot.ins .ins-trust {
+  gap: 22px; padding: 16px 22px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+}
+body.sig.sig-ins #mktRoot.ins .ins-trust__pts { gap: 22px; font: 700 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-trust__pts svg { stroke: var(--good); }
+body.sig.sig-ins #mktRoot.ins .ins-partners { gap: 8px; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-partners span {
+  padding: 4px 10px; border: 0; border-radius: 999px; background: var(--field); color: var(--muted); font: 800 12px var(--sg-sans);
+}
+/* main.css gives every <section> 110px of padding. */
+body.sig.sig-ins #mktRoot.ins section { padding-top: 0; padding-bottom: 0; }
+body.sig.sig-ins #mktRoot.ins .ins-below > section { display: flex; flex-direction: column; gap: 16px; }
+body.sig.sig-ins #mktRoot.ins .ins-below > section > .ins-h2 { margin: 0; }
+body.sig.sig-ins #mktRoot.ins .ins-grid3 { gap: 16px; }
+body.sig.sig-ins #mktRoot.ins .ins-grid4 { gap: 16px; }
+body.sig.sig-ins #mktRoot.ins .ins-tile {
+  position: relative; padding: 22px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+  transition: transform .3s var(--sg-ease), box-shadow .3s var(--sg-ease), border-color .3s;
+}
+body.sig.sig-ins #mktRoot.ins .ins-grid3 .ins-tile { display: flex; flex-direction: column; gap: 10px; }
+body.sig.sig-ins #mktRoot.ins .ins-grid3 .ins-tile:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: var(--sg-shadow); }
+body.sig.sig-ins #mktRoot.ins .ins-grid3 .ins-tile::before {
+  content: ''; width: 46px; height: 46px; border-radius: 12px; background: var(--chip) var(--ins-ic-heart) center / 22px no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins .ins-grid3 .ins-tile:nth-child(2)::before { background-image: var(--ins-ic-plane); }
+body.sig.sig-ins #mktRoot.ins .ins-grid3 .ins-tile:nth-child(3)::before { background-image: var(--ins-ic-headset); }
+body.sig.sig-ins #mktRoot.ins .ins-tile h3 { margin: 0; font: 800 18px var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-tile p { margin: 0; font: 500 14px/1.55 var(--sg-sans); color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-grid4 .ins-tile { padding: 20px; }
+body.sig.sig-ins #mktRoot.ins .ins-tile .ins-num { font-family: var(--sg-serif); font-weight: 600; font-size: 40px; line-height: 1; color: var(--link); }
+body.sig.sig-ins #mktRoot.ins .ins-grid4 .ins-tile p { margin-top: 10px; color: var(--text); }
+/* The questions: the heading on the left, one card of folds on the right. */
+body.sig.sig-ins #mktRoot.ins .ins-below > section.ins-faq { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1.6fr); column-gap: 32px; gap: 0 32px; align-items: start; }
+body.sig.sig-ins #mktRoot.ins .ins-faq > .ins-h2 { grid-column: 1; grid-row: 1 / span 20; }
+body.sig.sig-ins #mktRoot.ins .ins-faq details {
+  grid-column: 2; margin: 0; padding: 0; border: 1px solid var(--border); border-top: 0; border-radius: 0; background: var(--surface);
+}
+body.sig.sig-ins #mktRoot.ins .ins-faq details:first-of-type { border-top: 1px solid var(--border); border-radius: 18px 18px 0 0; }
+body.sig.sig-ins #mktRoot.ins .ins-faq details:last-of-type { border-radius: 0 0 18px 18px; }
+body.sig.sig-ins #mktRoot.ins .ins-faq summary {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; padding: 18px 22px;
+  list-style: none; font: 800 16px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-ins #mktRoot.ins .ins-faq summary::-webkit-details-marker { display: none; }
+body.sig.sig-ins #mktRoot.ins .ins-faq summary::after {
+  content: ''; flex: none; width: 18px; height: 18px; background: var(--link); transition: transform .25s;
+  -webkit-mask: var(--ins-mk-chev) center / contain no-repeat; mask: var(--ins-mk-chev) center / contain no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins .ins-faq details[open] summary::after { transform: rotate(180deg); }
+body.sig.sig-ins #mktRoot.ins .ins-faq details p { margin: 0; padding: 0 22px 18px; max-width: 820px; font: 500 14px/1.6 var(--sg-sans); color: var(--muted); }
+
+/* ==========================================================================
+   4. THE STEP CARD (facts + progress rail) AND I2 · THE PLANS
+   ========================================================================== */
+body.sig.sig-ins #mktRoot.ins .ins-sg-cardwrap { position: relative; z-index: 2; margin-top: -118px; }
+body.sig.sig-ins #mktRoot.ins .ins-sg-card {
+  overflow: hidden; border: 1px solid var(--border); border-radius: 22px; background: var(--surface);
+  box-shadow: 0 24px 60px rgba(0, 0, 0, .22); animation: sgRise .7s var(--sg-ease) .15s both;
+}
+/* The search, on one line: Dates, Travellers, Plan, and Modify search. */
+body.sig.sig-ins #mktRoot.ins .ins-sg-card .ins-bar {
+  display: flex; align-items: center; gap: 28px; padding: 20px 28px; border-radius: 0; background: none; color: var(--text);
+}
+body.sig.sig-ins #mktRoot.ins .ins-bar__facts { flex: 1; display: grid; grid-template-columns: repeat(3, minmax(0, auto)); justify-content: start; gap: 28px 48px; }
+body.sig.sig-ins #mktRoot.ins .ins-bar__facts > span { display: flex; flex-direction: column; gap: 3px; min-width: 0; }
+body.sig.sig-ins #mktRoot.ins .ins-bar__facts span span { margin: 0; font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-bar__facts b { font: 800 20px var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-sg-card .ins-bar .ins-btn--light {
+  gap: 6px; padding: 0; border: 0; background: none; color: var(--link); font: 800 13px var(--sg-sans); white-space: nowrap;
+}
+body.sig.sig-ins #mktRoot.ins .ins-sg-card .ins-bar .ins-btn--light::before {
+  content: ''; width: 14px; height: 14px; background: currentColor;
+  -webkit-mask: var(--ins-mk-edit) center / contain no-repeat; mask: var(--ins-mk-edit) center / contain no-repeat;
+}
+/* The progress rail: the card's foot, on the field colour. */
+body.sig.sig-ins #mktRoot.ins .ins-sg-card .ins-stepper { border: 0; background: var(--field); }
+body.sig.sig-ins #mktRoot.ins .ins-sg-card .ins-bar + .ins-stepper { border-top: 1px solid var(--border); }
+body.sig.sig-ins #mktRoot.ins .ins-stepper ol { max-width: none; margin: 0; padding: 16px 28px; gap: 10px; flex-wrap: nowrap; }
+body.sig.sig-ins #mktRoot.ins .ins-stepper li { flex: 0 0 auto; gap: 8px; font: 600 13px var(--sg-sans); color: var(--muted); white-space: nowrap; }
+body.sig.sig-ins #mktRoot.ins .ins-stepper li + li { flex: 1 1 auto; }
+body.sig.sig-ins #mktRoot.ins .ins-stepper li + li::before { flex: 1 1 auto; width: auto; min-width: 14px; height: 2px; margin: 0 2px 0 0; border-radius: 2px; background: var(--border); }
+body.sig.sig-ins #mktRoot.ins .ins-stepper li:is(.is-done, .is-on)::before { background: var(--accent); }
+body.sig.sig-ins #mktRoot.ins .ins-stepper li i {
+  flex: none; width: 26px; height: 26px; border: 1.5px solid var(--fieldbd); background: transparent; color: var(--muted); font: 700 12px var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins .ins-stepper li.is-done { font-weight: 700; color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-stepper li.is-done i { border-color: var(--accent); background: var(--accent); color: var(--onaccent); font-weight: 800; }
+body.sig.sig-ins #mktRoot.ins .ins-stepper li.is-on { font-weight: 800; color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-stepper li.is-on i { border: 2px solid var(--accent); background: var(--chip); color: var(--link); font-weight: 800; box-shadow: 0 0 0 5px var(--chip); }
+
+/* Above the photo band's foot (the hero is positioned; the step is not). */
+body.sig.sig-ins #mktRoot.ins :is(.ins-page, .ins-done) { position: relative; z-index: 1; }
+body.sig.sig-ins #mktRoot.ins .ins-page { padding: 26px 24px 0; }
+body.sig.sig-ins #mktRoot.ins .ins-split { display: grid; gap: 26px; margin-top: 0; align-items: start; }
+body.sig.sig-ins #mktRoot.ins .ins-split:has(> .ins-side) { grid-template-columns: 290px minmax(0, 1fr); }
+body.sig.sig-ins #mktRoot.ins .ins-split:has(> .ins-sum) { grid-template-columns: minmax(0, 1fr) 370px; }
+body.sig.sig-ins #mktRoot.ins .ins-main { gap: 16px; }
+
+/* The filter rail. */
+body.sig.sig-ins #mktRoot.ins .ins-side {
+  position: sticky; top: 92px; max-width: none; gap: 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text);
+  animation: sgRise .7s var(--sg-ease) .25s both;
+}
+body.sig.sig-ins #mktRoot.ins .ins-side > div:first-child { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+body.sig.sig-ins #mktRoot.ins .ins-side > div:first-child b { display: flex; align-items: center; gap: 8px; font: 800 18px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-side > div:first-child b::before {
+  content: ''; width: 18px; height: 18px; background: var(--link);
+  -webkit-mask: var(--ins-mk-sliders) center / contain no-repeat; mask: var(--ins-mk-sliders) center / contain no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins .ins-side fieldset { gap: 10px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+body.sig.sig-ins #mktRoot.ins .ins-side legend { float: left; width: 100%; margin: 0 0 2px; padding: 0; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-side label { gap: 10px; font: 500 14px var(--sg-sans); color: var(--text); cursor: pointer; }
+body.sig.sig-ins #mktRoot.ins .ins-side > label { padding: 16px 20px; }
+body.sig.sig-ins #mktRoot.ins .ins-side input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+
+/* Results: the count and Sort by. */
+body.sig.sig-ins #mktRoot.ins .ins-main select[data-act="sort"] {
+  min-width: 200px; padding: 10px 36px 10px 14px !important; border: 1px solid var(--fieldbd) !important; border-radius: 12px !important;
+  background: var(--surface) var(--ins-ic-chev) right 12px center / 16px no-repeat; color: var(--text);
+  font: 700 14px var(--sg-sans) !important; -webkit-appearance: none; appearance: none;
+}
+body.sig.sig-ins #mktRoot.ins .ins-main label:has(> select[data-act="sort"]) { font: 500 13px var(--sg-sans) !important; color: var(--muted); }
+
+/* A plan: who and what, the three perks, the price and Select. */
+body.sig.sig-ins #mktRoot.ins .ins-plan {
+  display: grid; grid-template-columns: minmax(0, 1.15fr) minmax(0, 1.3fr) auto; gap: 0 24px; align-items: center;
+  padding: 22px 24px; border: 1.5px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text);
+  overflow: hidden; animation: sgRise .6s var(--sg-ease) both; transition: border-color .2s, box-shadow .3s;
+}
+body.sig.sig-ins #mktRoot.ins .ins-plan:hover { border-color: var(--accent); box-shadow: var(--sg-shadow); }
+body.sig.sig-ins #mktRoot.ins .ins-plan.is-sel { border-color: var(--accent); }
+body.sig.sig-ins #mktRoot.ins .ins-plan__id { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; }
+body.sig.sig-ins #mktRoot.ins .ins-tag {
+  margin: 0; padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--chiptext);
+  font: 800 11px var(--sg-sans); letter-spacing: .08em;
+}
+body.sig.sig-ins #mktRoot.ins .ins-plan__ins { font: 800 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-plan__name { margin: 0 !important; font-family: var(--sg-serif); font-weight: 600; font-size: 28px; line-height: 1; color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-plan__cov { margin: 0; font: 500 14px var(--sg-sans); color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-perks { gap: 8px; font: 500 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-perks li { align-items: center; }
+body.sig.sig-ins #mktRoot.ins .ins-perks svg { stroke: var(--good); margin: 0; }
+body.sig.sig-ins #mktRoot.ins .ins-plan__buy { align-self: stretch; justify-content: center; gap: 6px; padding-left: 22px; border-left: 1px dashed var(--border); }
+body.sig.sig-ins #mktRoot.ins .ins-plan__price { font: 800 26px/1 var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-plan__note { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-plan__buy .ins-btn--primary { margin-top: 4px; }
+body.sig.sig-ins #mktRoot.ins .ins-plan__more {
+  grid-column: 1 / -1; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 22px -24px -22px; padding: 16px 24px;
+  border-top: 1px solid var(--border); background: var(--field);
+}
+body.sig.sig-ins #mktRoot.ins .ins-plan__more div { gap: 10px; padding: 10px 12px; border-radius: 10px; background: var(--surface); font: 500 13px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-plan__more span { color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-plan__more b { color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-empty { border: 1.5px dashed var(--fieldbd); border-radius: 20px; background: var(--surface); color: var(--text); }
+
+/* ==========================================================================
+   5. I3 · TRAVELLER DETAILS — one card per traveller, the contact card, and
+   the actions as the bar along the foot of the window.
+   ========================================================================== */
+body.sig.sig-ins #mktRoot.ins form.ins-main { gap: 20px; }
+body.sig.sig-ins #mktRoot.ins form.ins-main > p:first-of-type { margin: 0 !important; font: 500 15px/1.5 var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-sec {
+  padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text);
+  animation: sgRise .6s var(--sg-ease) both;
+}
+body.sig.sig-ins #mktRoot.ins .ins-sec h2 {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; padding: 14px 18px;
+  background: var(--field); font: 800 15px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-ins #mktRoot.ins .ins-sec h2::before {
+  content: ''; flex: none; width: 32px; height: 32px; border-radius: 50%;
+  background: var(--surface) var(--ins-ic-user) center / 16px no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins .ins-sec h2 small:empty { display: none; }
+body.sig.sig-ins #mktRoot.ins .ins-sec h2 small {
+  margin: 0; padding: 4px 10px; border-radius: 999px; background: var(--chip); color: var(--chiptext);
+  font: 800 12px var(--sg-sans); letter-spacing: 0;
+}
+/* The primary traveller: gold edge, gold head, a filled avatar. */
+body.sig.sig-ins #mktRoot.ins .ins-sec:has(h2 small:not(:empty)):not(:has([data-k^="c."])) { border: 1.5px solid var(--accent); }
+body.sig.sig-ins #mktRoot.ins .ins-sec:has(h2 small:not(:empty)):not(:has([data-k^="c."])) h2 { background: var(--chip); }
+body.sig.sig-ins #mktRoot.ins .ins-sec:has(h2 small:not(:empty)):not(:has([data-k^="c."])) h2::before { background: var(--accent) var(--ins-ic-user-on) center / 16px no-repeat; }
+body.sig.sig-ins #mktRoot.ins .ins-sec:has(h2 small:not(:empty)):not(:has([data-k^="c."])) h2 small { background: var(--surface); }
+/* The contact card: the board's card head, an icon tile and a sub line. */
+body.sig.sig-ins #mktRoot.ins .ins-sec:has([data-k^="c."]) h2 {
+  display: grid; grid-template-columns: 40px minmax(0, 1fr); column-gap: 14px; row-gap: 3px; padding: 22px 26px;
+  border-bottom: 1px solid var(--border); background: none; font-size: 21px;
+}
+body.sig.sig-ins #mktRoot.ins .ins-sec:has([data-k^="c."]) h2::before {
+  grid-row: 1 / span 2; width: 40px; height: 40px; border-radius: 12px; background: var(--chip) var(--ins-ic-mail) center / 20px no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins .ins-sec:has([data-k^="c."]) h2 small {
+  grid-column: 2; padding: 0; border-radius: 0; background: none; color: var(--muted); font: 500 14px var(--sg-sans);
+}
+/* Fields: twelve columns, spanned as the board draws them. */
+body.sig.sig-ins #mktRoot.ins .ins-sec .ins-form { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px 12px; padding: 16px 18px; }
+body.sig.sig-ins #mktRoot.ins .ins-sec:has([data-k^="c."]) .ins-form { padding: 20px 26px 26px; }
+body.sig.sig-ins #mktRoot.ins .ins-sec .ins-form > :nth-child(1) { grid-column: span 6; }
+body.sig.sig-ins #mktRoot.ins .ins-sec .ins-form > :nth-child(2) { grid-column: span 3; }
+body.sig.sig-ins #mktRoot.ins .ins-sec .ins-form > :nth-child(3) { grid-column: span 3; }
+body.sig.sig-ins #mktRoot.ins .ins-sec .ins-form > :nth-child(4) { grid-column: span 4; }
+body.sig.sig-ins #mktRoot.ins .ins-sec .ins-form > :nth-child(5) { grid-column: span 5; }
+body.sig.sig-ins #mktRoot.ins .ins-sec .ins-form > :nth-child(6) { grid-column: span 3; }
+body.sig.sig-ins #mktRoot.ins .ins-sec:has([data-k^="c."]) .ins-form > :nth-child(1) { grid-column: span 4; }
+body.sig.sig-ins #mktRoot.ins .ins-sec:has([data-k^="c."]) .ins-form > :nth-child(2) { grid-column: span 5; }
+body.sig.sig-ins #mktRoot.ins .ins-sec:has([data-k^="c."]) .ins-form > :nth-child(3) { grid-column: span 3; }
+body.sig.sig-ins #mktRoot.ins .ins-in { gap: 6px; min-width: 0; font: 700 12px var(--sg-sans); letter-spacing: .06em; color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-in :is(input, select) {
+  width: 100%; min-width: 0; padding: 12px 14px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background-color: var(--surface); color: var(--text); font: 600 15px var(--sg-sans); color-scheme: inherit;
+}
+body.sig.sig-ins #mktRoot.ins .ins-in select {
+  -webkit-appearance: none; appearance: none; padding-right: 38px;
+  background-image: var(--ins-ic-chev); background-repeat: no-repeat; background-position: right 12px center; background-size: 16px;
+}
+body.sig.sig-ins #mktRoot.ins .ins-in :is(input, select)::placeholder { color: var(--muted); font-weight: 500; }
+body.sig.sig-ins #mktRoot.ins .ins-in :is(input, select):focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--chip); }
+body.sig.sig-ins #mktRoot.ins .ins-in.has-err :is(input, select) { border-color: var(--bad); }
+body.sig.sig-ins #mktRoot.ins .ins-in em { color: var(--bad); font: 600 12px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-check { gap: 10px; align-items: center; margin: 0; padding: 0 18px 18px; font: 500 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-check input { width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+body.sig.sig-ins #mktRoot.ins .ins-sec > .ins-check { margin-top: 0; }
+
+/* The actions: a bar along the foot of the window, across the page. */
+body.sig.sig-ins #mktRoot.ins form.ins-main > .ins-actions {
+  position: sticky; bottom: 0; z-index: 5; isolation: isolate; justify-content: space-between; align-items: center;
+  width: calc(100% + 396px); margin-top: 16px; padding: 16px 0;
+}
+body.sig.sig-ins #mktRoot.ins form.ins-main > .ins-actions::before {
+  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: -100vmax; right: -100vmax;
+  border-top: 1px solid var(--border); background: var(--surface); box-shadow: 0 -14px 40px rgba(0, 0, 0, .10);
+}
+body.sig.sig-ins #mktRoot.ins form.ins-main > .ins-actions .ins-btn--ghost { gap: 8px; padding: 12px 16px; }
+body.sig.sig-ins #mktRoot.ins form.ins-main > .ins-actions .ins-btn--ghost::before {
+  content: ''; width: 16px; height: 16px; background: currentColor;
+  -webkit-mask: var(--ins-mk-back) center / contain no-repeat; mask: var(--ins-mk-back) center / contain no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins form.ins-main > .ins-actions .ins-btn--primary { padding: 16px 26px; border-radius: 14px; font-size: 16px; }
+
+/* ==========================================================================
+   6. THE PRICE SUMMARY ("Your plan") AND THE PROMO CODE
+   ========================================================================== */
+body.sig.sig-ins #mktRoot.ins .ins-sum {
+  position: sticky; top: 92px; max-width: none; gap: 0; padding: 0; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface); color: var(--text);
+  animation: sgRise .7s var(--sg-ease) .3s both;
+}
+body.sig.sig-ins #mktRoot.ins .ins-sum > b:first-child { display: block; padding: 18px 20px; border-bottom: 1px solid var(--border); font: 800 18px var(--sg-sans) !important; }
+body.sig.sig-ins #mktRoot.ins .ins-sum__box {
+  display: grid; grid-template-columns: 46px minmax(0, 1fr) minmax(0, .8fr); column-gap: 12px; row-gap: 1px; align-items: center;
+  padding: 16px 20px; border-radius: 0; border-bottom: 1px solid var(--border); background: none; color: var(--muted); font: 500 12px var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins .ins-sum__box::before {
+  content: ''; grid-column: 1; grid-row: 1 / span 3; width: 46px; height: 46px; border-radius: 12px;
+  background: var(--chip) var(--ins-ic-shield) center / 22px no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins .ins-sum__box > :nth-child(-n+3) { grid-column: 2 / -1; }
+body.sig.sig-ins #mktRoot.ins .ins-sum__box > span:first-child { font: 800 12px var(--sg-sans) !important; color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-sum__box b { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-sum__box > span:nth-child(4), body.sig.sig-ins #mktRoot.ins .ins-sum__box > span:nth-child(5) {
+  margin-top: 12px; padding: 10px 12px; border-radius: 10px; background: var(--field); color: var(--text); font: 700 13px var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins .ins-sum__box > span:nth-child(4) { grid-column: 1 / 3; }
+body.sig.sig-ins #mktRoot.ins .ins-sum__box > span:nth-child(5) { grid-column: 3; }
+body.sig.sig-ins #mktRoot.ins .ins-sum__rows { gap: 9px; padding: 14px 20px 0; font: 500 14px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-sum__rows div > span:first-child { color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-sum__rows div > span:last-child { font-weight: 700; color: var(--text); white-space: nowrap; }
+body.sig.sig-ins #mktRoot.ins .ins-sum__rows .is-off > span { color: var(--good) !important; }
+body.sig.sig-ins #mktRoot.ins .ins-sum__rows .is-total {
+  align-items: center; margin: 7px -20px 0; padding: 16px 20px; border-top: 0; background: var(--chip); font: 800 15px var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins .ins-sum__rows .is-total > span:first-child { color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-sum__rows .is-total > span:last-child { font: 800 24px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-promo { gap: 8px; padding: 16px 20px 0; border-top: 1px solid var(--border); }
+body.sig.sig-ins #mktRoot.ins .ins-promo input {
+  padding: 10px 12px; border: 1px solid var(--fieldbd); border-radius: 12px; background: var(--field); color: var(--text);
+  font: 700 14px var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins .ins-promo .ins-btn--ghost { padding: 10px 16px !important; border: 0; background: var(--pill); color: var(--pilltext); }
+body.sig.sig-ins #mktRoot.ins .ins-promo .ins-btn--ghost:hover { color: var(--pilltext); filter: brightness(1.1); }
+body.sig.sig-ins #mktRoot.ins .ins-promo-msg { margin: 0; padding: 10px 20px 0; font: 600 13px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-fine { margin: 0; padding: 14px 20px 16px; font: 500 12px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-sum__rows + .ins-fine { margin-top: 0; }
+
+/* ==========================================================================
+   7. I4 · PAYMENT — the methods as cards, the method's panel beside them.
+   ========================================================================== */
+body.sig.sig-ins #mktRoot.ins .ins-pay { display: grid; grid-template-columns: 300px minmax(0, 1fr); gap: 18px; align-items: start; overflow: visible; border-radius: 0; background: none; }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs { max-width: none; gap: 10px; border: 0; background: none; }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button {
+  display: flex; align-items: center; gap: 12px; padding: 14px 16px; border: 1.5px solid var(--border); border-radius: 14px;
+  background: var(--surface); color: var(--text); font: 800 14px var(--sg-sans); transition: border-color .2s, background-color .2s;
+}
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button::before {
+  content: ''; flex: none; width: 38px; height: 38px; border-radius: 10px; background: var(--field) var(--ins-ic-phone) center / 18px no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[data-v="card"]::before { background-image: var(--ins-ic-card); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[data-v="net"]::before { background-image: var(--ins-ic-bank); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[data-v="wallet"]::before { background-image: var(--ins-ic-wallet); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button::after {
+  content: ''; flex: none; width: 18px; height: 18px; margin-left: auto; border-radius: 50%; box-sizing: border-box;
+  border: 2px solid var(--border); box-shadow: inset 0 0 0 3px var(--surface);
+}
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button:hover { border-color: var(--accent); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[aria-selected="true"] { border: 1.5px solid var(--accent); background: var(--chip); color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[aria-selected="true"]::before { background-color: var(--accent); background-image: var(--ins-ic-phone-on); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[data-v="card"][aria-selected="true"]::before { background-image: var(--ins-ic-card-on); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[data-v="net"][aria-selected="true"]::before { background-image: var(--ins-ic-bank-on); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[data-v="wallet"][aria-selected="true"]::before { background-image: var(--ins-ic-wallet-on); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button[aria-selected="true"]::after { border-color: var(--accent); background: var(--accent); box-shadow: inset 0 0 0 3px var(--chip); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__body {
+  gap: 16px; padding: 20px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text);
+}
+body.sig.sig-ins #mktRoot.ins .ins-pay__body .ins-form { max-width: none; gap: 12px; }
+body.sig.sig-ins #mktRoot.ins .ins-pay__body > p { font: 500 13px/1.5 var(--sg-sans) !important; }
+body.sig.sig-ins #mktRoot.ins .ins-ok { gap: 10px; padding: 14px 16px; border-radius: 14px; background: var(--goodbg); color: var(--good); font: 700 13px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-ok svg { stroke: var(--good); }
+body.sig.sig-ins #mktRoot.ins .ins-pay__body .ins-check { padding: 0; align-items: flex-start; font-size: 13px !important; }
+body.sig.sig-ins #mktRoot.ins .ins-pay__body .ins-check input { margin-top: 1px; }
+body.sig.sig-ins #mktRoot.ins .ins-pay__body [data-act="pay"] { align-self: stretch !important; width: 100%; padding: 16px 26px !important; border-radius: 14px; font-size: 16px !important; }
+body.sig.sig-ins #mktRoot.ins .ins-pay__body [data-act="pay"]::before {
+  content: ''; width: 18px; height: 18px; background: currentColor;
+  -webkit-mask: var(--ins-mk-lock) center / contain no-repeat; mask: var(--ins-mk-lock) center / contain no-repeat;
+}
+body.sig.sig-ins #mktRoot.ins .ins-pay__body > div:has(+ .ins-demo), body.sig.sig-ins #mktRoot.ins .ins-pay__body > div:last-child:not(.ins-processing) { text-align: center; font: 500 12px var(--sg-sans) !important; color: var(--muted) !important; }
+body.sig.sig-ins #mktRoot.ins .ins-demo {
+  margin: 0; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--warnbg); color: var(--muted); font: 500 13px/1.5 var(--sg-sans);
+}
+body.sig.sig-ins #mktRoot.ins .ins-processing { gap: 12px; padding: 14px 16px; border-radius: 14px; background: var(--field); font: 700 14px var(--sg-sans); }
+body.sig.sig-ins #mktRoot.ins .ins-spin { border-color: var(--border); border-top-color: var(--accent); }
+body.sig.sig-ins #mktRoot.ins .ins-main > [data-act="go"][data-v="travellers"] {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 16px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  font: 700 14px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-ins #mktRoot.ins .ins-main > [data-act="go"][data-v="travellers"]:hover { border-color: var(--accent); color: var(--link); }
+
+/* ==========================================================================
+   8. I5 · POLICY ISSUED — the title in the photo (ins-signature.js), the
+   result card (the tick and the line under it), the policy facts and the
+   emergency band on the left, the actions on the right.
+   ========================================================================== */
+body.sig.sig-ins #mktRoot.ins .ins-done {
+  position: relative; z-index: 2; display: grid; grid-template-columns: minmax(0, 1fr) 370px; gap: 20px 26px; align-items: start;
+  max-width: 1240px; margin: 0 auto; padding: 26px 24px 0;
+}
+body.sig.sig-ins #mktRoot.ins .ins-done__head {
+  grid-column: 1 / -1; display: grid; grid-template-columns: auto minmax(0, 1fr); gap: 24px; align-items: center; padding: 26px 30px;
+  border: 1px solid var(--border); border-radius: 22px; background: var(--surface);
+  animation: sgRise .7s var(--sg-ease) .2s both;
+}
+body.sig.sig-ins #mktRoot.ins .ins-done__icon { width: 84px; height: 84px; border: 3px solid var(--good); background: var(--goodbg); }
+body.sig.sig-ins #mktRoot.ins .ins-done__icon svg { width: 38px; height: 38px; stroke: var(--good); }
+body.sig.sig-ins #mktRoot.ins .ins-done__head h1 { margin: 0; font-family: var(--sg-serif); font-weight: 600; font-size: 48px; line-height: 1; color: var(--text); }
+body.sig.sig-ins #mktRoot.ins .ins-done__head h1:focus { outline: none; }
+body.sig.sig-ins #mktRoot.ins .ins-done__head p { margin: 8px 0 0; font: 500 15px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-facts {
+  grid-column: 1; grid-row: 2; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; padding: 22px;
+  border: 1px solid var(--border); border-radius: 20px; background: var(--surface);
+}
+body.sig.sig-ins #mktRoot.ins .ins-facts > div { min-width: 0; padding: 14px 16px; border-radius: 12px; background: var(--field); }
+body.sig.sig-ins #mktRoot.ins .ins-facts div > span { font: 800 12px var(--sg-sans); letter-spacing: .08em; color: var(--muted); }
+body.sig.sig-ins #mktRoot.ins .ins-facts div > b { margin-top: 5px; font: 800 15px var(--sg-sans); color: var(--text); overflow-wrap: anywhere; }
+body.sig.sig-ins #mktRoot.ins .ins-done > .ins-actions {
+  grid-column: 2; grid-row: 2 / span 2; flex-direction: column; gap: 10px; padding: 18px 20px;
+  border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+}
+body.sig.sig-ins #mktRoot.ins .ins-done > .ins-actions .ins-btn { justify-content: flex-start; width: 100%; padding: 13px 16px; }
+body.sig.sig-ins #mktRoot.ins .ins-help {
+  grid-column: 1; grid-row: 3; gap: 16px; padding: 20px 22px; border-radius: 18px; background: var(--band); color: var(--bandtext);
+}
+body.sig.sig-ins #mktRoot.ins .ins-help span { font: 800 12px var(--sg-sans); letter-spacing: .1em; color: var(--hero-gold); }
+body.sig.sig-ins #mktRoot.ins .ins-help b { margin-top: 6px; font-family: var(--sg-serif); font-weight: 600; font-size: 24px; line-height: 1.15; color: var(--bandtext); }
+body.sig.sig-ins #mktRoot.ins .ins-help .ins-btn--light { border: 1px solid rgba(255, 255, 255, .35); color: var(--bandtext); }
+body.sig.sig-ins #mktRoot.ins .ins-help .ins-btn--light:hover { border-color: var(--hero-gold); background: transparent; }
+body.sig.sig-ins .ins-toast { border-radius: 12px; background: var(--band); color: var(--bandtext); font: 700 14px var(--sg-sans); }
+
+/* ==========================================================================
+   9. NARROWER WIDTHS. Only the desktop (1440px) is designed; below it the
+   same pieces stack, nothing is hidden.
+   ========================================================================== */
+@media (max-width: 1100px) {
+  body.sig.sig-ins #mktRoot.ins .ins-split:has(> .ins-sum) { grid-template-columns: minmax(0, 1fr) 320px; }
+  body.sig.sig-ins #mktRoot.ins form.ins-main > .ins-actions { width: calc(100% + 346px); }
+  body.sig.sig-ins #mktRoot.ins .ins-plan { grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 16px 24px; }
+  body.sig.sig-ins #mktRoot.ins .ins-plan__buy { grid-column: 1 / -1; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: flex-start; padding: 16px 0 0; border-left: 0; border-top: 1px dashed var(--border); }
+  body.sig.sig-ins #mktRoot.ins .ins-plan__more { margin-top: 6px; }
+  body.sig.sig-ins #mktRoot.ins .ins-done { grid-template-columns: minmax(0, 1fr) 300px; }
+}
+@media (max-width: 900px) {
+  body.sig.sig-ins #mktRoot.ins .ins-fields { grid-template-columns: 1fr 1fr; }
+  body.sig.sig-ins #mktRoot.ins .ins-field:nth-child(-n+2) { border-bottom: 1px solid var(--fieldbd); }
+  body.sig.sig-ins #mktRoot.ins .ins-split:has(> .ins-side), body.sig.sig-ins #mktRoot.ins .ins-split:has(> .ins-sum) { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-ins #mktRoot.ins :is(.ins-side, .ins-sum) { position: static; }
+  body.sig.sig-ins #mktRoot.ins form.ins-main > .ins-actions { width: 100%; }
+  body.sig.sig-ins #mktRoot.ins .ins-below > section.ins-faq { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-ins #mktRoot.ins .ins-faq > .ins-h2 { grid-row: auto; margin-bottom: 16px; }
+  body.sig.sig-ins #mktRoot.ins .ins-faq details { grid-column: 1; }
+  body.sig.sig-ins #mktRoot.ins .ins-pay { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-ins #mktRoot.ins .ins-pay__tabs { flex-direction: row; flex-wrap: wrap; }
+  body.sig.sig-ins #mktRoot.ins .ins-pay__tabs button { flex: 1 1 200px; }
+  body.sig.sig-ins #mktRoot.ins .ins-done { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-ins #mktRoot.ins .ins-done > .ins-actions, body.sig.sig-ins #mktRoot.ins .ins-help, body.sig.sig-ins #mktRoot.ins .ins-facts { grid-column: 1; grid-row: auto; }
+  body.sig.sig-ins #mktRoot.ins .ins-stepper ol { overflow-x: auto; scrollbar-width: none; }
+  body.sig.sig-ins #mktRoot.ins .ins-bar__facts { grid-template-columns: repeat(2, minmax(0, auto)); }
+}
+@media (max-width: 760px) {
+  body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero) > :is(.ins-wrap, .ins-sg-hero__in) { padding-top: 112px; }
+  body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero) h1 { font-size: 40px; }
+  body.sig.sig-ins #mktRoot.ins .ins-h2 { font-size: 32px; }
+  body.sig.sig-ins #mktRoot.ins .ins-search { padding: 18px; }
+  body.sig.sig-ins #mktRoot.ins .ins-offer { margin-left: 0; }
+  body.sig.sig-ins #mktRoot.ins .ins-plantype { padding-right: 0; }
+  body.sig.sig-ins #mktRoot.ins .ins-cta { position: static; margin-top: 14px; justify-content: stretch; }
+  body.sig.sig-ins #mktRoot.ins .ins-cta .ins-btn { width: 100%; }
+  body.sig.sig-ins #mktRoot.ins .ins-sg-card .ins-bar { flex-direction: column; align-items: flex-start; gap: 14px; padding: 18px; }
+  body.sig.sig-ins #mktRoot.ins .ins-stepper ol { padding: 14px 18px; }
+  body.sig.sig-ins #mktRoot.ins .ins-sec .ins-form > *, body.sig.sig-ins #mktRoot.ins .ins-sec:has([data-k^="c."]) .ins-form > * { grid-column: 1 / -1 !important; }
+  body.sig.sig-ins #mktRoot.ins .ins-plan { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-ins #mktRoot.ins .ins-plan__more { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-ins #mktRoot.ins .ins-done__head { grid-template-columns: minmax(0, 1fr); padding: 22px 18px; }
+  body.sig.sig-ins #mktRoot.ins .ins-done__head h1 { font-size: 36px; }
+  body.sig.sig-ins #mktRoot.ins .ins-facts { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-ins #mktRoot.ins .ins-trust { flex-direction: column; align-items: flex-start; }
+}
+@media (max-width: 560px) {
+  body.sig.sig-ins #mktRoot.ins .ins-fields, body.sig.sig-ins #mktRoot.ins .ins-grid3, body.sig.sig-ins #mktRoot.ins .ins-grid4 { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-ins #mktRoot.ins .ins-field { border-bottom: 1px solid var(--fieldbd); }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.sig.sig-ins #mktRoot.ins :is(.ins-hero, .ins-sg-hero)::before { animation: none; }
+  body.sig.sig-ins #mktRoot.ins :is(.ins-hero__kicker, .ins-sg-eyebrow, .ins-hero h1, .ins-sg-hero h1, .ins-hero p, .ins-search, .ins-sg-card, .ins-side, .ins-plan, .ins-sec, .ins-sum, .ins-done__head) { animation: none; }
+  body.sig.sig-ins #mktRoot.ins :is(.ins-tile, .ins-plan, .ins-faq summary::after) { transition: none; }
+}

@@ -4,7 +4,7 @@
 //   * the hero reads "Your multi-city journey" and draws a route timeline FROM THE SEARCH — two different
 //     itineraries give two different timelines (nothing is hardcoded), with codes, cities, the flight count,
 //     the day(s), the party, the cabin and "Sample schedule — demonstration data"
-//   * one leg card per leg (any number): the one on screen is the Fare Summary's pale-gold card, the others plain One-Way white; clicking a card shows THAT leg's flights,
+//   * one leg card per leg (any number): the one on screen is the Signature pale-gold chip, the others plain One-Way white; clicking a card shows THAT leg's flights,
 //     writes ?leg=N, keeps the rest of the search, and Back / Forward walk the legs
 //   * filters belong to the leg on screen: a filter ticked on leg 1 is still there when you come back, and does
 //     not leak onto the other legs; a pick on a leg survives moving to another leg
@@ -13,9 +13,9 @@
 //     REMEMBERS the flight for the leg (data-fx-pick) - there is no Book / data-tx-book control on the cards; the whole trip books from the single "Book this trip" CTA once every leg has a chosen flight
 //   * the leg cards, SELECT and VIEW DETAILS are the One-Way / Booking Summary design, compared property by property in computed styles
 //   * the page has ONE colour identity with One-Way: the same hero overlay and photo opacity (and a photo that does not follow the leg),
-//     the sample-flight banner in the Fare Summary wash, and the card, price panel and text colours read from the same tokens
+//     the sample-flight banner in the Signature pale-gold chip, and the card, price panel and text colours read from the same tokens
 //   * Edit Search opens the full editor holding the whole itinerary
-//   * one-way and round trip keep their own cards and still render in the same night-band design
+//   * one-way and round trip keep their own cards and still render in the same Signature design
 //   * no horizontal overflow at 1536 / 1280 / 1024 / 768 / 414 / 390 / 375 / 360, and no console errors
 //
 // Needs Chrome/Edge and a server answering at JPW_BASE (default http://127.0.0.1:8000). Skips with a reason otherwise.
@@ -100,7 +100,7 @@ ui('hero: "Your multi-city journey" and a route timeline drawn from the search, 
   assert.match(four.meta, /^4 flights · \d\d \w{3} · 1 Adult · Economy$/, 'a single day is not a range');
 });
 
-ui('leg cards: one per leg, the one on screen the pale-gold Fare Summary card and the others white; every leg can be selected and shows ITS flights', async (page) => {
+ui('leg cards: one per leg, the one on screen the pale-gold chip and the others white; every leg can be selected and shows ITS flights', async (page) => {
   await open(page, MULTI());
   let s = await snap(page);
   assert.deepEqual(s.on, [true, false, false]); assert.deepEqual(s.pressed, ['true', 'false', 'false']);
@@ -108,14 +108,13 @@ ui('leg cards: one per leg, the one on screen the pale-gold Fare Summary card an
   assert.match(s.head, /^Flight 1: Hyderabad to Bengaluru$/);
   assert.deepEqual(s.origins, ['HYD']); assert.deepEqual(s.dests, ['BLR']);
   assert.ok(s.cards > 0);
-  /* The leg on screen is the Fare Summary's pale-gold card (--ds-wash-gold) with a firmer gold-ink outline and a filled number badge;
-     a leg that is not on screen is a plain One-Way card surface: white, no gradient, the card hairline. Parity with the real Fare
-     Summary card and the real One-Way card is checked property by property in the computed-styles test below. */
+  /* Signature design (docs/web-redesign, flow-signature.css): the leg on screen is the selected date tile's pale-gold chip with the
+     gold outline and a filled navy number badge; a leg that is not on screen is the white card surface. Light theme values. */
   const gold = await page.eval(`(() => { const cs = (e) => getComputedStyle(e); const on = document.querySelector('.fx-leg.is-on'), off = document.querySelectorAll('.fx-leg')[1];
     return { onBg: cs(on).backgroundImage, offBg: cs(off).backgroundImage, onBgc: cs(on).backgroundColor, offBgc: cs(off).backgroundColor,
       onBadge: cs(on.querySelector('.fx-leg-n')).backgroundColor, offBadge: cs(off.querySelector('.fx-leg-n')).backgroundColor, onBd: cs(on).borderTopColor, offBd: cs(off).borderTopColor }; })()`);
-  assert.match(gold.onBg, /rgba\(217, 178, 111, 0\.16\).*rgba\(217, 178, 111, 0\.04\)/, 'the leg on screen carries the Fare Summary wash');
-  assert.equal(gold.onBgc, 'rgb(253, 251, 248)');
+  assert.equal(gold.onBg, 'none'); assert.equal(gold.onBgc, 'rgb(251, 243, 223)', 'the leg on screen is the pale-gold chip');
+  assert.equal(gold.onBd, 'rgb(212, 175, 90)', 'with the gold outline');
   assert.equal(gold.offBg, 'none', 'a leg that is not on screen has no gold at all'); assert.equal(gold.offBgc, 'rgb(255, 255, 255)', 'it is white, like a One-Way card');
   assert.notEqual(gold.onBd, gold.offBd, 'the one on screen has a firmer outline');
   assert.notEqual(gold.onBadge, gold.offBadge, 'and a filled number badge');
@@ -243,13 +242,14 @@ ui('Edit Search opens the full editor holding the whole itinerary', async (page)
   assert.deepEqual(f.to.map(v => v.match(/\(([A-Z]{3})\)/)[1]), ['BLR', 'HYD', 'DEL']);
 });
 
-ui('one-way and round trip keep their own cards, in the same night-band design', async (page) => {
+ui('one-way and round trip keep their own cards, in the same Signature design', async (page) => {
   await open(page, `/flights?trip=oneway&from=HYD&to=DEL&depart=${iso(3)}&adults=1&cabin=economy`);
   assert.equal(await page.eval(`document.querySelectorAll('.fx-leg, .fx-route').length`), 0, 'no leg cards or timeline on a one-way page');
   assert.ok(await page.eval(`document.querySelectorAll('#txFlightList .tx-flight:not(.jf-leg-card)').length`) > 0);
   assert.ok(await page.eval(`document.querySelectorAll('#txFlightList [data-tx-book]').length`) > 0, 'one-way still books through Select');
-  const night = await page.eval(`JSON.stringify({ band: getComputedStyle(document.querySelector('.tx-scope')).backgroundColor, panel: getComputedStyle(document.getElementById('txFilters')).backgroundColor })`).then(JSON.parse);
-  assert.equal(night.band, 'rgb(10, 20, 36)'); assert.equal(night.panel, 'rgb(15, 28, 49)');
+  // the Signature light page: the pale page ground, the filters on the white surface
+  const sig = await page.eval(`JSON.stringify({ band: getComputedStyle(document.querySelector('.tx-scope')).backgroundColor, panel: getComputedStyle(document.getElementById('txFilters')).backgroundColor })`).then(JSON.parse);
+  assert.equal(sig.band, 'rgb(244, 246, 250)'); assert.equal(sig.panel, 'rgb(255, 255, 255)');
 
   await open(page, `/flights?trip=round&from=HYD&to=BLR&depart=${iso(3)}&ret=${iso(5)}&adults=1&cabin=economy`);
   assert.equal(await page.eval(`document.querySelectorAll('.fx-leg, .fx-route').length`), 0);
@@ -276,13 +276,12 @@ for (const [w, h] of [[1536, 900], [1280, 800], [1024, 768], [768, 1024], [414, 
 
 
 /* =====================================================================================================================
-   THE ONE-WAY / BOOKING SUMMARY DESIGN, compared in computed styles
+   THE ONE-WAY DESIGN, compared in computed styles
    =====================================================================================================================
-   The multi-city SELECT and VIEW DETAILS are the One-Way card's own buttons, and the journey cards are the flight Booking
-   Summary's pale-gold card. "Looks the same" is not a thing to eyeball: every computed property of the real One-Way button
-   is read, in each state, and the multi-city one must equal it; the real Booking Summary card (opened from a One-Way
-   SELECT) is read and each journey card must carry its background, border and radius. Width is the one thing allowed to
-   differ - the multi-city price panel is its own column. */
+   The multi-city SELECT and VIEW DETAILS are the One-Way card's own buttons. "Looks the same" is not a thing to eyeball:
+   every computed property of the real One-Way button is read, in each state, and the multi-city one must equal it. The
+   journey cards follow the Signature design (flow-signature.css): the leg on screen is the pale-gold chip with the gold
+   outline, the others the One-Way card's white surface, radius and (no) shadow. Light theme values. */
 const PROPS = ['backgroundColor', 'backgroundImage', 'color', 'fontFamily', 'fontSize', 'fontWeight', 'letterSpacing', 'textTransform', 'lineHeight', 'paddingTop', 'paddingRight', 'paddingBottom',
   'paddingLeft', 'minHeight', 'height', 'borderTopWidth', 'borderTopColor', 'borderBottomWidth', 'borderBottomColor', 'borderRadius', 'boxShadow', 'transform', 'opacity'];
 const read = (page, sel) => page.eval(`(() => { const e = document.querySelector(${JSON.stringify(sel)}); if (!e) return null; const cs = getComputedStyle(e), o = {}; ${JSON.stringify(PROPS)}.forEach(p => { o[p] = cs[p]; }); return o; })()`);
@@ -298,22 +297,13 @@ async function statesOf(page, sel, list) {
 }
 const ALL = [['rest', []], ['hover', ['hover']], ['focus-visible', ['focus', 'focus-visible']], ['active', ['hover', 'active']]];
 
-ui('the journey cards, SELECT and VIEW DETAILS are the One-Way / Booking Summary design (computed styles, property by property)', async (page) => {
-  // 1. the One-Way page: its SELECT, its VIEW DETAILS, then the Booking Summary card its SELECT opens
+ui('the journey cards, SELECT and VIEW DETAILS are the One-Way design (computed styles, property by property)', async (page) => {
+  // 1. the One-Way page: its card, its SELECT and its VIEW DETAILS
   await open(page, `/flights?trip=oneway&from=HYD&to=DEL&depart=${iso(3)}&adults=1&cabin=economy`);
   await page.waitFor(() => document.querySelectorAll('#txFlightList .jf .jf-select').length > 0, { label: 'one-way SELECT' });
+  const oneCard = await read(page, '#txFlightList .tx-flight.jf:not(.tx-sk-flight)');
   const oneSelect = await statesOf(page, '#txFlightList .jf .jf-select', ALL);
   const oneMore = await statesOf(page, '#txFlightList .jf .jf-more', ALL.slice(0, 3));
-  await page.eval(`document.querySelector('#txFlightList .jf .jf-select').click()`);
-  await page.waitFor(() => !!document.querySelector('.bk-sheet.is-flight .bk-price'), { label: 'the Booking Summary card', timeout: 15000 });
-  await sleep(1200);
-  const summary = await read(page, '.bk-sheet.is-flight .bk-price');
-  // the One-Way flight card itself, read on the same page before the booking sheet opened
-  await open(page, `/flights?trip=oneway&from=HYD&to=DEL&depart=${iso(3)}&adults=1&cabin=economy`);
-  const oneCard = await read(page, '#txFlightList .tx-flight.jf:not(.tx-sk-flight)');
-  await page.eval(`document.querySelector('#txFlightList .jf .jf-select').click()`);
-  await page.waitFor(() => !!document.querySelector('.bk-sheet.is-flight .bk-price'), { label: 'the Booking Summary card (again)', timeout: 15000 });
-  await sleep(800);
 
   // 2. the multi-city page
   await open(page, MULTI());
@@ -327,20 +317,17 @@ ui('the journey cards, SELECT and VIEW DETAILS are the One-Way / Booking Summary
   same('VIEW DETAILS', oneMore, mMore);
   assert.deepEqual(diffs, [], 'SELECT / VIEW DETAILS differ from the One-Way ones');
 
-  assert.match(summary.backgroundImage, /rgba\(217, 178, 111, 0\.16\).*rgba\(217, 178, 111, 0\.04\)/, 'the Booking Summary wash is what we expect to compare against');
   const on = cards.filter(c => c.on), off = cards.filter(c => !c.on);
   assert.equal(on.length, 1); assert.ok(off.length >= 1);
-  for (const c of on) {                                  // the leg on screen == the Booking Summary card
-    assert.equal(c.bgi, summary.backgroundImage, 'active card background gradient == Booking Summary');
-    assert.equal(c.bgc, summary.backgroundColor, 'active card ground == Booking Summary');
-    assert.equal(c.bw, summary.borderTopWidth); assert.equal(c.br, summary.borderRadius, 'radius == Booking Summary');
-    assert.equal(c.bs.slice(0, summary.boxShadow.length), summary.boxShadow, 'shadow == Booking Summary (the outline is added after it)');
-    assert.equal(c.color, 'rgb(21, 27, 39)', 'dark ink text');
+  for (const c of on) {                                  // the leg on screen: the pale-gold chip, the gold outline
+    assert.equal(c.bgi, 'none'); assert.equal(c.bgc, 'rgb(251, 243, 223)', 'the pale-gold chip');
+    assert.equal(c.bd, 'rgb(212, 175, 90)', 'the gold outline'); assert.equal(c.br, oneCard.borderRadius, 'radius == One-Way card');
+    assert.equal(c.color, 'rgb(11, 29, 53)', 'navy ink text');
   }
   for (const c of off) {                                 // a leg that is not on screen == the One-Way card surface
     assert.equal(c.bgi, 'none', 'no gold on an inactive leg'); assert.equal(c.bgc, oneCard.backgroundColor, 'ground == One-Way card');
     assert.equal(c.br, oneCard.borderRadius, 'radius == One-Way card'); assert.equal(c.bs, oneCard.boxShadow, 'shadow == One-Way card');
-    assert.equal(c.color, 'rgb(21, 27, 39)', 'dark ink text');
+    assert.equal(c.color, 'rgb(11, 29, 53)', 'navy ink text');
   }
 });
 
@@ -386,9 +373,9 @@ for (const [w, h] of [[1440, 900], [1280, 800], [768, 1024], [390, 844], [375, 6
     // SELECT picks for THIS leg, survives moving to another leg and back, un-picks on a second press, and never books
     await page.eval(`document.querySelector('#txFlightList .jf-leg-card .jf-select').click()`); await sleep(500);
     let st = JSON.parse(await page.eval(`JSON.stringify({ label: document.querySelector('.jf-leg-card.is-picked .jf-select').textContent.trim(), pressed: document.querySelector('.jf-leg-card.is-picked .jf-select').getAttribute('aria-pressed'),
-      picks: [...document.querySelectorAll('.fx-leg-pick')].map(e => e.textContent.trim()), bg: getComputedStyle(document.querySelector('.jf-leg-card.is-picked .jf-select')).backgroundImage })`));
+      picks: [...document.querySelectorAll('.fx-leg-pick')].map(e => e.textContent.trim()), bg: getComputedStyle(document.querySelector('.jf-leg-card.is-picked .jf-select')).backgroundColor })`));
     assert.equal(st.label, 'Selected'); assert.equal(st.pressed, 'true'); assert.equal(st.picks.length, 1);
-    assert.match(st.bg, /rgb\(201, 72, 47\).*rgb\(166, 58, 36\)/, 'a chosen SELECT keeps the One-Way orange');
+    assert.equal(st.bg, 'rgb(11, 29, 53)', 'a chosen SELECT turns to the navy pill');
     await page.eval(`document.querySelector('[data-fx-leg="2"]').click()`); await sleep(1500);
     await page.eval(`document.querySelector('[data-fx-leg="0"]').click()`); await sleep(1500);
     assert.equal(await page.eval(`document.querySelectorAll('.fx-leg-pick').length`), 1, 'the pick on leg 1 survived leaving it and coming back');
@@ -412,13 +399,13 @@ const rd = (page, sel, pseudo = null) => page.eval(`(() => { const e = document.
 ui('the hero: the same overlay and photo opacity as One-Way, and a photo that is One-Way\'s own and does not follow the leg', async (page) => {
   await open(page, `/flights?trip=oneway&from=HYD&to=BLR&depart=${iso(3)}&adults=1&cabin=economy`);
   await page.waitFor(() => !!document.querySelector('.jp-jh__media img'), { label: 'the one-way hero photo' });
-  await page.waitFor(() => getComputedStyle(document.querySelector('.jp-jh__media img')).opacity === '0.72', { label: 'the hero photo to finish fading in', timeout: 12000 });
+  await page.waitFor(() => getComputedStyle(document.querySelector('.jp-jh__media img')).opacity === '1', { label: 'the hero photo to finish fading in', timeout: 12000 });
   const one = { photo: await rd(page, '.jp-jh__media img'), overlay: await rd(page, '.jp-jh__media', '::after'), hero: await rd(page, '#siteHero') };
 
   const legs = `HYD:DEL:${iso(3)},DEL:TRV:${iso(5)}`;
   await open(page, `/flights?trip=multi&from=HYD&to=DEL&depart=${iso(3)}&legs=${encodeURIComponent(legs)}&adults=1&cabin=economy`);
   await page.waitFor(() => !!document.querySelector('.jp-jh__media img'), { label: 'the multi-city hero photo' });
-  await page.waitFor(() => getComputedStyle(document.querySelector('.jp-jh__media img')).opacity === '0.72', { label: 'the hero photo to finish fading in', timeout: 12000 });
+  await page.waitFor(() => getComputedStyle(document.querySelector('.jp-jh__media img')).opacity === '1', { label: 'the hero photo to finish fading in', timeout: 12000 });
   const m1 = { photo: await rd(page, '.jp-jh__media img'), overlay: await rd(page, '.jp-jh__media', '::after'), hero: await rd(page, '#siteHero') };
   assert.equal(m1.overlay.bgi, one.overlay.bgi, 'the same dark overlay gradient'); assert.equal(m1.photo.op, one.photo.op, 'the same photo opacity');
   assert.equal(m1.hero.bgi, one.hero.bgi, 'the same hero ground');
@@ -437,16 +424,17 @@ ui('the hero: the same overlay and photo opacity as One-Way, and a photo that is
   assert.equal((await rd(page, '.jp-jh__media img')).src, 'delhi-1600.webp', 'one-way still shows its destination');
 });
 
-ui('the sample-flight banner is the Booking Summary wash (not a separate yellow), marks demonstration data; One-Way keeps its status pill', async (page) => {
+ui('the sample-flight banner is the Signature pale-gold chip, marks demonstration data; One-Way keeps its status pill', async (page) => {
   await open(page, `/flights?trip=oneway&from=HYD&to=BLR&depart=${iso(3)}&adults=1&cabin=economy`);
   const pill = await rd(page, '#txFlightList .jf-status');
   assert.equal(pill.bg, 'rgb(227, 242, 234)'); assert.equal(pill.color, 'rgb(29, 117, 80)'); assert.match(await page.eval(`document.querySelector('#txFlightList .jf-status').textContent`), /scheduled/i);
 
   await open(page, MULTI());
   const banner = await rd(page, '#txFlightList .jfl-sample'); const bold = await rd(page, '#txFlightList .jfl-sample b');
-  assert.match(banner.bgi, /rgba\(217, 178, 111, 0\.16\).*rgba\(217, 178, 111, 0\.04\)/, 'the Fare Summary wash'); assert.equal(banner.bg, 'rgb(253, 251, 248)');
-  assert.equal(banner.bb, 'rgba(133, 96, 42, 0.28)', 'the Fare Summary hairline');
-  assert.equal(banner.color, 'rgb(59, 66, 82)'); assert.equal(bold.color, 'rgb(21, 27, 39)', 'dark ink on the wash');
+  // Signature: the pale-gold chip strip across the card's top, its ink, the card hairline under it
+  assert.equal(banner.bgi, 'none'); assert.equal(banner.bg, 'rgb(251, 243, 223)', 'the pale-gold chip');
+  assert.equal(banner.bb, 'rgb(227, 231, 239)', 'the card hairline');
+  assert.equal(banner.color, 'rgb(107, 81, 20)'); assert.equal(bold.color, 'rgb(107, 81, 20)', 'the chip ink');
   const text = await page.eval(`document.querySelector('#txFlightList .jfl-sample').textContent.replace(/\\s+/g, ' ').trim()`);
   assert.match(text, /^Sample flight\. Demonstration schedule and fares, not live availability — bookable in demo mode\.$/, 'the demo wording');
   // contrast: the wash is gold at .16 over rgb(253,251,248), i.e. at its darkest rgb(247,239,226); the banner's ink must clear 4.5:1 on that

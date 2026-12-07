@@ -1,0 +1,1248 @@
+/* ===========================================================================
+   pkg-signature.css — TOUR PACKAGES IN THE SIGNATURE DESIGN
+   ===========================================================================
+   The "as in the code" boards (docs/web-redesign/boards/PkgToday*.html,
+   HANDOFF §10 parts 10–11): packages.html (package-listing.js),
+   package.html (package.js) and the package booking steps (booking-flow.js
+   with booking-flows.js pkg()). Presentation only: the markup, ids, handlers
+   and data are the scripts' own; nothing here adds a control or a fact.
+
+   Every rule starts with body.sig.sig-pkg (plus .jw-prod.pk and the
+   [data-sp-service] attribute), which outweighs the older sheets these pages
+   carry (packages.css, jw-products.css, results-card-premium.css,
+   booking-ref.css); loaded last, it also wins ties without !important.
+   The tokens (--bg, --surface, --accent …) come from signature-base.css.
+
+   1. tokens and page          5. the toolbar, sort and offers
+   2. the list hero            6. the package cards
+   3. the search card          7. the empty and failed states
+   4. the shelves, the rail    8. narrower widths
+                               9. the package page
+                              10. the booking steps
+   =========================================================================== */
+
+/* ==========================================================================
+   1. TOKENS AND PAGE
+   ========================================================================== */
+body.sig.sig-pkg { --good: #1E7B4F; --goodbg: #E8F5EE; --warn: #9A5B00; --warnbg: #FFF4E0; }
+html[data-sig-theme="dark"] body.sig.sig-pkg { --good: #7FC8A0; --goodbg: rgba(127, 200, 160, .12); --warn: #E8B866; --warnbg: rgba(232, 184, 102, .12); }
+
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] { background: var(--bg); color: var(--text); font-family: var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] main.pkl-main { background: transparent; padding-bottom: 72px; }
+/* The bar over the photograph: booking-shell.css paints #siteHeader navy on
+   every service page (body[data-sp-service] #siteHeader), which hid the hero's
+   own top fade. Once the bar compacts on scroll it takes its usual fill. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #siteHeader.jw-hdr.is-over:not(.is-compact) { background: transparent; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-main > .wrap { max-width: 1240px; padding: 0 24px; margin: 0 auto; box-sizing: border-box; }
+
+/* ==========================================================================
+   2. THE LIST HERO — Bali, 430px at least, the top and bottom fades, the
+   crumbs, eyebrow, serif headline with the gold italic, and the lede. The
+   photo runs to 110px below the top of the search card (--pk-media-h, set
+   by pkg-signature.js), so the card overlaps its foot.
+   ========================================================================== */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero.ds-hero {
+  position: relative; display: flex; flex-direction: column; align-items: stretch; justify-content: flex-start;
+  min-height: 0; margin: 0; padding: 0; overflow: visible; background: transparent; color: #fff;
+}
+/* Clipped sideways only: the card and its pop-ups may run below the photo,
+   but the photo (scaled a little by the scroll parallax) never past the
+   window's edge. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero.ds-hero { overflow-x: clip; overflow-y: visible; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__media {
+  position: absolute; left: 0; right: 0; top: 0; bottom: auto; height: var(--pk-media-h, 430px);
+  overflow: hidden; background: #07111F; z-index: 0;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__media img {
+  position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover; opacity: 1; filter: none;
+  transform: none; animation: sgKen 28s ease-in-out infinite; will-change: transform;
+}
+/* The light overall shade, then the top fade (so the logo reads) and the
+   bottom fade into the page. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__media::before,
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__media::after {
+  content: ""; position: absolute; left: 0; right: 0; pointer-events: none; z-index: 1;
+  transition: background .35s ease;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__media::before {
+  top: 0; height: 240px; opacity: .94;
+  background: linear-gradient(180deg, var(--top) 0%, var(--top) 22%, rgba(0, 0, 0, 0) 100%);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__media::after {
+  bottom: 0; height: 170px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 92%);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__shade {
+  position: absolute; left: 0; right: 0; top: 0; height: calc(var(--pk-media-h, 430px) + 6px); z-index: 0; opacity: 1;
+  /* Clear again at the foot, and its last 16px the page's own colour, 6px
+     past the photo. Once the card no longer covered the photo's foot, two
+     edges showed there as lines: this shade's last 35% navy, and the photo
+     layer's own edge (the scroll parallax scales it ~2%, so it lands between
+     pixels). This element is not scaled, so it covers both cleanly. */
+  background:
+    linear-gradient(var(--bg), var(--bg)) bottom / 100% 16px no-repeat,
+    linear-gradient(180deg, rgba(7, 17, 31, 0) 0%, rgba(7, 17, 31, .1) 40%, rgba(7, 17, 31, .45) 68%, rgba(7, 17, 31, 0) 88%);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero :is(.ds-grain, .ds-hero__route) { display: none; }
+
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__inner {
+  position: relative; z-index: 1; width: 100%; max-width: 1240px; box-sizing: border-box;
+  margin: 0 auto; padding: 130px 24px 0; display: flex; flex-direction: column; gap: 10px; color: #fff;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-crumbs {
+  display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; padding: 0; list-style: none;
+  font: 500 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, .85);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-crumbs li { color: inherit; font: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-crumbs li + li::before { content: "/"; margin-right: 8px; opacity: .6; color: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-crumbs a { color: inherit; text-decoration: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-crumbs a:hover { color: var(--hero-gold); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-eyebrow {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--hero-gold);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-eyebrow::before { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-display {
+  margin: 0; font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98;
+  letter-spacing: 0; text-transform: none; color: #fff; text-shadow: none; max-width: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-display em { font-style: italic; font-weight: 500; color: var(--hero-gold); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-lede {
+  margin: 0; max-width: 640px; font: 400 16px/1.6 var(--sg-sans); color: rgba(255, 255, 255, .9);
+  text-shadow: 0 1px 14px rgba(7, 17, 31, .75);
+}
+/* The system's reveal pre-state (data-ds-reveal) is replaced by the
+   Signature rise, which reduced motion switches off. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero [data-ds-reveal] { opacity: 0; transform: none; translate: none; animation: sgRise .9s var(--sg-ease) forwards; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero h1[data-ds-reveal] { animation-delay: .1s; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-lede[data-ds-reveal] { animation-delay: .15s; }
+
+/* ==========================================================================
+   3. THE SEARCH CARD — the folded "Edit" strip and, when open, the three
+   selects and Search Packages.
+   ========================================================================== */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock.search-dock {
+  position: relative; z-index: 2; width: 100%; max-width: 1240px; box-sizing: border-box;
+  margin: 20px auto 0; padding: 0 24px; transform: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-card.is-premium {
+  margin: 0; padding: 0; overflow: hidden; border-radius: 22px; background: var(--surface);
+  border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, .22); color: var(--text);
+  opacity: 0; animation: sgRise .9s var(--sg-ease) .15s forwards;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-card.is-premium::before,
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-card.is-premium::after { display: none; }
+
+/* No services row on this page (removed at the owner's request, 7 Dec 2026;
+   the board drew it as tabs on the card). */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #jwServiceDirectory { display: none; }
+
+/* The folded strip: a search glyph, the summary on two lines, Edit. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium > .search-strip {
+  display: flex; align-items: center; gap: 16px; padding: 18px 28px; border: 0; border-radius: 0;
+  background: none; color: var(--text); font-family: var(--sg-sans);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium > .search-strip::before {
+  content: ""; flex: none; width: 20px; height: 20px; background: var(--link);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='11' cy='11' r='7'/%3E%3Cpath d='m20 20-3.5-3.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium:not(.is-collapsed) > .search-strip { border-bottom: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium .search-strip-text {
+  flex: 1; min-width: 0; display: flex; flex-direction: column; align-items: flex-start; gap: 0;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium .search-strip-main {
+  display: block; font: 800 18px/1.35 var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis; max-width: 100%;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium .search-strip-sub {
+  display: block; font: 500 14px/1.4 var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium .search-strip-sub::before { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium .search-strip-edit {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--link);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium .search-strip-edit .jpi { width: 16px; height: 16px; color: inherit; transition: transform .25s; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium .search-strip:hover .search-strip-edit { color: var(--text); }
+
+/* Open: the three selects, then Search Packages on the right. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-body { padding: 0 28px; background: none; border: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-panel { padding: 0; background: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-fields.package-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0; margin: 0;
+  border: 0; background: none; box-shadow: none; border-radius: 0;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .package-grid .field {
+  display: flex; flex-direction: column; gap: 6px; min-width: 0; padding: 0; margin: 0;
+  border: 0; background: none; box-shadow: none; border-radius: 0;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .package-grid .field::before,
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .package-grid .field::after { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .package-grid .field label {
+  position: static; margin: 0; padding: 0; transform: none;
+  font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .package-grid .field select {
+  -webkit-appearance: none; appearance: none; width: 100%; height: auto; min-height: 0; box-sizing: border-box;
+  padding: 13px 40px 13px 14px; margin: 0; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6478' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 14px center / 16px no-repeat;
+  font: 600 15px var(--sg-sans); color: var(--text); box-shadow: none; cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .package-grid .field select:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; border-color: var(--accent); }
+html[data-sig-theme="dark"] body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .package-grid .field select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8B2A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-foot {
+  display: flex; align-items: center; justify-content: flex-end; gap: 14px; margin: 0; padding: 14px 28px 24px;
+  border: 0; background: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium.is-collapsed > .search-foot { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-foot-note { margin: 0 auto 0 0; font-size: 13px; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-go {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: auto; min-width: 0; height: auto;
+  padding: 16px 26px; border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent);
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none; cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-go:hover { background: var(--hero-gold); color: #0B1D35; transform: none; }
+
+/* ==========================================================================
+   4. THE SHELVES AND THE FILTER RAIL
+   ========================================================================== */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tiles {
+  display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; margin: 26px 0 0;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tiles > .pkl-tile {
+  display: flex; align-items: center; gap: 14px; min-height: 0; padding: 18px 20px; margin: 0;
+  border-radius: 18px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+  box-shadow: none; text-align: left; cursor: pointer; translate: none;
+  transition: transform .3s var(--sg-ease), border-color .25s, background-color .35s, box-shadow .3s;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tiles > .pkl-tile:hover:not(:disabled) { transform: translateY(-4px); translate: none; border-color: var(--accent); box-shadow: var(--sg-shadow); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tiles > .pkl-tile.is-on { background: var(--chip); border-color: var(--accent); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tiles > .pkl-tile.is-on * { color: revert-layer; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tiles > .pkl-tile:disabled { opacity: .55; cursor: not-allowed; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tile .pkl-tile-icon {
+  width: 44px; height: 44px; flex: none; display: grid; place-items: center; border-radius: 12px;
+  background: var(--chip); color: var(--link); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tile.is-empty .pkl-tile-icon { background: var(--chip); color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tile .pkl-tile-body { flex: 1; min-width: 0; gap: 2px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tile .pkl-tile-name { font: 800 17px/1.3 var(--sg-sans); color: var(--text); letter-spacing: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tile .pkl-tile-line { font: 400 13px/1.45 var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tile .pkl-tile-count {
+  flex: none; padding: 4px 10px; border-radius: 999px; border: 0; background: var(--field); box-shadow: none;
+  font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none; white-space: nowrap; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tile.is-empty .pkl-tile-count { background: var(--field); color: var(--muted); }
+
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .dh-status { margin: 26px 0 0; color: var(--muted); font: 600 15px var(--sg-sans); }
+
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-layout {
+  display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 26px; align-items: start; margin-top: 26px;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-layout[hidden] { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail {
+  position: sticky; top: 20px; max-height: none; overflow: hidden; padding: 0; margin: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: none;
+  opacity: 0; animation: sgRise .9s var(--sg-ease) .25s forwards;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail > * { border: 0; border-radius: 0; background: none; box-shadow: none; margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-rail-head {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; padding: 16px 20px;
+  border-bottom: 1px solid var(--border);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-rail-head h2 {
+  display: flex; align-items: center; gap: 8px; margin: 0;
+  font: 800 18px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-rail-head h2::before {
+  content: ""; width: 18px; height: 18px; flex: none; background: var(--link);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0'/%3E%3Ccircle cx='16' cy='6' r='2'/%3E%3Ccircle cx='10' cy='12' r='2'/%3E%3Ccircle cx='18' cy='18' r='2'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M4 6h10M18 6h2M4 12h4M12 12h8M4 18h12M20 18h0'/%3E%3Ccircle cx='16' cy='6' r='2'/%3E%3Ccircle cx='10' cy='12' r='2'/%3E%3Ccircle cx='18' cy='18' r='2'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-clear {
+  padding: 0; border: 0; background: none; font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none;
+  color: var(--link); cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-group {
+  display: flex; flex-direction: column; gap: 9px; padding: 16px 20px; margin: 0; border: 0;
+  border-bottom: 1px solid var(--border); background: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-group:last-child { border-bottom: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-group h3 {
+  margin: 0; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opts { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt {
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; border-radius: 0; background: none;
+  font: 500 14px var(--sg-sans); color: var(--text); cursor: pointer; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt.is-on { font-weight: 800; background: none; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt span { flex: 1; min-width: 0; color: inherit; font: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt em { font: 400 12px var(--sg-sans); font-style: normal; color: var(--muted); background: none; padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt input[type="radio"] {
+  -webkit-appearance: none; appearance: none; flex: none; width: 18px; height: 18px; margin: 0; border-radius: 50%;
+  border: 1.5px solid var(--fieldbd); background: transparent; display: grid; place-items: center; cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt input[type="radio"]::after {
+  content: ""; width: 8px; height: 8px; border-radius: 50%; background: transparent;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt input[type="radio"]:checked { border-color: var(--accent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt input[type="radio"]:checked::after { background: var(--accent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt input[type="radio"]:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* The budget: the real slider, in the board's gold. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-price { display: flex; flex-direction: column; gap: 10px; padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail #pklPrice {
+  -webkit-appearance: none; appearance: none; width: 100%; height: 6px; margin: 8px 0; border-radius: 3px;
+  background: var(--accent); accent-color: var(--accent); cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail #pklPrice::-webkit-slider-thumb {
+  -webkit-appearance: none; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail #pklPrice::-moz-range-thumb {
+  width: 14px; height: 14px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-price-read { margin: 0; font: 400 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-price-read b { font-weight: 800; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-price-ends { display: flex; justify-content: space-between; margin: 0; font: 400 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-rail-none { padding: 16px 20px; margin: 0; font-size: 14px; color: var(--muted); }
+
+/* ==========================================================================
+   5. THE TOOLBAR (count + Sort), THE SORT SELECT AND THE OFFERS STRIP
+   ========================================================================== */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-results { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-toolbar {
+  display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0; padding: 0;
+  border: 0; border-radius: 0; background: none; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-count {
+  margin: 0; font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-sortwrap { display: flex; align-items: center; gap: 10px; margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-sortwrap > span { font: 400 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-sort {
+  -webkit-appearance: none; appearance: none; min-width: 230px; height: auto; box-sizing: border-box;
+  padding: 11px 40px 11px 14px; border: 1px solid var(--fieldbd); border-radius: 12px; box-shadow: none;
+  background: var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6478' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") right 14px center / 16px no-repeat;
+  font: 700 14px var(--sg-sans); color: var(--text); cursor: pointer;
+}
+html[data-sig-theme="dark"] body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-sort {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8B2A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-sort:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers:empty { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offers {
+  display: flex; align-items: center; gap: 12px; margin: 0; padding: 12px 16px; border: 0; border-radius: 16px;
+  background: var(--band); color: var(--bandtext); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offers-label {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 0; border: 0; background: none;
+  font: 800 12px var(--sg-sans); letter-spacing: .12em; text-transform: uppercase; color: var(--hero-gold);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offers-label::before {
+  content: ""; width: 15px; height: 15px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z'/%3E%3Ccircle cx='7.5' cy='7.5' r='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+  mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8z'/%3E%3Ccircle cx='7.5' cy='7.5' r='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offers-track { display: flex; flex: 1 1 auto; flex-wrap: wrap; gap: 8px; min-width: 0; overflow: visible; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offer {
+  display: inline-flex; gap: 0; align-items: baseline; padding: 7px 12px; border: 0; border-radius: 12px;
+  background: rgba(255, 255, 255, .08); box-shadow: none; font: 400 13px var(--sg-sans); color: var(--bandtext);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offer b { font-weight: 800; color: var(--hero-gold); letter-spacing: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offer span { color: inherit; font: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offer b + span::before { content: " · "; white-space: pre; }
+
+/* ==========================================================================
+   6. THE PACKAGE CARDS — three across: the photo with the trip tag and the
+   heart, the name, where, the length, three ticks, the price and the next
+   departure, View details.
+   ========================================================================== */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-grid {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px; margin: 0;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card {
+  position: relative; display: flex; flex-direction: column; overflow: hidden; margin: 0;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 18px; box-shadow: none; color: var(--text);
+  transition: transform .3s var(--sg-ease), box-shadow .3s, border-color .25s, background-color .35s;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card:hover { transform: translateY(-5px); box-shadow: var(--sg-shadow); border-color: var(--border); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-art {
+  position: relative; display: block; height: 170px; aspect-ratio: auto; overflow: hidden; border-radius: 0;
+  background: var(--field);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-art::after { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-art img {
+  display: block; width: 100%; height: 100%; object-fit: cover; transition: transform .6s var(--sg-ease);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card:hover .pkl-card-art img { transform: scale(1.04); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-pin { position: absolute; inset: 0; display: grid; place-items: center; color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-tag {
+  position: absolute; left: 12px; top: 12px; bottom: auto; right: auto; padding: 5px 10px; border-radius: 999px;
+  background: rgba(7, 17, 31, .62); color: #fff; -webkit-backdrop-filter: none; backdrop-filter: none;
+  font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .wl-btn {
+  position: absolute; right: 12px; top: 12px; z-index: 2; width: 34px; height: 34px; padding: 0; margin: 0;
+  display: grid; place-items: center; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); color: #0B1D35;
+  box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .wl-btn .jpi { width: 16px; height: 16px; color: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .wl-btn .jpi svg { stroke: currentColor; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .wl-btn.is-on { color: #C0392B; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .wl-btn.is-on .jpi svg { fill: currentColor; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-body {
+  display: flex; flex-direction: column; gap: 8px; flex: 1; padding: 16px 18px 18px;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-top { display: flex; align-items: flex-start; justify-content: space-between; gap: 8px; margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-top h3 {
+  margin: 0; font: 800 18px/1.2 var(--sg-sans); letter-spacing: 0; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-top h3 a { color: inherit; text-decoration: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-rate { font: 700 12px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-where {
+  display: flex; align-items: center; gap: 6px; margin: 0; font: 400 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-where .jpi { color: var(--link); flex: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-days {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-ticks {
+  display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 0; list-style: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-ticks li {
+  display: flex; align-items: center; gap: 6px; margin: 0; padding: 0; font: 400 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-ticks li::before { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-ticks .jpi { color: var(--good); flex: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-ticks li span:last-child { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-foot {
+  /* The board's price and chip share a row; a real price with "Dates on
+     request" can be wider than a third of the column, so the chip drops
+     under the price then rather than squeezing "per person" onto two lines. */
+  display: flex; flex-direction: row; flex-wrap: wrap; align-items: flex-end; justify-content: space-between; gap: 8px 10px;
+  margin: auto 0 0; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-price { display: block; margin: 0; white-space: nowrap; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-price b {
+  font: 800 20px/1.3 var(--sg-sans); letter-spacing: 0; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-price small {
+  margin-left: 4px; font: 600 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-from { display: block; font: 400 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-next {
+  display: inline-flex; align-items: center; gap: 6px; flex: none; padding: 5px 10px; border-radius: 999px; border: 0;
+  background: var(--goodbg); color: var(--good); font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none; white-space: nowrap;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-next.is-none { background: var(--warnbg); color: var(--warn); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-next .jpi { color: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 8px; width: 100%; box-sizing: border-box;
+  margin: 0; padding: 12px 16px; border: 0; border-radius: 12px; background: var(--accent); color: var(--onaccent);
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; text-decoration: none; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-btn:hover { background: var(--hero-gold); color: #0B1D35; transform: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-btn .jpi { color: inherit; }
+/* Loading skeletons, in the page's own tones. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card.is-skeleton .pkl-card-art,
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card.is-skeleton .sk { background: var(--field); }
+
+/* ==========================================================================
+   7. THE EMPTY AND FAILED STATES
+   ========================================================================== */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-empty:not([hidden]) {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 8px; margin: 0; padding: 30px;
+  background: var(--surface); border: 1px dashed var(--fieldbd); border-radius: 18px; box-shadow: none;
+  font: 400 14px/1.6 var(--sg-sans); color: var(--muted); text-align: left;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-empty b { font: 800 17px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-empty .pkl-empty-acts { display: flex; flex-wrap: wrap; gap: 10px; margin-top: 6px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(.pkl-empty, .dh-status) :is(.disc-btn, .dh-retry) {
+  display: inline-flex; align-items: center; gap: 8px; margin-top: 6px; padding: 12px 18px; border-radius: 12px;
+  border: 1px solid var(--fieldbd); background: transparent; color: var(--text); box-shadow: none;
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; text-decoration: none; cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-empty .disc-btn:not(.disc-btn-ghost) { border: 0; background: var(--accent); color: var(--onaccent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .dh-status.pkl-failed {
+  padding: 24px; border: 1px dashed var(--fieldbd); border-radius: 18px; background: var(--surface); color: var(--muted);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .dh-status.pkl-failed b { color: var(--text); }
+
+/* The footer keeps its own design; only the gap above it is the page's. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bookingFooter { margin-top: 0; }
+
+/* ==========================================================================
+   9. THE PACKAGE PAGE (package.html, board PkgTodayDetails) — a full-bleed
+   photo hero with the trail, the destination as the eyebrow, the name, the
+   chips, the blurb and the price with Book now; "Back to tour packages";
+   then the trip (Overview + At a glance, the sections the package has,
+   Departure dates, Policies) beside the "Your trip" folio.
+   ========================================================================== */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] main#pkMain { padding: 0 0 72px; background: transparent; overflow-x: clip; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] main#pkMain > .wrap { max-width: 1240px; padding: 0 24px; margin: 0 auto; box-sizing: border-box; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pkStatus:not([hidden]) { display: block; margin: 0; padding: 170px 0 40px; font: 600 15px var(--sg-sans); color: var(--muted); }
+
+/* The hero: full bleed from inside the content column. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero.lp-hero {
+  position: relative; display: flex; align-items: stretch; min-height: 470px; box-sizing: border-box;
+  width: 100vw; margin: 0 0 0 calc(50% - 50vw); padding: 0; border-radius: 0; overflow: hidden;
+  background: #07111F; color: #fff; box-shadow: none; isolation: isolate;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-hero-img {
+  position: absolute; inset: 0; z-index: -2; width: 100%; height: 100%; object-fit: cover; opacity: 1; filter: none;
+  animation: sgKen 28s ease-in-out infinite; will-change: transform;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero::before,
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero::after {
+  content: ""; position: absolute; left: 0; right: 0; z-index: -1; pointer-events: none; display: block; transition: background .35s ease;
+}
+/* The overall shade and the top fade in one layer, the bottom fade in the other. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero::before {
+  top: 0; bottom: 0; opacity: 1;
+  background:
+    linear-gradient(180deg, var(--top) 0%, var(--top) 12%, rgba(0, 0, 0, 0) 52%) top / 100% 240px no-repeat,
+    linear-gradient(180deg, rgba(7, 17, 31, 0) 0%, rgba(7, 17, 31, .1) 40%, rgba(7, 17, 31, .45) 80%, rgba(7, 17, 31, .35) 100%);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero::after {
+  top: auto; bottom: 0; height: 170px; background: linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 92%);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-hero-body {
+  position: relative; display: flex; flex-direction: column; gap: 10px; width: 100%; max-width: 1240px; box-sizing: border-box;
+  margin: 0 auto; padding: 130px 24px 64px; background: none; color: #fff; text-align: left;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-crumbs:not([hidden]) {
+  order: 0; display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 6px; padding: 0;
+  font: 500 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: rgba(255, 255, 255, .85);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-crumbs :is(a, span) { color: inherit; text-decoration: none; font: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-crumbs a:hover { color: var(--hero-gold); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-crumb-sep { opacity: .6; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-badge:not([hidden]) {
+  order: 1; display: inline-flex; align-items: center; gap: 6px; margin: 0; padding: 0; border: 0; border-radius: 0;
+  background: none; box-shadow: none; align-self: flex-start;
+  font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--hero-gold);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-badge .jpi { color: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero h1#pkTitle {
+  order: 2; margin: 0; font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98;
+  letter-spacing: 0; text-transform: none; color: #fff; text-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-hero-meta:not([hidden]) {
+  order: 3; display: flex; flex-wrap: wrap; gap: 8px; margin: 0;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-chip:not([hidden]) {
+  display: inline-flex; align-items: center; gap: 6px; padding: 7px 12px; border-radius: 999px;
+  background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .28); color: #fff; box-shadow: none;
+  -webkit-backdrop-filter: none; backdrop-filter: none; font: 700 13px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-chip :is(.jpi, span, strong) { color: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-lead:not([hidden]) {
+  order: 4; margin: 0; max-width: 640px; font: 400 16px/1.6 var(--sg-sans); color: rgba(255, 255, 255, .9);
+  text-shadow: 0 1px 14px rgba(7, 17, 31, .75);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-hero-cta:not([hidden]) {
+  order: 5; display: flex; align-items: center; gap: 18px; margin: 8px 0 0; padding: 0; border: 0; background: none; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-dates-note { order: 6; margin: 0; font-size: 14px; color: rgba(255, 255, 255, .85); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-price { display: block; color: #fff; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-price-label {
+  display: block; font: 700 12px var(--sg-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--hero-gold);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-price-value {
+  display: inline; font: 800 30px/1.1 var(--sg-sans); letter-spacing: 0; color: #fff;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-price-unit { display: inline; margin-left: 6px; font: 600 13px var(--sg-sans); text-transform: none; letter-spacing: 0; color: rgba(255, 255, 255, .85); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-book {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; margin: 0; padding: 16px 26px;
+  border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent); box-shadow: none;
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; text-decoration: none; cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-book:hover { background: var(--hero-gold); color: #0B1D35; transform: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-book :is(.jpi, svg) { color: inherit; width: 18px; height: 18px; }
+/* The rise-in, as the board's hero. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body.disc-in .pk-hero .lp-hero-body > * { opacity: 0; animation: sgRise .9s var(--sg-ease) forwards; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body.disc-in .pk-hero h1#pkTitle { animation-delay: .1s; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body.disc-in .pk-hero .lp-hero-meta { animation-delay: .2s; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body.disc-in .pk-hero .lp-lead { animation-delay: .15s; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body.disc-in .pk-hero .pk-hero-cta { animation-delay: .25s; }
+
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] a.dh-back#pkBack {
+  display: inline-flex; align-items: center; gap: 8px; margin: 18px 0 0; padding: 0; border: 0; background: none; box-shadow: none;
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--link); text-decoration: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] a.dh-back#pkBack :is(span, .jpi) { color: inherit; font: inherit; }
+
+/* The trip beside the folio. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-layout {
+  display: grid; grid-template-columns: minmax(0, 1fr) 320px; gap: 26px; align-items: start; margin: 22px 0 0;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-flow { display: flex; flex-direction: column; align-items: stretch; gap: 30px; min-width: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-sec:not([hidden]) { display: flex; flex-direction: column; gap: 14px; width: auto; max-width: none; margin: 0; padding: 0; border: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-sec .disc-h2 {
+  margin: 0; font-family: var(--sg-serif); font-size: 34px; font-weight: 600; line-height: 1; letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-sec .disc-h2::before,
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-sec .disc-h2::after { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-sec .disc-sub { margin: -10px 0 0; font: 400 14px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-card {
+  margin: 0; padding: 20px 22px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface);
+  box-shadow: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-card h3 { margin: 0 0 10px; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+
+/* Overview + At a glance. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-about-grid { display: grid; grid-template-columns: minmax(0, 1fr) 300px; gap: 16px; align-items: start; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-about-grid:not(:has(.lp-facts:not([hidden]))) { grid-template-columns: minmax(0, 1fr); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body :is(.lp-about-col, .lp-about-side) { min-width: 0; margin: 0; order: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-about-side { display: block; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-about { font: 400 15px/1.7 var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-about p { margin: 0 0 10px; color: inherit; font: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-about p:last-child { margin-bottom: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-more-btn { margin-top: 8px; padding: 0; border: 0; background: none; font: 800 13px var(--sg-sans); color: var(--link); cursor: pointer; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-facts dl { display: flex; flex-direction: column; gap: 10px; margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-facts dl > div {
+  display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0; border: 0; font: 400 14px var(--sg-sans);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-facts :is(dt, dd) { width: auto; min-width: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-facts dt { margin: 0; color: var(--muted); font: inherit; letter-spacing: 0; text-transform: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-facts dd { margin: 0; font: 800 14px var(--sg-sans); color: var(--text); text-align: right; }
+
+/* Highlights: one card, three across, each with a chip icon tile. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-highlights { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; margin: 0; padding: 0; list-style: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-highlight { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; background: none; box-shadow: none; font: 700 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-highlight-ic { width: 36px; height: 36px; flex: none; display: grid; place-items: center; border-radius: 10px; background: var(--chip); color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-highlight-text { color: inherit; font: inherit; }
+
+/* The day-by-day: a Day badge, then the day's card (and its picture). */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-days { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 0; list-style: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day { display: grid; grid-template-columns: 64px minmax(0, 1fr) auto; gap: 12px; align-items: start; margin: 0; padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day::before { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-mark {
+  display: flex; flex-direction: column; align-items: center; padding: 8px 0; border-radius: 12px; border: 0;
+  background: var(--chip); color: var(--link); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-mark span { font: 800 11px var(--sg-sans); text-transform: uppercase; letter-spacing: 0; color: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-mark strong { font: 800 22px/1.1 var(--sg-sans); color: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-card.lp-card { padding: 14px 18px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-head { display: flex; justify-content: space-between; gap: 10px; align-items: baseline; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-head h3 { margin: 0; font: 800 16px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-where { display: inline-flex; align-items: center; gap: 6px; font: 400 13px var(--sg-sans); color: var(--muted); white-space: nowrap; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-text { margin-top: 6px; font: 400 14px/1.6 var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-text p { margin: 0 0 6px; color: inherit; font: inherit; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-meals { display: flex; align-items: center; gap: 6px; margin: 6px 0 0; font: 400 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-art { width: 140px; margin: 0; border-radius: 14px; overflow: hidden; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-art img { display: block; width: 100%; height: 100px; object-fit: cover; }
+
+/* Hotels included: two across. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hotels { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hotel.lp-hotel {
+  display: flex; gap: 14px; align-items: center; margin: 0; padding: 14px; border-radius: 18px;
+  border: 1px solid var(--border); background: var(--surface); box-shadow: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hotel .lp-hotel-art { width: 92px; height: 68px; flex: none; border-radius: 12px; overflow: hidden; background: var(--chip); color: var(--link); display: grid; place-items: center; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hotel .lp-hotel-art img { width: 100%; height: 100%; object-fit: cover; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hotel .lp-hotel-name { margin: 0; font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hotel .pk-hotel-stars { display: inline-flex; align-items: center; gap: 4px; font: 700 12px var(--sg-sans); color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hotel .lp-hotel-where { margin: 4px 0 0; font: 400 13px var(--sg-sans); color: var(--muted); }
+
+/* What's included (and not): ticks two across in each card. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-includes { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(.pk-incl, .pk-excl) ul { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(.pk-incl, .pk-excl) li { display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; font: 400 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(.pk-incl, .pk-excl) li::before { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-incl li .jpi { color: var(--good); flex: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-excl li .jpi { color: var(--muted); flex: none; }
+
+/* Departure dates: four across; seats in green, amber at four or fewer. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-dates { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; margin: 0; padding: 14px; text-align: left;
+  border: 1px solid var(--border); border-radius: 14px; background: var(--surface); color: var(--text); box-shadow: none; cursor: pointer;
+  transition: transform .3s var(--sg-ease), border-color .25s, box-shadow .3s;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: var(--sg-shadow); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date-when { font: 800 15px var(--sg-sans); color: var(--text); letter-spacing: 0; text-transform: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date-price { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date-price small { margin-left: 4px; font: 600 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date-seats { padding: 0; border: 0; background: none; font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--good); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date-seats.is-low { color: var(--warn); }
+
+/* Policies: three across. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-policies { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-policy.lp-card h3 { display: flex; align-items: center; gap: 8px; margin: 0; font: 800 16px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-policy.lp-card h3 .jpi { color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-policy.lp-card p { margin: 6px 0 0; font: 400 14px/1.6 var(--sg-sans); color: var(--muted); }
+
+/* The folio. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio:not([hidden]) {
+  position: sticky; top: 20px; display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 20px;
+  border-radius: 18px; border: 1px solid var(--border); background: var(--surface); box-shadow: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-k { margin: 0; font: 800 12px var(--sg-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-price { display: flex; flex-direction: column; gap: 0; margin: 0; padding: 0; border: 0; background: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-price span { font: 400 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-price b { font: 800 28px/1.1 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-facts { display: flex; flex-direction: column; gap: 9px; margin: 0; padding: 12px 0 0; border-top: 1px solid var(--border); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-facts > div { display: flex; flex-direction: row; align-items: baseline; justify-content: space-between; gap: 10px; padding: 0; border: 0; font: 400 14px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-facts :is(dt, dd) { width: auto; min-width: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-facts dt { margin: 0; font: inherit; color: var(--muted); letter-spacing: 0; text-transform: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-facts dd { margin: 0; font: 800 14px var(--sg-sans); color: var(--text); text-align: right; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .ds-btn {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px; width: 100%; box-sizing: border-box; margin: 0;
+  padding: 16px 26px; border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent); box-shadow: none;
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; text-decoration: none; cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .ds-btn:hover { background: var(--hero-gold); color: #0B1D35; transform: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .ds-btn svg { width: 18px; height: 18px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio .pk-folio-note { margin: 0; font: 400 12px/1.5 var(--sg-sans); color: var(--muted); }
+
+/* Reviews, if a package ever has them, and "Top … tour packages". */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pkMoreSec:not([hidden]) { margin-top: 40px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pkMoreSec .lp-hotels-head { display: flex; align-items: flex-end; justify-content: space-between; gap: 16px; margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pkMoreSec .lp-hotels-head .disc-sub { margin: 4px 0 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pkMoreAll {
+  display: inline-flex; align-items: center; gap: 8px; padding: 12px 18px; border-radius: 12px; border: 1px solid var(--fieldbd);
+  background: transparent; color: var(--text); box-shadow: none; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; text-decoration: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pkMoreAll:hover { border-color: var(--accent); }
+
+/* ==========================================================================
+   10. THE BOOKING STEPS (package.html → Book now; booking-flow.js with
+   booking-flows.js pkg() and booking-products.js; boards PkgTodayDeparture …
+   PkgTodayConfirmed). pkg-signature.js §4 has moved Back and the progress
+   rail into .pk-bkcard, gathered the confirmation's top into .pk-done-card
+   and handed the head the package photo; this dresses the head, the card,
+   the step, the fare summary and the bar. As on the flight steps (F2–F8),
+   the site bar stays solid during a booking and the photo starts under it.
+   booking.css paints with --sp-* and jw-products.css with --ds-*: inside the
+   sheet both read the Signature tokens.
+   ========================================================================== */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot { background: var(--bg); overflow-x: clip; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet {
+  --sp-ink: var(--text); --sp-muted: var(--muted); --sp-line: var(--border); --sp-line-strong: var(--fieldbd);
+  --sp-surface: var(--surface); --sp-surface-2: var(--field); --sp-accent: var(--accent); --sp-accent-dk: var(--link);
+  --sp-accent-soft: var(--chip); --sp-gold: var(--link); --sp-emerald: var(--good); --sp-coral-dark: #C0392B;
+  --sp-info: var(--link); --sp-info-soft: var(--chip); --sp-radius: 18px;
+  --ds-ink: var(--text); --ds-ink-2: color-mix(in srgb, var(--text) 62%, var(--muted)); --ds-muted: var(--muted);
+  --ds-line: var(--border); --ds-line-2: var(--fieldbd); --ds-gold-ink: var(--link); --ds-ivory: var(--field); --ds-paper: var(--surface);
+  --ds-success: var(--good); --ds-success-soft: var(--goodbg);
+  width: min(1192px, 100% - 48px); max-width: none; margin: 0 auto; padding: 0;
+  background: transparent; color: var(--text); font-family: var(--sg-sans);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkItin:empty { display: none; }
+/* main.css fixes every <header> to the top of the window (it was written for
+   the site bar); the traveller cards' heads are <header>s too. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet header { position: static; z-index: auto; backdrop-filter: none; color: inherit; }
+
+/* -- the head: the package photo, the trip length as the eyebrow, the
+   destination as the display title. Full-bleed ground on a pseudo-element. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pagehead {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 10px;
+  margin: 0; padding: 44px 24px 128px; background: none; color: #fff; text-align: left;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pagehead::before {
+  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--top) 94%, transparent) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 92%) bottom / 100% 170px no-repeat,
+    linear-gradient(rgba(7, 17, 31, .22), rgba(7, 17, 31, .22)),
+    var(--pk-bk-photo, none) center 45% / cover no-repeat,
+    #07111F;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pagehead .bk-kicker {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--hero-gold);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pagehead .bk-title {
+  margin: 0; font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98;
+  letter-spacing: -.005em; color: #fff; text-shadow: 0 2px 30px rgba(0, 0, 0, .25);
+}
+
+/* -- the card over the photo's foot: Back + "Step N of 6", then the rail. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard {
+  position: relative; z-index: 1; margin: -96px 0 26px; border-radius: 22px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, .22);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard #bkExit {
+  display: inline-flex; align-items: center; gap: 8px; margin: 18px 28px; padding: 10px 14px;
+  border-radius: 12px; border: 1px solid var(--fieldbd); background: transparent; color: var(--text);
+  font: 700 14px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: border-color .2s, color .2s;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard #bkExit:hover { border-color: var(--accent); color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard #bkExit :is(.jpi, svg) { width: 16px; height: 16px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard #bkSteps {
+  position: static; margin: 0; padding: 16px 28px; border: 0; border-top: 1px solid var(--border);
+  border-radius: 0 0 21px 21px; background: var(--field); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-steps-list { display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-steps-list::before,
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-steps-list::after { content: none; display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step { display: flex; flex: 1 1 auto; flex-direction: row; align-items: center; gap: 8px; min-width: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step:last-child { flex: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step:not(:last-child)::after {
+  content: ''; flex: 1 1 auto; min-width: 14px; height: 2px; margin-left: 2px; border-radius: 2px; background: var(--border);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step.is-done:not(:last-child)::after { background: var(--accent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step-dot {
+  flex: none; display: grid; place-items: center; width: 26px; height: 26px; border-radius: 50%;
+  border: 1.5px solid var(--fieldbd); background: transparent; color: var(--muted);
+  font: 700 12px var(--sg-sans); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step.is-done .bk-step-dot { background: var(--accent); border-color: var(--accent); color: var(--onaccent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step.is-done .bk-step-tick { width: 14px; height: 14px; stroke: var(--onaccent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step.is-current .bk-step-dot {
+  background: var(--chip); border: 2px solid var(--accent); color: var(--link); font-weight: 800; box-shadow: 0 0 0 5px var(--chip);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step-label {
+  display: inline; font: 600 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); white-space: nowrap;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step.is-done .bk-step-label { font-weight: 700; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-step.is-current .bk-step-label { font-weight: 800; color: var(--text); }
+/* "Step 2 of 6 · Travellers", on the right of the Back row. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard #bkSteps .bk-steps-now {
+  position: absolute; top: 18px; right: 28px; height: 39px; display: flex; align-items: center; gap: 4px; margin: 0;
+  font: 500 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-steps-now b { font-weight: 700; color: var(--text); }
+
+/* -- the body: the step, and the fare summary rail. ------------------------ */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-body { grid-template-columns: minmax(0, 1fr) 370px; gap: 26px; align-items: start; margin: 0; padding: 0 0 40px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-body:has(> .bk-side:empty) { grid-template-columns: minmax(0, 1fr); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-main { padding: 0; min-width: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-main:has(> .bk-done) { width: 100%; max-width: 852px; margin: 0 auto; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-main > .bk-step { display: flex; flex-direction: column; align-items: stretch; gap: 20px; max-width: none; text-align: left; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-main > .bk-step > * { margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-step-title {
+  margin: 0; font-family: var(--sg-serif); font-weight: 600; font-size: 40px; line-height: 1;
+  letter-spacing: 0; text-transform: none; text-align: left; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-step-sub { margin: 0; font: 500 15px/1.5 var(--sg-sans); text-align: left; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-main > .bk-step > .bk-step-title + .bk-step-sub { margin-top: -14px; }
+
+/* Notes: the board's tinted strip, icon on the left. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet :is(.bk-note, .bk-demo-note) {
+  display: flex; gap: 12px; align-items: flex-start; padding: 14px 16px; border: 0; border-radius: 14px;
+  background: var(--chip); color: var(--muted); font: 500 13px/1.5 var(--sg-sans); text-align: left; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet :is(.bk-note, .bk-demo-note) b { display: block; margin: 0 0 2px; font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-demo-note p { margin: 0; font: 500 13px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-note :is(.jpi, svg) { flex: none; color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-demo-note { background: var(--warnbg); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-demo-note :is(.jpi, svg) { flex: none; color: var(--warn); }
+
+/* Fields: the board's caps label over a 12px-round box. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field label {
+  display: block; margin: 0 0 6px; font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase;
+  color: var(--muted); opacity: 1;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field :is(input, select, textarea) {
+  width: 100%; height: auto; min-height: 0; padding: 12px 14px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background-color: var(--surface); color: var(--text); font: 600 15px var(--sg-sans); box-shadow: none; box-sizing: border-box;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field select {
+  -webkit-appearance: none; appearance: none; padding-right: 40px;
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6478' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+  background-repeat: no-repeat; background-position: right 14px center; background-size: 16px;
+}
+html[data-sig-theme="dark"] body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field select {
+  background-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8B2A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E");
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field :is(input, textarea)::placeholder { color: var(--muted); font-weight: 500; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field :is(input, select, textarea):focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--chip); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field .is-invalid { border-color: #C0392B; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field-hint { display: block; margin-top: 6px; font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-btn.bk-btn-ghost {
+  padding: 10px 16px; border-radius: 12px; border: 1px solid var(--fieldbd); background: var(--surface); color: var(--text);
+  font: 700 14px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-btn.bk-btn-ghost:hover { border-color: var(--accent); color: var(--link); background: var(--surface); }
+
+/* -- 3 · Departure: two cards a row, a radio, the date, the price. -------- */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choices { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice {
+  display: flex; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text); box-shadow: none;
+  transition: border-color .2s, background-color .2s;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice:hover { border-color: var(--accent); box-shadow: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice.is-on { border-color: var(--accent); background: var(--chip); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice input[type="radio"] {
+  -webkit-appearance: none; appearance: none; flex: none; width: 20px; height: 20px; margin: 0; border-radius: 50%;
+  border: 2px solid var(--border); background: transparent; cursor: pointer;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice input[type="radio"]:checked { border-color: var(--accent); background: radial-gradient(circle, var(--accent) 0 4.5px, transparent 5px); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice-body { gap: 2px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice-body b { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice-meta { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice-body > span:not(.bk-choice-meta) { font: 800 12px var(--sg-sans); color: var(--warn); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice-price b { display: block; font: 800 18px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-choice-price span { display: block; font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-inline { display: block; margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-inline .bk-field { max-width: 220px; }
+
+/* -- 4 · Travellers: one folding card per traveller. ---------------------- */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkPaxList { display: flex; flex-direction: column; gap: 20px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax { margin: 0; padding: 0; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); overflow: hidden; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax.is-open { border-color: var(--border); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-head { gap: 12px; margin: 0; padding: 16px 20px; flex-wrap: nowrap; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax.is-open .bk-pax-head { margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-toggle { flex: 1 1 auto; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 0; border: 0; background: none; color: var(--text); text-align: left; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-toggle h3 { display: flex; align-items: center; gap: 10px; margin: 0; font: 800 17px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-chev { color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-tag {
+  margin: 0; padding: 3px 10px; border-radius: 999px; background: var(--chip); color: var(--chiptext);
+  font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-status { margin-left: auto; padding: 0; background: none; font: 700 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--warn); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-status.is-done { color: var(--good); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-remove { padding: 0; border: 0; background: none; color: var(--link); font: 800 13px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-body { padding: 0 20px 20px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-body > * + * { margin-top: 16px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-note { margin: 0; font: 700 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-body .bkf-saved { margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-body .bkf-saved.is-hint {
+  gap: 10px; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--field); font: 500 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pax-body .bkf-saved.is-hint .bkf-ic { color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-subcard { padding: 0; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); overflow: hidden; box-shadow: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-subcard-title { margin: 0; padding: 10px 16px; background: var(--field); font: 800 12px var(--sg-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose, body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-subcard .bk-disclose:first-of-type { margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose + .bk-disclose { border-top: 1px solid var(--border); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose-btn, body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose.is-open .bk-disclose-btn {
+  width: 100%; display: flex; align-items: center; gap: 10px; padding: 14px 16px; border: 0; border-radius: 0;
+  background: none; color: var(--text); text-align: left; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose-sign {
+  flex: none; display: grid; place-items: center; width: 22px; height: 22px; border: 0; border-radius: 6px;
+  background: var(--chip); color: var(--link); font: 800 15px/1 var(--sg-sans);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose-label { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose-hint { margin: 0; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose-panel { padding: 0 16px 16px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose-note { margin: 0 0 12px; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-disclose-note:empty { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addpax { display: flex; flex-wrap: wrap; gap: 10px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-check { display: flex; gap: 12px; align-items: flex-start; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-check input[type="checkbox"] { flex: none; width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-check b { display: block; font: 700 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-check em { display: block; margin-top: 2px; font: 500 13px var(--sg-sans); font-style: normal; color: var(--muted); }
+
+/* -- 5 · Add-ons: one row per extra — tick, icon, name, price. ------------ */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon-group { display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon-group-title { margin: 0; font: 800 13px var(--sg-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addons { display: grid; grid-template-columns: minmax(0, 1fr); gap: 12px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon {
+  position: relative; flex-direction: row; align-items: center; gap: 14px; padding: 16px 18px; border-radius: 16px;
+  border: 1.5px solid var(--border); background: var(--surface); color: var(--text); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon:hover { border-color: var(--accent); box-shadow: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon.is-on { border-color: var(--accent); background: var(--chip); box-shadow: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon input[type="checkbox"] { position: static; order: -1; flex: none; width: 22px; height: 22px; margin: 0; accent-color: var(--accent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon-icon { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--chip); color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon.is-on .bk-addon-icon { background: var(--surface); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon-body { padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon-body b { margin: 0 0 2px; font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon-body span { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon-price { flex: none; font: 800 16px var(--sg-sans); white-space: nowrap; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-addon.is-on .bk-addon-price::after { content: none; }
+
+/* -- 6 · Review: titled panels, "Edit …" on the right. -------------------- */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel {
+  display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0 0 16px; border-radius: 18px;
+  border: 1px solid var(--border); background: var(--surface); box-shadow: none; overflow: hidden; text-align: left;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > * { margin: 0 20px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > .bk-panel-head {
+  display: flex; justify-content: space-between; align-items: center; gap: 12px; margin: 0 0 4px; padding: 16px 20px; border-bottom: 1px solid var(--border);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet :is(.bk-panel-head h3, .bk-panel > h3:first-child) {
+  margin: 0; font: 800 17px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > h3:first-child { margin: 0 0 4px; padding: 16px 20px; border-bottom: 1px solid var(--border); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > h3:not(:first-child) { font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-edit { padding: 0; border: 0; background: none; color: var(--link); font: 800 13px var(--sg-sans); text-decoration: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-edit:hover { text-decoration: underline; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-meta { gap: 8px 18px; font: 500 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-req { font: 500 14px/1.55 var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-paxlist { display: flex; flex-direction: column; gap: 12px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-pax { margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-pax header { display: flex; justify-content: space-between; align-items: center; gap: 10px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-pax header b { font: 700 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-pax header > div { display: flex; flex-wrap: wrap; align-items: baseline; gap: 6px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-pax header div > span { margin: 0; font: 500 15px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-dl { display: flex; flex-direction: column; gap: 6px; margin: 10px 0 0; font: 500 14px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-dl > div { display: flex; gap: 10px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-dl dt { flex: none; width: 90px; font: 500 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-review-dl dd { margin: 0; font: 500 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-list { font: 500 14px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-list li { padding: 4px 0; border: 0; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-list li > span { color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-step:not(.bk-done) .bk-list li > span:first-child { color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-step:not(.bk-done) .bk-list li > span:last-child:not(:first-child) { font-weight: 800; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > .bk-price-line { display: flex; justify-content: space-between; gap: 12px; font: 500 14px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > .bk-price-line > span:first-child { color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > .bk-price-line > span:last-child { font-weight: 700; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > .bk-price-total {
+  display: flex; justify-content: space-between; align-items: center; padding: 10px 0 0; border: 0; border-top: 1px solid var(--border);
+  background: none; font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-panel > .bk-price-total > span:last-child { font: 800 18px var(--sg-sans); color: var(--text); }
+
+/* -- 7 · Payment: the method cards, the amount band. ---------------------- */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-secure { gap: 10px; padding: 0; border: 0; background: none; font: 500 14px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-secure :is(.jpi, svg) { width: 18px; height: 18px; color: var(--good); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-h3 { font: 800 17px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pays { display: flex; flex-direction: column; gap: 10px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paycard {
+  gap: 14px; padding: 14px 18px; border-radius: 16px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paycard:hover { border-color: var(--accent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paycard.is-on { border-color: var(--accent); background: var(--chip); box-shadow: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paycard:has(:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--chip); color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paycard.is-on .bk-pay-ic { background: var(--surface); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-ic svg { width: 18px; height: 18px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-body b { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-body span { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-check { width: 20px; height: 20px; border: 2px solid var(--border); background: transparent; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paycard.is-on .bk-pay-check { border-color: var(--accent); background: transparent; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paycard.is-on .bk-pay-check::after {
+  width: 10px; height: 10px; border: 0; border-radius: 50%; background: var(--accent); transform: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paytotal { padding: 16px 20px; border: 0; border-radius: 16px; background: var(--chip); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paytotal > span { font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-paytotal > b { font: 800 26px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-processing:not([hidden]) { display: flex; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-processing { border: 0; border-radius: 14px; background: var(--warnbg); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-processing b { color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pay-processing[hidden] { display: none; }
+/* The demo payment's result card (payment-screen.js, shared with flights):
+   dressed as the flight flow dresses it. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay { border: 1px solid var(--border); border-radius: 22px; background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .12); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay-demo-tag { border: 0; border-radius: 999px; background: var(--chip); color: var(--chiptext); font: 800 11px var(--sg-sans); letter-spacing: .08em; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay-success-title { font: 600 40px/1.05 var(--sg-serif); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay-success-head p { font-size: 15px; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay-summary { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay-summary-row { border-color: var(--border); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay-summary-row dt { font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay-summary-row dd { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .jpay-cta {
+  border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent); box-shadow: none;
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+
+/* -- 8 · Confirmation: the centred card, then Travellers, the actions and
+   the note. ---------------------------------------------------------------- */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-main > .bk-step.bk-done { max-width: none; margin: 0; text-align: left; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-done-card {
+  display: flex; flex-direction: column; align-items: center; gap: 18px; padding: 30px; border-radius: 22px;
+  border: 1px solid var(--border); background: var(--surface); text-align: center;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-done-card > * { margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done-mark {
+  display: grid; place-items: center; width: 84px; height: 84px; margin: 0; border-radius: 50%;
+  border: 3px solid var(--accent); background: var(--chip); color: var(--link); box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done-mark :is(.jpi, svg) { width: 38px; height: 38px; color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done h2 { margin: 0; font-family: var(--sg-serif); font-weight: 600; font-size: 48px; line-height: 1; letter-spacing: 0; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-done-card .bk-step-sub { max-width: 560px; text-align: center; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-done-card .bk-step-sub b { color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-refs { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; width: 100%; margin: 0; padding: 0; border: 0; text-align: left; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-ref { min-width: 0; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--field); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-ref span { display: block; font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-ref b { display: block; margin-top: 5px; font: 800 15px var(--sg-sans); color: var(--text); overflow-wrap: anywhere; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done .bk-list { display: flex; flex-direction: column; gap: 8px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done .bk-list li { padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done-actions { display: flex; flex-wrap: wrap; gap: 10px; justify-content: center; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done-actions .bk-btn { padding: 12px 20px; border-radius: 12px; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done-actions .bk-btn-primary { border: 0; background: var(--accent); color: var(--onaccent); box-shadow: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-demo-foot { font: 500 13px/1.5 var(--sg-sans); text-align: center; color: var(--muted); }
+
+/* -- the fare summary: head, lines, the Total band, the coupon, the note. -- */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side { position: sticky; top: 20px; display: flex; flex-direction: column; gap: 16px; padding: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price {
+  display: flex; flex-direction: column; padding: 0; border-radius: 18px; border: 1px solid var(--border);
+  background: var(--surface); color: var(--text); box-shadow: none; overflow: hidden;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price > h3 {
+  margin: 0; padding: 18px 20px; border-bottom: 1px solid var(--border);
+  font: 800 18px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price > .bk-price-line {
+  display: flex; justify-content: space-between; gap: 12px; margin: 0 20px; padding: 4.5px 0; border: 0;
+  font: 500 14px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price > h3 + .bk-price-line { margin-top: 11.5px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price > .bk-price-line:has(+ .bk-price-total) { margin-bottom: 11.5px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price-line > span:first-child { color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price-line > span:last-child { font-weight: 700; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price-line.is-discount > span { color: var(--good); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price-empty { margin: 16px 20px; font: 500 14px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price > .bk-price-total {
+  display: flex; justify-content: space-between; align-items: center; margin: 0; padding: 16px 20px; border: 0;
+  background: var(--chip); font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-price-total > span:first-child { font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side .bk-price > .bk-price-total > span:last-child { font: 800 24px/1.1 var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 16px 20px; border: 0; border-top: 1px solid var(--border); background: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-label { margin: 0; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-row { display: flex; gap: 8px; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-row input {
+  flex: 1 1 auto; min-width: 0; height: auto; padding: 11px 12px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background: var(--field); color: var(--text); font: 600 14px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-row input::placeholder { color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-row input:focus { outline: none; border-color: var(--accent); box-shadow: 0 0 0 3px var(--chip); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-row .bk-coupon-apply {
+  flex: none; height: auto; min-height: 0; padding: 10px 16px; border: 0; border-radius: 12px; background: var(--accent); color: var(--onaccent);
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-link { align-self: flex-start; padding: 0; border: 0; background: none; color: var(--link); font: 800 13px var(--sg-sans); text-decoration: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-link:hover { text-decoration: underline; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-list:not([hidden]) { display: flex; flex-direction: column; gap: 8px; margin: 0; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-offer {
+  display: block; width: 100%; padding: 10px 12px; border: 1.5px dashed var(--fieldbd); border-radius: 12px;
+  background: var(--field); color: var(--text); text-align: left; font: 500 13px var(--sg-sans);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-offer:hover { border-color: var(--accent); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-offer b { display: block; font: 800 13px var(--sg-sans); color: var(--link); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-offer span { display: block; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet :is(.bk-coupon-msg, .bk-coupon-note) { margin: 0; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-msg:empty { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-applied { display: flex; align-items: center; gap: 10px; padding: 0; border: 0; border-radius: 0; background: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-tag {
+  padding: 3px 8px; border-radius: 6px; background: var(--goodbg); color: var(--good);
+  font: 800 11px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-applied b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-coupon-remove { margin-left: auto; padding: 0; border: 0; background: none; color: var(--link); font: 800 13px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-price-note { margin: 0; padding: 0 20px 16px; font: 500 12px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-price-total + .bk-price-note { padding-top: 14px; }
+
+/* -- the bar: Total and the call to action on the right, full width. ------ */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot {
+  --bk-bar-bg: var(--surface); --bk-bar-line: var(--border); --bk-bar-shadow: 0 -14px 40px rgba(0, 0, 0, .10);
+  display: flex; align-items: center; justify-content: flex-end; gap: 22px; margin: 0;
+  padding: 16px 0 calc(16px + env(safe-area-inset-bottom)); color: var(--text);
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot :is(.bk-foot-rich, .bk-foot-total):empty { display: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot :is(.bk-foot-rich, .bk-foot-msg) { flex: 0 1 auto; }
+/* The total beside the button is booking-flow.js's narrow-screen echo of
+   the fare (booking.css shows it at 900px and under); above that it is not
+   kept current, so it stays hidden there as before. */
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-total { flex-direction: column; align-items: flex-end; gap: 0; margin: 0; padding: 0; border: 0; text-align: right; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-total-label { font: 500 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-total-amt { font: 800 24px/1.1 var(--sg-sans); color: var(--text); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-msg { background: none; color: var(--warn); font: 700 13px var(--sg-sans); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-cta .bk-btn-primary {
+  min-width: 0; height: auto; min-height: 0; padding: 16px 26px; border: 0; border-radius: 14px;
+  background: var(--accent); color: var(--onaccent); box-shadow: none;
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: filter .2s, transform .2s;
+}
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-cta .bk-btn-primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.05); transform: translateY(-1px); }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-cta .bk-btn-primary:disabled { background: var(--field); color: var(--muted); filter: none; }
+body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-note { font: 500 12px var(--sg-sans); color: var(--muted); }
+
+/* ==========================================================================
+   8. NARROWER WIDTHS. Only the desktop (1440px) is designed; below it the
+   same pieces stack, nothing is hidden.
+   ========================================================================== */
+@media (max-width: 1100px) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-layout { grid-template-columns: minmax(0, 1fr) 290px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-dates { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body .lp-about-grid { grid-template-columns: minmax(0, 1fr); }
+}
+@media (max-width: 900px) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-layout { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-folio:not([hidden]) { position: static; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(.pk-policies, .pk-highlights) { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero h1#pkTitle { font-size: 48px; }
+}
+@media (max-width: 760px) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-hero-body { padding-top: 112px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero h1#pkTitle { font-size: 40px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .pk-hero-cta:not([hidden]) { flex-wrap: wrap; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-dates { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(.pk-hotels, .pk-incl ul, .pk-excl ul) { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day { grid-template-columns: 56px minmax(0, 1fr); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-day-art { grid-column: 2; width: 100%; }
+}
+@media (max-width: 1100px) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-layout { grid-template-columns: 260px minmax(0, 1fr); gap: 20px; }
+}
+@media (max-width: 999px) {
+  /* package-listing.js turns the rail into a drawer here (Filters button). */
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-layout { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail { position: static; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-filter-toggle {
+    display: inline-flex; align-items: center; justify-content: space-between; gap: 10px; padding: 12px 16px;
+    border: 1px solid var(--fieldbd); border-radius: 12px; background: var(--surface); color: var(--text);
+    font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none;
+  }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tiles { grid-template-columns: 1fr; }
+  /* packages.css drops the count under the text here (it wraps, indented
+     past the icon); the text takes the rest of the first line. */
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-tile .pkl-tile-body { flex-basis: calc(100% - 58px); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-display { font-size: 48px; }
+}
+@media (max-width: 760px) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__inner { padding-top: 112px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-display { font-size: 40px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-fields.package-grid { grid-template-columns: 1fr; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .is-premium > .search-strip { padding: 14px 18px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock :is(.search-body, .search-foot) { padding-left: 18px; padding-right: 18px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-dock .search-go { width: 100%; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-grid { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-toolbar { flex-wrap: wrap; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-sort { min-width: 0; }
+  /* The offers: the label on its own line, each offer wraps inside the band. */
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offers { flex-wrap: wrap; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offers-track { flex-basis: 100%; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offer { flex: 0 1 auto; max-width: 100%; display: block; white-space: normal; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #pklOffers .fx-offer :is(b, span) { white-space: normal; overflow-wrap: anywhere; }
+}
+/* The booking steps: the rail under the step below 1000px, one column of
+   cards on a phone; the progress rail scrolls sideways rather than wrap. */
+@media (max-width: 1000px) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-body { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-side { position: static; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-refs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet { width: calc(100% - 32px); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pagehead { padding: 32px 4px 120px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-pagehead .bk-title { font-size: 44px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard #bkExit { margin: 16px 18px 12px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard #bkSteps { padding: 14px 18px; overflow-x: auto; scrollbar-width: none; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkSteps .bk-steps-list { min-width: max-content; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-bkcard #bkSteps .bk-steps-now { position: static; height: auto; margin-top: 10px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet :is(.bk-choices, .bk-grid) { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-field.is-wide { grid-column: auto; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-step-title { font-size: 32px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .bk-done h2 { font-size: 36px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet .pk-done-card { padding: 24px 18px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot { gap: 14px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] #bkRoot .bk-sheet #bkFoot .bk-foot-cta .bk-btn-primary { padding: 14px 20px; }
+}
+
+/* Touch screens: the filter rows and the card titles are 32px+ targets. */
+@media (pointer: coarse) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-rail .pkl-opt { min-height: 36px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-card .pkl-card-top h3 a { display: inline-flex; align-items: center; min-height: 32px; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(#pkBack, #pkReadMore) { display: inline-flex; align-items: center; min-height: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pkl-hero .ds-hero__media img { animation: none; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-hero .lp-hero-img { animation: none; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-body.disc-in .pk-hero .lp-hero-body > * { opacity: 1; animation: none; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] .pk-date { transition: none; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(.pkl-hero [data-ds-reveal], .pkl-dock .search-card.is-premium, .pkl-rail) { opacity: 1; animation: none; }
+  body.sig.sig-pkg.jw-prod.pk[data-sp-service] :is(.pkl-card, .pkl-tile, .pkl-card-art img) { transition: none; }
+}

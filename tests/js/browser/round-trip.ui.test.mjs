@@ -146,7 +146,18 @@ test('round trip: the pinned Edit Search bar opens the editor with the search in
       collapsed: document.querySelector('#heroSearchDock .search-card').classList.contains('is-collapsed'),
       summary: document.querySelector('.search-strip-main').textContent + ' | ' + document.querySelector('.search-strip-sub').textContent })`);
     assert.ok(after.trips > 0, 'round-trip cards after submit');
-    assert.ok(after.collapsed, 'the card folds back');
+    /* THE SIGNATURE DESIGN (body.sig, docs/web-redesign/HANDOFF.md part 2) keeps the card open in the hero
+       after a search and folds it to the one-line bar only as the bar pins. Elsewhere it folds at once. */
+    if (await page.eval(`document.body.classList.contains('sig')`)) {
+      assert.ok(!after.collapsed, 'the card stays open in the hero after the search');
+      await page.eval(`window.scrollTo({ top: document.querySelector('#txFlightList').getBoundingClientRect().top + scrollY + 40, behavior: 'instant' })`);
+      await sleep(700);
+      const pinned = await page.eval(`({ stuck: document.getElementById('heroSearchDock').classList.contains('is-stuck'),
+        collapsed: document.querySelector('#heroSearchDock .search-card').classList.contains('is-collapsed') })`);
+      assert.ok(pinned.stuck && pinned.collapsed, 'the card folds back as the bar pins');
+    } else {
+      assert.ok(after.collapsed, 'the card folds back');
+    }
     assert.match(after.summary, /⇄/); assert.match(after.summary, /2 Adults/); assert.match(after.summary, /Premium Economy/);
   } finally { page.close(); }
 });

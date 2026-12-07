@@ -1,13 +1,21 @@
-// The header's four service links, in a real browser: Flights, Hotels, Tour Packages, Gaming Tour Packages.
+// Getting to a service from the landing page, in a real browser (the Signature design, docs/web-redesign/).
 //
-// (Gaming Tour Packages is not one of them: it is an enquiry, and its link goes to the enquiry form — see the
-// last tests in this file.)
-// Flights, Hotels and Tour Packages must open the matching tab of the booking card and bring the hero scene into
-// view WHOLE: the "The World Awaits You." headline stays visible (just under the header), the card is below it,
-// not covered by the header, with no overlap and no blank band — on a desktop, a tablet and a phone, from the
-// landing page and from another page. A plain visit to the landing page is untouched.
+// THE HEADER'S PRODUCT LINKS (Flights, Hotels, Tour Packages) must open the matching tab of the landing page's
+// booking card and show the hero scene WHOLE: the "The world, arranged for you." headline visible below the
+// header, the card below it and not covered, no sideways scroll. On the landing page those links live in the
+// drawer (tablet and phone); on a desktop the landing page's bar carries no nav at all, because the card's
+// eleven service tabs are the navigation there. From any other page the links lead to the landing page with
+// that tab open.
+//
+// THE LANDING PAGE'S OWN WAYS IN: a "Popular flights from Hyderabad" route fills the Flights tab, and a service
+// tab with no booking backend (trains, insurance…) hands what was typed to that service's own page.
 //
 //     JPW_BASE=http://127.0.0.1:8000 node --test tests/js/browser/service-nav.ui.test.mjs
+//
+// HISTORY: until 6 Dec 2026 this file tested the cinematic landing page (.cine-hero, "The World Awaits You.",
+// the header nav on a desktop) and a Gaming Tour Packages header link. The Signature page replaced the first;
+// the Gaming link had already left the header and the card (it is disabled business scope), so its tests
+// went with it. The enquiry page itself is still checked below.
 import assert from 'node:assert/strict';
 import test, { before, after } from 'node:test';
 import { Chrome, findChrome } from './cdp.mjs';
@@ -36,23 +44,29 @@ const LINKS = [
   ['/hotels', 'hotels', 'Hotels'],
   ['/packages', 'packages', 'Tour Packages'],
 ];
+const SERVICES = ['flights', 'hotels', 'villas', 'packages', 'trains', 'buses', 'cabs', 'activities', 'visa', 'forex', 'insurance'];
 const DESKTOP = { width: 1366, height: 768, mobile: false };
 const PHONE = { width: 390, height: 844, mobile: true };
-const TABLET = { width: 820, height: 1180, mobile: false, drawer: true };   // the nav lives in the drawer below ~1360px
+const TABLET = { width: 820, height: 1180, mobile: false, drawer: true };   // the bar shows the burger below 1100px
 const sleep = (ms) => new Promise(r => setTimeout(r, ms));
 
 async function open(page, viewport, path = '/', needCard = true) {
   await page.viewport(viewport);
   await page.goto(BASE + path);
-  await page.eval('sessionStorage.clear(); localStorage.removeItem("jp_search_tab")');
+  await page.eval('sessionStorage.clear(); localStorage.removeItem("jp_search_tab"); localStorage.removeItem("jw-home-theme")');
   if (!needCard) return;
   await page.waitFor(() => !!document.querySelector('.search-card') && typeof BookingCard !== 'undefined', { label: 'the booking card' });
-  await page.waitFor(() => !document.documentElement.classList.contains('cine-pre'), { label: 'the opening sequence', timeout: 6000 }).catch(() => {});
+  // the headline and the card rise in; let them land
+  await page.waitFor(() => getComputedStyle(document.querySelector('.sg-dock')).opacity === '1', { label: 'the rise-in', timeout: 6000 }).catch(() => {});
 }
 
-/** Click a header link the way a visitor does: in the bar on a desktop, in the drawer on a phone. */
+/** Click a header link the way a visitor does: in the drawer when the bar shows a burger, in the bar otherwise. */
 async function clickHeader(page, href, viewport) {
   if (viewport.mobile || viewport.drawer) {
+    // a drawer still closing from the last link swallows the next burger click; a visitor waits for it
+    await page.waitFor(() => { const d = document.getElementById('jwDrawer'); return !d || (d.hidden && !d.classList.contains('is-open')); },
+      { label: 'the drawer to close', timeout: 4000 }).catch(() => {});
+    await sleep(150);
     await page.eval(`document.querySelector('.jw-hdr__burger').click()`);
     await page.waitFor(() => { const d = document.getElementById('jwDrawer'); return d && !d.hidden && d.classList.contains('is-open'); }, { label: 'the drawer' });
     await page.eval(`document.querySelector('#jwDrawer a[href="${href}"]').click()`);
@@ -72,53 +86,72 @@ async function settled(page) {
 }
 
 const state = (page) => page.eval(`(() => {
-  const h1 = document.querySelector('.cine-title'); const cs = getComputedStyle(h1.closest('.cine-copy')); const hb = h1.getBoundingClientRect();
-  const card = document.querySelector('.search-card').getBoundingClientRect();
+  const h1 = document.querySelector('.sg-hero__title'); const hb = h1.getBoundingClientRect();
+  const card = document.querySelector('#heroSearchDock .search-card').getBoundingClientRect();
   const bar = document.querySelector('#siteHeader .jw-hdr__bar');
   return { svc: document.documentElement.classList.contains('svc-nav'), tab: BookingCard.tab,
     onTab: (document.querySelector('.search-tab.is-on') || {}).dataset.tab,
-    titleDisplay: cs.display, titleBox: h1.getClientRects().length, titleTop: Math.round(hb.top), titleBottom: Math.round(hb.bottom),
+    titleDisplay: getComputedStyle(h1).display, titleBox: h1.getClientRects().length, titleTop: Math.round(hb.top), titleBottom: Math.round(hb.bottom),
     cardTop: Math.round(card.top), cardBottom: Math.round(card.bottom), cardRight: Math.round(card.right), cardLeft: Math.round(card.left),
     barH: bar ? bar.offsetHeight : 0, scrollY: Math.round(scrollY), vw: innerWidth, vh: innerHeight,
     hScroll: document.documentElement.scrollWidth > innerWidth + 1,
-    heroTop: Math.round(document.querySelector('.cine-hero').getBoundingClientRect().top + scrollY),
-    heroH: Math.round(document.querySelector('.cine-hero').getBoundingClientRect().height) }; })()`);
+    heroH: Math.round(document.querySelector('.sg-hero').getBoundingClientRect().height) }; })()`);
 
 function assertHeroAndCard(s, tab, label) {
   const where = `(header ${s.barH}px, scrollY ${s.scrollY}, title ${s.titleTop}-${s.titleBottom}, card ${s.cardTop}-${s.cardBottom}, viewport ${s.vh})`;
   assert.equal(s.svc, false, label + ': no hidden-hero state');
   assert.equal(s.tab, tab, label + ': BookingCard is on ' + tab);
   assert.equal(s.onTab, tab, label + ': the visible tab is ' + tab);
-  assert.notEqual(s.titleDisplay, 'none', label + ': the headline block is shown');
+  assert.notEqual(s.titleDisplay, 'none', label + ': the headline is shown');
   assert.ok(s.titleBox > 0, label + ': the headline has a layout box');
   assert.ok(s.titleTop >= s.barH - 2 && s.titleBottom <= s.vh, `${label}: the headline is fully visible, below the header ${where}`);
   assert.ok(s.titleBottom <= s.cardTop + 2, `${label}: the headline does not overlap the card ${where}`);
   assert.ok(s.cardTop >= s.barH && s.cardTop < s.vh, `${label}: the card starts below the header and on screen ${where}`);
   assert.ok(s.cardLeft >= 0 && s.cardRight <= s.vw + 1, label + ': the card is within the viewport width');
-  assert.ok(s.heroH >= s.vh * 0.9, `${label}: the hero keeps its normal height (${s.heroH}px of ${s.vh}px)`);
+  assert.ok(s.heroH >= 500, `${label}: the hero keeps its height (${s.heroH}px)`);
   assert.equal(s.hScroll, false, label + ': no horizontal scroll');
 }
 
 for (const [name, viewport] of [['desktop 1366', DESKTOP], ['tablet 820', TABLET], ['phone 390', PHONE]]) {
-  ui(`normal homepage keeps its hero (${name})`, async (page) => {
+  ui(`a plain visit shows the Signature hero and the eleven-service card (${name})`, async (page) => {
     await open(page, viewport);
     const s = await state(page);
     assert.equal(s.svc, false, 'no service view on a plain visit');
-    assert.notEqual(s.titleDisplay, 'none');
     assert.ok(s.titleBox > 0, 'the headline is laid out');
-    assert.match(await page.eval(`document.querySelector('.cine-title').textContent.replace(/\\s+/g, ' ').trim()`), /The World\s*Awaits You\./);
-    assert.ok(s.heroH >= s.vh * 0.9, 'the hero is still the full-screen scene (' + s.heroH + 'px of ' + s.vh + ')');
+    assert.match(await page.eval(`document.querySelector('.sg-hero__title').textContent.replace(/\\s+/g, ' ').trim()`), /^The world, arranged for you\.$/);
+    assert.ok(s.titleTop >= s.barH - 2 && s.titleBottom <= s.cardTop + 2, 'the headline sits between the header and the card');
+    assert.ok(s.cardTop < s.vh, 'the card starts on the first screen');
+    assert.equal(s.hScroll, false, 'no horizontal scroll');
+    assert.deepEqual(await page.eval(`[...document.querySelectorAll('#heroSearchDock .search-tab')].map(b => b.dataset.tab)`), SERVICES);
   });
+}
 
+ui('on a desktop the landing bar has no nav: the card tabs are the way in, and each opens its panel', async (page) => {
+  await open(page, DESKTOP);
+  assert.equal(await page.eval(`getComputedStyle(document.querySelector('.jw-hdr__nav')).display`), 'none', 'the bar nav is hidden on the landing page');
+  for (const tab of SERVICES) {
+    const s = await page.eval(`(async () => { document.querySelector('.search-tab[data-tab="${tab}"]').click(); await new Promise(r => setTimeout(r, 150));
+      const p = document.querySelector('.search-panel[data-panel="${tab}"]');
+      return { on: BookingCard.tab, shown: !!p && !p.hidden && p.getBoundingClientRect().height > 0, url: location.pathname }; })()`);
+    assert.equal(s.url, '/', tab + ': choosing the tab stays on the landing page');
+    assert.equal(s.on, tab, tab + ': the card is on that tab');
+    assert.ok(s.shown, tab + ': its panel is shown');
+  }
+});
+
+for (const [name, viewport] of [['tablet 820', TABLET], ['phone 390', PHONE]]) {
   for (const [href, tab, label] of LINKS) {
-    ui(`${label} link on the landing page: tab active, headline visible, card clear of the header (${name})`, async (page) => {
+    ui(`${label} in the drawer on the landing page: tab active, headline visible, card clear of the header (${name})`, async (page) => {
       await open(page, viewport);
       await clickHeader(page, href, viewport);
       await settled(page);
-      const s = await state(page);
-      assertHeroAndCard(s, tab, label);
+      assertHeroAndCard(await state(page), tab, label);
     });
+  }
+}
 
+for (const [name, viewport] of [['desktop 1366', DESKTOP], ['tablet 820', TABLET], ['phone 390', PHONE]]) {
+  for (const [href, tab, label] of LINKS) {
     ui(`${label} link from another page lands on the hero with its card on the right tab (${name})`, async (page) => {
       await open(page, viewport, '/about', false);
       await page.waitFor(() => !!document.querySelector('.jw-hdr__nav'), { label: 'the header' });
@@ -128,115 +161,101 @@ for (const [name, viewport] of [['desktop 1366', DESKTOP], ['tablet 820', TABLET
       await sleep(900);
       await settled(page);
       assertHeroAndCard(await state(page), tab, label + ' (arrival)');
-      assert.equal(await page.eval(`new URLSearchParams(location.search).has('tab')`), false, 'the existing behaviour: ?tab is dropped from the address');
+      assert.equal(await page.eval(`new URLSearchParams(location.search).has('tab')`), false, '?tab is dropped from the address');
     });
   }
 }
 
-ui('repeated navigation between services keeps the right tab, and the headline stays', async (page) => {
-  await open(page, DESKTOP);
+ui('repeated navigation between services in the drawer keeps the right tab, and the headline stays', async (page) => {
+  await open(page, TABLET);
   for (const [href, tab, label] of [...LINKS, LINKS[1], LINKS[0]]) {
-    await clickHeader(page, href, DESKTOP);
+    await clickHeader(page, href, TABLET);
     await settled(page);
     assertHeroAndCard(await state(page), tab, 'again: ' + label);
   }
 });
 
-ui('the card stays usable after the header link: fields visible, validation intact, hotels and packages panels work', async (page) => {
-  await open(page, DESKTOP);
-  await clickHeader(page, '/flights', DESKTOP);
+ui('the card stays usable after a header link: validation intact, hotels and packages panels work', async (page) => {
+  await open(page, TABLET);
+  await clickHeader(page, '/flights', TABLET);
   await settled(page);
   // validation: the same airport at both ends is still refused by the card
   const refused = await page.eval(`(async () => {
     const set = (id, key, text) => { const e = document.getElementById(id); e.value = text; e.dataset.key = key; };
     set('fFrom', 'DEL', 'Delhi (DEL)'); set('fTo', 'DEL', 'Delhi (DEL)');
-    document.querySelector('.search-go').click(); await new Promise(r => setTimeout(r, 300));
-    return location.pathname.endsWith('/flights') ? 'navigated' : (document.getElementById('searchError') || document.querySelector('.search-error') || {}).textContent || 'stayed'; })()`);
+    document.querySelector('.search-panel.active .search-go, .search-go').click(); await new Promise(r => setTimeout(r, 300));
+    return location.pathname.endsWith('/flights') ? 'navigated' : 'stayed'; })()`);
   assert.notEqual(refused, 'navigated', 'an invalid search did not run');
   for (const [href, tab, panelField] of [['/hotels', 'hotels', 'hDest'], ['/packages', 'packages', 'pType']]) {
-    await clickHeader(page, href, DESKTOP);
+    await clickHeader(page, href, TABLET);
     await settled(page);
-    const f = await page.eval(`(() => { const e = document.getElementById('${panelField}'); const r = e.getBoundingClientRect();
-      return { shown: r.width > 0 && r.height > 0, top: r.top, bottom: r.bottom, vh: innerHeight, active: BookingCard.tab }; })()`);
+    const f = await page.eval(`(() => { let e = document.getElementById('${panelField}'); if (e.getBoundingClientRect().width === 0) e = e.closest('.field');
+      const r = e.getBoundingClientRect(); return { shown: r.width > 0 && r.height > 0, top: r.top, active: BookingCard.tab }; })()`);
     assert.equal(f.active, tab);
     assert.ok(f.shown && f.top >= 0, tab + ': its main field is on screen and not under the header');
   }
 });
 
-ui('the Gaming link on the Gaming enquiry page itself does not bounce the visitor away', async (page) => {
-  await open(page, DESKTOP, '/gaming-packages', false);
-  await page.waitFor(() => !!document.querySelector('.jw-hdr__nav'), { label: 'the header' });
-  await page.eval(`document.querySelector('.jw-hdr__nav a[href="/gaming-packages"]').click()`);
-  await sleep(800);
-  assert.match(await page.eval('location.pathname'), /gaming-packages/);
-});
-
 ui('a plain visit after using the header links is the normal homepage', async (page) => {
-  await open(page, DESKTOP);
-  await clickHeader(page, '/hotels', DESKTOP);
+  await open(page, TABLET);
+  await clickHeader(page, '/hotels', TABLET);
   await settled(page);
   await page.goto(BASE + '/');                                   // the logo / a fresh visit
-  await page.waitFor(() => !!document.querySelector('.cine-title'));
+  await page.waitFor(() => !!document.querySelector('.sg-hero__title'));
   const s = await state(page);
   assert.equal(s.svc, false);
   assert.ok(s.titleBox > 0);
 });
 
-ui('clicked while scrolled far down the page, the link brings the headline and card back into view', async (page) => {
-  await open(page, DESKTOP);
+ui('clicked while scrolled far down the page, a header link brings the headline and card back into view', async (page) => {
+  await open(page, TABLET);
   await page.eval('window.scrollTo(0, 2400)');
   await sleep(600);
   assert.ok(await page.eval('scrollY') > 1500, 'the page really is scrolled down');
-  await clickHeader(page, '/hotels', DESKTOP);
+  await clickHeader(page, '/hotels', TABLET);
   await settled(page);
-  const s = await state(page);
-  assertHeroAndCard(s, 'hotels', 'from far down');
+  assertHeroAndCard(await state(page), 'hotels', 'from far down');
 });
 
 // ===========================================================================
-// Gaming Tour Packages: the header link and the booking card's Gaming tab lead to the SAME enquiry page
+// The landing page's own ways in: popular routes, and the service hand-off
 // ===========================================================================
-const GAMING_PAGE = /\/gaming-packages(\.html)?$/;
-
-for (const [name, viewport] of [['desktop 1366', DESKTOP], ['tablet 820', TABLET], ['phone 390', PHONE]]) {
-  ui(`Gaming header link on the landing page opens the enquiry form, not the card (${name})`, async (page) => {
+for (const [name, viewport] of [['desktop 1366', DESKTOP], ['phone 390', PHONE]]) {
+  ui(`a popular route fills the Flights tab and brings the card on screen (${name})`, async (page) => {
     await open(page, viewport);
-    const before = await page.eval('scrollY');
-    await clickHeader(page, '/gaming-packages', viewport);
-    await page.waitFor(() => /\/gaming-packages(\.html)?$/.test(location.pathname), { label: 'the enquiry page' });
-    assert.equal(await page.eval('location.search'), '', 'no stray parameters');
-    await page.waitFor(() => !!document.querySelector('form'), { label: 'the enquiry form' });
-    assert.equal(await page.eval(`document.documentElement.classList.contains('svc-nav')`), false);
-    assert.equal(before, 0);
-  });
-
-  ui(`Gaming header link from another page opens the enquiry form (${name})`, async (page) => {
-    await open(page, viewport, '/about', false);
-    await page.waitFor(() => !!document.querySelector('.jw-hdr__nav'), { label: 'the header' });
-    await clickHeader(page, '/gaming-packages', viewport);
-    await page.waitFor(() => /\/gaming-packages(\.html)?$/.test(location.pathname), { label: 'the enquiry page' });
-    assert.equal(await page.eval('location.search'), '');
+    await page.eval(`document.querySelector('.search-tab[data-tab="hotels"]').click()`);
+    await page.eval(`document.querySelector('#sgRoutes [data-route-to="DXB"]').scrollIntoView({ block: 'center' })`);
+    await page.eval(`document.querySelector('#sgRoutes [data-route-to="DXB"]').click()`);
+    await settled(page);
+    const s = await page.eval(`(() => { const c = document.querySelector('#heroSearchDock .search-card').getBoundingClientRect();
+      const bar = document.querySelector('#siteHeader .jw-hdr__bar');
+      return { tab: BookingCard.tab, from: document.getElementById('fFrom').dataset.key, to: document.getElementById('fTo').dataset.key,
+        cardTop: c.top, cardBottom: c.bottom, barH: bar ? bar.offsetHeight : 0, vh: innerHeight }; })()`);
+    assert.equal(s.tab, 'flights');
+    assert.equal(s.from, 'HYD');
+    assert.equal(s.to, 'DXB');
+    assert.ok(s.cardBottom > s.barH && s.cardTop < s.vh, 'the card is on screen');
   });
 }
 
-ui('the card own Gaming tab leads to the same page as the header link', async (page) => {
+ui('a service tab hands what was typed to that service page (Trains)', async (page) => {
   await open(page, DESKTOP);
-  await page.eval(`document.querySelector('.search-tab[data-tab="gaming"]').click()`);
-  await page.waitFor(() => /\/gaming-packages(\.html)?$/.test(location.pathname), { label: 'the enquiry page' });
-  const viaCard = await page.eval('location.pathname + location.search');
-  await open(page, DESKTOP);
-  await clickHeader(page, '/gaming-packages', DESKTOP);
-  await page.waitFor(() => /\/gaming-packages(\.html)?$/.test(location.pathname), { label: 'the enquiry page' });
-  assert.equal(await page.eval('location.pathname + location.search'), viaCard, 'one destination, whichever door was used');
+  await page.eval(`(() => {
+    document.querySelector('.search-tab[data-tab="trains"]').click();
+    document.querySelectorAll('[data-panel="trains"] .bc-pill')[1].click();          // Tatkal
+    document.getElementById('svc-trains-from').value = 'Hyderabad';
+    document.getElementById('svc-trains-to').value = 'Bengaluru';
+    document.getElementById('svc-trains-class').value = 'AC 3 Tier (3A)';
+    document.querySelector('[data-svc-go="trains"]').click(); })()`);
+  await page.waitFor(() => location.pathname === '/trains' && !!document.getElementById('mkt-from'), { label: 'the trains page' });
+  await sleep(500);
+  const f = await page.eval(`({ from: document.getElementById('mkt-from').value, to: document.getElementById('mkt-to').value,
+    cls: document.getElementById('mkt-class').value, quota: document.getElementById('mkt-quota').value })`);
+  assert.deepEqual(f, { from: 'Hyderabad', to: 'Bengaluru', cls: 'AC 3 Tier (3A)', quota: 'Tatkal' });
 });
 
-ui('the Gaming enquiry form loads with its fields and its Gaming link stays put', async (page) => {
+ui('the Gaming Tour Packages enquiry page still loads with its form', async (page) => {
   await open(page, DESKTOP, '/gaming-packages', false);
   await page.waitFor(() => !!document.querySelector('form') && document.querySelectorAll('form input, form select, form textarea').length >= 4, { label: 'the form fields' });
-  const submit = await page.eval(`!!document.querySelector('form button[type="submit"], form [type="submit"]')`);
-  assert.equal(submit, true, 'it can still be submitted');
-  await page.waitFor(() => !!document.querySelector('.jw-hdr__nav'));
-  await page.eval(`document.querySelector('.jw-hdr__nav a[href="/gaming-packages"]').click()`);
-  await sleep(700);
-  assert.match(await page.eval('location.pathname'), GAMING_PAGE);
+  assert.equal(await page.eval(`!!document.querySelector('form button[type="submit"], form [type="submit"]')`), true, 'it can still be submitted');
 });

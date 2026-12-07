@@ -47,7 +47,13 @@ test('the header menu opens, fits the screen, and closes with Escape', { timeout
         if (await page.eval(`document.querySelector('.jw-hdr__burger').getAttribute('aria-expanded') === 'true'`)) problems.push('Escape does not close the menu' + at);
       } else {
         const nav = await page.eval(`(() => [...document.querySelectorAll('header a')].filter(a => /flights|hotels|tour packages/i.test(a.textContent) && a.getBoundingClientRect().width > 0).map(x => { const r = x.getBoundingClientRect(); return [Math.round(r.left), Math.round(r.right)]; }))()`);
-        if (nav.length < 3) problems.push(`the header shows ${nav.length} of the 3 service links and no menu button` + at);
+        /* The Signature bar (body.sig) carries no service links and no menu
+           button on a PC screen, by design (docs/web-redesign/HANDOFF.md §5.2;
+           the owner confirmed on 7 Dec 2026 that none is needed there): the
+           search card's tabs and the footer reach every service. The menu
+           button is still required below 1100px, where the branch above runs. */
+        const signature = await page.eval(`document.body.classList.contains('sig')`);
+        if (nav.length < 3 && !(signature && nav.length === 0 && w > 1100)) problems.push(`the header shows ${nav.length} of the 3 service links and no menu button` + at);
         if (nav.some(([l, r]) => l < 0 || r > w)) problems.push('a header link is off-screen' + at);
       }
       errors.forEach(e => problems.push('script error: ' + e + at));
