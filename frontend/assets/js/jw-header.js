@@ -89,7 +89,7 @@ const JWHeader = (function () {
       +   '<nav class="jw-hdr__nav navlinks" aria-label="Primary">' + bar + '<span class="jw-hdr__ind" aria-hidden="true"></span></nav>'
       +   '<div class="jw-hdr__actions">'
       +     '<button type="button" class="jw-hdr__icon jw-hdr__acct" data-nav-acct="notifications" aria-label="Notifications" data-ds-tip="Notifications">' + svg('bell') + '</button>'
-      +     '<a class="jw-hdr__partner" href="partner-login.html">' + svg('partner') + '<span>Partners</span></a>'
+      +     '<a class="jw-hdr__partner" href="partner-login.html">' + svg('partner') + '<span>My Partner</span></a>'
       +     '<div class="pm-slot" id="shellAuth" data-profile-menu></div>'
       +     '<button type="button" class="jw-hdr__burger" aria-label="Open menu" aria-expanded="false" aria-controls="jwDrawer"><span></span><span></span></button>'
       +   '</div>'

@@ -20,7 +20,18 @@
 <meta name="description" content="Tour package details, day-by-day itinerary, hotels and what is included, with JackPots World Tours &amp; Travels.">
 <link rel="icon" href="assets/images/favicon.ico">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- THE SIGNATURE THEME, before first paint (docs/web-redesign/HANDOFF.md,
+     section 10 part 11: the "PkgToday" boards). Same key as every Signature
+     page (jw-home-theme), so the pages agree. -->
+<script>
+  (function (d) {
+    try {
+      var t = localStorage.getItem('jw-home-theme');
+      if (t === 'dark' || t === 'light') d.setAttribute('data-sig-theme', t);
+    } catch (e) {}
+  })(document.documentElement);
+</script>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
 <!-- Playfair for headings, as on the destination pages: a serif is what makes
      a trip read as a place rather than a line item. -->
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
@@ -60,7 +71,7 @@
 <script src="assets/js/hotel-image-map.js?v=7f2a787199"></script>
 <link rel="stylesheet" href="assets/css/hotel-photo.css?v=70468af40c">
 <script src="assets/js/site-footer.js?v=66aefe27d0"></script>
-<script src="assets/js/hero-shell.js?v=4016f4fe8c"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <!-- THE DESIGN SYSTEM, last in <head>: its token bridge repoints the older
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
@@ -70,9 +81,15 @@
      booking folio on this page are drawn in it (scoped to body.jw-prod). -->
 <link rel="stylesheet" href="assets/css/jw-products.css?v=6dcfe49d3d">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=a8f1b0c32c"></script>
+<script src="assets/js/jw-header.js?v=5690082753"></script>
+<!-- THE SIGNATURE SHEETS, LAST: the layer shared with the other Signature
+     pages (signature-base.css, body.sig) and the Tour Packages one
+     (pkg-signature.css, body.sig-pkg), which also dresses the booking steps
+     this page opens. Ids, handlers and data are unchanged. -->
+<link rel="stylesheet" href="assets/css/signature-base.css?v=0da58d65db">
+<link rel="stylesheet" href="assets/css/pkg-signature.css?v=ce643e3ee0">
 </head>
-<body class="sp-continuation disc pk jw-prod" data-sp-service="packages">
+<body class="sp-continuation disc pk jw-prod sig sig-pkg" data-sp-service="packages">
 <a href="#pkMain" class="skip-link">Skip to content</a>
 
 <script src="https://cdn.jsdelivr.net/npm/axios@1.20.0/dist/axios.min.js" integrity="sha384-mIJWc6qj9ALoBF2yHkNOf0fbGel66+X3UkhYw57p36/PaTyDpO9pvnxrVZ7ZGJfi" crossorigin="anonymous"></script>
@@ -255,10 +272,10 @@
 <script src="assets/js/booking-api.js?v=66721ca9ef"></script>
 <script src="assets/js/booking-data.js?v=1c1bd8477a"></script>
 <script src="assets/js/booking-store.js?v=ebdfc503b2"></script>
-<script src="assets/js/booking-flow.js?v=7381545f10"></script>
+<script src="assets/js/booking-flow.js?v=da9b9f0df3"></script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/booking-card.js?v=402b21929c"></script>
+<script src="assets/js/booking-card.js?v=f79de93fad"></script>
 <script src="assets/js/booking-products.js?v=44fad0d786"></script>
 <script src="assets/js/booking-ticket.js?v=60fc120e74"></script>
 <script src="assets/js/booking-flows.js?v=964b7793df"></script>
@@ -268,5 +285,8 @@
 <script>HeroShell.mountBookingFooter();</script>
 <script src="assets/js/jw-interest.js?v=1074f0a2c0"></script>
 <script src="assets/js/package.js?v=73864ad9c0"></script>
+<!-- Last: the Light/Dark switch (shared) and the Tour Packages arrangement. -->
+<script src="assets/js/signature-base.js?v=6c49847c40"></script>
+<script src="assets/js/pkg-signature.js?v=1d33534f7c"></script>
 </body>
 </html>

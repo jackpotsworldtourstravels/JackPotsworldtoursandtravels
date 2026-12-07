@@ -7,6 +7,7 @@
 import assert from 'node:assert/strict';
 import test, { before, after } from 'node:test';
 import { Chrome, findChrome } from './cdp.mjs';
+import { flightsPath } from './responsive-helpers.mjs';   // tomorrow's flights: today's sample schedule is empty late in the evening
 
 const BASE = (process.env.JPW_BASE || 'http://127.0.0.1:8000').replace(/\/$/, '');
 let chrome = null; let skipReason = null;
@@ -33,7 +34,7 @@ test('flights: no summary rail; every flight card ends where the date strip ends
   for (const [w, h] of WIDTHS) {
     const page = await chrome.newPage();
     try {
-      await open(page, '/flights', w, h, () => document.querySelectorAll('#txFlightList .tx-flight').length > 0);
+      await open(page, flightsPath(), w, h, () => document.querySelectorAll('#txFlightList .tx-flight').length > 0);
       const r = await page.eval(`(() => {
         const R = (e) => e.getBoundingClientRect();
         const strip = R(document.getElementById('fxDates')), res = R(document.querySelector('.tx-results-col'));
@@ -53,7 +54,9 @@ test('flights: no summary rail; every flight card ends where the date strip ends
       if (r.cardLefts.length !== 1 || Math.abs(r.cardLefts[0] - r.resLeft) > 1) problems.push('card left is not the results column left' + at);
       if (r.grid !== (w >= 901 ? 2 : 1)) problems.push(`the grid has ${r.grid} tracks` + at);
       if (w >= 901 && r.railRight > r.resLeft) problems.push('filters overlap the results' + at);
-      if (w >= 1270 && r.w < 900) problems.push(`cards are only ${r.w}px wide` + at);
+      // Signature results (docs/web-redesign/boards/FlowResults.html): a 1240px page, a 290px filter rail and a 26px
+      // gap leave the cards 876px; anything narrower means the layout has collapsed.
+      if (w >= 1270 && r.w < 870) problems.push(`cards are only ${r.w}px wide` + at);
       if (!r.hasSelect || !r.hasPrice) problems.push('a card lost its fare or Select button' + at);
       if (r.hScroll) problems.push('horizontal scroll' + at);
     } finally { page.close(); }
@@ -98,7 +101,7 @@ test('selecting still works: a flight opens the booking sheet; a hotel continues
   const f = await chrome.newPage();
   try {
     const errors = []; f.on('Runtime.exceptionThrown', (e) => errors.push(String(e.exceptionDetails.text)));
-    await open(f, '/flights', 1440, 900, () => document.querySelectorAll('#txFlightList .jf-select').length > 0);
+    await open(f, flightsPath(), 1440, 900, () => document.querySelectorAll('#txFlightList .jf-select').length > 0);
     await f.eval(`document.querySelector('.jf-select').click()`);
     await f.waitFor(() => document.querySelectorAll('[role=dialog]:not([hidden])').length > 0, { label: 'the booking sheet' });
     assert.deepEqual(errors, [], 'no script errors choosing a flight');

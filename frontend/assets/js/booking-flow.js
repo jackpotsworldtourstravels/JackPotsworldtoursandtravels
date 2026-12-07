@@ -268,8 +268,15 @@ const BookingFlow = (function () {
     const el = document.getElementById('bkSteps');
     if (!el) return;
     /* Booking timeline/stepper removed per the UX pass — node kept but empty
-       and hidden so layout/callers stay valid. */
-    el.innerHTML = ''; el.style.display = 'none'; return;
+       and hidden so layout/callers stay valid. The Signature flight flow
+       (flights.html, <body class="sig-flow">, docs/web-redesign/boards/Flow*)
+       brings it back: there the live steps are numbered from 1 and the prior
+       ones (Search) show only their tick, as the boards do. So does the
+       Signature Tour Packages page (package.html, <body class="sig-pkg">,
+       boards PkgToday*), whose booking steps draw the same rail. */
+    const sig = document.body.classList.contains('sig-flow') || document.body.classList.contains('sig-pkg');
+    if (!sig) { el.innerHTML = ''; el.style.display = 'none'; return; }
+    el.style.display = '';
     const prior = (flow.priorSteps || []).map(label => ({ label, state: 'done' }));
     const live = flow.steps.map((s, i) => ({
       label: s.label || s.id,
@@ -281,15 +288,16 @@ const BookingFlow = (function () {
     const now = items[pos] ? items[pos].label : '';
     el.style.setProperty('--bk-steps-count', count);
     el.style.setProperty('--bk-step-pos', pos);
+    const first = prior.length;               /* the live steps count from 1 */
     el.innerHTML = `
       <ol class="bk-steps-list">
         ${items.map((it, i) => `
           <li class="bk-step is-${it.state}"${it.state === 'current' ? ' aria-current="step"' : ''}>
-            <span class="bk-step-dot">${it.state === 'done' ? STEP_TICK : (i + 1)}</span>
+            <span class="bk-step-dot">${it.state === 'done' ? STEP_TICK : (i - first + 1)}</span>
             <span class="bk-step-label">${esc(it.label)}</span>
           </li>`).join('')}
       </ol>
-      <p class="bk-steps-now">Step ${pos + 1} of ${count} &middot; ${esc(now)}</p>`;
+      <p class="bk-steps-now">Step ${index + 1} of ${flow.steps.length} &middot; <b>${esc(now)}</b></p>`;
   }
 
   /* A skeleton, not a spinner: the block that is coming is a list of cards, so
@@ -1093,6 +1101,19 @@ const BookingFlow = (function () {
     if (side) {
       const sh = sideHtml();
       if (!patchHtml(side, sh)) { side.innerHTML = sh; settleIcons(side); mountSide(); }
+    }
+    /* The phone footer's echo of the total (booking.css shows it at 900px
+       and under). paintParts() refreshes it, but a step that re-prices through
+       here (a package departure or traveller count, an add-on tick) left it on
+       the figure it was painted with — ₹0 on the first step. */
+    const footTotal = document.getElementById('bkFootTotal');
+    const cur = flow.steps[index];
+    if (footTotal && cur) {
+      const p = ctx.pricing;
+      const th = (cur.hideSummary || !p) ? '' : `
+        <span class="bk-foot-total-label">Total</span>
+        <span class="bk-foot-total-amt">${esc(money(p.total))}</span>`;
+      if (!patchHtml(footTotal, th)) footTotal.innerHTML = th;
     }
     /* Some steps print the total in the body too (payment). Keep it in step. */
     document.querySelectorAll('[data-bk-total]').forEach(el => {

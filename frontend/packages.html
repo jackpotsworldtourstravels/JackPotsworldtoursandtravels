@@ -38,7 +38,22 @@
 </script>
 <link rel="icon" href="assets/images/favicon.ico">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- THE SIGNATURE THEME, before first paint (docs/web-redesign/HANDOFF.md,
+     section 10 part 11: the "PkgToday" boards). The Light/Dark switch in the
+     header (signature-base.js) stores the choice under jw-home-theme, the key
+     every Signature page reads, so the pages agree. -->
+<script>
+  (function (d) {
+    try {
+      var t = localStorage.getItem('jw-home-theme');
+      if (t === 'dark' || t === 'light') d.setAttribute('data-sig-theme', t);
+    } catch (e) {}
+  })(document.documentElement);
+</script>
+<!-- Montserrat is still the face of the shared header and popups; the
+     Signature design adds Plus Jakarta Sans (interface) and Cormorant
+     Garamond (display headlines). Playfair stays for the older sheets. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
 <link href="https://fonts.googleapis.com/css2?family=Playfair+Display:wght@500;600;700&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/jp-icons.css?v=ac55704b59">
 <link rel="stylesheet" href="assets/css/main.css?v=c0beff3047">
@@ -78,21 +93,29 @@
      same coastline as every other trip. -->
 <script src="assets/js/location-images.js?v=be6adabe65"></script>
 <script src="assets/js/site-footer.js?v=66aefe27d0"></script>
-<script src="assets/js/hero-shell.js?v=4016f4fe8c"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <!-- THE DESIGN SYSTEM, last in <head>: its token bridge repoints the older
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
      the reveal pre-states are set before the first paint. -->
 <link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=a8f1b0c32c"></script>
+<script src="assets/js/jw-header.js?v=5690082753"></script>
 <link rel="stylesheet" href="assets/css/jw-products.css?v=6dcfe49d3d">
 <script src="assets/js/jw-products.js?v=e71e592e1f" defer></script>
 <script src="components/focus-trap.js?v=4e7926cfed"></script>
 
 <link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
+
+<!-- THE SIGNATURE SHEETS, LAST: signature-base.css is the layer shared with
+     the landing page and the flight and hotel flows (tokens, header, popups;
+     body.sig); pkg-signature.css dresses the Tour Packages pages and the
+     package booking steps (body.sig-pkg). They re-skin the markup above; ids,
+     handlers and data are unchanged. -->
+<link rel="stylesheet" href="assets/css/signature-base.css?v=0da58d65db">
+<link rel="stylesheet" href="assets/css/pkg-signature.css?v=ce643e3ee0">
 </head>
-<body class="sp-continuation disc pk jw-prod" data-sp-service="packages">
+<body class="sp-continuation disc pk jw-prod sig sig-pkg" data-sp-service="packages">
 <a href="#pklMain" class="skip-link">Skip to content</a>
 
 <script src="https://cdn.jsdelivr.net/npm/axios@1.20.0/dist/axios.min.js" integrity="sha384-mIJWc6qj9ALoBF2yHkNOf0fbGel66+X3UkhYw57p36/PaTyDpO9pvnxrVZ7ZGJfi" crossorigin="anonymous"></script>
@@ -192,5 +215,9 @@
 <script src="assets/js/package-listing.js?v=51199290ea"></script>
 
 <script src="assets/js/service-directory.js?v=ebf839850d"></script>
+<!-- Last, so everything they arrange already exists: the Light/Dark switch
+     (shared) and the Tour Packages arrangement (pkg-signature.js). -->
+<script src="assets/js/signature-base.js?v=6c49847c40"></script>
+<script src="assets/js/pkg-signature.js?v=1d33534f7c"></script>
 </body>
 </html>

@@ -129,16 +129,16 @@ ui('one way: the price slider narrows the list and the sort is kept through filt
 
 const SECTION_IDS = `[...document.querySelectorAll('#txFilters [data-ff-group]')].map(g => g.dataset.ffGroup)`;
 const ONE_WAY_ORDER = ['popular', 'airlines', 'price', 'stops', 'departure', 'arrival', 'originAirport', 'destAirport', 'duration',
-  'cabinBag', 'checkinBag', 'refundable', 'aircraft', 'cabin'];
+  'fareCategory', 'cabinBag', 'checkinBag', 'refundable', 'aircraft', 'cabin'];
 const ROUND_ORDER = ['popular', 'airlinesOut', 'airlinesRet', 'price', 'stopsOut', 'stopsRet', 'departureOut', 'departureRet',
-  'arrivalOut', 'arrivalRet', 'originAirport', 'destAirport', 'durationOut', 'durationRet', 'cabinBag', 'checkinBag', 'refundable', 'aircraft', 'cabin'];
+  'arrivalOut', 'arrivalRet', 'originAirport', 'destAirport', 'durationOut', 'durationRet', 'fareCategory', 'cabinBag', 'checkinBag', 'refundable', 'aircraft', 'cabin'];
 const unavailable = (page) => page.eval(`JSON.stringify([...document.querySelectorAll('#txFilters [data-ff-state="unavailable"]')].map(g => ({
   id: g.dataset.ffGroup, status: (g.querySelector('.ff-status') || {}).textContent, why: (g.querySelector('.ff-unavail') || {}).textContent,
   enabledInputs: g.querySelectorAll('input:not(:disabled)').length })))`).then(JSON.parse);
 
 ui('one way: every applicable section stays on screen; unavailable ones are labelled and disabled, and say why', async (page) => {
   await open(page, DESKTOP, ONEWAY());
-  assert.deepEqual(await page.eval(SECTION_IDS), ONE_WAY_ORDER, 'all thirteen sections plus Popular, in the reading order');
+  assert.deepEqual(await page.eval(SECTION_IDS), ONE_WAY_ORDER, 'every section (Fare type included) plus Popular, in the reading order');
 
   const na = await unavailable(page);
   const ids = na.map(x => x.id);
