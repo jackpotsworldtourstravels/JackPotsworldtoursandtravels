@@ -1,0 +1,604 @@
+{
+ "list": [
+  {
+   "destination": "Goa",
+   "country": "India",
+   "nights": 3,
+   "trip_type": "domestic",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [],
+   "inclusions": [
+    "3-night hotel stay",
+    "Daily breakfast",
+    "North & South Goa sightseeing",
+    "Mandovi river cruise",
+    "Airport transfers"
+   ],
+   "image": "goa",
+   "departure_months": [
+    "2026-12",
+    "2027-01"
+   ],
+   "next_departure": "2026-12-12",
+   "price_next": "24900.00",
+   "id": "7",
+   "name": "Goa",
+   "days": 4,
+   "priceFrom": "21900.00",
+   "blurb": "North and South Goa beaches, Old Goa churches, a river cruise.",
+   "is_international": false,
+   "category": "holiday"
+  },
+  {
+   "destination": "Goa",
+   "country": "India",
+   "nights": 3,
+   "trip_type": "domestic",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [
+    "Church visits",
+    "Fort sightseeing",
+    "Hotel stay"
+   ],
+   "inclusions": [
+    "Church visits",
+    "Fort sightseeing",
+    "Hotel stay"
+   ],
+   "image": "goa__fort-aguada",
+   "departure_months": [],
+   "next_departure": null,
+   "price_next": null,
+   "id": "10",
+   "name": "North Goa Heritage Tour",
+   "days": 4,
+   "priceFrom": "22000.00",
+   "blurb": "Four days around North Goa's churches and forts, with a hotel stay.",
+   "is_international": false,
+   "category": "holiday"
+  },
+  {
+   "destination": "Goa",
+   "country": "India",
+   "nights": 4,
+   "trip_type": "domestic",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [
+    "Hotel stay",
+    "Sightseeing",
+    "Airport transfers"
+   ],
+   "inclusions": [
+    "Hotel stay",
+    "Sightseeing",
+    "Airport transfers"
+   ],
+   "image": "goa__palolem-beach",
+   "departure_months": [],
+   "next_departure": null,
+   "price_next": null,
+   "id": "8",
+   "name": "Goa Beach Escape",
+   "days": 5,
+   "priceFrom": "25000.00",
+   "blurb": "Five days on the Goa coast with hotel, sightseeing and airport transfers.",
+   "is_international": false,
+   "category": "holiday"
+  },
+  {
+   "destination": "Goa",
+   "country": "India",
+   "nights": 4,
+   "trip_type": "domestic",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [
+    "Water sports",
+    "Sightseeing",
+    "Hotel stay"
+   ],
+   "inclusions": [
+    "Water sports",
+    "Sightseeing",
+    "Hotel stay"
+   ],
+   "image": "goa__dudhsagar-falls",
+   "departure_months": [],
+   "next_departure": null,
+   "price_next": null,
+   "id": "11",
+   "name": "Goa Adventure Tour",
+   "days": 5,
+   "priceFrom": "27500.00",
+   "blurb": "Five days in Goa built around water sports, with sightseeing and a hotel stay.",
+   "is_international": false,
+   "category": "holiday"
+  },
+  {
+   "destination": "Goa",
+   "country": "India",
+   "nights": 3,
+   "trip_type": "domestic",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [
+    "Cruise dinner",
+    "Sightseeing",
+    "Hotel stay"
+   ],
+   "inclusions": [
+    "Cruise dinner",
+    "Sightseeing",
+    "Hotel stay"
+   ],
+   "image": "goa__calangute-beach",
+   "departure_months": [],
+   "next_departure": null,
+   "price_next": null,
+   "id": "9",
+   "name": "Goa Cruise Experience",
+   "days": 4,
+   "priceFrom": "28500.00",
+   "blurb": "Four days in Goa with a dinner cruise, sightseeing and a hotel stay.",
+   "is_international": false,
+   "category": "holiday"
+  },
+  {
+   "destination": "Kashmir",
+   "country": "India",
+   "nights": 4,
+   "trip_type": "domestic",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [],
+   "inclusions": [
+    "Houseboat stay in Srinagar",
+    "Hotel stays in Gulmarg & Pahalgam",
+    "Daily breakfast & dinner",
+    "Gondola tickets",
+    "Private cab throughout"
+   ],
+   "image": "kashmir",
+   "departure_months": [
+    "2026-12",
+    "2027-01"
+   ],
+   "next_departure": "2026-12-12",
+   "price_next": "35900.00",
+   "id": "6",
+   "name": "Kashmir",
+   "days": 5,
+   "priceFrom": "32900.00",
+   "blurb": "Dal Lake houseboat, Gulmarg gondola and Pahalgam valleys.",
+   "is_international": false,
+   "category": "holiday"
+  },
+  {
+   "destination": "Thailand",
+   "country": "Thailand",
+   "nights": 5,
+   "trip_type": "international",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [],
+   "inclusions": [
+    "Return flights",
+    "5-night hotel stay",
+    "Daily breakfast",
+    "Phi Phi island day trip",
+    "Bangkok temple tour",
+    "Airport transfers"
+   ],
+   "image": "thailand",
+   "departure_months": [
+    "2026-12",
+    "2027-01"
+   ],
+   "next_departure": "2026-12-12",
+   "price_next": "49500.00",
+   "id": "5",
+   "name": "Thailand",
+   "days": 6,
+   "priceFrom": "46500.00",
+   "blurb": "Bangkok temples, Phi Phi islands and Krabi beaches.",
+   "is_international": true,
+   "category": "holiday"
+  },
+  {
+   "destination": "Dubai",
+   "country": "United Arab Emirates",
+   "nights": 4,
+   "trip_type": "international",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [],
+   "inclusions": [
+    "Return flights",
+    "4-night hotel stay",
+    "Daily breakfast",
+    "Desert safari with BBQ dinner",
+    "Burj Khalifa tickets",
+    "Airport transfers"
+   ],
+   "image": "dubai",
+   "departure_months": [
+    "2026-12",
+    "2027-01"
+   ],
+   "next_departure": "2026-12-12",
+   "price_next": "57900.00",
+   "id": "1",
+   "name": "Dubai",
+   "days": 5,
+   "priceFrom": "54900.00",
+   "blurb": "Desert safari, Burj Khalifa and a dhow dinner cruise.",
+   "is_international": true,
+   "category": "holiday"
+  },
+  {
+   "destination": "Singapore",
+   "country": "Singapore",
+   "nights": 4,
+   "trip_type": "international",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [],
+   "inclusions": [
+    "Return flights",
+    "4-night hotel stay",
+    "Daily breakfast",
+    "Universal Studios tickets",
+    "Night Safari",
+    "Airport transfers"
+   ],
+   "image": "singapore",
+   "departure_months": [
+    "2026-12",
+    "2027-01"
+   ],
+   "next_departure": "2026-12-12",
+   "price_next": "61900.00",
+   "id": "4",
+   "name": "Singapore",
+   "days": 5,
+   "priceFrom": "58900.00",
+   "blurb": "Gardens by the Bay, Sentosa and Universal Studios.",
+   "is_international": true,
+   "category": "holiday"
+  },
+  {
+   "destination": "Bali",
+   "country": "Indonesia",
+   "nights": 5,
+   "trip_type": "international",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [],
+   "inclusions": [
+    "Return flights",
+    "5-night villa stay",
+    "Daily breakfast",
+    "Nusa Penida day trip",
+    "Ubud sightseeing",
+    "Airport transfers"
+   ],
+   "image": "bali",
+   "departure_months": [
+    "2026-12",
+    "2027-01"
+   ],
+   "next_departure": "2026-12-12",
+   "price_next": "64500.00",
+   "id": "2",
+   "name": "Bali",
+   "days": 6,
+   "priceFrom": "61500.00",
+   "blurb": "Ubud rice terraces, Nusa Penida and a private villa stay.",
+   "is_international": true,
+   "category": "holiday"
+  },
+  {
+   "destination": "Maldives",
+   "country": "Maldives",
+   "nights": 3,
+   "trip_type": "international",
+   "hotel_category": null,
+   "rating": null,
+   "rating_count": null,
+   "rating_source": null,
+   "highlights": [],
+   "inclusions": [
+    "Return flights",
+    "Speedboat transfers",
+    "3-night overwater villa",
+    "Full board meals",
+    "Snorkelling equipment",
+    "Sunset cruise"
+   ],
+   "image": "maldives",
+   "departure_months": [
+    "2026-12",
+    "2027-01"
+   ],
+   "next_departure": "2026-12-12",
+   "price_next": "81000.00",
+   "id": "3",
+   "name": "Maldives",
+   "days": 4,
+   "priceFrom": "78000.00",
+   "blurb": "Overwater villa, house-reef snorkelling and a sunset cruise.",
+   "is_international": true,
+   "category": "holiday"
+  }
+ ],
+ "facets": {
+  "trip_types": [
+   {
+    "value": "domestic",
+    "count": 6
+   },
+   {
+    "value": "international",
+    "count": 5
+   }
+  ],
+  "destinations": [
+   {
+    "value": "Bali",
+    "count": 1
+   },
+   {
+    "value": "Dubai",
+    "count": 1
+   },
+   {
+    "value": "Goa",
+    "count": 5
+   },
+   {
+    "value": "Kashmir",
+    "count": 1
+   },
+   {
+    "value": "Maldives",
+    "count": 1
+   },
+   {
+    "value": "Singapore",
+    "count": 1
+   },
+   {
+    "value": "Thailand",
+    "count": 1
+   }
+  ],
+  "hotel_categories": [],
+  "months": [
+   {
+    "value": "2026-12",
+    "count": 7
+   },
+   {
+    "value": "2027-01",
+    "count": 7
+   }
+  ],
+  "durations": [
+   {
+    "value": 4,
+    "count": 4
+   },
+   {
+    "value": 5,
+    "count": 5
+   },
+   {
+    "value": 6,
+    "count": 2
+   }
+  ],
+  "price_min": 21900.0,
+  "price_max": 78000.0,
+  "duration_min": 4,
+  "duration_max": 6,
+  "rated_count": 0,
+  "total": 11
+ },
+ "detail": {
+  "destination": "Dubai",
+  "country": "United Arab Emirates",
+  "nights": 4,
+  "trip_type": "international",
+  "hotel_category": null,
+  "rating": null,
+  "rating_count": null,
+  "rating_source": null,
+  "highlights": [],
+  "inclusions": [
+   "Return flights",
+   "4-night hotel stay",
+   "Daily breakfast",
+   "Desert safari with BBQ dinner",
+   "Burj Khalifa tickets",
+   "Airport transfers"
+  ],
+  "image": "dubai",
+  "departure_months": [
+   "2026-12",
+   "2027-01"
+  ],
+  "next_departure": "2026-12-12",
+  "price_next": "57900.00",
+  "id": "1",
+  "name": "Dubai",
+  "blurb": "Desert safari, Burj Khalifa and a dhow dinner cruise.",
+  "description": "Five days across old and new Dubai — an evening desert safari with dune bashing and a barbecue dinner, the observation deck of the Burj Khalifa, a stroll through the Gold and Spice Souks, and a dhow dinner cruise along Dubai Creek.",
+  "days": 5,
+  "priceFrom": "54900.00",
+  "is_international": true,
+  "category": "holiday",
+  "exclusions": [],
+  "cancellation_policy": "Free cancellation up to 15 days before departure. 50% charge within 15 days, no refund within 3 days.",
+  "departures": [
+   {
+    "id": 1,
+    "date": "2026-11-28",
+    "price": "54900.00",
+    "seats_left": 9
+   },
+   {
+    "id": 2,
+    "date": "2026-12-05",
+    "price": "56400.00",
+    "seats_left": 6
+   },
+   {
+    "id": 3,
+    "date": "2026-12-12",
+    "price": "57900.00",
+    "seats_left": 12
+   },
+   {
+    "id": 4,
+    "date": "2026-12-19",
+    "price": "59400.00",
+    "seats_left": 6
+   },
+   {
+    "id": 5,
+    "date": "2026-12-26",
+    "price": "60900.00",
+    "seats_left": 9
+   },
+   {
+    "id": 6,
+    "date": "2027-01-02",
+    "price": "62400.00",
+    "seats_left": 9
+   },
+   {
+    "id": 7,
+    "date": "2027-01-09",
+    "price": "63900.00",
+    "seats_left": 12
+   },
+   {
+    "id": 8,
+    "date": "2027-01-16",
+    "price": "65400.00",
+    "seats_left": 6
+   }
+  ],
+  "itinerary": [],
+  "hotels": []
+ },
+ "departures": [
+  {
+   "id": "3",
+   "date": "2026-12-12",
+   "seatsLeft": 12,
+   "price": 57900.0
+  },
+  {
+   "id": "4",
+   "date": "2026-12-19",
+   "seatsLeft": 6,
+   "price": 59400.0
+  },
+  {
+   "id": "5",
+   "date": "2026-12-26",
+   "seatsLeft": 9,
+   "price": 60900.0
+  },
+  {
+   "id": "6",
+   "date": "2027-01-02",
+   "seatsLeft": 9,
+   "price": 62400.0
+  },
+  {
+   "id": "7",
+   "date": "2027-01-09",
+   "seatsLeft": 12,
+   "price": 63900.0
+  },
+  {
+   "id": "8",
+   "date": "2027-01-16",
+   "seatsLeft": 6,
+   "price": 65400.0
+  }
+ ],
+ "addons": {
+  "service": [
+   {
+    "code": "upgrade",
+    "name": "Hotel upgrade",
+    "price": 7500,
+    "description": "Move up to the next room category at every stop.",
+    "per": "booking"
+   },
+   {
+    "code": "guide",
+    "name": "Private guide",
+    "price": 5200,
+    "description": "A dedicated English-speaking guide for the whole trip.",
+    "per": "booking"
+   },
+   {
+    "code": "transfer",
+    "name": "Airport transfer",
+    "price": 1250,
+    "description": "Private cab to or from the airport.",
+    "per": "booking"
+   },
+   {
+    "code": "insurance",
+    "name": "Travel insurance",
+    "price": 1499,
+    "description": "Trip cancellation and medical cover.",
+    "per": "passenger"
+   }
+  ]
+ },
+ "coupons": [
+  {
+   "code": "FAMILYFUN",
+   "title": "Kids stay & fly free this summer",
+   "description": "On select holiday packages for families of 4+.",
+   "discount_type": "percent",
+   "discount_value": "15.00"
+  },
+  {
+   "code": "TOGETHER25",
+   "title": "Romantic getaways from ₹24,999",
+   "description": "Candlelight dinners & couple spa included.",
+   "discount_type": "percent",
+   "discount_value": "25.00"
+  }
+ ]
+}

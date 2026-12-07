@@ -652,8 +652,9 @@ const HeroShell = (function () {
         /* THE HERO STAYS WHOLE. The headline, the route and the card are one scene, and the card
            opens inside it — so the visitor is taken to the scene (BookingCard.revealHero: the headline
            just under the header, the card below it), not to the card alone with the headline scrolled
-           out of sight. A page without the cinematic hero keeps the plain scroll to the card. */
-        if (document.querySelector('.cine-hero') && BookingCard.revealHero) {
+           out of sight. The Signature landing hero (.sg-hero) is the same kind of scene. A page without
+           either hero keeps the plain scroll to the card. */
+        if (document.querySelector('.cine-hero, .sg-hero') && BookingCard.revealHero) {
           requestAnimationFrame(() => BookingCard.revealHero(card));
         } else {
           card.scrollIntoView({ behavior: 'smooth', block: 'center' });

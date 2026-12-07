@@ -92,6 +92,25 @@
     promo: 'JPSAFE25', promoMsg: '', pay: 'upi', paying: false, booking: null,
   };
 
+  /* ARRIVING FROM THE LANDING PAGE'S CARD (?plan=&destination=&start=&end=&travellers=).
+     Only values this form can hold are taken: a destination it lists, dates
+     that are not in the past (the end no earlier than the start) and a
+     traveller count within MAX_PAX. Anything else keeps the default. */
+  try {
+    const qs = new URLSearchParams(location.search);
+    if (/annual/i.test(qs.get('plan') || '')) S.trip = 'annual';
+    const want = (qs.get('destination') || '').trim().toLowerCase();
+    const hit = want && DESTS.find(d => d.name.toLowerCase() === want);
+    if (hit) S.dest = hit.name;
+    const okDay = v => /^\d{4}-\d{2}-\d{2}$/.test(v || '') && parse(v) >= today;
+    const start = qs.get('start'), end = qs.get('end');
+    if (okDay(start)) S.start = start;
+    if (okDay(end) && parse(end) >= parse(S.start)) S.end = end;
+    else if (parse(S.end) < parse(S.start)) S.end = S.start;
+    const n = parseInt(qs.get('travellers'), 10);
+    if (n >= 1) S.pax = Math.min(MAX_PAX, n);
+  } catch (e) { /* keep the defaults */ }
+
   /* ---------------- pricing ---------------- */
   function destInfo() { return DESTS.find(d => d.name === S.dest) || { name: S.dest, region: '', factor: 1.2 }; }
   function insPremium(plan) {

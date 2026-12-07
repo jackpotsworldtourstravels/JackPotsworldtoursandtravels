@@ -32,7 +32,22 @@
 <link rel="icon" href="assets/images/favicon.ico" sizes="any">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- THE SIGNATURE THEME, before first paint (docs/web-redesign/HANDOFF.md,
+     flow F1–F8). The Light/Dark switch in the header (signature-base.js)
+     stores the choice under jw-home-theme, the same key the landing page
+     reads, so the two pages always agree. -->
+<script>
+  (function (d) {
+    try {
+      var t = localStorage.getItem('jw-home-theme');
+      if (t === 'dark' || t === 'light') d.setAttribute('data-sig-theme', t);
+    } catch (e) {}
+  })(document.documentElement);
+</script>
+<!-- Montserrat is still the UI face of the shared header and popups; the
+     Signature design adds Plus Jakarta Sans (interface) and Cormorant
+     Garamond (display headlines). One request, the landing page's. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
 
 <!-- THE SAME STYLESHEETS THE LANDING PAGE LOADS, in the same order, because
      this is that page continued rather than a service page that resembles it.
@@ -98,16 +113,16 @@
 <script src="assets/js/rooms-selector.js?v=993822a02a"></script>
 <script src="assets/js/pax-selector.js?v=17e45f0e62"></script>
 <script src="assets/js/search-persist.js?v=89fe7a56d0"></script>
-<script src="assets/js/booking-card.js?v=83e5e67d69"></script>
+<script src="assets/js/booking-card.js?v=136348aa1a"></script>
 <script src="assets/js/site-footer.js?v=66aefe27d0"></script>
-<script src="assets/js/hero-shell.js?v=4016f4fe8c"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <!-- THE DESIGN SYSTEM, last in <head>: its token bridge repoints the older
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
      the reveal pre-states are set before the first paint. -->
 <link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=a8f1b0c32c"></script>
+<script src="assets/js/jw-header.js?v=5690082753"></script>
 <link rel="stylesheet" href="assets/css/jw-products.css?v=09c5d21a68">
 <script src="assets/js/jw-products.js?v=e71e592e1f" defer></script>
 <!-- The page's one dropdown list: replaces the browser's popup on Cabin,
@@ -116,9 +131,15 @@
 <link rel="stylesheet" href="assets/css/jw-select.css?v=cb1e15259b">
 <script src="assets/js/jw-select.js?v=d0c3fb28bb" defer></script>
 
-<link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
+<!-- THE SIGNATURE SHEETS, LAST (docs/web-redesign/HANDOFF.md §6, flow F1–F8):
+     signature-base.css is the layer this page shares with the landing page
+     (tokens, header, card, popups; scoped to body.sig); flow-signature.css
+     dresses this page's results and booking screens (body.sig-flow). They
+     re-skin the markup above; ids, handlers and data are unchanged. -->
+<link rel="stylesheet" href="assets/css/signature-base.css?v=0da58d65db">
+<link rel="stylesheet" href="assets/css/flow-signature.css?v=c6827f90e6">
 </head>
-<body class="sp-continuation jw-prod" data-sp-service="flights">
+<body class="sp-continuation jw-prod sig sig-flow" data-sp-service="flights" data-card-open>
 <a href="#txResults" class="skip-link">Skip to results</a>
 
 <!-- The Account Center, so the profile chip opens it HERE instead of navigating
@@ -136,7 +157,9 @@
 <!-- The landing page's navigation bar, from hero-shell.js. See that file's
      header for why the markup lives there and index.html keeps its own copy. -->
 <header id="siteHeader"></header>
-<nav id="jwServiceDirectory" class="jw-service-directory" aria-label="Travel services"></nav>
+<!-- NO SERVICE STRIP under the header: the approved flow (F1–F8) carries the
+     Signature header only, as the landing page does. Every service is one
+     click away on the landing page's card. -->
 <script>HeroShell.mountHeader('/flights');</script>
 
 <main id="main">
@@ -255,7 +278,7 @@
 <script src="assets/js/booking-api.js?v=3a4c0e56eb"></script>
 <script src="assets/js/booking-data.js?v=1c1bd8477a"></script>
 <script src="assets/js/booking-store.js?v=ebdfc503b2"></script>
-<script src="assets/js/booking-flow.js?v=7381545f10"></script>
+<script src="assets/js/booking-flow.js?v=da9b9f0df3"></script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
 <script src="assets/js/booking-products.js?v=44fad0d786"></script>
@@ -281,14 +304,17 @@
 <!-- Supplier markup + festival discount on the listing cards (display only;
      the booking flow prices server-side). Before travel-explore.js. -->
 <script src="assets/js/jpw-pricing.js?v=28ffaaaff6"></script>
-<script src="assets/js/travel-explore.js?v=228823601b"></script>
-<script src="assets/js/flights-sticky-search.js?v=bf5a67cf6b"></script>
+<script src="assets/js/travel-explore.js?v=5a26192187"></script>
+<script src="assets/js/flights-sticky-search.js?v=8dfc62c155"></script>
 <!-- The booking footer: Back, copyright, Privacy Policy, Terms. The
      landing page's contact footer is not rendered on these pages. -->
 <footer id="bookingFooter"></footer>
 <script>HeroShell.mountBookingFooter();</script>
 <script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
-
-<script src="assets/js/service-directory.js?v=ebf839850d"></script>
+<!-- The Signature layer's behaviour: the header's phone line and Light/Dark
+     switch (shared with the landing page), then this page's own arrangement
+     (flow-signature.js). Last, so everything they dress already exists. -->
+<script src="assets/js/signature-base.js?v=6c49847c40"></script>
+<script src="assets/js/flow-signature.js?v=5abbb0ac6b"></script>
 </body>
 </html>

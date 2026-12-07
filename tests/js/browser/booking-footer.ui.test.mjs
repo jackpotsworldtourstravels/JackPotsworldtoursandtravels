@@ -76,7 +76,7 @@ const MEASURE_BAR = (kind, atEnd = false) => `(() => {
   const ground = kind === 'flight' ? getComputedStyle(bar, '::before') : getComputedStyle(bar);
   const alpha = (c) => { const m = c.match(/rgba?\\(([^)]+)\\)/); if (!m) return 0; const p = m[1].split(',').map(parseFloat); return p.length === 4 ? p[3] : 1; };
   const selectors = kind === 'flight'
-    ? { trust: '.bkf-foot-trust', route: '.bkf-foot-legs', total: '.bkf-foot-total', cta: '#bkNext' }
+    ? { back: '#bkExit', trust: '.bkf-foot-trust', route: '.bkf-foot-legs', total: '.bkf-foot-total', cta: '#bkNext' }
     : { items: '.hr-ab-item', total: '.hr-ab-total', cta: '.hr-ab-cta .hr-btn' };
   const parts = []; const problems = [];
   for (const [name, sel] of Object.entries(selectors)) {

@@ -1,0 +1,493 @@
+/* ===========================================================================
+   visa-signature.css — VISA SERVICES IN THE SIGNATURE DESIGN
+   ===========================================================================
+   Boards V1–V6 (docs/web-redesign/boards/Visa*.html, HANDOFF §7c and §10
+   part 13) on visa.html, which visa.js draws into #mktRoot: landing (with
+   the "Talk to an expert" dialog), country and visa types, the 8-section
+   enquiry form, enquiry received, track. Presentation only: markup, ids,
+   handlers and the catalogue are visa.js's own; visa-signature.js marks the
+   hero and carries the country photo, nothing more.
+
+   Every rule starts with body.sig.sig-visa #mktRoot (or #vzXp, the dialog
+   visa.js lifts to <body>), which outweighs visa.css and
+   marketplace-services.css without !important. Their hard-coded cream and
+   navy are replaced by the Signature tokens so dark mode follows.
+
+   1. tokens, page, header      6. the country page: visa types
+   2. the photo hero            7. the enquiry form
+   3. the landing search card   8. enquiry received, track
+   4. landing sections          9. the "Talk to an expert" dialog
+   5. notes and buttons        10. narrower widths
+   =========================================================================== */
+
+/* ==========================================================================
+   1. TOKENS, PAGE, HEADER
+   ========================================================================== */
+body.sig.sig-visa { --good: #1E7B4F; --goodbg: #E8F5EE; --warn: #9A5B00; --warnbg: #FFF4E0; --bad: #C0392B; --badbg: #FDECEA; }
+html[data-sig-theme="dark"] body.sig.sig-visa { --good: #7FC8A0; --goodbg: rgba(127, 200, 160, .12); --warn: #E8B866; --warnbg: rgba(232, 184, 102, .12); --bad: #F08A7A; --badbg: rgba(240, 138, 122, .12); }
+body.sig.sig-visa, body.sig.sig-visa #spMain { background: var(--bg); }
+/* The page is drawn by script after the first paint: until then the footer
+   would sit right under the header and be pushed off the screen when the page
+   arrives (a whole-screen layout shift). The main area holds a screen's
+   height from the start, so the footer begins below the fold. */
+body.sig.sig-visa #spMain { min-height: 100vh; }
+body.sig.sig-visa #siteHeader.jw-hdr.is-over:not(.is-compact) { background: transparent; }
+/* The boards draw no services strip on this flow (as on /flights). */
+body.sig.sig-visa #jwServiceDirectory { display: none; }
+body.sig.sig-visa #mktRoot { position: relative; overflow-x: clip; background: var(--bg); color: var(--text); font-family: var(--sg-sans); }
+body.sig.sig-visa #mktRoot :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+body.sig.sig-visa #mktRoot section { padding-top: 0; padding-bottom: 0; }
+/* main.css fixes every <header> to the window top (it was written for the
+   site bar); the form sections' numbered heads are <header>s too. */
+body.sig.sig-visa #mktRoot header { position: static; z-index: auto; backdrop-filter: none; color: inherit; }
+body.sig.sig-visa #mktRoot .mkt-wrap { width: min(1240px, 100% - 48px); margin: -110px auto 0; padding-bottom: 72px; }
+body.sig.sig-visa #mktRoot .mkt-muted { color: var(--muted); font: 500 15px/1.5 var(--sg-sans); }
+body.sig.sig-visa #mktRoot .mkt-eyebrow { margin: 0; font: 800 13px var(--sg-sans); letter-spacing: .14em; color: var(--link); }
+
+/* ==========================================================================
+   2. THE PHOTO HERO — the photo (the country's, or the board's London),
+   a shade, the top fade the bar sits on, the fade into the page at the foot.
+   ========================================================================== */
+body.sig.sig-visa #mktRoot .mkt-hero.vz-hero {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; min-height: 440px; margin: 0;
+  padding: 130px 24px 150px; background: #07111F; color: #fff; box-sizing: border-box;
+}
+body.sig.sig-visa #mktRoot .mkt-hero.vz-hero::before {
+  content: ''; position: absolute; inset: 0; z-index: -2;
+  background: var(--vz-bg, url("/assets/destinations/uk-1600.webp")) center 42% / cover no-repeat;
+  animation: sgKen 24s ease-in-out infinite alternate;
+}
+body.sig.sig-visa #mktRoot .mkt-hero.vz-hero::after {
+  content: ''; position: absolute; inset: 0; right: 0; bottom: 0; z-index: -1; width: auto; height: auto;
+  border: 0; border-radius: 0; box-shadow: none;
+  background:
+    linear-gradient(180deg, var(--top) 0%, var(--top) 9%, rgba(0, 0, 0, 0) 240px),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 92%) bottom / 100% 170px no-repeat,
+    linear-gradient(180deg, rgba(7, 17, 31, 0) 0%, rgba(7, 17, 31, .1) 40%, rgba(7, 17, 31, .45) 80%, rgba(7, 17, 31, .35) 100%);
+}
+body.sig.sig-visa #mktRoot .vz-hero--dest { min-height: 470px; }
+body.sig.sig-visa #mktRoot .vz-hero--slim { min-height: 380px; }
+body.sig.sig-visa #mktRoot .vz-hero .mkt-hero__inner { width: 100%; max-width: 1240px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+body.sig.sig-visa #mktRoot .vz-crumbs { margin: 0 0 4px; font: 600 13px var(--sg-sans); color: rgba(255, 255, 255, .72); }
+body.sig.sig-visa #mktRoot .vz-crumbs a { color: rgba(255, 255, 255, .9); }
+body.sig.sig-visa #mktRoot .vz-crumbs a:hover, body.sig.sig-visa #mktRoot .vz-crumbs [aria-current] { color: var(--hero-gold); }
+body.sig.sig-visa #mktRoot .vz-hero .mkt-kicker {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; color: var(--hero-gold);
+  animation: sgRise .7s var(--sg-ease) both;
+}
+body.sig.sig-visa #mktRoot .vz-hero h1 {
+  margin: 0; max-width: 900px; font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98; letter-spacing: -.005em;
+  color: #fff; text-shadow: 0 2px 30px rgba(0, 0, 0, .25); text-wrap: balance; animation: sgRise .7s var(--sg-ease) .1s both;
+}
+body.sig.sig-visa #mktRoot .vz-hero h1 em { font-style: italic; color: var(--hero-gold); }
+body.sig.sig-visa #mktRoot .vz-hero .mkt-hero__inner > p:last-child, body.sig.sig-visa #mktRoot .vz-hero .mkt-hero__inner > p:not(.mkt-kicker) {
+  margin: 0; max-width: 640px; font: 500 16px/1.5 var(--sg-sans); color: rgba(255, 255, 255, .9);
+  text-shadow: 0 1px 14px rgba(7, 17, 31, .75); animation: sgRise .7s var(--sg-ease) .15s both;
+}
+body.sig.sig-visa #mktRoot .vz-hero .vz-star { color: var(--hero-gold); }
+/* The country's facts, as glass chips in the photo. */
+body.sig.sig-visa #mktRoot .vz-facts { gap: 10px; margin: 8px 0 0; animation: sgRise .7s var(--sg-ease) .2s both; }
+body.sig.sig-visa #mktRoot .vz-facts li { padding: 10px 14px; border: 1px solid rgba(255, 255, 255, .22); border-radius: 14px; background: rgba(7, 17, 31, .42); backdrop-filter: blur(8px); }
+body.sig.sig-visa #mktRoot .vz-facts small { font: 800 11px var(--sg-sans); letter-spacing: .12em; color: rgba(255, 255, 255, .72); }
+body.sig.sig-visa #mktRoot .vz-facts b { font: 800 16px var(--sg-sans); }
+
+/* ==========================================================================
+   3. THE LANDING SEARCH CARD, the destination list, Travellers
+   ========================================================================== */
+body.sig.sig-visa #mktRoot .mkt-search-card {
+  position: relative; padding: 20px 28px; border: 1px solid var(--border); border-radius: 22px; background: var(--surface);
+  color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .22); animation: sgRise .7s var(--sg-ease) .15s both;
+}
+body.sig.sig-visa #mktRoot .mkt-search-head { align-items: baseline; margin-bottom: 14px; }
+body.sig.sig-visa #mktRoot .mkt-search-head h2 { font: 800 20px var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-visa #mktRoot .mkt-step-tag { padding: 0; border-radius: 0; background: none; font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--link); }
+body.sig.sig-visa #mktRoot .vz-search-grid { grid-template-columns: minmax(0, 1.6fr) minmax(0, 1fr) auto; gap: 14px; }
+body.sig.sig-visa #mktRoot .mkt-field span { font: 700 12px var(--sg-sans); letter-spacing: .06em; color: var(--muted); }
+body.sig.sig-visa #mktRoot .mkt-field input, body.sig.sig-visa #mktRoot .vz-trav-btn {
+  min-height: 50px; padding: 0 14px; border: 1px solid var(--fieldbd); border-radius: 12px; background: var(--surface);
+  color: var(--text); font: 600 15px var(--sg-sans);
+}
+body.sig.sig-visa #mktRoot .mkt-field input::placeholder { color: var(--muted); font-weight: 500; }
+body.sig.sig-visa #mktRoot .mkt-field input:focus, body.sig.sig-visa #mktRoot .vz-trav-btn:focus-visible { border-color: var(--accent); box-shadow: 0 0 0 3px var(--chip); outline: none; }
+body.sig.sig-visa #mktRoot .mkt-search-btn {
+  min-height: 50px; border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent);
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: filter .2s, transform .2s;
+}
+body.sig.sig-visa #mktRoot .mkt-search-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+body.sig.sig-visa #mktRoot .vz-search .mkt-search-btn { padding: 0 26px; }
+body.sig.sig-visa #mktRoot .vz-search-foot { margin-top: 14px; }
+body.sig.sig-visa #mktRoot .vz-quick { align-items: center; }
+body.sig.sig-visa #mktRoot .vz-quick a { display: inline-flex; align-items: center; min-height: 34px; box-sizing: border-box; padding: 6px 12px; border: 1px solid var(--fieldbd); border-radius: 999px; background: transparent; color: var(--text); font: 700 13px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-quick a:hover, body.sig.sig-visa #mktRoot .vz-quick a:focus-visible { border-color: var(--accent); color: var(--link); }
+body.sig.sig-visa #mktRoot .vz-track-link { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot :is(.vz-track-link, .vz-track-hint) a { color: var(--link); font-weight: 800; }
+body.sig.sig-visa #mktRoot .vz-field-err { color: var(--bad); font: 700 13px var(--sg-sans); }
+/* The pop-ups: destination list, Travellers. */
+body.sig.sig-visa #mktRoot :is(.vz-drop, .vz-ac-list, .vz-trav-pop) {
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface); color: var(--text); box-shadow: var(--sg-shadow);
+}
+body.sig.sig-visa #mktRoot .vz-drop .vz-ac-list { border: 0; box-shadow: none; }
+body.sig.sig-visa #mktRoot .vz-drop h4 { font: 800 12px var(--sg-sans); letter-spacing: .08em; color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-pop { color: var(--text); font: 600 12px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-pop:hover .vz-circ, body.sig.sig-visa #mktRoot .vz-pop:focus-visible .vz-circ { box-shadow: 0 0 0 3px var(--accent); }
+body.sig.sig-visa #mktRoot .vz-circ { background: var(--band); }
+body.sig.sig-visa #mktRoot .vz-trend-list { border-color: var(--border); }
+body.sig.sig-visa #mktRoot .vz-trend-list a { border-color: var(--border); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-trend-list a:hover, body.sig.sig-visa #mktRoot .vz-trend-list a:focus-visible { background: var(--field); }
+body.sig.sig-visa #mktRoot .vz-trend-list small { color: var(--good); }
+body.sig.sig-visa #mktRoot .vz-ac-opt:hover, body.sig.sig-visa #mktRoot .vz-ac-opt.is-on { background: var(--field); }
+body.sig.sig-visa #mktRoot :is(.vz-ac-opt b, .vz-trav-row b) { color: var(--text); }
+body.sig.sig-visa #mktRoot :is(.vz-ac-opt small, .vz-trav-row small, .vz-ac-empty, .vz-trav-note) { color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-trav-row { border-color: var(--border); }
+body.sig.sig-visa #mktRoot .vz-stepper button { border: 1.5px solid var(--fieldbd); background: var(--surface); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-stepper button:hover { border-color: var(--accent); background: var(--surface); color: var(--link); }
+body.sig.sig-visa #mktRoot .vz-stepper output { color: var(--text); }
+
+/* ==========================================================================
+   4. LANDING SECTIONS — open sections (no white panels) with the board's
+   eyebrow and serif heading; the photo cards; the three promises; the
+   expert band; four numbered steps; every country as chips.
+   ========================================================================== */
+body.sig.sig-visa #mktRoot .vz-panel { margin-top: 50px; padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; }
+body.sig.sig-visa #mktRoot .vz-panel .vz-h2, body.sig.sig-visa #mktRoot .vz-h2 { margin: 6px 0 8px; font-family: var(--sg-serif); font-weight: 600; font-size: 40px; line-height: 1; letter-spacing: 0; color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-panel .mkt-muted { font-size: 15px; }
+body.sig.sig-visa #mktRoot .vz-rail-head { align-items: flex-end; }
+body.sig.sig-visa #mktRoot .vz-car-nav button {
+  display: grid; place-items: center; width: 40px; height: 40px; border: 1px solid var(--fieldbd); border-radius: 50%;
+  background: var(--surface); color: var(--text); font: 700 20px/1 var(--sg-sans);
+}
+body.sig.sig-visa #mktRoot .vz-car-nav button:hover:not(:disabled) { border-color: var(--accent); color: var(--link); }
+/* The tabs as the board's chips. */
+body.sig.sig-visa #mktRoot .vz-tabs { gap: 8px; margin: 18px 0; border: 0; }
+body.sig.sig-visa #mktRoot .vz-tabs button {
+  display: inline-flex; align-items: center; gap: 8px; margin: 0; padding: 9px 16px; border: 1px solid var(--fieldbd); border-radius: 999px;
+  background: transparent; color: var(--text); font: 800 14px var(--sg-sans);
+}
+body.sig.sig-visa #mktRoot .vz-tabs button:hover { border-color: var(--accent); }
+body.sig.sig-visa #mktRoot .vz-tabs button[aria-selected="true"] { border-color: var(--pill); background: var(--pill); color: var(--pilltext); }
+body.sig.sig-visa #mktRoot .vz-tabs i { margin: 0; padding: 1px 8px; border-radius: 999px; background: var(--chip); color: var(--chiptext); font: 800 11px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-tabs button[aria-selected="true"] i { background: rgba(255, 255, 255, .16); color: inherit; }
+body.sig.sig-visa #mktRoot .vz-card-track { gap: 16px; }
+body.sig.sig-visa #mktRoot .vz-dcard { flex-basis: 220px; height: 290px; border-radius: 18px; box-shadow: none; transition: transform .35s var(--sg-ease), box-shadow .35s var(--sg-ease); }
+body.sig.sig-visa #mktRoot .vz-dcard:hover, body.sig.sig-visa #mktRoot .vz-dcard:focus-visible { transform: translateY(-4px); box-shadow: var(--sg-shadow); }
+body.sig.sig-visa #mktRoot .vz-dcard-code { padding: 3px 7px; border-radius: 6px; background: rgba(11, 29, 53, .78); color: #fff; font: 800 11px var(--sg-sans); letter-spacing: .06em; }
+body.sig.sig-visa #mktRoot .vz-dcard-tag { padding: 4px 9px; background: var(--hero-gold); color: #0B1D35; font: 800 11px var(--sg-sans); letter-spacing: 0; }
+body.sig.sig-visa #mktRoot .vz-dcard-body b { font-family: var(--sg-serif); font-weight: 600; font-size: 24px; line-height: 1.05; }
+body.sig.sig-visa #mktRoot .vz-dcard-body small { font: 500 12px var(--sg-sans); color: rgba(255, 255, 255, .82); }
+body.sig.sig-visa #mktRoot .vz-dcard-meta { font: 800 13px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-dcard-meta em { font: 600 11px var(--sg-sans); letter-spacing: .04em; text-transform: none; color: rgba(255, 255, 255, .72); }
+/* The three promises: separate cards with an icon tile. */
+body.sig.sig-visa #mktRoot .vz-trust { gap: 16px; margin-top: 50px; border-radius: 0; background: none; color: var(--text); overflow: visible; }
+body.sig.sig-visa #mktRoot .vz-trust > div {
+  align-items: flex-start; gap: 14px; padding: 18px 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+}
+body.sig.sig-visa #mktRoot .vz-trust > div + div { border-left: 1px solid var(--border); }
+body.sig.sig-visa #mktRoot .vz-trust svg {
+  flex: 0 0 44px; width: 44px; height: 44px; padding: 11px; box-sizing: border-box; border-radius: 12px;
+  background: var(--chip); stroke: var(--link); stroke-width: 2;
+}
+body.sig.sig-visa #mktRoot .vz-trust b { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-trust span { display: block; margin-top: 3px; font: 500 13px/1.45 var(--sg-sans); color: var(--muted); }
+/* "Talk to a visa expert": the dark band. */
+body.sig.sig-visa #mktRoot .vz-expert {
+  flex-direction: row; align-items: center; gap: 22px; margin-top: 50px; padding: 30px 34px; border: 0; border-radius: 22px;
+  background: var(--band); color: var(--bandtext); text-align: left;
+}
+body.sig.sig-visa #mktRoot .vz-expert > div { flex: 1; min-width: 0; }
+body.sig.sig-visa #mktRoot .vz-expert-art { flex: none; width: 58px; height: 58px; background: rgba(233, 207, 142, .16); box-shadow: none; }
+body.sig.sig-visa #mktRoot .vz-expert-art svg { width: 30px; height: 30px; stroke: var(--hero-gold); stroke-width: 3; }
+body.sig.sig-visa #mktRoot .vz-expert .mkt-eyebrow { color: var(--hero-gold); letter-spacing: .12em; }
+body.sig.sig-visa #mktRoot .vz-expert h2 { margin: 4px 0 6px; font-family: var(--sg-serif); font-weight: 600; font-size: 34px; line-height: 1.05; color: var(--bandtext); }
+body.sig.sig-visa #mktRoot .vz-expert p:not(.mkt-eyebrow) { margin: 0; max-width: 620px; font: 500 14px/1.5 var(--sg-sans); color: var(--bandmuted); }
+body.sig.sig-visa #mktRoot .vz-expert-btn { flex: none; width: auto; max-width: none; min-height: 0; margin: 0; padding: 15px 22px; background: var(--hero-gold); color: #0B1D35; font-size: 15px; }
+/* How it works: four tiles with serif numbers. */
+body.sig.sig-visa #mktRoot .vz-steps, body.sig.sig-visa #mktRoot .vz-panel .vz-steps { gap: 16px; margin-top: 18px; }
+body.sig.sig-visa #mktRoot .vz-step, body.sig.sig-visa #mktRoot .vz-panel .vz-step { display: block; padding: 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+body.sig.sig-visa #mktRoot .vz-step-n, body.sig.sig-visa #mktRoot .vz-panel .vz-step-n {
+  display: block; width: auto; height: auto; border-radius: 0; background: none; color: var(--link);
+  font-family: var(--sg-serif); font-weight: 600; font-size: 40px; line-height: 1;
+}
+body.sig.sig-visa #mktRoot .vz-step-n::before { content: '0'; }
+body.sig.sig-visa #mktRoot .vz-step h3, body.sig.sig-visa #mktRoot .vz-panel .vz-step h3 { margin: 10px 0 4px; font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-step p, body.sig.sig-visa #mktRoot .vz-panel .vz-step p { margin: 0; font: 500 13px/1.5 var(--sg-sans); color: var(--muted); }
+/* Every country. */
+body.sig.sig-visa #mktRoot .vz-chip-row { gap: 10px; }
+body.sig.sig-visa #mktRoot .vz-panel.vz-all .vz-chip-row { margin-top: 18px; }
+body.sig.sig-visa #mktRoot .vz-chip { padding: 7px 14px 7px 7px; border: 1px solid var(--fieldbd); border-radius: 999px; background: var(--surface); color: var(--text); font: 700 14px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-chip:hover { border-color: var(--accent); }
+body.sig.sig-visa #mktRoot .vz-code { width: 30px; height: 22px; border-radius: 6px; background: var(--pill); color: var(--pilltext); font: 800 10px var(--sg-sans); }
+
+/* ==========================================================================
+   5. NOTES AND BUTTONS
+   ========================================================================== */
+/* The disclaimer: the board's tinted note, an info mark on the left. */
+body.sig.sig-visa #mktRoot .mkt-preview-alert.vz-notice {
+  gap: 12px; margin: 50px 0 0; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--field); color: var(--text);
+}
+body.sig.sig-visa #mktRoot .vz-notice .mkt-alert-mark { width: 22px; height: 22px; background: var(--link); color: var(--surface); font: 800 13px var(--sg-serif); }
+body.sig.sig-visa #mktRoot .vz-notice strong { font: 800 14px var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-notice p { margin: 2px 0 0; font: 500 13px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-btn { min-height: 0; padding: 12px 18px; border-radius: 12px; font: 800 14px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-btn-dark { border: 0; background: var(--pill); color: var(--pilltext); }
+body.sig.sig-visa #mktRoot .vz-btn-dark:hover { background: var(--pill); filter: brightness(1.1); }
+body.sig.sig-visa #mktRoot .vz-btn-ghost { border: 1px solid var(--fieldbd); background: transparent; color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-btn-ghost:hover { border-color: var(--accent); background: transparent; color: var(--link); }
+body.sig.sig-visa #mktRoot .vz-link { color: var(--link); font: 800 13px var(--sg-sans); text-decoration: none; }
+body.sig.sig-visa #mktRoot .vz-link:hover { text-decoration: underline; }
+body.sig.sig-visa #mktRoot .vz-cta { padding: 12px 18px; border-radius: 12px; font-size: 14px; }
+
+/* ==========================================================================
+   6. THE COUNTRY PAGE — the visa types as cards, the help band.
+   ========================================================================== */
+body.sig.sig-visa #mktRoot .vz-types-card { display: flex; flex-direction: column; gap: 16px; }
+body.sig.sig-visa #mktRoot .vz-types-card .mkt-search-head { margin: 0; }
+body.sig.sig-visa #mktRoot .vz-types-card .mkt-search-head h2 { font-size: 24px; }
+body.sig.sig-visa #mktRoot .vz-types-card .mkt-muted { margin-top: 4px; font-size: 14px; }
+body.sig.sig-visa #mktRoot .vz-type-list { gap: 16px; }
+body.sig.sig-visa #mktRoot .vz-type {
+  grid-template-columns: minmax(0, 1fr) auto; gap: 22px; align-items: center; padding: 22px 24px;
+  border: 1.5px solid var(--border); border-radius: 20px; background: var(--surface); transition: border-color .2s, box-shadow .3s;
+}
+body.sig.sig-visa #mktRoot .vz-type:hover { border-color: var(--accent); box-shadow: var(--sg-shadow); }
+body.sig.sig-visa #mktRoot .vz-type-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+/* The tag above the name, as the board has it. */
+body.sig.sig-visa #mktRoot .vz-type-head { flex-wrap: wrap; gap: 10px; }
+body.sig.sig-visa #mktRoot .vz-type-head h3 { flex-basis: 100%; order: 2; }
+body.sig.sig-visa #mktRoot .vz-type-head .vz-tag { order: 1; }
+body.sig.sig-visa #mktRoot .vz-type h3 { font-family: var(--sg-serif); font-weight: 600; font-size: 30px; line-height: 1; color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-tag { padding: 4px 10px; background: var(--chip); color: var(--chiptext); font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none; }
+body.sig.sig-visa #mktRoot .vz-type-desc { margin: 0; font: 500 14px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-type-facts { grid-template-columns: repeat(4, auto); justify-content: start; gap: 26px; margin: 4px 0 0; }
+body.sig.sig-visa #mktRoot .vz-type-facts div { padding: 0; border: 0; border-radius: 0; background: none; }
+body.sig.sig-visa #mktRoot .vz-type-facts dt { font: 800 12px var(--sg-sans); letter-spacing: .08em; color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-type-facts dd { margin-top: 3px; font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-docs-toggle { align-self: flex-start; }
+body.sig.sig-visa #mktRoot .vz-docs { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; margin: 4px 0 0; padding: 16px; border-radius: 14px; background: var(--field); }
+body.sig.sig-visa #mktRoot .vz-docs[hidden] { display: none; }
+body.sig.sig-visa #mktRoot .vz-docs li { grid-template-columns: minmax(0, 1fr) auto; align-items: start; padding: 10px 12px; border-radius: 10px; background: var(--surface); font: 800 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-docs li .vz-req { grid-column: 2; grid-row: 1; }
+body.sig.sig-visa #mktRoot .vz-docs small { grid-column: 1; font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-req { padding: 4px 10px; font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none; }
+body.sig.sig-visa #mktRoot .vz-req.is-req { background: var(--warnbg); color: var(--warn); }
+body.sig.sig-visa #mktRoot .vz-req.is-opt { background: var(--field); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-docs .vz-req.is-opt { background: var(--field); }
+body.sig.sig-visa #mktRoot .vz-type-side { align-items: flex-end; gap: 8px; padding-left: 24px; border-left: 1px dashed var(--border); text-align: right; }
+body.sig.sig-visa #mktRoot .vz-price b { font: 800 26px/1 var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-price b.vz-por { font-size: 18px; }
+body.sig.sig-visa #mktRoot .vz-price small { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-type-side .vz-cta { margin-top: 4px; }
+body.sig.sig-visa #mktRoot .vz-empty { color: var(--muted); }
+/* "Not sure which visa you need?": the dark band. */
+body.sig.sig-visa #mktRoot .vz-section { margin-top: 50px; }
+body.sig.sig-visa #mktRoot .vz-help { gap: 22px; padding: 26px 30px; border-radius: 22px; background: var(--band); color: var(--bandtext); }
+body.sig.sig-visa #mktRoot .vz-help .vz-h2 { margin: 0 0 6px; font-size: 30px; color: var(--bandtext); }
+body.sig.sig-visa #mktRoot .vz-help .mkt-muted { color: var(--bandmuted); font-size: 14px; }
+body.sig.sig-visa #mktRoot .vz-help .vz-btn-dark { background: var(--hero-gold); color: #0B1D35; }
+body.sig.sig-visa #mktRoot .vz-help .vz-btn-ghost { border-color: rgba(255, 255, 255, .3); color: var(--bandtext); }
+body.sig.sig-visa #mktRoot .vz-help .vz-btn-ghost:hover { border-color: var(--hero-gold); color: var(--hero-gold); }
+
+/* ==========================================================================
+   7. THE ENQUIRY FORM — the section list, eight numbered cards, the summary.
+   ========================================================================== */
+body.sig.sig-visa #mktRoot .vz-form-layout { gap: 26px; }
+body.sig.sig-visa #mktRoot :is(.vz-progress, .vz-summary) { top: 96px; }
+body.sig.sig-visa #mktRoot .vz-progress { padding: 14px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+body.sig.sig-visa #mktRoot .vz-progress a { padding: 9px 10px; border-radius: 10px; color: var(--text); font: 600 14px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-progress a span { width: 24px; height: 24px; border: 1.5px solid var(--fieldbd); background: transparent; color: var(--muted); font: 800 12px var(--sg-sans); box-sizing: border-box; }
+body.sig.sig-visa #mktRoot .vz-progress a:hover, body.sig.sig-visa #mktRoot .vz-progress a.is-on { background: var(--chip); color: var(--text); font-weight: 800; }
+body.sig.sig-visa #mktRoot .vz-progress a.is-on span { border-color: var(--accent); background: var(--accent); color: var(--onaccent); }
+body.sig.sig-visa #mktRoot .vz-progress a.has-err span { border-color: var(--bad); background: var(--bad); color: #fff; }
+body.sig.sig-visa #mktRoot .vz-form { gap: 20px; }
+body.sig.sig-visa #mktRoot .vz-fs { padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text); scroll-margin-top: 100px; }
+body.sig.sig-visa #mktRoot .vz-fs header { align-items: center; gap: 14px; margin: 0; padding: 20px 26px; border-bottom: 1px solid var(--border); }
+body.sig.sig-visa #mktRoot .vz-fs-n { width: 38px; height: 38px; background: var(--chip); color: var(--link); font: 800 15px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-fs h2 { margin: 0; font: 800 20px var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-fs header p { margin: 3px 0 0; font: 500 14px/1.45 var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-fs .vz-grid { gap: 14px 12px; padding: 20px 26px 24px; }
+body.sig.sig-visa #mktRoot .vz-f > label, body.sig.sig-visa #mktRoot .vz-f legend { font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-star { color: var(--bad); }
+body.sig.sig-visa #mktRoot .vz-optl { color: var(--muted); font-weight: 500; text-transform: none; letter-spacing: 0; opacity: .8; }
+body.sig.sig-visa #mktRoot .vz-f input:not([type=checkbox]):not([type=radio]):not([type=file]), body.sig.sig-visa #mktRoot .vz-f select, body.sig.sig-visa #mktRoot .vz-f textarea {
+  min-height: 48px; padding: 12px 14px; border: 1px solid var(--fieldbd); border-radius: 12px; background-color: var(--surface);
+  color: var(--text); font: 600 15px var(--sg-sans);
+}
+body.sig.sig-visa #mktRoot .vz-f textarea { min-height: 80px; }
+body.sig.sig-visa #mktRoot .vz-f input[readonly] { background: var(--field); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-f input:focus, body.sig.sig-visa #mktRoot .vz-f select:focus, body.sig.sig-visa #mktRoot .vz-f textarea:focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--chip); }
+body.sig.sig-visa #mktRoot .vz-f.is-bad input:not([type=checkbox]):not([type=radio]), body.sig.sig-visa #mktRoot .vz-f.is-bad select, body.sig.sig-visa #mktRoot .vz-f.is-bad textarea { border-color: var(--bad); background-color: var(--badbg); }
+body.sig.sig-visa #mktRoot .vz-hint { font: 500 12px/1.45 var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-err { color: var(--bad); font: 700 12px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-tel span { border-color: var(--fieldbd); border-radius: 12px 0 0 12px; background: var(--field); color: var(--muted); font: 800 14px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-f .vz-tel input { border-radius: 0 12px 12px 0 !important; }
+body.sig.sig-visa #mktRoot .vz-check, body.sig.sig-visa #mktRoot .vz-f > label.vz-check { gap: 10px; color: var(--text); font: 500 14px/1.55 var(--sg-sans); letter-spacing: 0; text-transform: none; }
+body.sig.sig-visa #mktRoot .vz-check input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+body.sig.sig-visa #mktRoot .vz-f > label.vz-check--inline { font-size: 13px; }
+body.sig.sig-visa #mktRoot .vz-f.is-bad .vz-check { color: var(--bad); }
+/* Yes / No: the board's two-part pill. */
+body.sig.sig-visa #mktRoot .vz-yn {
+  flex-direction: row; justify-content: space-between; align-items: center; gap: 10px 0; padding: 12px 14px;
+  border: 1px solid var(--border); border-radius: 12px;
+}
+body.sig.sig-visa #mktRoot .vz-yn legend { float: left; width: auto; max-width: 70%; margin: 0; font: 700 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-yn label {
+  position: relative; gap: 0; padding: 7px 16px; border: 1px solid var(--fieldbd); font: 800 13px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-visa #mktRoot .vz-yn label:first-of-type { margin-left: auto; border-radius: 999px 0 0 999px; border-right: 0; }
+body.sig.sig-visa #mktRoot .vz-yn label:last-of-type { border-radius: 0 999px 999px 0; }
+body.sig.sig-visa #mktRoot .vz-yn label:has(input:checked) { border-color: var(--pill); background: var(--pill); color: var(--pilltext); }
+body.sig.sig-visa #mktRoot .vz-yn label:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.sig.sig-visa #mktRoot .vz-yn input { position: absolute; width: 1px; height: 1px; margin: 0; opacity: 0; pointer-events: none; }
+/* Documents. */
+body.sig.sig-visa #mktRoot .vz-uploads { gap: 10px; }
+body.sig.sig-visa #mktRoot .vz-up { gap: 14px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 14px; background: var(--surface); }
+body.sig.sig-visa #mktRoot .vz-up.has-file { border-color: var(--good); background: var(--goodbg); }
+body.sig.sig-visa #mktRoot .vz-up.is-bad { border-color: var(--bad); background: var(--badbg); }
+body.sig.sig-visa #mktRoot .vz-up-info b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-up-info small { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-up-file { color: var(--good); font: 700 13px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-up-rm { color: var(--link); font: 800 13px var(--sg-sans); text-decoration: none; }
+body.sig.sig-visa #mktRoot .vz-up-btn:focus-within { box-shadow: 0 0 0 3px var(--chip); }
+body.sig.sig-visa #mktRoot .vz-legal { color: var(--muted); font: 500 13px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-legal a { color: var(--link); }
+body.sig.sig-visa #mktRoot .vz-form-errors { border: 0; border-radius: 14px; background: var(--badbg); color: var(--text); font: 500 14px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-form-errors a { color: var(--bad); }
+body.sig.sig-visa #mktRoot .vz-submit-row { align-items: center; gap: 12px; margin-top: 4px; }
+body.sig.sig-visa #mktRoot .vz-submit { min-height: 0; padding: 16px 26px; }
+/* The summary card and the help line. */
+body.sig.sig-visa #mktRoot .vz-summary { gap: 16px; }
+body.sig.sig-visa #mktRoot .vz-summary-card { border: 1px solid var(--border); border-radius: 18px; background: var(--surface); box-shadow: none; }
+body.sig.sig-visa #mktRoot .vz-summary-img { height: 140px; background: var(--band); }
+body.sig.sig-visa #mktRoot .vz-summary-body { padding: 18px 20px 20px; }
+body.sig.sig-visa #mktRoot .vz-summary-body .mkt-eyebrow { font-size: 12px; }
+body.sig.sig-visa #mktRoot .vz-summary-body h3 { margin-top: 4px; font-family: var(--sg-serif); font-weight: 600; font-size: 30px; line-height: 1; color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-sum-type { margin: 6px 0 14px; font: 600 14px var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-sum-dl { gap: 9px; }
+body.sig.sig-visa #mktRoot .vz-sum-dl div { font: 500 14px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-sum-dl dt { color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-sum-dl dd { color: var(--text); font-weight: 700; }
+body.sig.sig-visa #mktRoot .vz-sum-total { margin: 6px -20px 0; padding: 14px 20px; border: 0; background: var(--chip); }
+body.sig.sig-visa #mktRoot .vz-sum-total dt { color: var(--text); font-weight: 800; }
+body.sig.sig-visa #mktRoot .vz-sum-total dd { font: 800 18px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-sum-note { margin-top: 12px; font: 500 12px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-summary-help { align-items: center; padding: 16px 18px; border-radius: 18px; background: var(--band); color: var(--bandtext); font: 700 14px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-summary-help a { color: var(--hero-gold); font-weight: 800; }
+
+/* ==========================================================================
+   8. ENQUIRY RECEIVED, TRACK
+   ========================================================================== */
+body.sig.sig-visa #mktRoot .vz-confirm { gap: 22px; padding: 26px 30px; }
+body.sig.sig-visa #mktRoot .vz-confirm-head { gap: 22px; }
+body.sig.sig-visa #mktRoot .vz-confirm-tick { width: 84px; height: 84px; border: 3px solid var(--good); background: var(--goodbg); color: var(--good); font: 800 36px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-confirm-head .mkt-eyebrow { font-size: 12px; letter-spacing: .08em; color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-ref { margin: 4px 0; font: 800 28px var(--sg-sans); letter-spacing: .04em; color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-confirm-head .vz-h3 { margin: 4px 0 6px; }
+body.sig.sig-visa #mktRoot .vz-h3 { font-family: var(--sg-serif); font-weight: 600; font-size: 28px; line-height: 1.05; color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-preview-warn { border: 0; border-radius: 14px; background: var(--warnbg); color: var(--text); font: 500 14px/1.55 var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-preview-warn p { color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-preview-warn a { color: var(--link); }
+body.sig.sig-visa #mktRoot .vz-confirm-grid { gap: 26px; }
+body.sig.sig-visa #mktRoot .vz-confirm-dl { padding: 18px 20px; border: 0; border-radius: 14px; background: var(--field); }
+body.sig.sig-visa #mktRoot .vz-status { padding: 4px 10px; background: var(--chip); color: var(--chiptext); font: 800 12px var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-status[data-st] { background: var(--warnbg); color: var(--warn); }
+/* What happens next: numbered circles. */
+body.sig.sig-visa #mktRoot .vz-next { counter-reset: vzn; gap: 16px; padding: 0; list-style: none; font: 500 14px/1.55 var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-next li { position: relative; min-height: 30px; padding-left: 44px; counter-increment: vzn; }
+body.sig.sig-visa #mktRoot .vz-next li::before {
+  content: counter(vzn); position: absolute; left: 0; top: -3px; display: grid; place-items: center; width: 30px; height: 30px;
+  border-radius: 50%; background: var(--chip); color: var(--link); font: 800 14px var(--sg-sans);
+}
+body.sig.sig-visa #mktRoot .vz-next b { color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-track-hint { margin: 0; padding: 14px 16px; border-radius: 14px; background: var(--chip); color: var(--text); font: 500 14px/1.5 var(--sg-sans); }
+body.sig.sig-visa #mktRoot .vz-confirm .vz-submit-row { justify-content: flex-start; }
+body.sig.sig-visa #mktRoot .vz-confirm .vz-submit-row .vz-cta { margin-left: auto; }
+/* Track. */
+body.sig.sig-visa #mktRoot .vz-trackform { margin-bottom: 26px; }
+body.sig.sig-visa #mktRoot .vz-trackform .vz-grid { gap: 14px; }
+body.sig.sig-visa #mktRoot .vz-trackform .vz-submit-row { margin-top: 14px; }
+body.sig.sig-visa #mktRoot .vz-trackform .mkt-search-btn { padding: 0 26px; }
+body.sig.sig-visa #mktRoot .vz-track-up { margin: 0; padding: 16px; border: 1.5px dashed var(--warn); border-radius: 16px; background: var(--warnbg); }
+body.sig.sig-visa #mktRoot .vz-reason { color: var(--warn) !important; font-weight: 700; }
+body.sig.sig-visa #mktRoot .vz-timeline { border-left-color: var(--border); }
+body.sig.sig-visa #mktRoot .vz-timeline li::before { background: var(--accent); box-shadow: 0 0 0 4px var(--chip); }
+body.sig.sig-visa #mktRoot .vz-timeline b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-timeline small { color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-timeline p { color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-doclist li { border-color: var(--border); border-radius: 12px; font: 600 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-visa #mktRoot .vz-doclist small { color: var(--muted); }
+body.sig.sig-visa #mktRoot .vz-doclist b[data-state="verified"] { color: var(--good); }
+body.sig.sig-visa #mktRoot .vz-doclist b:is([data-state="reupload"], [data-state="requested"]) { color: var(--warn); }
+
+/* ==========================================================================
+   9. THE "TALK TO AN EXPERT" DIALOG (#vzXp, lifted to <body> by visa.js)
+   ========================================================================== */
+body.sig.sig-visa #vzXp { background: rgba(7, 17, 31, .62); }
+body.sig.sig-visa #vzXp .vz-xp-card {
+  width: min(440px, 100%); padding: 30px 30px 26px; border: 1px solid var(--border); border-radius: 24px;
+  background: var(--surface); color: var(--text); box-shadow: 0 40px 90px rgba(0, 0, 0, .4); font-family: var(--sg-sans);
+}
+body.sig.sig-visa #vzXp .vz-xp-close { width: 36px; height: 36px; border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+body.sig.sig-visa #vzXp :is(.vz-xp-close, .vz-xp-card button):focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+body.sig.sig-visa #vzXp .vz-xp-card h2 { font-family: var(--sg-serif); font-weight: 600; font-size: 36px; line-height: 1; color: var(--text); }
+body.sig.sig-visa #vzXp .vz-xp-form h2 { font: 800 22px var(--sg-sans); }
+body.sig.sig-visa #vzXp .vz-xp-kicker { font: 800 13px var(--sg-sans); letter-spacing: .12em; color: var(--link); }
+body.sig.sig-visa #vzXp .vz-xp-card p { font: 500 14px/1.55 var(--sg-sans); color: var(--muted); }
+body.sig.sig-visa #vzXp .vz-xp-art .bg { fill: var(--chip); }
+body.sig.sig-visa #vzXp .vz-xp-f > span:first-child { font: 700 12px var(--sg-sans); letter-spacing: .06em; color: var(--muted); }
+body.sig.sig-visa #vzXp .vz-xp-f select, body.sig.sig-visa #vzXp .vz-xp-f input, body.sig.sig-visa #vzXp .vz-xp-tel {
+  border: 1px solid var(--fieldbd); border-radius: 12px; background: var(--surface); color: var(--text); font: 600 15px var(--sg-sans);
+}
+body.sig.sig-visa #vzXp .vz-xp-tel input { border: 0; }
+body.sig.sig-visa #vzXp .vz-xp-tel b { border-color: var(--fieldbd); background: var(--field); color: var(--muted); }
+body.sig.sig-visa #vzXp .vz-xp-f select:focus, body.sig.sig-visa #vzXp .vz-xp-f input:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+body.sig.sig-visa #vzXp .mkt-search-btn {
+  min-height: 52px; border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent);
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; cursor: pointer;
+}
+body.sig.sig-visa #vzXp .vz-xp-form .vz-field-err { background: var(--badbg); color: var(--bad); font: 700 13px var(--sg-sans); }
+body.sig.sig-visa #vzXp .vz-xp-tick { border: 3px solid var(--good); background: var(--goodbg); }
+body.sig.sig-visa #vzXp .vz-xp-tick svg { stroke: var(--good); }
+
+/* ==========================================================================
+   10. NARROWER WIDTHS. Only the desktop (1440px) is designed; below it the
+   same pieces stack, nothing is hidden.
+   ========================================================================== */
+@media (max-width: 1100px) {
+  body.sig.sig-visa #mktRoot .vz-type-facts { grid-template-columns: repeat(2, auto); }
+}
+@media (max-width: 900px) {
+  body.sig.sig-visa #mktRoot .vz-search-grid { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-visa #mktRoot .vz-type { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-visa #mktRoot .vz-type-side { flex-direction: row; align-items: center; justify-content: space-between; padding: 16px 0 0; border-left: 0; border-top: 1px dashed var(--border); text-align: left; }
+  body.sig.sig-visa #mktRoot .vz-docs { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-visa #mktRoot .vz-expert { flex-direction: column; align-items: flex-start; }
+  body.sig.sig-visa #mktRoot .vz-confirm-grid { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-visa #mktRoot .vz-trust { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-visa #mktRoot .vz-trust > div + div { border-left: 1px solid var(--border); border-top: 1px solid var(--border); }
+}
+@media (max-width: 760px) {
+  body.sig.sig-visa #mktRoot .mkt-wrap { width: calc(100% - 32px); }
+  body.sig.sig-visa #mktRoot .mkt-hero.vz-hero { padding: 112px 16px 140px; }
+  body.sig.sig-visa #mktRoot .vz-hero h1 { font-size: 40px; }
+  body.sig.sig-visa #mktRoot :is(.vz-h2, .vz-panel .vz-h2) { font-size: 32px; }
+  body.sig.sig-visa #mktRoot .mkt-search-card { padding: 18px; }
+  body.sig.sig-visa #mktRoot .vz-confirm { padding: 22px 18px; }
+  body.sig.sig-visa #mktRoot .vz-confirm-head { flex-direction: column; align-items: flex-start; }
+  body.sig.sig-visa #mktRoot .vz-fs header, body.sig.sig-visa #mktRoot .vz-fs .vz-grid { padding-left: 18px; padding-right: 18px; }
+  body.sig.sig-visa #mktRoot .vz-yn { flex-wrap: wrap; }
+  body.sig.sig-visa #mktRoot .vz-yn legend { float: none; max-width: none; width: 100%; }
+  body.sig.sig-visa #mktRoot .vz-yn label:first-of-type { margin-left: 0; }
+  body.sig.sig-visa #mktRoot .vz-expert { padding: 24px 20px; }
+  body.sig.sig-visa #mktRoot .vz-expert h2 { font-size: 28px; }
+  body.sig.sig-visa #mktRoot .vz-help { padding: 22px 20px; }
+}
+@media (max-width: 600px) {
+  body.sig.sig-visa #mktRoot .vz-type-side { flex-direction: column; align-items: stretch; }
+  body.sig.sig-visa #mktRoot .vz-type-facts { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px; }
+  body.sig.sig-visa #mktRoot .vz-confirm .vz-submit-row .vz-cta { margin-left: 0; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.sig.sig-visa #mktRoot .mkt-hero.vz-hero::before { animation: none; }
+  body.sig.sig-visa #mktRoot :is(.vz-hero .mkt-kicker, .vz-hero h1, .vz-hero .mkt-hero__inner > p, .vz-facts, .mkt-search-card) { animation: none; }
+  body.sig.sig-visa #mktRoot :is(.vz-dcard, .vz-type) { transition: none; }
+}

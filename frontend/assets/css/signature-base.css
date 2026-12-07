@@ -1,0 +1,566 @@
+/* ===========================================================================
+   signature-base.css — THE SIGNATURE DESIGN'S SHARED LAYER
+   ===========================================================================
+   The approved redesign (docs/web-redesign/HANDOFF.md): the landing page
+   ("31 · Signature", index.html) and the flight booking flow (F1–F8,
+   flights.html). Every rule is scoped to body.sig, so a page opts in by
+   carrying that class and loading this sheet; nothing else is touched.
+
+   WHAT IS HERE: the colour tokens (light, and dark under
+   html[data-sig-theme="dark"]), the header (jw-header.js's bar dressed with
+   the glass My Partner, the 24×7 line, the Light/Dark switch and a gold Sign
+   in), the motion utilities (.sg-ken, .sg-rise, .sg-stagger), the booking
+   card's dressing (.sg-dock — booking-card.js's markup, ids and behaviour
+   unchanged) and the card's popups in dark.
+
+   WHAT IS NOT: each page's own layout. The landing page's hero and sections
+   are in home-signature.css; the flight flow's are in flow-signature.css.
+   Both load after this sheet.
+
+   The theme is set before first paint by an inline script in each page's
+   <head> (localStorage key `jw-home-theme`); the switch is wired by
+   home-signature.js on the landing page and flow-signature.js on the flow.
+   =========================================================================== */
+body.sig {
+  --bg: #F4F6FA;
+  --surface: #FFFFFF;
+  --field: #F4F6FA;
+  --text: #0B1D35;
+  --muted: #5A6478;
+  --border: #E3E7EF;
+  --fieldbd: #D5DBE6;
+  --accent: #D4AF5A;
+  --link: #8A6A1F;
+  --onaccent: #0B1D35;
+  --band: #0B1D35;
+  --bandtext: #F7F3EA;
+  --bandmuted: #C9CFDA;
+  --chip: #FBF3DF;
+  --chiptext: #6B5114;
+  --pill: #0B1D35;
+  --pilltext: #FFFFFF;
+  --top: #0B1D35;
+  --hero-gold: #E9CF8E;
+  --sg-shadow: 0 30px 70px -30px rgba(11, 29, 53, .35), 0 10px 26px -14px rgba(11, 29, 53, .18);
+  --sg-ease: cubic-bezier(.2, .7, .2, 1);
+  --sg-sans: 'Plus Jakarta Sans', 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --sg-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+
+  margin: 0;
+  background: var(--bg);
+  color: var(--text);
+  font-family: var(--sg-sans);
+  transition: background-color .35s ease, color .35s ease;
+}
+html[data-sig-theme="dark"] body.sig {
+  --bg: #15171C;
+  --surface: #1D2027;
+  --field: #15171C;
+  --text: #ECE7DC;
+  --muted: #B8B2A5;
+  --border: #2E323B;
+  --fieldbd: #2E323B;
+  --accent: #CDB88A;
+  --link: #CDB88A;
+  --onaccent: #15171C;
+  --band: #1D2027;
+  --bandtext: #ECE7DC;
+  --bandmuted: #B8B2A5;
+  --chip: rgba(205, 184, 138, .14);
+  --chiptext: #CDB88A;
+  --pill: #CDB88A;
+  --pilltext: #15171C;
+  --top: #15171C;
+  --sg-shadow: 0 30px 70px -30px rgba(0, 0, 0, .7), 0 10px 26px -14px rgba(0, 0, 0, .5);
+  color-scheme: dark;
+}
+html[data-sig-theme="dark"] { background: #15171C; }
+
+/* ==========================================================================
+   1. HEADER — jw-header.js's bar, over the hero.
+   The primary nav is not on this page's bar (the card carries every service
+   and the footer every page); the burger and drawer take over below 1100px
+   exactly as everywhere else. 84px logo with no chip, a glass My Partner, the
+   24×7 line, the Light/Dark switch and a gold Sign in.
+   ========================================================================== */
+body.sig .jw-hdr .jw-hdr__nav.navlinks { display: none; }
+body.sig .jw-hdr .jw-hdr__bar { grid-template-columns: auto minmax(0, 1fr); max-width: 1240px; padding: 0 24px; }
+body.sig .jw-hdr .jw-hdr__actions { grid-column: 2; gap: 12px; }
+body.sig .jw-hdr:not(.is-compact):not(.jw-hdr--solid) .jw-hdr__bar { height: 128px; }
+body.sig .jw-hdr:not(.is-compact):not(.jw-hdr--solid) .jw-hdr__mark { height: 84px; filter: drop-shadow(0 4px 14px rgba(0, 0, 0, .45)); }
+/* The hero carries its own top fade (.sg-hero__top), so the bar's scrim
+   would darken the photograph twice. */
+body.sig .jw-hdr.jw-hdr::before { display: none; }
+html[data-sig-theme="dark"] body.sig .jw-hdr.jw-hdr.is-compact { background: rgba(21, 23, 28, .86); }
+
+body.sig .jw-hdr .jw-hdr__partner {
+  height: auto; padding: 10px 16px; border-radius: 12px; gap: 8px;
+  font: 700 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: #fff;
+  background: rgba(255, 255, 255, .14); border: 1px solid rgba(255, 255, 255, .45);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+body.sig .jw-hdr .jw-hdr__partner:hover { background: rgba(255, 255, 255, .26); border-color: rgba(255, 255, 255, .6); color: #fff; }
+body.sig .jw-hdr .jw-hdr__partner .jw-hdr__svg { width: 17px; height: 17px; }
+
+body.sig .sg-hdr-phone {
+  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
+  font: 700 14px var(--sg-sans); color: #fff; text-decoration: none;
+  text-shadow: 0 1px 8px rgba(0, 0, 0, .4);
+}
+body.sig .sg-hdr-phone .jw-hdr__svg { width: 17px; height: 17px; color: var(--hero-gold); }
+body.sig .sg-hdr-phone:hover { color: var(--hero-gold); }
+
+body.sig .sg-theme {
+  display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px;
+  border: 1px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .12);
+  -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
+}
+body.sig .sg-theme__btn {
+  display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer;
+  padding: 8px 13px; border-radius: 999px; background: transparent; color: #fff;
+  font: 700 13px var(--sg-sans); transition: background-color .25s, color .25s;
+}
+body.sig .sg-theme__btn svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.sig .sg-theme__btn:hover { background: rgba(255, 255, 255, .16); }
+body.sig .sg-theme__btn[aria-pressed="true"] { background: #fff; color: #0B1D35; }
+html[data-sig-theme="dark"] body.sig .sg-theme__btn[aria-pressed="true"] { background: #CDB88A; color: #15171C; }
+
+body.sig header.jw-hdr.jw-hdr .pm-slot .pm-login {
+  height: auto; padding: 11px 20px; border-radius: 12px;
+  background: var(--accent); color: var(--onaccent);
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig header.jw-hdr.jw-hdr .pm-slot .pm-login:hover { background: var(--hero-gold); }
+body.sig header.jw-hdr.jw-hdr .pm-slot .pm-login .jpi,
+body.sig header.jw-hdr.jw-hdr .pm-slot .pm-login svg { color: var(--onaccent); }
+
+@media (max-width: 1360px) {
+  /* jw-system.css folds Partners to an icon here; the Signature bar has room
+     for the label until the phone line has to go. */
+  body.sig .jw-hdr .jw-hdr__partner { width: auto; padding: 10px 14px; }
+  body.sig .jw-hdr .jw-hdr__partner span { display: inline; }
+}
+@media (max-width: 1100px) {
+  body.sig .jw-hdr .jw-hdr__partner span { display: none; }
+  body.sig .jw-hdr .jw-hdr__partner { width: 42px; height: 42px; padding: 0; justify-content: center; }
+  body.sig .sg-hdr-phone span { display: none; }
+  body.sig .sg-hdr-phone { width: 42px; height: 42px; justify-content: center; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .12); }
+}
+@media (max-width: 760px) {
+  body.sig .jw-hdr:not(.is-compact):not(.jw-hdr--solid) .jw-hdr__bar { height: 92px; }
+  body.sig .jw-hdr:not(.is-compact):not(.jw-hdr--solid) .jw-hdr__mark { height: 60px; }
+  body.sig .jw-hdr .jw-hdr__actions { gap: 8px; }
+  body.sig .sg-theme__btn span { display: none; }
+  body.sig .sg-theme__btn { padding: 8px 10px; }
+  body.sig .sg-hdr-phone { display: none; }
+}
+/* Touch screens: every header control is at least a 32px target. */
+@media (pointer: coarse) {
+  body.sig .sg-theme__btn { min-height: 34px; }
+  body.sig .sg-hdr-phone { min-height: 34px; }
+}
+@media (max-width: 640px) {
+  body.sig .jw-hdr .jw-hdr__bar { padding: 0 16px; }
+  body.sig header.jw-hdr.jw-hdr .pm-slot .pm-login { padding: 9px 14px; font-size: 13px; }
+}
+
+/* -- motion ---------------------------------------------------------------- */
+@keyframes sgKen { 0%, 100% { transform: scale(1.04); } 50% { transform: scale(1.12) translate(-1.5%, -1%); } }
+@keyframes sgRise { from { opacity: 0; transform: translateY(22px); } to { opacity: 1; transform: none; } }
+@keyframes sgPop { from { opacity: 0; transform: translateY(14px) scale(.96); } to { opacity: 1; transform: none; } }
+body.sig .sg-ken { animation: sgKen 28s ease-in-out infinite; will-change: transform; }
+body.sig .sg-rise { opacity: 0; animation: sgRise .9s var(--sg-ease) forwards; }
+body.sig .sg-stagger > * { opacity: 0; animation: sgPop .55s var(--sg-ease) forwards; }
+body.sig .sg-stagger > *:nth-child(1) { animation-delay: .05s; }
+body.sig .sg-stagger > *:nth-child(2) { animation-delay: .10s; }
+body.sig .sg-stagger > *:nth-child(3) { animation-delay: .15s; }
+body.sig .sg-stagger > *:nth-child(4) { animation-delay: .20s; }
+body.sig .sg-stagger > *:nth-child(5) { animation-delay: .25s; }
+body.sig .sg-stagger > *:nth-child(6) { animation-delay: .30s; }
+
+/* ==========================================================================
+   3. THE CARD — booking-card.js's premium card with all eleven services.
+   It overlaps the hero by 292px. Same fields, ids, handlers and validation
+   as every other card; everything here is dressing.
+   ========================================================================== */
+/* The landing card overlaps the photo's foot; raised 80px on 7 Dec 2026 at
+   the owner's request (it sat ~150px under the headline, now ~70px). */
+body.sig .sg-dock-wrap { position: relative; z-index: 2; margin-top: -372px; }
+body.sig .sg-dock.sg-rise { animation-delay: .3s; }
+body.sig .sg-dock .search-card {
+  position: relative; margin: 0; border-radius: 24px; overflow: hidden;
+  background: var(--surface); color: var(--text);
+  border: 1px solid var(--border); box-shadow: var(--sg-shadow);
+  transition: background-color .35s ease, border-color .35s ease;
+}
+body.sig .sg-dock .search-body { grid-template-columns: minmax(0, 1fr); }
+
+/* -- tabs: eleven equal columns, icon over label, gold underline ---------- */
+body.sig .sg-dock .search-tabs {
+  display: grid; grid-template-columns: repeat(11, minmax(92px, 1fr)); gap: 0;
+  margin: 0; padding: 10px 14px 0; overflow-x: auto; scrollbar-width: none;
+  border-bottom: 1px solid var(--border); background: transparent;
+}
+body.sig .sg-dock .search-tabs::-webkit-scrollbar { display: none; }
+body.sig .sg-dock .search-tab {
+  display: flex; flex-direction: column; align-items: center; justify-content: flex-start; gap: 8px;
+  min-width: 0; margin: 0; padding: 12px 6px 14px; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
+  background: none; color: var(--muted); opacity: 1;
+  font: 600 13.5px/1.2 var(--sg-sans); text-align: center; white-space: normal;
+  transition: color .2s, border-color .25s, translate .25s;
+}
+body.sig .sg-dock .search-tab .jpi { width: 24px; height: 24px; flex: none; color: currentColor; }
+body.sig .sg-dock .search-tab .jpi svg { width: 100%; height: 100%; }
+body.sig .sg-dock .search-tab:hover:not(.is-on) { color: var(--text); opacity: 1; }
+body.sig .sg-dock .search-tab.is-on {
+  color: var(--text); font-weight: 800; border-bottom-color: var(--accent); translate: 0 -2px;
+}
+body.sig .sg-dock .search-tab.is-on .jpi { color: var(--link); }
+body.sig .sg-dock .search-tab:focus-visible { outline: 2px solid var(--accent); outline-offset: -4px; border-radius: 8px; }
+body.sig .sg-dock .search-tabs > * { opacity: 0; animation: sgPop .55s var(--sg-ease) forwards; }
+body.sig .sg-dock .search-tabs > *:nth-child(1)  { animation-delay: .35s; }
+body.sig .sg-dock .search-tabs > *:nth-child(2)  { animation-delay: .40s; }
+body.sig .sg-dock .search-tabs > *:nth-child(3)  { animation-delay: .45s; }
+body.sig .sg-dock .search-tabs > *:nth-child(4)  { animation-delay: .50s; }
+body.sig .sg-dock .search-tabs > *:nth-child(5)  { animation-delay: .55s; }
+body.sig .sg-dock .search-tabs > *:nth-child(6)  { animation-delay: .60s; }
+body.sig .sg-dock .search-tabs > *:nth-child(7)  { animation-delay: .65s; }
+body.sig .sg-dock .search-tabs > *:nth-child(8)  { animation-delay: .70s; }
+body.sig .sg-dock .search-tabs > *:nth-child(9)  { animation-delay: .75s; }
+body.sig .sg-dock .search-tabs > *:nth-child(10) { animation-delay: .80s; }
+body.sig .sg-dock .search-tabs > *:nth-child(11) { animation-delay: .85s; }
+
+/* -- pills: trip type (flights, hotels) and the service pills ------------- */
+body.sig .sg-dock .trip-types,
+body.sig .sg-dock .bc-pills {
+  display: flex; flex-wrap: wrap; gap: 8px; width: auto;
+  margin: 20px 24px 4px; padding: 0; background: none; border: 0; box-shadow: none;
+}
+body.sig .sg-dock .trip-type,
+body.sig .sg-dock .bc-pill {
+  flex: none; padding: 9px 18px; border-radius: 999px; cursor: pointer; opacity: 1;
+  background: var(--surface); color: var(--text); border: 1.5px solid var(--fieldbd);
+  font: 700 14px var(--sg-sans); letter-spacing: 0; box-shadow: none;
+  transition: background-color .2s, color .2s, border-color .2s;
+}
+body.sig .sg-dock .trip-type:hover:not(.is-on),
+body.sig .sg-dock .bc-pill:hover:not(.is-on) { border-color: var(--accent); background: var(--surface); color: var(--text); }
+body.sig .sg-dock .trip-type.is-on,
+body.sig .sg-dock .bc-pill.is-on { background: var(--pill); color: var(--pilltext); border-color: var(--pill); box-shadow: none; }
+body.sig .sg-dock .trip-type:focus-visible,
+body.sig .sg-dock .bc-pill:focus-visible { outline: 2px solid var(--accent); outline-offset: 2px; }
+
+/* -- fields --------------------------------------------------------------- */
+body.sig .sg-dock .search-panel .search-fields { gap: 12px; padding: 14px 24px 4px; margin: 0; }
+body.sig .sg-dock .search-panel .field {
+  position: relative; display: flex; flex-direction: column; justify-content: center; min-width: 0;
+  min-height: 94px; padding: 14px 16px; border-radius: 14px; box-sizing: border-box;
+  background: var(--field); border: 1px solid var(--fieldbd); box-shadow: none;
+  transition: background-color .3s ease, border-color .3s ease, box-shadow .3s ease;
+}
+body.sig .sg-dock .search-panel .field:hover { border-color: var(--accent); }
+body.sig .sg-dock .search-panel .field:focus-within {
+  background: var(--surface); border-color: var(--accent); box-shadow: 0 0 0 3px rgba(212, 175, 90, .22);
+}
+body.sig .sg-dock .search-panel .field::after { display: none; }
+body.sig .sg-dock .search-panel .field label {
+  margin: 0 0 6px; font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+body.sig .sg-dock .search-panel .field:focus-within label { color: var(--link); }
+body.sig .sg-dock .search-panel .field input,
+body.sig .sg-dock .search-panel .field select,
+body.sig .sg-dock .search-panel .field output,
+body.sig .sg-dock .pax-trigger-text {
+  width: 100%; min-width: 0; padding: 0; margin: 0; border: 0; outline: 0; background: transparent; box-shadow: none;
+  font: 800 21px/1.2 var(--sg-sans); letter-spacing: -.01em; color: var(--text);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.sig .sg-dock .search-panel .field select { cursor: pointer; appearance: none; -webkit-appearance: none; }
+body.sig .sg-dock .search-panel .field select option { color: #0B1D35; background: #fff; font-size: 15px; font-weight: 600; }
+/* A hint, not a value: smaller, so "Pickup address or airport" reads whole. */
+body.sig .sg-dock .search-panel .field input::placeholder { color: var(--muted); opacity: .8; font-size: 16px; font-weight: 600; letter-spacing: 0; }
+body.sig .sg-dock .search-panel .field input[type="date"],
+body.sig .sg-dock .search-panel .field input[type="time"] { font-size: 19px; color-scheme: light; }
+html[data-sig-theme="dark"] body.sig .sg-dock .search-panel .field input[type="date"],
+html[data-sig-theme="dark"] body.sig .sg-dock .search-panel .field input[type="time"] { color-scheme: dark; }
+body.sig .sg-dock .fld-sub {
+  display: block; margin-top: 4px; font: 500 13px var(--sg-sans); color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+/* The design's boxes are label and value only: the field glyphs are
+   decorative (each box is labelled) and the value needs their 34px. The
+   calendar glyph is a control (it opens the picker), so it stays, small, in
+   the box's top-right corner beside the label. */
+body.sig .sg-dock .fld-ic { display: none; }
+body.sig .sg-dock .field-date .cal-icon {
+  position: absolute; left: auto; right: 12px; top: 13px; bottom: auto;
+  width: 18px; height: 18px; transform: none; color: var(--link); cursor: pointer;
+}
+body.sig .sg-dock .field-date .date-display { padding-right: 0; }
+body.sig .sg-dock .field-pax .pax-trigger {
+  display: flex; align-items: center; gap: 6px; width: 100%; padding: 0; min-height: 0;
+  background: none; border: 0; color: var(--text); cursor: pointer; text-align: left;
+}
+body.sig .sg-dock .field-pax .pax-caret { color: var(--muted); }
+
+/* -- flights row: From ⇄ To · Departure · (Return) · Travellers · Class · Search */
+body.sig .sg-dock .search-panel .flight-grid,
+body.sig .sg-dock .search-panel .flight-grid.is-round {
+  display: flex; align-items: stretch; gap: 12px; position: relative;
+}
+/* The design's flights row had four boxes (travellers and class shared one);
+   the real card asks them separately, so the row carries five and its values
+   step down to 19px to stay whole ("Hyderabad (HYD)", "Wed, 30 Sep"). */
+body.sig .sg-dock .flight-grid > .field { flex: 1 1 0; padding-left: 14px; padding-right: 14px; }
+body.sig .sg-dock .flight-grid > .field input,
+body.sig .sg-dock .flight-grid > .field select,
+body.sig .sg-dock .flight-grid .pax-trigger-text { font-size: 19px; }
+body.sig .sg-dock .flight-grid > [data-fg="from"],
+body.sig .sg-dock .flight-grid > [data-fg="to"] { flex: 1.4 1 0; }
+body.sig .sg-dock .flight-grid > [data-fg="from"] { padding-right: 30px; }
+body.sig .sg-dock .flight-grid > [data-fg="to"] { padding-left: 30px; }
+body.sig .sg-dock .flight-grid > [data-fg="cabin"] { flex: 1.25 1 0; }
+body.sig .sg-dock .flight-grid > [data-fg="ret"],
+body.sig .sg-dock .flight-grid > [data-fg="rfrom"],
+body.sig .sg-dock .flight-grid > [data-fg="mirror"],
+body.sig .sg-dock .flight-grid > [data-fg="rto"] { display: none; }
+body.sig .sg-dock .flight-grid.is-round > [data-fg="ret"] { display: flex; }
+body.sig .sg-dock .flight-grid > [data-fg="go"] { flex: 0 0 160px; min-width: 0; display: flex; align-items: stretch; }
+body.sig .sg-dock .flight-grid > [data-fg="go"] .search-go { min-width: 0; }
+body.sig .sg-dock .flight-grid > .swap-btn {
+  flex: 0 0 44px; align-self: center; position: relative; z-index: 3; margin: 0 -28px;
+  width: 44px; height: 44px; border-radius: 50%; display: grid; place-items: center;
+  background: var(--surface); color: var(--link); border: 1.5px solid var(--accent);
+  box-shadow: 0 8px 18px -10px rgba(11, 29, 53, .45); cursor: pointer;
+}
+body.sig .sg-dock .flight-grid > .swap-btn:hover { background: var(--chip); }
+
+/* -- hotels row ------------------------------------------------------------ */
+body.sig .sg-dock .search-panel .hotel-grid { display: flex; gap: 12px; }
+body.sig .sg-dock .hotel-grid > .field { flex: 1 1 0; }
+body.sig .sg-dock .hotel-grid > [data-hf="dest"] { flex: 1.6 1 0; }
+body.sig .sg-dock .hotel-grid > [data-hf="nights"] { flex: .65 1 0; }
+body.sig .sg-dock .hotel-grid > [data-hf="rooms"] { flex: 1.3 1 0; }
+body.sig .sg-dock .search-panel .hotel-grid > [data-hf="grooms"],
+body.sig .sg-dock .search-panel .hotel-grid > [data-hf="gguests"] { display: none; }
+body.sig .sg-dock .search-panel .hotel-grid.is-group > [data-hf="rooms"] { display: none; }
+body.sig .sg-dock .search-panel .hotel-grid.is-group > [data-hf="grooms"],
+body.sig .sg-dock .search-panel .hotel-grid.is-group > [data-hf="gguests"] { display: flex; }
+body.sig .sg-dock .hotel-group { padding: 8px 24px 0; }
+body.sig .sg-dock .hotel-group-lead { margin: 6px 0 4px; color: var(--muted); font-size: 14px; }
+body.sig .sg-dock .search-panel .hotel-contact { display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr)); padding: 8px 0 0; }
+body.sig .sg-dock .search-panel .hotel-contact .field { min-height: 78px; }
+body.sig .sg-dock .search-panel .hotel-contact .field input,
+body.sig .sg-dock .search-panel .hotel-contact .field textarea { font-size: 17px; font-weight: 700; }
+
+/* -- packages, visa and the seven service forms: an auto-fit row ----------- */
+body.sig .sg-dock .search-panel .search-fields.cols-3,
+body.sig .sg-dock .search-panel .bc-svc-fields {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
+}
+body.sig .sg-dock .bc-svc-go-cell,
+body.sig .sg-dock .bc-visa-go-cell {
+  padding: 0 !important; min-height: 94px; border: 0 !important; background: none !important; box-shadow: none !important;
+}
+body.sig .sg-dock .bc-visa-note { margin: 8px 24px 0; font-size: 13px; color: var(--muted); }
+
+/* -- the gold call to action: Search, and the enquiry/service buttons ------ */
+body.sig .sg-dock .search-go,
+body.sig .sg-dock .bc-enquire-go {
+  display: inline-flex; align-items: center; justify-content: center; gap: 10px;
+  width: 100%; min-height: 94px; height: auto; margin: 0; padding: 0 22px; box-sizing: border-box;
+  border: 0; border-radius: 16px; cursor: pointer; text-decoration: none; text-align: center;
+  background: var(--accent); color: var(--onaccent);
+  font: 800 19px/1.2 var(--sg-sans); letter-spacing: 0; text-transform: none; text-shadow: none;
+  box-shadow: 0 14px 28px -16px rgba(138, 106, 31, .8);
+  transition: transform .25s var(--sg-ease), box-shadow .25s ease, background-color .25s ease;
+}
+body.sig .sg-dock .search-go:hover,
+body.sig .sg-dock .bc-enquire-go:hover {
+  transform: translateY(-2px); background: var(--hero-gold); color: var(--onaccent);
+  box-shadow: 0 18px 34px -16px rgba(138, 106, 31, .9);
+}
+html[data-sig-theme="dark"] body.sig .sg-dock .search-go:hover,
+html[data-sig-theme="dark"] body.sig .sg-dock .bc-enquire-go:hover { background: #DCCB9F; }
+body.sig .sg-dock .search-go::before { display: none; }
+body.sig .sg-dock .search-go .search-go-ic { width: 20px; height: 20px; flex: none; }
+body.sig .sg-dock .search-go:focus-visible,
+body.sig .sg-dock .bc-enquire-go:focus-visible { outline: 3px solid var(--text); outline-offset: 3px; }
+
+/* -- the foot: the shared Search for tabs whose row has no button of its own */
+body.sig .sg-dock .search-foot { display: flex; align-items: center; justify-content: flex-end; flex-wrap: wrap; gap: 8px 16px; padding: 10px 24px 0; }
+body.sig .sg-dock .search-foot .search-go { width: auto; min-width: 240px; min-height: 64px; }
+body.sig .sg-dock .search-foot-note { color: var(--muted); font-size: 13px; margin-right: auto; }
+
+/* -- "Select a special fare" (flights) ------------------------------------ */
+body.sig .sg-dock .hr-fares { padding: 16px 24px 0; flex-wrap: nowrap; }
+body.sig .sg-dock .hr-fares-group { display: flex; align-items: center; flex-wrap: wrap; gap: 10px 14px; }
+body.sig .sg-dock .hr-fares-lab { margin: 0; font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+body.sig .sg-dock .hr-fare-row { display: flex; flex-wrap: wrap; gap: 8px; }
+body.sig .sg-dock .hr-fare {
+  display: inline-flex; align-items: center; min-width: 0; gap: 8px; padding: 9px 15px; border-radius: 12px; cursor: pointer;
+  background: var(--surface); border: 1.5px solid var(--fieldbd); color: var(--text);
+  transition: border-color .2s ease, background-color .2s ease;
+}
+body.sig .sg-dock .hr-fare .jpi { width: 16px; height: 16px; color: var(--link); }
+body.sig .sg-dock .hr-fare b { font: 800 14px var(--sg-sans); color: var(--text); }
+/* The "Up to ₹ 600 off" lines stay off: no fare rule in the application
+   produces them (home-ref.css records why). */
+body.sig .sg-dock .hr-fare-txt > span { display: none; }
+body.sig .sg-dock .hr-fare:hover { border-color: var(--accent); }
+body.sig .sg-dock .hr-fare.is-on { border-color: var(--accent); background: var(--chip); box-shadow: none; }
+body.sig .sg-dock .hr-fare.is-on b { color: var(--chiptext); }
+
+/* -- multi city ------------------------------------------------------------ */
+body.sig .sg-dock .mc { padding: 8px 24px 0; }
+body.sig .sg-dock .mc-num { color: var(--link); }
+body.sig .sg-dock .mc-add { color: var(--link); background: none; border: 1.5px dashed var(--accent); border-radius: 12px; }
+
+/* -- benefits strip --------------------------------------------------------- */
+body.sig .sg-dock .trust-row {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 0;
+  margin: 18px 24px 0; padding: 16px 0 20px; border-top: 1px solid var(--border); color: var(--text);
+}
+body.sig .sg-dock .trust-row .bc-benefit { display: flex; align-items: center; justify-content: center; gap: 12px; min-width: 0; padding: 0 16px; }
+body.sig .sg-dock .trust-row .bc-benefit + .bc-benefit { border-left: 1px solid var(--border); }
+body.sig .sg-dock .trust-row .bc-benefit-ic { width: 24px; height: 24px; flex: none; color: var(--link); }
+body.sig .sg-dock .trust-row .bc-benefit-ic svg { width: 100%; height: 100%; }
+body.sig .sg-dock .trust-row .bc-benefit-txt { display: grid; gap: 2px; min-width: 0; line-height: 1.25; }
+body.sig .sg-dock .trust-row .bc-benefit-txt b { font-size: 14px; font-weight: 700; color: var(--text); }
+body.sig .sg-dock .trust-row .bc-benefit-txt small { font-size: 12.5px; font-weight: 500; color: var(--muted); }
+
+/* -- the card's own popups in dark -------------------------------------------
+   The airport list (search-widgets.js), the Travellers and Rooms pickers
+   (pax-selector.js, rooms-selector.js) and the dropdown lists (jw-select.js)
+   are children of <body>, not of the card, so they are reached from body
+   here, not from .sg-dock. Light mode keeps their own dressing. The dates
+   open the browser's own calendar, which follows the color-scheme the dark
+   theme already sets. */
+html[data-sig-theme="dark"] body.sig .sg-dock .search-foot-error { color: #F0A08C; }
+
+/* airport suggestions */
+html[data-sig-theme="dark"] body.sig .tx-ap-list[data-ap-owner] {
+  background: #1D2027; border-color: #2E323B; box-shadow: 0 24px 48px -16px rgba(0, 0, 0, .7);
+  color-scheme: dark;
+}
+html[data-sig-theme="dark"] body.sig [data-ap-owner] .tx-ap-group,
+html[data-sig-theme="dark"] body.sig [data-ap-owner] .tx-ap-opt span,
+html[data-sig-theme="dark"] body.sig [data-ap-owner] .tx-ap-empty { color: #B8B2A5; }
+html[data-sig-theme="dark"] body.sig [data-ap-owner] .tx-ap-opt b { color: #ECE7DC; }
+html[data-sig-theme="dark"] body.sig [data-ap-owner] .tx-ap-opt:hover,
+html[data-sig-theme="dark"] body.sig [data-ap-owner] .tx-ap-opt.is-active { background: rgba(205, 184, 138, .12); }
+
+/* Travellers and Rooms & guests */
+html[data-sig-theme="dark"] body.sig .pax-pop {
+  background: #1D2027; border-color: #2E323B; box-shadow: 0 24px 48px -16px rgba(0, 0, 0, .7);
+  color: #ECE7DC; color-scheme: dark;
+}
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-group + .pax-group,
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-pop-foot,
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-room + .rooms-room,
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-ages { border-color: #2E323B; }
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-group-head b,
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-room-head b,
+html[data-sig-theme="dark"] body.sig .pax-pop .tx-pax-row b,
+html[data-sig-theme="dark"] body.sig .pax-pop .tx-pax-step output { color: #ECE7DC; }
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-group-head span,
+html[data-sig-theme="dark"] body.sig .pax-pop .tx-pax-row span,
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-hint,
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-ages b,
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-age span,
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-remove { color: #B8B2A5; }
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-hint .is-adjusted { color: #F0A08C; }
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-block,
+html[data-sig-theme="dark"] body.sig .pax-pop .tx-pax-btn,
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-age select { background: #15171C; border-color: #2E323B; color: #ECE7DC; }
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-block:hover:not(:disabled):not(.is-on),
+html[data-sig-theme="dark"] body.sig .pax-pop .tx-pax-btn:hover:not(:disabled),
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-remove:hover { border-color: #CDB88A; color: #CDB88A; }
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-remove:hover { background: rgba(205, 184, 138, .12); }
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-block.is-on,
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-done { background: #CDB88A; border-color: #CDB88A; color: #15171C; }
+html[data-sig-theme="dark"] body.sig .pax-pop .pax-done:hover { background: #D9C79D; }
+html[data-sig-theme="dark"] body.sig .pax-pop .rooms-age.is-unset select { border-color: #CDB88A; color: #B8B2A5; }
+html[data-sig-theme="dark"] body.sig .pax-pop .mc-add { color: #CDB88A; background: none; border: 1.5px dashed #CDB88A; border-radius: 12px; }
+
+/* the dropdown lists (cabin, package type, ...) */
+html[data-sig-theme="dark"] body.sig .jw-sel-pop {
+  --jws-ink: #ECE7DC; --jws-muted: #B8B2A5; --jws-line: #2E323B;
+  --jws-hover: rgba(205, 184, 138, .10); --jws-selected: rgba(205, 184, 138, .20); --jws-gold: #CDB88A;
+  --jws-shadow: 0 24px 48px -16px rgba(0, 0, 0, .7);
+  background: #1D2027; color-scheme: dark;
+}
+
+/* -- narrower screens -------------------------------------------------------- */
+@media (max-width: 1180px) {
+  body.sig .sg-dock .search-panel .field input,
+  body.sig .sg-dock .search-panel .field select,
+  body.sig .sg-dock .search-panel .field output,
+  body.sig .sg-dock .pax-trigger-text { font-size: 18px; }
+  body.sig .sg-dock .search-panel .flight-grid,
+  body.sig .sg-dock .search-panel .flight-grid.is-round { flex-wrap: wrap; }
+  body.sig .sg-dock .flight-grid > [data-fg="from"],
+  body.sig .sg-dock .flight-grid > [data-fg="to"] { flex: 1 1 calc(50% - 40px); }
+  body.sig .sg-dock .flight-grid > [data-fg="dep"],
+  body.sig .sg-dock .flight-grid > [data-fg="ret"],
+  body.sig .sg-dock .flight-grid > [data-fg="pax"],
+  body.sig .sg-dock .flight-grid > [data-fg="cabin"] { flex: 1 1 160px; }
+  body.sig .sg-dock .flight-grid > [data-fg="go"] { flex: 1 1 180px; }
+  body.sig .sg-dock .search-panel .hotel-grid { flex-wrap: wrap; }
+  body.sig .sg-dock .hotel-grid > .field { flex: 1 1 180px; }
+  body.sig .sg-dock .hotel-grid > [data-hf="dest"] { flex: 1 1 100%; }
+}
+@media (max-width: 760px) {
+  body.sig .sg-dock-wrap { margin-top: -240px; }
+  body.sig .sg-dock.wrap { padding-left: 12px; padding-right: 12px; }
+  body.sig .sg-dock .search-card { border-radius: 20px; }
+  body.sig .sg-dock .search-tabs { grid-template-columns: repeat(11, 88px); padding: 6px 8px 0; }
+  body.sig .sg-dock .search-tab { font-size: 12.5px; padding: 10px 4px 12px; }
+  body.sig .sg-dock .trip-types,
+  body.sig .sg-dock .bc-pills { margin: 14px 14px 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  body.sig .sg-dock .search-panel .search-fields { padding: 12px 14px 2px; gap: 10px; }
+  body.sig .sg-dock .search-panel .field { min-height: 76px; padding: 12px 14px; }
+  /* Inputs stay 16px+ on a phone so iOS does not zoom on focus. */
+  body.sig .sg-dock .search-panel .field input,
+  body.sig .sg-dock .search-panel .field select,
+  body.sig .sg-dock .search-panel .field output,
+  body.sig .sg-dock .pax-trigger-text { font-size: 17px; }
+  body.sig .sg-dock .flight-grid > [data-fg="from"],
+  body.sig .sg-dock .flight-grid > [data-fg="to"] { flex: 1 1 100%; padding-right: 64px; }
+  body.sig .sg-dock .flight-grid > .swap-btn {
+    position: absolute; right: 26px; top: 12px; margin: 0; transform: translateY(calc(76px - 22px + 5px)) rotate(90deg);
+  }
+  body.sig .sg-dock .flight-grid > [data-fg="dep"],
+  body.sig .sg-dock .flight-grid > [data-fg="ret"],
+  body.sig .sg-dock .flight-grid > [data-fg="pax"],
+  body.sig .sg-dock .flight-grid > [data-fg="cabin"] { flex: 1 1 calc(50% - 5px); }
+  body.sig .sg-dock .flight-grid > [data-fg="go"] { flex: 1 1 100%; }
+  body.sig .sg-dock .search-go, body.sig .sg-dock .bc-enquire-go { min-height: 60px; font-size: 17px; }
+  body.sig .sg-dock .bc-svc-go-cell, body.sig .sg-dock .bc-visa-go-cell { min-height: 60px; }
+  body.sig .sg-dock .search-foot { padding: 8px 14px 0; }
+  body.sig .sg-dock .search-foot .search-go { width: 100%; }
+  body.sig .sg-dock .hr-fares { padding: 12px 14px 0; }
+  /* The chips scroll sideways inside the card: the group and the row are held
+     to the card's width (as flex items they grew to the chips' full width, so
+     the row never scrolled and ran off the screen instead). */
+  body.sig .sg-dock .hr-fares-group { min-width: 0; align-self: stretch; }
+  body.sig .sg-dock .hr-fare-row { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; min-width: 0; }
+  body.sig .sg-dock .hr-fare { flex: none; }
+  body.sig .sg-dock .trust-row { margin: 14px 14px 0; padding: 12px 0 14px; }
+  body.sig .sg-dock .trust-row .bc-benefit { flex-direction: column; gap: 6px; padding: 0 6px; text-align: center; }
+  body.sig .sg-dock .trust-row .bc-benefit-txt b { font-size: 12px; }
+  body.sig .sg-dock .trust-row .bc-benefit-txt small { font-size: 11px; }
+}
+/* ==========================================================================
+   REDUCED MOTION — the shared motion off.
+   ========================================================================== */
+@media (prefers-reduced-motion: reduce) {
+  body.sig .sg-ken { animation: none; }
+  body.sig .sg-rise,
+  body.sig .sg-stagger > *,
+  body.sig .sg-dock .search-tabs > * { animation: none; opacity: 1; }
+  body.sig, body.sig main, body.sig *,
+  body.sig *::before, body.sig *::after { transition: none !important; }
+  body.sig .sg-dock .search-go:hover, body.sig .sg-dock .bc-enquire-go:hover { transform: none; }
+  body.sig .sg-dock .search-tab.is-on { translate: none; }
+}
