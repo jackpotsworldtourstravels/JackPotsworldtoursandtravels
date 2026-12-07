@@ -441,6 +441,14 @@ def confirm_booking(db: Session, payment, booking) -> bool:
             f"{payment.provider_payment_id} was captured. Needs review.",
             ok=False,
         )
+        if locked.status == "cancelled" and payment.status == CustomerPaymentStatus.CAPTURED.value:
+            # Cab Stage 3: the rider cancelled while the checkout was still in
+            # flight. The booking stays cancelled; the money is owed back in
+            # full and goes onto the shared cancellation desk, where the refund
+            # is made with maker-checker approval. Nothing moves money here.
+            from app.services import customer_cab_admin_service as cab_desk  # noqa: PLC0415 - import cycle
+
+            cab_desk.record_capture_after_cancellation(db, locked, payment)
         return False
 
     # ---- the two conditions ----------------------------------------------

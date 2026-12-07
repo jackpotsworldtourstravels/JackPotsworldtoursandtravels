@@ -92,6 +92,9 @@ def destination(product: str, row) -> str:
         return f"{origin} → {dest}"
     if product == "hotel":
         return row.hotel_location or row.hotel_name
+    if product == "cab":
+        from app.services import customer_cab_admin_service as cab_desk  # noqa: PLC0415 - import cycle
+        return cab_desk.destination(row)
     return row.package_name
 
 
@@ -125,7 +128,11 @@ def find_booking(db: Session, booking_ref: str) -> tuple[str, object] | tuple[No
     Returns ``(product, booking_row)`` or ``(None, None)``."""
     spec, row = _find_product(db, booking_ref)
     if spec is None:
-        return None, None
+        # Cab (Stage 3): resolvable here for the shared cancellation and refund
+        # desks, but deliberately NOT in _PRODUCTS -- the generic booking list,
+        # detail and status screens do not handle cabs; the cab desk does.
+        cab = _find_cab(db, booking_ref)
+        return ("cab", cab) if cab is not None else (None, None)
     return spec[0], row
 
 
@@ -136,12 +143,22 @@ def booking_payment_rows(db: Session, booking_ref: str):
     resolves a booking exactly the way the rest of the admin does."""
     spec, row = _find_product(db, booking_ref)
     if spec is None:
-        return None, None, []
+        cab = _find_cab(db, booking_ref)
+        if cab is None:
+            return None, None, []
+        from app.services import customer_cab_admin_service as cab_desk  # noqa: PLC0415 - import cycle
+        return "cab", cab, cab_desk.payment_rows(db, cab)
     _product, _label, _book, pay_model, pay_fk, _trav, _trav_fk = spec
     rows = db.execute(
         select(pay_model).where(pay_fk == _booking_pk_value(row)).order_by(pay_model.created_at.desc())
     ).scalars().all()
     return spec[0], row, list(rows)
+
+
+def _find_cab(db: Session, booking_ref: str):
+    from app.services import customer_cab_admin_service as cab_desk  # noqa: PLC0415 - import cycle
+
+    return cab_desk.booking_by_ref(db, booking_ref)
 
 
 def _latest_payment(db: Session, pay_model, fk_col, booking_pk_value):
@@ -370,11 +387,21 @@ def admin_cancel(db: Session, product: str, booking, *, actor_name: str) -> None
     from app.services import customer_account_service as acct  # noqa: PLC0415
     from app.services import customer_audit_service  # noqa: PLC0415
 
-    svc, error_cls, _verify = _product_services(product)
-    try:
-        svc.cancel(db, booking)
-    except error_cls as exc:
-        raise StatusChangeRefused(str(exc)) from exc
+    if product == "cab":
+        # Cab (Stage 3): the cab desk's own operator cancellation (status,
+        # cancelled_by=admin, timeline event). The cancellation request that
+        # called this already exists, so no second one is opened.
+        from app.services import customer_cab_admin_service as cab_desk  # noqa: PLC0415 - import cycle
+        try:
+            cab_desk.cancel_core(db, booking, actor_name=actor_name, reason="Cancellation request approved")
+        except cab_desk.CabAdminError as exc:
+            raise StatusChangeRefused(str(exc)) from exc
+    else:
+        svc, error_cls, _verify = _product_services(product)
+        try:
+            svc.cancel(db, booking)
+        except error_cls as exc:
+            raise StatusChangeRefused(str(exc)) from exc
     customer = db.get(Customer, booking.customer_id)
     customer_audit_service.log(
         db, customer, "Booking cancelled by support", module="Bookings",

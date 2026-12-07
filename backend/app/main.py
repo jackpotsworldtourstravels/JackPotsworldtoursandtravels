@@ -29,6 +29,7 @@ from app.routers import (
     admin_cancellations,
     admin_b2c_dashboard,
     admin_b2c_reports,
+    admin_cab,
     admin_catalogue,
     admin_catalogue_destinations,
     admin_catalogue_hotels,
@@ -427,6 +428,9 @@ app.include_router(admin_reconciliation.router)
 app.include_router(admin_reviews.router)
 app.include_router(admin_coupons.router)
 app.include_router(admin_pricing.router)
+# Cab Booking admin desk (Cab Stage 3): bookings, assignment, fleet, suppliers,
+# cab rate card. Refunds stay on the shared cancellation desk.
+app.include_router(admin_cab.router)
 # B2C Service Management (Phase 1): the customer-facing service registry —
 # enable/disable, nav + home visibility, order, maintenance, provider status.
 app.include_router(admin_services.router)
