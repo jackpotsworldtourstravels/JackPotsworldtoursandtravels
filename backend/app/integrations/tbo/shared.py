@@ -153,17 +153,55 @@ class TBOSession:
     def _headers(self) -> dict[str, str]:
         return {"Content-Type": "application/json", "Accept": "application/json"}
 
-    def post_read(self, base_url: str, path: str, body: Mapping[str, Any]) -> dict:
-        """A retriable POST, for idempotent reads (Search, FareQuote, lookups)."""
-        return self._post(base_url, path, body, retry=True)
+    def post_read(
+        self,
+        base_url: str,
+        path: str,
+        body: Mapping[str, Any],
+        *,
+        auth: tuple[str, str] | None = None,
+    ) -> dict:
+        """A retriable POST, for idempotent reads (Search, FareQuote, lookups).
 
-    def post_write(self, base_url: str, path: str, body: Mapping[str, Any]) -> dict:
+        ``auth`` attaches HTTP Basic auth for the call. Used only by the TBO
+        Holidays static host, which has its own credentials pair instead of the
+        TokenId every other TBO surface runs on. Never set for the shared, Air
+        or classic HotelService hosts.
+        """
+        return self._post(base_url, path, body, retry=True, auth=auth)
+
+    def post_write(
+        self,
+        base_url: str,
+        path: str,
+        body: Mapping[str, Any],
+        *,
+        auth: tuple[str, str] | None = None,
+    ) -> dict:
         """A single-shot POST — NEVER retried. For Book / Ticket / voucher.
 
         A timeout here leaves the outcome UNKNOWN; the caller must reconcile by
         lookup (GetBookingDetails / GetBookingDetail), never retry.
+
+        ``auth`` is accepted for symmetry with :meth:`post_read` but no live
+        write surface uses Basic auth today.
         """
-        return self._post(base_url, path, body, retry=False)
+        return self._post(base_url, path, body, retry=False, auth=auth)
+
+    def get_read(
+        self,
+        base_url: str,
+        path: str,
+        *,
+        auth: tuple[str, str] | None = None,
+    ) -> dict:
+        """A retriable GET, for bodyless idempotent reads.
+
+        TBO's live surfaces are POST-everywhere, but the TBO Holidays static
+        host serves ``CountryList`` as a GET (POST there returns 405). ``auth``
+        attaches HTTP Basic auth exactly as :meth:`post_read` does.
+        """
+        return self._request("GET", base_url, path, body=None, retry=True, auth=auth)
 
     def _log(self, path: str, status: str, started: float, corr: str, detail: str | None = None) -> None:
         """Best-effort supplier telemetry for one TBO HTTP call.
@@ -183,7 +221,27 @@ class TBOSession:
         except Exception:  # pragma: no cover - telemetry must never break a call
             logger.debug("TBO supplier log skipped", exc_info=True)
 
-    def _post(self, base_url: str, path: str, body: Mapping[str, Any], *, retry: bool) -> dict:
+    def _post(
+        self,
+        base_url: str,
+        path: str,
+        body: Mapping[str, Any],
+        *,
+        retry: bool,
+        auth: tuple[str, str] | None = None,
+    ) -> dict:
+        return self._request("POST", base_url, path, body=body, retry=retry, auth=auth)
+
+    def _request(
+        self,
+        method: str,
+        base_url: str,
+        path: str,
+        *,
+        body: Mapping[str, Any] | None,
+        retry: bool,
+        auth: tuple[str, str] | None = None,
+    ) -> dict:
         url = f"{base_url.rstrip('/')}/{path.lstrip('/')}"
         attempts = _MAX_READ_ATTEMPTS if retry else 1
         last_exc: Exception | None = None
@@ -191,9 +249,15 @@ class TBOSession:
         for attempt in range(1, attempts + 1):
             started = time.perf_counter()
             try:
-                resp = self._session.post(
-                    url, headers=self._headers(), json=dict(body), timeout=self._timeout,
-                )
+                if method == "GET":
+                    resp = self._session.get(
+                        url, headers=self._headers(), timeout=self._timeout, auth=auth,
+                    )
+                else:
+                    resp = self._session.post(
+                        url, headers=self._headers(), json=dict(body or {}),
+                        timeout=self._timeout, auth=auth,
+                    )
             except requests.Timeout:
                 self._log(path, "timeout", started, corr)
                 if not retry:

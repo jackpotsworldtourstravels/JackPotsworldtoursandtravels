@@ -742,6 +742,24 @@ class Settings(BaseSettings):
     tbo_hotel_book_base_url: str = "https://HotelBE.tektravels.com/hotelservice.svc/rest"
     tbo_hotel_static_base_url: str = "http://api.tbotechnology.in/TBOHolidays_HotelAPI"
 
+    # ----------------------------------------------------- TBO HOTEL STATIC -
+    # DEDICATED STATIC-DATA CREDENTIALS for the TBO Holidays HotelAPI host
+    # (``tbo_hotel_static_base_url``). TBO's support team issues a SEPARATE
+    # username/password pair for pulling static content (CountryList, CityList,
+    # TBOHotelCodeList, Hoteldetails) — not the agency's live API account. They
+    # authenticate with HTTP Basic auth on that host only; they are never used
+    # on Authenticate, Search, PreBook, Book or any classic HotelService call.
+    #
+    # LEAVING BOTH UNSET IS SUPPORTED: the static methods then send no
+    # Authorization header, which is how the existing tests and a fresh
+    # checkout behave. Supplying one without the other is treated as "unset" —
+    # Basic auth needs the pair, and half of it is simply unavailable.
+    #
+    # NEVER logged, NEVER echoed and NEVER reach a browser: like the other TBO
+    # secrets they live only in backend/.env on the server.
+    tbo_hotel_static_username: str | None = None
+    tbo_hotel_static_password: str | None = None
+
     # ------------------------------------------------------- HOTEL SUPPLIER -
     # The hotel SUPPLIER switch — the analogue of FLIGHT_SUPPLIER, which did not
     # exist for hotels before TBO. "catalogue" (the default) is the DATABASE

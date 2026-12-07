@@ -156,13 +156,38 @@ def city_list_body(country_code: str) -> dict:
     return {"CountryCode": country_code}
 
 
-def hotel_code_list_body(city_code: int) -> dict:
-    return {"CityCode": int(city_code)}
+def hotel_code_list_body(city_code: int | str, *, detailed: bool = False) -> dict:
+    """Body for ``POST /TBOHotelCodeList``.
+
+    ``CityCode`` is a JSON STRING — TBO returns city codes as strings on
+    ``/CityList`` and rejects the request as 400 Invalid Request when the
+    corresponding lookup field comes back as a bare integer. The accompanying
+    ``IsDetailedResponse`` field is REQUIRED and must be lowercase
+    "true"/"false"; Python's capitalised "True"/"False" is also rejected.
+    """
+    return {"CityCode": str(city_code), "IsDetailedResponse": "true" if detailed else "false"}
 
 
-def hotel_details_body(hotel_codes: str | Sequence[Any], *, language: str = "EN", room_detail: bool = True) -> dict:
+def hotel_details_body(
+    hotel_codes: str | Sequence[Any],
+    *,
+    language: str = "EN",
+    room_detail: bool | None = None,
+) -> dict:
+    """Body for ``POST /Hoteldetails``.
+
+    Minimal shape: ``Hotelcodes`` (plural, lowercase ``c``) plus ``Language``.
+    ``IsRoomDetailRequired`` is OPTIONAL and omitted by default — the static
+    test account rejects some requests that carry it. Pass ``room_detail=True``
+    (or ``False``) only when the account documentation calls for it, and then
+    the value goes out as lowercase "true"/"false" — capitalised
+    ("True"/"False") is rejected as 400 Invalid Request.
+    """
     codes = hotel_codes if isinstance(hotel_codes, str) else ",".join(str(c) for c in hotel_codes)
-    return {"Hotelcodes": codes, "Language": language, "IsRoomDetailRequired": str(bool(room_detail))}
+    body: dict[str, Any] = {"Hotelcodes": codes, "Language": language}
+    if room_detail is not None:
+        body["IsRoomDetailRequired"] = "true" if room_detail else "false"
+    return body
 
 
 # --------------------------------------------------------------------------- #
