@@ -72,10 +72,11 @@ def test_customer_search_products_and_packages(require_server, page, qa_base_url
 
     page.goto(qa_base_url + "/", wait_until="domcontentloaded")
     page.wait_for_timeout(1000)
-    # Switch the booking card to Hotels, then Tour Packages.
+    # Switch the booking card to Hotels, then Holiday Packages (the landing
+    # card's label for it since the Signature redesign).
     page.get_by_role("tab", name="Hotels").first.click()
     assert page.get_by_placeholder("City, area, hotel or resort").first.is_visible()
-    page.get_by_role("tab", name="Tour Packages").first.click()
+    page.get_by_role("tab", name="Holiday Packages").first.click()
     page.wait_for_timeout(300)
 
     # The packages catalogue page is backed by the real (seeded) package DB.
