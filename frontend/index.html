@@ -28,32 +28,26 @@
 <link rel="apple-touch-icon" href="assets/images/favicon-180.png">
 <link rel="preconnect" href="https://fonts.googleapis.com">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<!-- THE HERO PHOTOGRAPH IS THIS PAGE'S LARGEST PAINT. It is an <img> with a
-     srcset now (the cinematic hero), so the preload carries the same set and
-     the browser fetches exactly the width it will then use. -->
-<link rel="preload" as="image" type="image/webp" href="assets/images/hero-dubai-1600.webp"
-      imagesrcset="assets/images/hero-dubai-960.webp 960w, assets/images/hero-dubai-1600.webp 1600w, assets/images/hero-dubai-2560.webp 2560w"
+<!-- THE HERO PHOTOGRAPH IS THIS PAGE'S LARGEST PAINT, preloaded with the same
+     srcset the <img> in .sg-hero uses. -->
+<link rel="preload" as="image" type="image/webp" href="assets/destinations/maldives-1600.webp"
+      imagesrcset="assets/destinations/maldives.webp 960w, assets/destinations/maldives-1600.webp 1600w"
       imagesizes="100vw" fetchpriority="high">
-<!-- THE OPENING SEQUENCE'S STARTING FRAME. With motion allowed, the hero's
-     parts start hidden (html.cine-pre in home-cinema.css) so the timeline in
-     home-cinema.js can bring them in one beat at a time instead of the page
-     painting everything and then snatching it away. FAIL-OPEN: the class is
-     removed by that script as soon as its timeline owns the frame, and by the
-     timer below if the script never arrives — nothing stays hidden. -->
+<!-- THE SIGNATURE THEME, before first paint. The Light/Dark switch in the
+     header (signature-base.js) stores the choice under jw-home-theme; reading
+     it here stops a dark-mode visitor seeing a white flash on every load. -->
 <script>
   (function (d) {
     try {
-      if (matchMedia('(prefers-reduced-motion: reduce)').matches) return;
-      d.classList.add('cine-pre');
-      setTimeout(function () { d.classList.remove('cine-pre'); }, 4000);
+      var t = localStorage.getItem('jw-home-theme');
+      if (t === 'dark' || t === 'light') d.setAttribute('data-sig-theme', t);
     } catch (e) {}
   })(document.documentElement);
 </script>
-<!-- Montserrat is the UI face for the whole site. The landing page adds
-     Playfair Display for its editorial display type — the hero headline, the
-     section titles and the italic accents in them. Yellowtail went with the
-     old "Worry Less" headline. One request, same as before. -->
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,500;0,600;0,700;1,500;1,600&display=swap" rel="stylesheet">
+<!-- Montserrat is still the UI face of the shared header, footer and popups.
+     The Signature landing page adds Plus Jakarta Sans (its interface face) and
+     Cormorant Garamond (its display headlines). One request. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/jp-icons.css?v=ac55704b59">
 <link rel="stylesheet" href="assets/css/main.css?v=c0beff3047">
 <!-- The photograph-arrival layer. It EXTENDS the reveal system in main.css
@@ -81,10 +75,6 @@
      kept its own row layout and the call to action stayed 450px right of
      centre. Same arrangement flights-ref.css has on flights.html. -->
 <link rel="stylesheet" href="assets/css/home-ref.css?v=851dd71621">
-<!-- THE CINEMATIC LAYER, after home-ref.css because it re-dresses the hero,
-     the header, the search card and every section below them on this page
-     only (every rule is scoped to body.home-cine). -->
-<link rel="stylesheet" href="assets/css/home-cinema.css?v=c8e82f585b">
 <!-- All of these are needed BEFORE the inline BookingCard.render() call in the
      hero, so they are in <head> rather than at the foot with the rest.
 
@@ -115,14 +105,14 @@
 <script src="assets/js/rooms-selector.js?v=993822a02a"></script>
 <script src="assets/js/pax-selector.js?v=17e45f0e62"></script>
 <script src="assets/js/search-persist.js?v=89fe7a56d0"></script>
-<script src="assets/js/booking-card.js?v=402b21929c"></script>
+<script src="assets/js/booking-card.js?v=136348aa1a"></script>
 <!-- The header's scroll fade, hamburger and hero parallax. Shared with the
      Flights page, which mounts its whole nav from this file — see its header
      comment. This page keeps its static markup and only borrows the behaviour. -->
 <!-- The one definition of the company footer. BEFORE hero-shell.js, whose
      mountFooter() delegates to it. -->
 <script src="assets/js/site-footer.js?v=66aefe27d0"></script>
-<script src="assets/js/hero-shell.js?v=4016f4fe8c"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <!-- Explore band (flights/hotels/cruises/packages). Its own file and its own
      `tx-` namespace — main.css is untouched by that feature. -->
 <link rel="stylesheet" href="assets/css/payment.css?v=b3a38396fc">
@@ -132,11 +122,16 @@
      the reveal pre-states are set before the first paint. -->
 <link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=a8f1b0c32c"></script>
+<script src="assets/js/jw-header.js?v=5690082753"></script>
 <link rel="stylesheet" href="assets/css/jw-select.css?v=cb1e15259b">
 <script src="assets/js/jw-select.js?v=d0c3fb28bb" defer></script>
 
-<link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
+<!-- THE SIGNATURE SHEETS, LAST, so they win ties against everything above.
+     signature-base.css is the layer this page shares with the flight flow
+     (tokens, header, card, popups; scoped to body.sig); home-signature.css is
+     this page's own hero and sections (scoped to body.home-sig). -->
+<link rel="stylesheet" href="assets/css/signature-base.css?v=0da58d65db">
+<link rel="stylesheet" href="assets/css/home-signature.css?v=1721591759">
 </head>
 <!-- data-jw-home-search: THIS is the page with the booking card in it, so the
      footer's Travel links scroll to that card and open the matching tab instead
@@ -145,7 +140,7 @@
      sniffed for, and why the links keep their real hrefs regardless. -->
 <!-- No floating support bubble anywhere on the site. The chat is reached from
      Profile > Support Centre, which docks the panel (LiveChat.mountInto). -->
-<body class="home-ref home-cine" data-jw-home-search>
+<body class="home-ref sig home-sig" data-jw-home-search>
 <a href="#main" class="skip-link">Skip to content</a>
 
 <!-- THE SITE HEADER — a STATIC COPY of JWHeader.html('') (assets/js/jw-header.js).
@@ -154,73 +149,73 @@
      CHANGE jw-header.js, REGENERATE THIS. hero-shell.js binds its behaviour
      (initBehaviour -> JWHeader.bind) exactly as it does on the built pages. -->
 <header id="siteHeader" class="jw-hdr">
-  <div class="jw-hdr__bar"><a class="jw-hdr__logo" href="/" aria-label="JackPots World Tours &amp; Travels, home"><img class="jw-hdr__mark" src="assets/images/jackpots-logo-full.png" alt="JackPots World Tours &amp; Travels" width="152" height="150"></a><nav class="jw-hdr__nav navlinks" aria-label="Primary"><a href="/flights"><span>Flights</span></a><a href="/hotels"><span>Hotels</span></a><a href="/packages"><span>Tour Packages</span></a><a href="/#jwFContact"><span>Contact</span></a><span class="jw-hdr__ind" aria-hidden="true"></span></nav><div class="jw-hdr__actions"><button type="button" class="jw-hdr__icon jw-hdr__acct" data-nav-acct="notifications" aria-label="Notifications" data-ds-tip="Notifications"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button><a class="jw-hdr__partner" href="partner-login.html"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 17l2 2a1 1 0 1 0 3-3"/><path d="M14 14l2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.8l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="M21 3l1 11h-2M3 3L2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/></svg><span>Partners</span></a><div class="pm-slot" id="shellAuth" data-profile-menu></div><button type="button" class="jw-hdr__burger" aria-label="Open menu" aria-expanded="false" aria-controls="jwDrawer"><span></span><span></span></button></div></div>
+  <div class="jw-hdr__bar"><a class="jw-hdr__logo" href="/" aria-label="JackPots World Tours &amp; Travels, home"><img class="jw-hdr__mark" src="assets/images/jackpots-logo-full.png" alt="JackPots World Tours &amp; Travels" width="152" height="150"></a><nav class="jw-hdr__nav navlinks" aria-label="Primary"><a href="/flights"><span>Flights</span></a><a href="/hotels"><span>Hotels</span></a><a href="/packages"><span>Tour Packages</span></a><a href="/#jwFContact"><span>Contact</span></a><span class="jw-hdr__ind" aria-hidden="true"></span></nav><div class="jw-hdr__actions"><button type="button" class="jw-hdr__icon jw-hdr__acct" data-nav-acct="notifications" aria-label="Notifications" data-ds-tip="Notifications"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button><a class="jw-hdr__partner" href="partner-login.html"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 17l2 2a1 1 0 1 0 3-3"/><path d="M14 14l2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.8l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="M21 3l1 11h-2M3 3L2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/></svg><span>My Partner</span></a><a class="sg-hdr-phone" href="tel:+919177847799" aria-label="Call us 24 by 7 on +91 91778 47799"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>24&times;7 &middot; +91 91778 47799</span></a><div class="sg-theme" role="group" aria-label="Colour theme"><button type="button" class="sg-theme__btn" data-sig-theme-set="light" aria-pressed="true" title="Light mode"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Light</span></button><button type="button" class="sg-theme__btn" data-sig-theme-set="dark" aria-pressed="false" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark</span></button></div><div class="pm-slot" id="shellAuth" data-profile-menu></div><button type="button" class="jw-hdr__burger" aria-label="Open menu" aria-expanded="false" aria-controls="jwDrawer"><span></span><span></span></button></div></div>
   <div class="jw-drawer" id="jwDrawer" role="dialog" aria-modal="true" aria-label="Menu" hidden><div class="jw-drawer__top"><a class="jw-hdr__logo" href="/" aria-label="JackPots World Tours &amp; Travels, home"><img class="jw-hdr__mark" src="assets/images/jackpots-logo-full.png" alt="" width="152" height="150"></a><button type="button" class="jw-drawer__close" aria-label="Close menu"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><nav class="jw-drawer__nav" aria-label="Menu"><a class="jw-drawer__big" href="/flights"><i>01</i><span>Flights</span><svg class="jw-drawer__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="jw-drawer__big" href="/hotels"><i>02</i><span>Hotels</span><svg class="jw-drawer__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="jw-drawer__big" href="/packages"><i>03</i><span>Tour Packages</span><svg class="jw-drawer__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="jw-drawer__big" href="/#jwFContact"><i>04</i><span>Contact</span><svg class="jw-drawer__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></nav><div class="jw-drawer__more"><a href="/villas">Villas &amp; Homestays</a><a href="/trains">Trains</a><a href="/buses">Buses</a><a href="/cabs">Cabs</a><a href="/activities">Tours &amp; Attractions</a><a href="/visa">Visa</a><a href="/forex">Forex Card &amp; Currency</a><a href="/insurance">Travel Insurance</a><a class="jw-hdr__partner-link" href="partner-login.html">Partner sign in</a></div><div class="jw-drawer__foot"><a href="tel:+919177847799">+91 91778 47799</a><a href="mailto:support@jackpotsworldtours.com">support@jackpotsworldtours.com</a></div></div>
 </header>
-<nav id="jwServiceDirectory" class="jw-service-directory" aria-label="Travel services"></nav>
 
 <main id="main">
 <!-- ===================================================================
-     THE CINEMATIC HERO — home-cinema.css / home-cinema.js
-     ===================================================================
-     Four layers, back to front: the photograph (Downtown Dubai at blue
-     hour, CC0 — see assets/images/CREDITS.md), the globe canvas with the
-     route drawn across it, the shade + grain, and the copy and search card.
+     THE SIGNATURE LANDING PAGE — "31 · Signature" in docs/web-redesign/.
+     Styles: assets/css/signature-base.css (shared, body.sig) and
+     assets/css/home-signature.css (this page, body.home-sig).
+     Behaviour: assets/js/signature-base.js (theme switch) and
+     assets/js/home-signature.js (routes, offers,
+     journeys). The card is BookingCard, the same module as before, asked for
+     all eleven services ({ services: true }).
 
-     NO #heroBg AND NO VIDEO LAYER, on purpose. hero-shell.js keys its
-     scroll fade and parallax off #heroBg; with none here it does neither,
-     and home-cinema.js owns the header's transformation and the hero's
-     scroll motion instead — one engine, not two writing the same style.
-     switchHeroVideo() in booking-card.js finds no <video> and no-ops.
-
-     The stage is aria-hidden: it is photograph and decoration. The heading
-     and the search card are the content, and they stay in the document
-     for a crawler exactly as before. -->
-<section class="hero cine-hero" id="home">
-  <div class="cine-stage" id="cineStage" aria-hidden="true">
-    <div class="cine-media">
-      <img class="cine-photo" src="assets/images/hero-dubai-1600.webp"
-           srcset="assets/images/hero-dubai-960.webp 960w, assets/images/hero-dubai-1600.webp 1600w, assets/images/hero-dubai-2560.webp 2560w"
-           sizes="100vw" alt="" fetchpriority="high" decoding="async">
-    </div>
-    <div class="cine-shade"></div>
-    <div class="cine-grain"></div>
+     NO #heroBg, so hero-shell.js runs no parallax or scroll fade here.
+     .jw-hero-over is what tells jw-header.js to start the bar transparent
+     over the photograph.
+     =================================================================== -->
+<section class="sg-hero jw-hero-over" id="home">
+  <div class="sg-hero__media" aria-hidden="true">
+    <img class="sg-hero__photo sg-ken" src="assets/destinations/maldives-1600.webp"
+         srcset="assets/destinations/maldives.webp 960w, assets/destinations/maldives-1600.webp 1600w"
+         sizes="100vw" alt="" fetchpriority="high" decoding="async">
+    <div class="sg-hero__shade"></div>
+    <div class="sg-hero__top"></div>
+    <div class="sg-hero__fade"></div>
   </div>
-
-  <div class="wrap cine-copy" id="cineCopy">
-    <!-- THE HEADLINE IS TWO MASKED LINES so each can rise on its own beat.
-         It still reads "The World Awaits You." as one heading.
-         hero-shell.js's HERO_TITLE is the Flights page's own line and is
-         deliberately NOT changed with this one. -->
-    <h1 class="cine-title">
-      <span class="cine-line"><span>The World</span></span>
-      <span class="cine-line"><span><em>Awaits</em> You.</span></span>
-    </h1>
+  <div class="wrap sg-hero__copy">
+    <p class="sg-hero__eyebrow sg-rise">Hyderabad's 24&times;7 travel desk</p>
+    <h1 class="sg-hero__title sg-rise">The world, <em>arranged</em> for you.</h1>
   </div>
-
-  <!-- THE CARD IS NOT MARKUP ANY MORE. booking-card.js renders it, and the
-       Flights page mounts the same module. Rendered inline and synchronously,
-       so this DOM exists before app.js runs at the bottom of the page and its
-       handlers still find .search-panel, .search-go and the field ids.
-       Everything cinematic about it is home-cinema.css dressing the SAME
-       card — nothing here changes what it searches or how. -->
-  <div class="wrap search-dock cine-dock" id="heroSearchDock"></div>
-  <script>BookingCard.render('heroSearchDock', { premium: true });</script>
-
-  <a class="cine-scroll-cue" href="#destinations" aria-label="Scroll to destinations"><span>Scroll</span><i></i></a>
 </section>
 
-<!-- The search-results panel lived here. Nothing could ever open it: it was filled only
-     by renderSearchResults(), which consumed the catalog API retired in the V2 redesign.
-     Removed with that code. The wishlist, Reviews and View Details modals further down
-     are in the same position — their only trigger buttons were rendered into result and
-     package cards by cardActionsHtml(), so no element on this page opens them either.
+<!-- THE CARD. booking-card.js renders it inline and synchronously, so this
+     DOM exists before app.js runs at the foot of the page and its handlers
+     still find .search-panel, .search-go and the field ids. The id stays
+     heroSearchDock: hero-shell.js and booking-card.js look it up. -->
+<section class="sg-dock-wrap" aria-label="Search">
+  <div class="wrap search-dock sg-dock sg-rise" id="heroSearchDock"></div>
+  <script>BookingCard.render('heroSearchDock', { premium: true, services: true });</script>
+</section>
 
-     The band that briefly lived here is gone, and on purpose: each service now
-     has its OWN page (flights.html, hotels.html, cruises.html, packages.html,
-     visa.html, activities.html). Clicking a service in the nav opens only that
-     service. The landing page is the landing page again. -->
+<!-- TRUST STRIP. Four statements about how the service works. "GST invoices"
+     is the GST field on the flight booking form (flights only). -->
+<section class="wrap sg-section sg-trust" aria-label="Why book with us">
+  <div class="sg-trust__grid">
+    <div class="sg-trust__item">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg>
+      <div><p class="sg-trust__t">Real people, 24&times;7</p><p class="sg-trust__s">Chat or call any hour</p></div>
+    </div>
+    <div class="sg-trust__item">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5"/></svg>
+      <div><p class="sg-trust__t">GST invoices</p><p class="sg-trust__s">On flight bookings</p></div>
+    </div>
+    <div class="sg-trust__item">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01"/></svg>
+      <div><p class="sg-trust__t">Special fares</p><p class="sg-trust__s">Student &middot; Senior &middot; Armed forces</p></div>
+    </div>
+    <div class="sg-trust__item">
+      <svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 12h18M12 3a14 14 0 0 1 0 18M12 3a14 14 0 0 0 0 18"/><circle cx="12" cy="12" r="9"/></svg>
+      <div><p class="sg-trust__t">Everything in one place</p><p class="sg-trust__s">Flights, stays, visa &amp; forex</p></div>
+    </div>
+  </div>
+</section>
 
+<!-- For signed-in travellers with a trip coming up (account-center.js fills
+     and opens it). Unchanged ids. -->
 <section class="upcoming-section" id="upcomingJourneySection">
   <div class="wrap">
     <div class="section-head reveal">
@@ -233,35 +228,8 @@
   </div>
 </section>
 
-
-
-
-
-
-
-<!-- ===================================================================
-     DESTINATIONS — the one section that replaced six.
-
-     WHAT STOOD HERE: a four-card promo strip, Popular Destinations, Featured
-     tour packages, Popular fares, four counting statistics and a partner logo
-     marquee. Between them they filled most of the page below the card with
-     things that were either duplicated elsewhere in the nav or not backed by
-     anything. This is the whole of what replaces them.
-
-     EVERY CARD COMES FROM /api/customer/destinations. There is no destination
-     list in this file, in the stylesheet or in the module that renders it —
-     grep for a city name and you will not find one. home-destinations.js
-     fetches, renders, and handles its own loading, empty and error states; the
-     rows come from customer_destinations / customer_locations (migration 0070),
-     so a destination is listed whether or not a hotel or package exists there.
-
-     The heading and the strapline are the only words here that are ours; the
-     rest of the section is empty until the API answers. -->
-<!-- RECOMMENDED FOR YOU — personalised, and only from what this visitor has
-     looked at here. Hidden by default; jw-foryou.js reveals it only when
-     jw-interest.js has a recently-viewed destination to show, so a first-time
-     visitor never sees an empty "Recommended" heading. It reuses the
-     destinations shelf's own markup and stylesheet. -->
+<!-- RECOMMENDED FOR YOU — hidden until jw-foryou.js has a recently viewed
+     destination to show. It reuses the destinations shelf's card markup. -->
 <section class="jw-dest jw-foryou" id="jwForYou" aria-labelledby="jwForYouHead" hidden>
   <div class="wrap">
     <div class="section-head reveal">
@@ -276,134 +244,143 @@
   </div>
 </section>
 
-<section class="jw-dest cine-dest" id="destinations" aria-labelledby="jwDestHead">
-
-  <div class="wrap">
-    <header class="cine-head" id="cineDestHead">
-      <p class="cine-kicker"><span class="cine-rule"></span>Where we can take you</p>
-      <h2 id="jwDestHead" class="cine-h2">
-        <span class="cine-line"><span>Destinations,</span></span>
-        <span class="cine-line"><span><em>chosen with care.</em></span></span>
-      </h2>
-      <p class="cine-lede">Explore destinations and discover new places &mdash; from the old city of Hyderabad to the atolls of the Indian Ocean.</p>
-    </header>
-
-    <!-- Filled by home-destinations.js. `aria-busy` is set while the first fetch
-         is in flight and the status line below carries the announcement, so a
-         screen reader is told the shelf is loading rather than told nothing.
-         `cine-grid` is the editorial layout (home-cinema.css): a large card and
-         two small ones, then mirrored, for as many cards as the API sends. -->
-    <div class="jw-dest-grid cine-grid" id="jwDestGrid" role="list" aria-busy="true"></div>
-    <p class="jw-dest-status" id="jwDestStatus" role="status"></p>
-
-    <!-- The locations panel that used to sit here is gone. A card now links to
-         /destination/{slug}, which shows that destination's locations as filter
-         chips above its actual hotels — the panel was a list of place names
-         that led nowhere. -->
+<!-- WHAT KIND OF TRIP? Each tile opens a real listing: the packages page
+     filtered to a destination the catalogue has, a destination page, or
+     flight search. -->
+<section class="wrap sg-section" aria-labelledby="sgTripsHead">
+  <h2 class="sg-h2" id="sgTripsHead">What kind of trip?</h2>
+  <div class="sg-tiles sg-stagger">
+    <a class="sg-tile" href="/packages?destination=Goa"><span class="sg-tile__ic"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M2 20h20M5 20c0-4 3-7 7-7s7 3 7 7M12 3v4M4.2 7.2l2.1 2.1M19.8 7.2l-2.1 2.1"/></svg></span>Beach</a>
+    <a class="sg-tile" href="/packages?destination=Kashmir"><span class="sg-tile__ic"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="m8 3 4 8 5-5 5 15H2z"/></svg></span>Mountains</a>
+    <a class="sg-tile" href="/destination/hyderabad"><span class="sg-tile__ic"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M3 21h18M5 21V10l7-6 7 6v11M9 21v-6h6v6"/></svg></span>Heritage</a>
+    <a class="sg-tile" href="/packages?destination=Maldives"><span class="sg-tile__ic"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M20.8 4.6a5.5 5.5 0 0 0-7.8 0L12 5.7l-1-1.1a5.5 5.5 0 0 0-7.8 7.8l1 1.1L12 21l7.8-7.5 1-1.1a5.5 5.5 0 0 0 0-7.8z"/></svg></span>Honeymoon</a>
+    <a class="sg-tile" href="/packages?destination=Singapore"><span class="sg-tile__ic"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM23 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg></span>Family</a>
+    <a class="sg-tile" href="/flights"><span class="sg-tile__ic"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M8 7V5a2 2 0 0 1 2-2h4a2 2 0 0 1 2 2v2M3 9a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2zM3 13h18"/></svg></span>Business</a>
   </div>
 </section>
 
-<!-- ===================================================================
-     WHY US — an editorial statement, not a grid of tiles.
-     The panel opens out of the ivory page as it arrives (a scale, not a
-     cut); the statement fills line by line while the eight promises come
-     in one at a time along a route line on the right. Same eight claims,
-     same words, as the tiles they replace.
-     =================================================================== -->
-<section class="why-section cine-why" aria-labelledby="whyHead">
-  <div class="cine-why-panel" id="cineWhyPanel">
-    <svg class="cine-why-arcs" viewBox="0 0 800 800" aria-hidden="true" focusable="false">
-      <circle cx="400" cy="400" r="380"/><circle cx="400" cy="400" r="300"/><circle cx="400" cy="400" r="220"/>
-      <ellipse cx="400" cy="400" rx="380" ry="120"/><ellipse cx="400" cy="400" rx="120" ry="380"/>
-      <ellipse cx="400" cy="400" rx="260" ry="380"/>
-    </svg>
-    <div class="wrap cine-why-grid">
-      <div class="cine-why-lead">
-        <p class="cine-kicker"><span class="cine-rule"></span>The JackPots World promise</p>
-        <h2 id="whyHead" class="cine-statement" aria-label="Travel without limits.">
-          <span class="cine-fill" data-text="Travel" aria-hidden="true">Travel</span>
-          <span class="cine-fill cine-fill-em" data-text="without" aria-hidden="true">without</span>
-          <span class="cine-fill" data-text="limits." aria-hidden="true">limits.</span>
-        </h2>
-        <p class="cine-why-sub">Eight reasons travellers stop comparing tabs and just book here.</p>
-      </div>
-      <div class="cine-why-track">
-      <span class="cine-why-rail" aria-hidden="true"><i id="cineWhyRailFill"></i></span>
-      <ol class="cine-why-list" id="cineWhyList">
-        <li class="cine-benefit"><span class="cine-benefit-icon"><i data-jp-icon="zap"></i></span><div><h3>Fast Booking</h3><p>Quick, clear booking updates.</p></div></li>
-        <li class="cine-benefit"><span class="cine-benefit-icon"><i data-jp-icon="circleCheck"></i></span><div><h3>Fair, Transparent Pricing</h3><p>Clear pricing, shown upfront.</p></div></li>
-        <li class="cine-benefit"><span class="cine-benefit-icon"><i data-jp-icon="lock"></i></span><div><h3>Secure Payments</h3><p>Bank-grade encryption on every transaction, every time.</p></div></li>
-        <li class="cine-benefit"><span class="cine-benefit-icon"><i data-jp-icon="bedDouble"></i></span><div><h3>Curated Hotels</h3><p>Carefully selected properties.</p></div></li>
-        <li class="cine-benefit"><span class="cine-benefit-icon"><i data-jp-icon="clock3"></i></span><div><h3>24&times;7 Customer Support</h3><p>Real humans on chat and call, any hour, any day.</p></div></li>
-        <li class="cine-benefit"><span class="cine-benefit-icon"><i data-jp-icon="circleX"></i></span><div><h3>Flexible Options</h3><p>Cancellation options vary by booking.</p></div></li>
-        <li class="cine-benefit"><span class="cine-benefit-icon"><i data-jp-icon="rotateCcw"></i></span><div><h3>Straightforward Refunds</h3><p>Processed according to booking policy.</p></div></li>
-        <li class="cine-benefit"><span class="cine-benefit-icon"><i data-jp-icon="usersRound"></i></span><div><h3>Travel Made Simple</h3><p>Flights, hotels and tours in one place.</p></div></li>
-      </ol>
-      </div>
+<!-- OFFERS FOR YOU — the live coupons (/api/customer/coupons), one card per
+     product. Hidden until home-signature.js has at least one to show; there is
+     no offer text or code in this file. -->
+<section class="wrap sg-section" id="sgOffers" aria-labelledby="sgOffersHead" hidden>
+  <div class="sg-head">
+    <h2 class="sg-h2" id="sgOffersHead">Offers for you</h2>
+    <a class="sg-link" href="/offers">All offers &rarr;</a>
+  </div>
+  <div class="sg-offers" id="sgOffersGrid"></div>
+</section>
+
+<!-- POPULAR FLIGHTS FROM HYDERABAD. A route button fills the card's Flights
+     tab (BookingCard.seedFlights) and takes the visitor to it. No prices:
+     there is no fare cache to quote from. -->
+<section class="wrap sg-section" aria-labelledby="sgRoutesHead">
+  <h2 class="sg-h2" id="sgRoutesHead">Popular flights from Hyderabad</h2>
+  <p class="sg-sub">Tap a route to search it.</p>
+  <div class="sg-routes" id="sgRoutes">
+    <button type="button" class="sg-route" data-route-to="DXB"><span class="sg-route__code">HYD &rarr; DXB</span><span class="sg-route__city">Dubai</span><span class="sg-route__go" aria-hidden="true">&rarr;</span></button>
+    <button type="button" class="sg-route" data-route-to="DEL"><span class="sg-route__code">HYD &rarr; DEL</span><span class="sg-route__city">Delhi</span><span class="sg-route__go" aria-hidden="true">&rarr;</span></button>
+    <button type="button" class="sg-route" data-route-to="BOM"><span class="sg-route__code">HYD &rarr; BOM</span><span class="sg-route__city">Mumbai</span><span class="sg-route__go" aria-hidden="true">&rarr;</span></button>
+    <button type="button" class="sg-route" data-route-to="SIN"><span class="sg-route__code">HYD &rarr; SIN</span><span class="sg-route__city">Singapore</span><span class="sg-route__go" aria-hidden="true">&rarr;</span></button>
+    <button type="button" class="sg-route" data-route-to="GOI"><span class="sg-route__code">HYD &rarr; GOI</span><span class="sg-route__city">Goa</span><span class="sg-route__go" aria-hidden="true">&rarr;</span></button>
+    <button type="button" class="sg-route" data-route-to="BKK"><span class="sg-route__code">HYD &rarr; BKK</span><span class="sg-route__city">Bangkok</span><span class="sg-route__go" aria-hidden="true">&rarr;</span></button>
+    <button type="button" class="sg-route" data-route-to="SXR"><span class="sg-route__code">HYD &rarr; SXR</span><span class="sg-route__city">Srinagar</span><span class="sg-route__go" aria-hidden="true">&rarr;</span></button>
+    <button type="button" class="sg-route" data-route-to="DPS"><span class="sg-route__code">HYD &rarr; DPS</span><span class="sg-route__city">Bali</span><span class="sg-route__go" aria-hidden="true">&rarr;</span></button>
+  </div>
+</section>
+
+<!-- SIGNATURE JOURNEYS — three live packages (/api/customer/packages), with
+     their own nights, country and "from" price. Hidden if the API sends none. -->
+<section class="wrap sg-section sg-section--wide" id="sgJourneys" aria-labelledby="sgJourneysHead" hidden>
+  <div class="sg-head sg-head--editorial">
+    <div>
+      <p class="sg-kicker">Signature journeys</p>
+      <h2 class="sg-display" id="sgJourneysHead">Planned end to end,<br><em>priced as one.</em></h2>
+    </div>
+    <a class="sg-underline" href="/packages">All journeys</a>
+  </div>
+  <div class="sg-journeys" id="sgJourneyGrid"></div>
+</section>
+
+<!-- CONCIERGE SPLIT -->
+<section class="wrap sg-section sg-section--wide" aria-labelledby="sgPromiseHead">
+  <div class="sg-concierge">
+    <img class="sg-concierge__img" src="assets/destinations/dubai.webp"
+         srcset="assets/destinations/dubai-480.webp 480w, assets/destinations/dubai.webp 960w"
+         sizes="(max-width: 900px) 100vw, 50vw" alt="Dubai at dusk" loading="lazy" decoding="async">
+    <div class="sg-concierge__body">
+      <p class="sg-kicker sg-kicker--gold">The JackPots promise</p>
+      <h2 class="sg-display" id="sgPromiseHead">A person, not a call centre. <em>Any hour.</em></h2>
+      <p class="sg-concierge__lede">Our Hyderabad team answers chat and calls 24&times;7, before, during and after the trip. Travelling for work? Add your GST number when you book a flight and the invoice comes in your company's name.</p>
+      <ul class="sg-concierge__list">
+        <li>24&times;7 human support</li>
+        <li>GST invoice on flights</li>
+        <li>Student, senior &amp; forces fares</li>
+        <li>Visa &amp; forex alongside</li>
+      </ul>
     </div>
   </div>
 </section>
 
-<!-- ===================================================================
-     THE CLOSING SCENE — "Ready to go?"
-     One scene instead of two bands: the call to action, the contact form
-     (id="contact" — index.html#contact is linked from four other pages)
-     and the newsletter, over a photograph that opens out of the Why panel
-     through a circular mask. "Plan your journey" takes the traveller to the
-     form beside it. Every id app.js binds (newsletterForm, newsEmail,
-     newsletterMsg, contactForm, cName, cEmail, cSubject, cMessage,
-     contactMsg) is unchanged, and so is what they submit.
-     =================================================================== -->
-<section class="cine-finale" id="newsletter" aria-labelledby="finaleHead">
-  <div class="cine-finale-media" id="cineFinaleMedia" aria-hidden="true">
-    <!-- Dal Lake, Srinagar. Not the "Maldives" destination file: that is a
-         photograph of one resort (Anantara Kihavah), not of a place. -->
-    <img src="assets/destinations/kashmir-1600.webp" alt="" loading="lazy" decoding="async">
-    <div class="cine-finale-shade"></div>
-    <svg class="cine-finale-route" viewBox="0 0 1440 900" preserveAspectRatio="none" focusable="false">
-      <path id="cineFinalePath" pathLength="1" d="M-40 780 C 240 720, 330 430, 620 480 S 1010 780, 1180 440 S 1380 150, 1500 110"/>
-    </svg>
+<!-- HOTELS IN TOP DESTINATIONS — every card comes from
+     /api/customer/destinations via home-destinations.js, which handles its
+     own loading, empty and error states. No place name lives in this file. -->
+<section class="jw-dest wrap sg-section sg-section--wide sg-dest" id="destinations" aria-labelledby="jwDestHead">
+  <div class="sg-head">
+    <h2 class="sg-h2" id="jwDestHead">Hotels in top destinations</h2>
+    <a class="sg-link" href="/hotels">See all &rarr;</a>
   </div>
-  <div class="wrap cine-finale-grid">
-    <div class="cine-finale-copy">
-      <p class="cine-kicker"><span class="cine-rule"></span>Your next chapter</p>
-      <h2 id="finaleHead" class="cine-finale-title">
-        <span class="cine-line"><span>Ready</span></span>
-        <span class="cine-line"><span><em>to go?</em></span></span>
-      </h2>
-      <p class="cine-lede">Tell us where, when and who with. A travel expert plans the rest &mdash; usually within a few hours.</p>
-      <a class="cine-cta cine-cta-solid" href="#contact" id="cinePlanBtn">
-        <span>Plan your journey</span>
-        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg>
-      </a>
-      <div class="cine-news">
-        <h3 id="newsHead">Never miss amazing travel deals</h3>
-        <p>One email a week. Fares, flash sales, and visa updates &mdash; nothing else.</p>
-        <form class="newsletter-form" id="newsletterForm">
-          <label for="newsEmail" class="sr-only">Email address</label>
-          <input type="email" id="newsEmail" placeholder="you@example.com" required>
-          <button type="submit" class="btn btn-navy">Subscribe</button>
-        </form>
-        <div class="newsletter-msg" id="newsletterMsg">You're subscribed! Watch your inbox for deals.</div>
-      </div>
-    </div>
+  <div class="jw-dest-grid" id="jwDestGrid" role="list" aria-busy="true"></div>
+  <p class="jw-dest-status" id="jwDestStatus" role="status"></p>
+</section>
 
-    <div class="contact-section cine-contact" id="contact" aria-labelledby="contactHead">
-      <div class="contact-form-card">
-        <h3 id="contactHead">Get in touch</h3>
-        <p class="cine-contact-sub">Questions about a booking, a refund, or planning something big? Send us a message.</p>
-        <form id="contactForm" novalidate>
-          <div class="form-row">
-            <div class="modal-field"><label for="cName">Full Name</label><input id="cName" type="text" autocomplete="name" required placeholder="Your name"></div>
-            <div class="modal-field"><label for="cEmail">Email Address</label><input id="cEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>
-          </div>
-          <div class="modal-field"><label for="cSubject">Subject</label><input id="cSubject" type="text" placeholder="What's this about?"></div>
-          <div class="modal-field"><label for="cMessage">Message</label><textarea id="cMessage" required placeholder="Tell us more..."></textarea></div>
-          <button type="submit" class="btn btn-coral cine-send"><span>Send Message</span><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5 12h14M13 6l6 6-6 6"/></svg></button>
-          <div class="modal-msg" id="contactMsg"></div>
-        </form>
-      </div>
+<!-- THE CLOSING SCENE -->
+<section class="sg-closing" aria-labelledby="sgClosingHead">
+  <img class="sg-closing__photo sg-ken" src="assets/images/hero-sunset.webp" alt="" loading="lazy" decoding="async">
+  <div class="sg-closing__shade" aria-hidden="true"></div>
+  <div class="wrap sg-closing__body">
+    <h2 class="sg-display sg-closing__title" id="sgClosingHead">Ready <em>to go?</em></h2>
+    <p>Tell us where, when and who with. Our Hyderabad team plans the rest, any hour.</p>
+    <div class="sg-closing__ctas">
+      <a class="sg-btn sg-btn--gold" href="#contact" id="cinePlanBtn">Plan your trip</a>
+      <a class="sg-btn sg-btn--ghost" href="tel:+919177847799">Call +91 91778 47799</a>
     </div>
+  </div>
+</section>
+
+<!-- GET IN TOUCH + NEWSLETTER. id="contact" is linked from other pages
+     (index.html#contact). Every id app.js binds (newsletterForm, newsEmail,
+     newsletterMsg, contactForm, cName, cEmail, cSubject, cMessage, contactMsg)
+     is unchanged, and so is what they submit. -->
+<section class="wrap sg-section sg-contact" id="newsletter" aria-labelledby="contactHead">
+  <div class="contact-section sg-contact__form" id="contact">
+    <div class="contact-form-card">
+      <h2 class="sg-h2" id="contactHead">Get in touch</h2>
+      <p class="sg-sub">Questions about a booking, a refund, or planning something big? Send us a message.</p>
+      <form id="contactForm" novalidate>
+        <div class="form-row">
+          <div class="modal-field"><label for="cName">Full Name</label><input id="cName" type="text" autocomplete="name" required placeholder="Your name"></div>
+          <div class="modal-field"><label for="cEmail">Email Address</label><input id="cEmail" type="email" autocomplete="email" required placeholder="you@example.com"></div>
+        </div>
+        <div class="modal-field"><label for="cSubject">Subject</label><input id="cSubject" type="text" placeholder="What's this about?"></div>
+        <div class="modal-field"><label for="cMessage">Message</label><textarea id="cMessage" required placeholder="Tell us more..."></textarea></div>
+        <button type="submit" class="btn sg-btn sg-btn--gold">Send Message</button>
+        <div class="modal-msg" id="contactMsg"></div>
+      </form>
+    </div>
+  </div>
+  <div class="sg-contact__news">
+    <h3 id="newsHead">Never miss a travel deal</h3>
+    <p>One email a week. Fares, flash sales, and visa updates &mdash; nothing else.</p>
+    <form class="newsletter-form" id="newsletterForm">
+      <label for="newsEmail" class="sr-only">Email address</label>
+      <input type="email" id="newsEmail" placeholder="you@example.com" required>
+      <button type="submit" class="btn sg-btn sg-btn--navy">Subscribe</button>
+    </form>
+    <div class="newsletter-msg" id="newsletterMsg">You're subscribed! Watch your inbox for deals.</div>
+    <ul class="sg-contact__facts">
+      <li><a href="tel:+919177847799">+91 91778 47799</a> &middot; 24&times;7</li>
+      <li>Hyderabad, Telangana, India</li>
+    </ul>
   </div>
 </section>
 </main>
@@ -1133,15 +1110,6 @@
      destination image_key to the art that shipped for it; the files live in
      assets/destinations/ and both are written by
      scripts/fetch_destination_images.py. -->
-<!-- THE CINEMATIC LAYER. GSAP + ScrollTrigger are vendored (3.13.0, the
-     no-charge standard licence) rather than loaded from a CDN, so the page's
-     motion cannot be taken down by a third party. BEFORE home-destinations.js,
-     whose shelf hands its cards to HomeCinema.cards() the moment the API
-     answers - which can be before the rest of this list has loaded. The
-     page-level setup inside waits for DOMContentLoaded, i.e. for app.js. -->
-<script src="assets/js/vendor/gsap.min.js?v=fa1aeabcea"></script>
-<script src="assets/js/vendor/ScrollTrigger.min.js?v=ecd3242f5d"></script>
-<script src="assets/js/home-cinema.js?v=28f2a3c629"></script>
 <script src="assets/js/destination-images.js?v=9942f87d17"></script>
 <script src="assets/js/jw-interest.js?v=1074f0a2c0"></script>
 <script src="assets/js/home-destinations.js?v=d8ba9a6cc1"></script>
@@ -1155,6 +1123,12 @@
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
 <script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
 
-<script src="assets/js/service-directory.js?v=ebf839850d"></script>
+<!-- The Signature page's behaviour: the theme switch, the route buttons, the
+     live offers and journeys. After app.js, so BookingCard is bound. -->
+<!-- Supplier markup + festival discount on the journeys' "from" prices
+     (display only), exactly as the Tour Packages page shows them. -->
+<script src="assets/js/jpw-pricing.js?v=28ffaaaff6"></script>
+<script src="assets/js/signature-base.js?v=6c49847c40"></script>
+<script src="assets/js/home-signature.js?v=d2664e3f09"></script>
 </body>
 </html>

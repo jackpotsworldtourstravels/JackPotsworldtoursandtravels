@@ -1,0 +1,243 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=1440">
+<title>Holiday Packages today 1 · as in the code: list (try the shelves, the filters, Sort and Edit on the search strip)</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&amp;family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&amp;display=swap" rel="stylesheet">
+<style>
+body{margin:0}
+.sg-root a{color:var(--text);text-decoration:none}
+.sg-root a:hover{color:var(--link)}
+.sg-root button{font:inherit;cursor:pointer;color:inherit}
+.sg-root input,.sg-root select{font:inherit;border:0;outline:0;background:transparent;padding:0;width:100%;color:var(--text)}
+.sg-root h1,.sg-root h2,.sg-root h3,.sg-root h4,.sg-root p{margin:0}
+.sg-root,.sg-root section,.sg-root header,.sg-root footer,.sg-root article,.sg-root label,.sg-root .sg-surf{transition:background-color .35s ease,color .35s ease,border-color .35s ease}
+@keyframes sgKen{0%,100%{transform:scale(1.04)}50%{transform:scale(1.12) translate(-1.5%,-1%)}}
+@keyframes sgRise{from{opacity:0;transform:translateY(22px)}to{opacity:1;transform:none}}
+@keyframes sgPop{from{opacity:0;transform:translateY(14px) scale(.96)}to{opacity:1;transform:none}}
+@keyframes sgDraw{from{stroke-dashoffset:60}to{stroke-dashoffset:0}}
+@keyframes sgRing{0%{transform:scale(.6);opacity:0}60%{transform:scale(1.06);opacity:1}100%{transform:scale(1);opacity:1}}
+@keyframes sgSpin{to{transform:rotate(360deg)}}
+@keyframes sgFly{0%{left:0%}100%{left:calc(100% - 22px)}}
+@keyframes sgShine{0%{background-position:-200% 0}100%{background-position:200% 0}}
+.sg-ken{animation:sgKen 28s ease-in-out infinite}
+.sg-rise{opacity:0;animation:sgRise .9s cubic-bezier(.2,.7,.2,1) forwards}
+.sg-stagger>*{opacity:0;animation:sgPop .55s cubic-bezier(.2,.7,.2,1) forwards}
+.sg-stagger>*:nth-child(1){animation-delay:.25s}.sg-stagger>*:nth-child(2){animation-delay:.32s}.sg-stagger>*:nth-child(3){animation-delay:.39s}
+.sg-stagger>*:nth-child(4){animation-delay:.46s}.sg-stagger>*:nth-child(5){animation-delay:.53s}.sg-stagger>*:nth-child(6){animation-delay:.60s}
+.sg-stagger>*:nth-child(n+7){animation-delay:.66s}
+.sg-lift{transition:transform .3s cubic-bezier(.2,.7,.2,1),box-shadow .3s,background-color .35s,border-color .35s}
+.sg-lift:hover{transform:translateY(-4px);box-shadow:0 18px 40px rgba(0,0,0,.12)}
+.sg-mode{transition:background-color .25s,color .25s}
+.sg-glass{transition:background-color .2s,border-color .2s}.sg-glass:hover{background-color:rgba(255,255,255,0.26)!important;color:#FFFFFF!important}
+.fl-pill{transition:background-color .2s,border-color .2s,color .2s}
+.fl-opt{transition:border-color .2s,background-color .25s,box-shadow .25s,translate .25s}
+.fl-opt:hover{translate:0 -3px;box-shadow:0 14px 30px rgba(0,0,0,.10)}
+.fl-seat{transition:background-color .15s,border-color .15s,transform .15s}
+.fl-seat:hover{transform:scale(1.08)}
+.fl-btn{transition:filter .2s,transform .2s}.fl-btn:hover{filter:brightness(1.06);transform:translateY(-1px)}
+.fl-fly{position:absolute;top:50%;margin-top:-11px;animation:sgFly 3.6s ease-in-out infinite alternate}
+.fl-tick path{stroke-dasharray:60;stroke-dashoffset:60;animation:sgDraw .7s .5s ease-out forwards}
+.fl-ring{animation:sgRing .7s cubic-bezier(.2,.7,.2,1) both}
+.fl-spin{animation:sgSpin 1s linear infinite}
+.fl-shine{background:linear-gradient(90deg,transparent 0%,rgba(255,255,255,.35) 50%,transparent 100%);background-size:200% 100%;animation:sgShine 2.4s linear infinite}
+@media (prefers-reduced-motion: reduce){.sg-ken,.fl-fly,.fl-spin,.fl-shine{animation:none}.sg-rise,.sg-stagger>*,.fl-ring{animation:none;opacity:1}.fl-tick path{animation:none;stroke-dashoffset:0}.sg-lift,.sg-mode,.fl-opt,.fl-seat,.fl-btn,.fl-pill,.sg-root,.sg-root section,.sg-root header,.sg-root footer,.sg-root article,.sg-root label,.sg-root .sg-surf{transition:none}.sg-lift:hover,.fl-seat:hover,.fl-btn:hover{transform:none}.fl-opt:hover{translate:none}}
+</style>
+<style>body{margin:0}</style>
+</head>
+<body>
+<!-- Built by docs/web-redesign/build/ from the shared kit (same head, runtime and tokens as the exported F/H boards). Designed at 1440px wide. Add ?dark=1 to open in dark mode. -->
+<div id="dc-root"></div>
+<script type="text/plain" id="dc-template">
+<div class="sg-root" style="--bg: {{ th.bg }}; --surface: {{ th.surface }}; --field: {{ th.field }}; --text: {{ th.text }}; --muted: {{ th.muted }}; --border: {{ th.border }}; --fieldbd: {{ th.fieldbd }}; --accent: {{ th.accent }}; --link: {{ th.link }}; --onaccent: {{ th.onaccent }}; --band: {{ th.band }}; --bandtext: {{ th.bandtext }}; --bandmuted: {{ th.bandmuted }}; --chip: {{ th.chip }}; --chiptext: {{ th.chiptext }}; --pill: {{ th.pill }}; --pilltext: {{ th.pilltext }}; --shade: {{ th.shade }}; --top: {{ th.top }}; --good: {{ th.good }}; --goodbg: {{ th.goodbg }}; --warn: {{ th.warn }}; --warnbg: {{ th.warnbg }}; font-family: 'Plus Jakarta Sans', system-ui, sans-serif; color: var(--text); background: var(--bg); min-height: 100vh">
+<div style="position: relative"><section style="position: relative; overflow: hidden; background: #07111F; min-height: 430px; display: flex">
+    <img class="sg-ken" src="../../../frontend/assets/destinations/bali-1600.webp" alt="" style="position: absolute; inset: 0; width: 100%; height: 100%; object-fit: cover">
+    <div aria-hidden="true" style="position: absolute; inset: 0; background: linear-gradient(180deg, rgba(7,17,31,0) 0%, rgba(7,17,31,0.1) 40%, rgba(7,17,31,0.45) 80%, rgba(7,17,31,0.35) 100%)"></div>
+    <div aria-hidden="true" style="position: absolute; left: 0; right: 0; top: 0; height: 240px; background: linear-gradient(180deg, var(--top) 0%, var(--top) 22%, rgba(0,0,0,0) 100%); opacity: 0.94; transition: background .35s ease"></div>
+    <div aria-hidden="true" style="position: absolute; left: 0; right: 0; bottom: 0; height: 170px; background: linear-gradient(180deg, rgba(0,0,0,0) 0%, var(--bg) 92%); transition: background .35s ease"></div>
+    <header style="position: absolute; left: 0; right: 0; top: 0; z-index: 3; background: transparent">
+      <div style="max-width: 1240px; margin: 0 auto; padding: 22px 24px; display: flex; align-items: center; gap: 24px; flex-wrap: wrap">
+        <a href="#" aria-label="JackPots World Tours &amp; Travels, home" style="display: inline-flex; align-items: center">
+          <img src="../../../frontend/assets/images/jackpots-logo-full.png" alt="JackPots World Tours &amp; Travels" style="height: 84px; width: auto; display: block; filter: drop-shadow(0 4px 14px rgba(0,0,0,0.45))">
+        </a>
+        <div style="margin-left: auto; display: flex; align-items: center; gap: 12px; flex-wrap: wrap">
+          <a href="#" class="sg-glass" style="display: flex; align-items: center; gap: 8px; padding: 10px 16px; border-radius: 12px; font-size: 14px; font-weight: 700; color: #FFFFFF; background: rgba(255,255,255,0.14); border: 1px solid rgba(255,255,255,0.45); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M17 21v-2a4 4 0 0 0-4-4H5a4 4 0 0 0-4 4v2M9 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM19 8v6M22 11h-6"/></svg>My Partner
+          </a>
+          <a href="tel:+919177847799" style="display: flex; align-items: center; gap: 8px; font-size: 14px; font-weight: 700; color: #FFFFFF; text-shadow: 0 1px 8px rgba(0,0,0,0.4)">
+            <svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true" style="color: #E9CF8E"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg>
+            24×7 · +91 91778 47799
+          </a>
+          <div role="group" aria-label="Colour theme" style="display: flex; gap: 2px; padding: 3px; border-radius: 999px; border: 1px solid rgba(255,255,255,0.4); background: rgba(255,255,255,0.12); backdrop-filter: blur(10px); -webkit-backdrop-filter: blur(10px)">
+            <button class="sg-mode" aria-pressed="{{ lightOn }}" onClick="{{ toLight }}" title="Light mode" style="display: flex; align-items: center; gap: 6px; border: 0; padding: 8px 13px; border-radius: 999px; font-size: 13px; font-weight: 700; background: {{ lBg }}; color: {{ lFg }}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 8a4 4 0 1 0 0 8 4 4 0 0 0 0-8zM12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg>Light
+            </button>
+            <button class="sg-mode" aria-pressed="{{ darkOn }}" onClick="{{ toDark }}" title="Dark mode" style="display: flex; align-items: center; gap: 6px; border: 0; padding: 8px 13px; border-radius: 999px; font-size: 13px; font-weight: 700; background: {{ dBg }}; color: {{ dFg }}">
+              <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg>Dark
+            </button>
+          </div>
+          <a href="#" style="background: var(--accent); color: var(--onaccent); padding: 11px 20px; border-radius: 12px; font-size: 14px; font-weight: 800">Sign in</a>
+        </div>
+      </div>
+    </header>
+    <div style="position: relative; max-width: 1240px; width: 100%; box-sizing: border-box; margin: 0 auto; padding: 130px 24px 0; display: flex; flex-direction: column; gap: 10px; color: #FFFFFF">
+      <nav aria-label="Breadcrumb" class="sg-rise" style="display: flex; gap: 8px; font-size: 13px; color: rgba(255,255,255,.85); margin-bottom: 6px"><a href="#" style="color: inherit">Home</a><span aria-hidden="true" style="opacity: .6">/</span><span aria-current="page">Tour packages</span></nav><p class="sg-rise" style="font-size: 13px; font-weight: 700; letter-spacing: 0.16em; text-transform: uppercase; color: #E9CF8E">Tour packages</p>
+      <h1 class="sg-rise" style="font-family: 'Cormorant Garamond', Georgia, serif; font-weight: 500; font-size: 62px; line-height: 0.98; animation-delay: .1s">Journeys, <em style="color: #E9CF8E">already planned.</em></h1>
+      <p class="sg-rise" style="font-size: 16px; color: rgba(255,255,255,0.9); max-width: 640px; text-shadow: 0 1px 14px rgba(7,17,31,.75); animation-delay: .15s">Hotels, transfers and sightseeing arranged as one price. Choose a shelf, then a trip &mdash; every filter below is applied to what we actually sell.</p>
+    </div>
+  </section><section style="max-width: 1240px; margin: -110px auto 0; padding: 0 24px; position: relative; z-index: 2">
+    <div class="sg-surf sg-rise" style="background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 24px 60px rgba(0,0,0,0.22); overflow: hidden; animation-delay: .15s">
+      <nav aria-label="Travel services" style="display: flex; flex-wrap: wrap; gap: 2px; padding: 10px 16px; border-bottom: 1px solid var(--border); background: var(--field)"><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Flights</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Hotels</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Villas & Homestays</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; background: var(--pill); color: var(--pilltext)">Holiday Packages</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Trains</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Buses</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Cabs</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Tours & Attractions</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Visa</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Forex Card & Currency</a><a href="#" style="font-size: 12px; font-weight: 800; padding: 7px 11px; border-radius: 999px; white-space: nowrap; color: var(--muted)">Travel Insurance</a></nav>
+      <button onClick="{{ stripToggle }}" aria-label="Your search — tap to change" style="width: 100%; display: flex; align-items: center; gap: 16px; padding: 18px 28px; border: 0; background: none; color: var(--text); cursor: pointer; text-align: left">
+        <span style="color: var(--link); display: flex"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg></span>
+        <span style="flex: 1"><b style="display: block; font-size: 18px">{{ stripMain }}</b><span style="font-size: 14px; color: var(--muted)">{{ stripSub }}</span></span>
+        <span style="display: flex; align-items: center; gap: 6px; font-size: 14px; font-weight: 800; color: var(--link)">Edit<span style="display: flex; transform: rotate({{ stripRot }}deg)"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></span></button>
+      <div style="display: {{ bodyShow }}; flex-direction: column; gap: 14px; padding: 0 28px 24px">
+        <div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px"><label style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Destination</span><span style="display: flex; align-items: center; gap: 8px; border: 1px solid var(--fieldbd); border-radius: 12px; padding: 13px 14px; background: var(--surface)"><span style="color: var(--link); display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span><input value="{{ cDest }}" readonly style="font-size: 15px; font-weight: 600; min-width: 0; flex: 1"><span style="color: var(--muted); display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></span></label><label style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Travel month</span><span style="display: flex; align-items: center; gap: 8px; border: 1px solid var(--fieldbd); border-radius: 12px; padding: 13px 14px; background: var(--surface)"><span style="color: var(--link); display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M8 2v4M16 2v4M3 10h18M5 4h14a2 2 0 0 1 2 2v14a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2z"/></svg></span><input value="{{ cMonth }}" readonly style="font-size: 15px; font-weight: 600; min-width: 0; flex: 1"><span style="color: var(--muted); display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></span></label><label style="display: flex; flex-direction: column; gap: 6px; min-width: 0"><span style="font-size: 12px; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; color: var(--muted)">Package category</span><span style="display: flex; align-items: center; gap: 8px; border: 1px solid var(--fieldbd); border-radius: 12px; padding: 13px 14px; background: var(--surface)"><span style="color: var(--link); display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM16.2 7.8l-2.1 6.3-6.3 2.1 2.1-6.3z"/></svg></span><input value="{{ cCat }}" readonly style="font-size: 15px; font-weight: 600; min-width: 0; flex: 1"><span style="color: var(--muted); display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></span></label></div>
+        <div style="display: flex; justify-content: flex-end"><button class="fl-btn" onClick="{{ go }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 14px; padding: 16px 26px; border: 0; background: var(--accent); color: var(--onaccent); font-size: 16px; font-weight: 800; cursor: pointer">Search Packages<svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3"/></svg></button></div>
+      </div>
+    </div>
+  </section><section style="max-width: 1240px; margin: 26px auto 0; padding: 0 24px"><div role="group" aria-label="Package categories" style="display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px"><sc-for list="{{ tiles }}" as="t"><button onClick="{{ t.pick }}" class="sg-surf sg-lift" style="display: flex; align-items: center; gap: 14px; padding: 18px 20px; border-radius: 18px; border: 1.5px solid {{ t.bd }}; background: {{ t.bg }}; color: var(--text); cursor: {{ t.cur }}; opacity: {{ t.op }}; text-align: left"><span style="width: 44px; height: 44px; border-radius: 12px; background: var(--chip); color: var(--link); display: grid; place-items: center; flex: none; font-size: 0"><span style="display: {{ t.i0 }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span><span style="display: {{ t.i1 }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m12 2 3.1 6.3 6.9 1-5 4.9 1.2 6.8L12 17.8 5.8 21l1.2-6.8-5-4.9 6.9-1z"/></svg></span><span style="display: {{ t.i2 }}"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22a10 10 0 1 0 0-20 10 10 0 0 0 0 20zM2 12h20M12 2a15.3 15.3 0 0 1 4 10 15.3 15.3 0 0 1-4 10 15.3 15.3 0 0 1-4-10 15.3 15.3 0 0 1 4-10z"/></svg></span></span><span style="flex: 1; min-width: 0"><b style="display: block; font-size: 17px">{{ t.label }}</b><span style="font-size: 13px; color: var(--muted)">{{ t.line }}</span></span><span style="font-size: 12px; font-weight: 800; white-space: nowrap; padding: 4px 10px; border-radius: 999px; background: var(--field); color: {{ t.cfg }}">{{ t.count }}</span></button></sc-for></div></section><main style="max-width: 1240px; margin: 26px auto 0; padding: 0 24px; display: grid; grid-template-columns: 290px 1fr; gap: 26px; align-items: start">
+    <aside aria-label="Filters" style="position: sticky; top: 20px"><div class="sg-surf sg-rise" style="background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; animation-delay: .25s"><div style="padding: 16px 20px; border-bottom: 1px solid var(--border); display: flex; align-items: center; justify-content: space-between"><p style="font-size: 18px; font-weight: 800; display: flex; gap: 8px; align-items: center"><span style="color: var(--link)"><svg width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6"/></svg></span>Filters</p><button onClick="{{ clear }}" style="display: {{ clearShow }}; border: 0; background: none; font-size: 13px; font-weight: 800; color: var(--link); cursor: pointer; padding: 0">Clear all</button></div><div style="display: {{ destShow }}"><div style="border-bottom: 1px solid var(--border); padding: 16px 20px; display: flex; flex-direction: column; gap: 9px"><p style="font-size: 14px; font-weight: 800">Destination</p><sc-for list="{{ gDest }}" as="o"><button onClick="{{ o.pick }}" style="display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--text); font-size: 14px; padding: 0; cursor: pointer; text-align: left; font-weight: {{ o.fw }}"><span style="width: 18px; height: 18px; border-radius: 50%; flex: none; border: 1.5px solid {{ o.bd }}; display: grid; place-items: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{ o.dot }}"></span></span><span style="flex: 1">{{ o.label }}</span><em style="font-style: normal; font-size: 12px; color: var(--muted)">{{ o.count }}</em></button></sc-for></div></div><div style="border-bottom: 1px solid var(--border); padding: 16px 20px; display: flex; flex-direction: column; gap: 9px"><p style="font-size: 14px; font-weight: 800">Travel month</p><sc-for list="{{ gMonth }}" as="o"><button onClick="{{ o.pick }}" style="display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--text); font-size: 14px; padding: 0; cursor: pointer; text-align: left; font-weight: {{ o.fw }}"><span style="width: 18px; height: 18px; border-radius: 50%; flex: none; border: 1.5px solid {{ o.bd }}; display: grid; place-items: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{ o.dot }}"></span></span><span style="flex: 1">{{ o.label }}</span><em style="font-style: normal; font-size: 12px; color: var(--muted)">{{ o.count }}</em></button></sc-for></div><div style="display: {{ durShow }}"><div style="border-bottom: 1px solid var(--border); padding: 16px 20px; display: flex; flex-direction: column; gap: 9px"><p style="font-size: 14px; font-weight: 800">Duration</p><sc-for list="{{ gDur }}" as="o"><button onClick="{{ o.pick }}" style="display: flex; align-items: center; gap: 10px; border: 0; background: none; color: var(--text); font-size: 14px; padding: 0; cursor: pointer; text-align: left; font-weight: {{ o.fw }}"><span style="width: 18px; height: 18px; border-radius: 50%; flex: none; border: 1.5px solid {{ o.bd }}; display: grid; place-items: center"><span style="width: 8px; height: 8px; border-radius: 50%; background: {{ o.dot }}"></span></span><span style="flex: 1">{{ o.label }}</span><em style="font-style: normal; font-size: 12px; color: var(--muted)">{{ o.count }}</em></button></sc-for></div></div><div style="padding: 16px 20px; display: flex; flex-direction: column; gap: 10px"><p style="font-size: 14px; font-weight: 800">Budget</p><div style="height: 6px; border-radius: 3px; background: var(--accent); position: relative; margin: 8px 4px"><span style="position: absolute; right: -9px; top: -6px; width: 18px; height: 18px; border-radius: 50%; background: var(--surface); border: 2px solid var(--accent)"></span></div><p style="font-size: 13px">Up to <b>₹[MAX]</b> per person</p><p style="display: flex; justify-content: space-between; font-size: 12px; color: var(--muted)"><span>₹[MIN]</span><span>₹[MAX]</span></p></div></div></aside>
+    <div style="display: flex; flex-direction: column; gap: 20px; min-width: 0"><div style="display: flex; align-items: center; justify-content: space-between; gap: 16px"><p style="font-size: 15px; font-weight: 800">{{ countText }}</p><div style="position: relative; display: flex; align-items: center; gap: 10px"><span style="font-size: 13px; color: var(--muted)">Sort</span><button onClick="{{ sortToggle }}" style="display: flex; align-items: center; justify-content: space-between; gap: 12px; min-width: 230px; border: 1px solid var(--fieldbd); border-radius: 12px; padding: 11px 14px; background: var(--surface); color: var(--text); font-size: 14px; font-weight: 700; cursor: pointer">{{ sortName }}<span style="color: var(--muted); display: flex"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="m6 9 6 6 6-6"/></svg></span></button><div style="display: {{ sortShow }}; position: absolute; right: 0; top: calc(100% + 6px); z-index: 6; min-width: 230px; background: var(--surface); border: 1px solid var(--border); border-radius: 14px; box-shadow: 0 18px 40px rgba(0,0,0,.18); padding: 6px; flex-direction: column"><sc-for list="{{ sorts }}" as="s"><button onClick="{{ s.pick }}" style="text-align: left; border: 0; border-radius: 10px; padding: 10px 12px; background: {{ s.bg }}; color: var(--text); font-size: 14px; font-weight: {{ s.fw }}; cursor: pointer">{{ s.label }}</button></sc-for></div></div></div><div style="display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 16px; background: var(--band); color: var(--bandtext)"><span style="font-size: 12px; font-weight: 800; letter-spacing: .12em; text-transform: uppercase; color: #E9CF8E; display: flex; gap: 6px; align-items: center"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12.6 2.6A2 2 0 0 0 11.2 2H4a2 2 0 0 0-2 2v7.2a2 2 0 0 0 .6 1.4l8.7 8.7a2.4 2.4 0 0 0 3.4 0l6.6-6.6a2.4 2.4 0 0 0 0-3.4zM7.5 7.5h.01"/></svg>Offers</span><span style="padding: 7px 12px; border-radius: 12px; background: rgba(255,255,255,.08); font-size: 13px"><b style="color: #E9CF8E">FAMILYFUN</b> · Kids stay & fly free this summer</span><span style="padding: 7px 12px; border-radius: 12px; background: rgba(255,255,255,.08); font-size: 13px"><b style="color: #E9CF8E">TOGETHER25</b> · Romantic getaways from ₹24,999</span></div><div style="display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 16px"><sc-for list="{{ cards }}" as="c"><article class="sg-surf sg-lift" style="background: var(--surface); border: 1px solid var(--border); border-radius: 18px; overflow: hidden; display: flex; flex-direction: column"><div style="position: relative; height: 170px"><img src="{{ c.img }}" alt="" style="width: 100%; height: 100%; object-fit: cover; display: block"><span style="position: absolute; left: 12px; top: 12px; padding: 5px 10px; border-radius: 999px; background: rgba(7,17,31,.62); color: #FFFFFF; font-size: 12px; font-weight: 800">{{ c.tag }}</span><span aria-label="Save" style="position: absolute; right: 12px; top: 12px; width: 34px; height: 34px; border-radius: 50%; background: rgba(255,255,255,.92); color: #0B1D35; display: grid; place-items: center"><svg width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M19 14c1.5-1.5 3-3.2 3-5.5A5.5 5.5 0 0 0 16.5 3c-1.8 0-3 .5-4.5 2-1.5-1.5-2.7-2-4.5-2A5.5 5.5 0 0 0 2 8.5c0 2.3 1.5 4 3 5.5l7 7z"/></svg></span></div><div style="padding: 16px 18px 18px; display: flex; flex-direction: column; gap: 8px; flex: 1"><h3 style="font-size: 18px; font-weight: 800; line-height: 1.2">{{ c.name }}</h3><p style="display: flex; gap: 6px; align-items: center; font-size: 13px; color: var(--muted)"><span style="color: var(--link); display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 22s7-6.2 7-12a7 7 0 1 0-14 0c0 5.8 7 12 7 12zM12 12.5a2.5 2.5 0 1 0 0-5 2.5 2.5 0 0 0 0 5z"/></svg></span>{{ c.where }}</p><p style="font-size: 13px; font-weight: 700">{{ c.days }}</p><ul style="list-style: none; margin: 0; padding: 0; display: flex; flex-direction: column; gap: 4px"><li style="display: {{ c.d0 }}; gap: 6px; align-items: center; font-size: 13px; color: var(--muted)"><span style="color: var(--good); display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>{{ c.k0 }}</li><li style="display: {{ c.d1 }}; gap: 6px; align-items: center; font-size: 13px; color: var(--muted)"><span style="color: var(--good); display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>{{ c.k1 }}</li><li style="display: {{ c.d2 }}; gap: 6px; align-items: center; font-size: 13px; color: var(--muted)"><span style="color: var(--good); display: flex"><svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M20 6 9 17l-5-5"/></svg></span>{{ c.k2 }}</li></ul><div style="display: flex; justify-content: space-between; align-items: flex-end; gap: 10px; margin-top: auto; padding-top: 10px; border-top: 1px solid var(--border)"><div><p style="font-size: 20px; font-weight: 800">₹[PRICE] <small style="font-size: 12px; font-weight: 600; color: var(--muted)">per person</small></p><p style="display: {{ c.fromShow }}; font-size: 12px; color: var(--muted)">from ₹[PRICE] on other dates</p></div><span style="display: flex; gap: 6px; align-items: center; font-size: 12px; font-weight: 800; padding: 5px 10px; border-radius: 999px; background: {{ c.nbg }}; color: {{ c.nfg }}; white-space: nowrap">{{ c.next }}</span></div><a href="#" style="display: inline-flex; align-items: center; justify-content: center; gap: 8px; border-radius: 12px; padding: 12px 16px; background: var(--accent); color: var(--onaccent); font-size: 14px; font-weight: 800">View details<svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h14M12 5l7 7-7 7"/></svg></a></div></article></sc-for></div><div class="sg-surf" style="display: {{ emptyShow }}; background: var(--surface); border: 1px dashed var(--fieldbd); border-radius: 18px; padding: 30px; flex-direction: column; gap: 8px; align-items: flex-start"><b style="font-size: 17px">{{ emptyTitle }}</b><span style="font-size: 14px; color: var(--muted)">Every filter here is applied to what we really sell, so a combination can come back empty. Widen one and the list fills again.</span><button class="fl-btn" onClick="{{ clear }}" style="display: inline-flex; align-items: center; justify-content: center; gap: 10px; border-radius: 12px; padding: 12px 18px; border: 1px solid var(--fieldbd); background: transparent; color: var(--text); font-size: 14px; font-weight: 800; cursor: pointer">Clear the filters</button></div></div>
+  </main></div>
+  <footer style="border-top: 1px solid var(--border); background: var(--bg)">
+    <div style="max-width: 1240px; margin: 0 auto; padding: 20px 24px; display: flex; gap: 20px; align-items: center; font-size: 13px; color: var(--muted)">
+      <span>© 2026 JackPots World Tours &amp; Travels · Hyderabad</span>
+      <span style="margin-left: auto; display: flex; gap: 18px"><a href="#" style="color: var(--muted)">Privacy</a><a href="#" style="color: var(--muted)">Terms</a><a href="mailto:support@jackpotsworldtours.com" style="color: var(--muted)">support@jackpotsworldtours.com</a></span>
+    </div>
+  </footer>
+</div>
+</script>
+<script>
+// Minimal stand-in for the claude.ai Design-canvas runtime, so the board runs as a plain page.
+// Supports exactly what these boards use: {{ dotted.holes }}, <sc-for list= as=> (one level), onClick="{{ fn }}".
+class DCLogic { constructor(p) { this.props = p || {}; this.state = {}; } setState(o) { Object.assign(this.state, o); window.__dcRender(); } }
+(function () {
+  const esc = (s) => String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  const get = (ctx, path) => path.split('.').reduce((o, k) => (o == null ? undefined : o[k]), ctx);
+  let handlers = [];
+  const subst = (txt, ctx) => txt.replace(/\{\{\s*([\w.]+)\s*\}\}/g, (m, p) => {
+    const v = get(ctx, p);
+    if (typeof v === 'function') { handlers.push(v); return 'h' + (handlers.length - 1); }
+    return esc(v);
+  });
+  const expand = (tpl, ctx) => {
+    const re = /<sc-for\s+list="\{\{\s*([\w.]+)\s*\}\}"\s+as="(\w+)"[^>]*>([\s\S]*?)<\/sc-for>/g;
+    let out = '', last = 0, m;
+    while ((m = re.exec(tpl))) {
+      out += subst(tpl.slice(last, m.index), ctx);
+      for (const it of (get(ctx, m[1]) || [])) out += subst(m[3], Object.assign({}, ctx, { [m[2]]: it }));
+      last = re.lastIndex;
+    }
+    return out + subst(tpl.slice(last), ctx);
+  };
+  // Patch the live DOM in place so entrance animations do not replay on every click.
+  const morph = (a, b) => {
+    if (a.nodeType !== b.nodeType || a.nodeName !== b.nodeName) { a.replaceWith(b.cloneNode(true)); return; }
+    if (a.nodeType === 3 || a.nodeType === 8) { if (a.nodeValue !== b.nodeValue) a.nodeValue = b.nodeValue; return; }
+    if (a.nodeType === 1) {
+      for (const at of [...a.attributes]) if (!b.hasAttribute(at.name)) a.removeAttribute(at.name);
+      for (const at of [...b.attributes]) if (a.getAttribute(at.name) !== at.value) a.setAttribute(at.name, at.value);
+      if (a.tagName === 'INPUT' && a.value !== (b.getAttribute('value') || '')) a.value = b.getAttribute('value') || '';
+    }
+    const ac = [...a.childNodes], bc = [...b.childNodes];
+    for (let i = 0; i < bc.length; i++) { if (i < ac.length) morph(ac[i], bc[i]); else a.appendChild(bc[i].cloneNode(true)); }
+    for (let i = bc.length; i < ac.length; i++) ac[i].remove();
+  };
+  const tpl = document.getElementById('dc-template').textContent.replace(/\bonClick="\{\{/g, 'data-dc-click="{{');
+  const root = document.getElementById('dc-root');
+  const props = { startDark: new URLSearchParams(location.search).get('dark') === '1' };
+  let comp;
+  window.__dcRender = () => {
+    handlers = [];
+    const html = expand(tpl, comp.renderVals());
+    if (!root.firstChild) { root.innerHTML = html; return; }
+    const next = document.createElement('div'); next.id = 'dc-root'; next.innerHTML = html;
+    morph(root, next);
+  };
+  root.addEventListener('click', (e) => {
+    const el = e.target.closest('[data-dc-click]');
+    if (!el || !root.contains(el)) return;
+    const f = handlers[+el.getAttribute('data-dc-click').slice(1)];
+    if (typeof f === 'function') { e.preventDefault(); f(e); }
+  });
+  window.addEventListener('DOMContentLoaded', () => { comp = new Component(props); window.__dcRender(); });
+})();
+</script>
+<script>
+class Component extends DCLogic {
+  constructor(props) { super(props); this.state = Object.assign({ dark: null }, {}); }
+  renderVals() {
+    const dark = this.state.dark === null ? !!this.props.startDark : this.state.dark;
+
+    const LIGHT = { bg: '#F4F6FA', surface: '#FFFFFF', field: '#F4F6FA', text: '#0B1D35', muted: '#5A6478', border: '#E3E7EF', fieldbd: '#D5DBE6', accent: '#D4AF5A', link: '#8A6A1F', onaccent: '#0B1D35', band: '#0B1D35', bandtext: '#F7F3EA', bandmuted: '#C9CFDA', chip: '#FBF3DF', chiptext: '#6B5114', pill: '#0B1D35', pilltext: '#FFFFFF', shade: 'rgba(7,17,31,0.55)', top: '#0B1D35', good: '#1E7B4F', goodbg: '#E8F5EE', warn: '#9A5B00', warnbg: '#FFF4E0' };
+    const DARK = { bg: '#15171C', surface: '#1D2027', field: '#15171C', text: '#ECE7DC', muted: '#B8B2A5', border: '#2E323B', fieldbd: '#2E323B', accent: '#CDB88A', link: '#CDB88A', onaccent: '#15171C', band: '#1D2027', bandtext: '#ECE7DC', bandmuted: '#B8B2A5', chip: 'rgba(205,184,138,0.14)', chiptext: '#CDB88A', pill: '#CDB88A', pilltext: '#15171C', shade: 'rgba(21,23,28,0.92)', top: '#15171C', good: '#7FC8A0', goodbg: 'rgba(127,200,160,0.12)', warn: '#E8B866', warnbg: 'rgba(232,184,102,0.12)' };
+
+    const th = dark ? DARK : LIGHT;
+    const base = {
+      th,
+      lightOn: dark ? 'false' : 'true', darkOn: dark ? 'true' : 'false',
+      lBg: dark ? 'transparent' : '#FFFFFF', lFg: dark ? 'rgba(255,255,255,0.85)' : '#0B1D35',
+      dBg: dark ? th.accent : 'transparent', dFg: dark ? '#15171C' : 'rgba(255,255,255,0.85)',
+      toLight: () => this.setState({ dark: false }),
+      toDark: () => this.setState({ dark: true })
+    };
+    const S = this.state;
+
+    const soft = (on) => ({ bg: on ? th.chip : th.surface, fg: on ? th.link : th.text, bd: on ? th.accent : th.border, mark: on ? th.accent : 'transparent', tick: on ? th.onaccent : 'transparent', on: on ? 'true' : 'false' });
+
+
+    const ROWS = [{"id": "7", "name": "Goa", "dest": "Goa", "where": "Goa, India", "trip": "domestic", "days": 4, "nights": 3, "ticks": ["3-night hotel stay", "Daily breakfast", "North & South Goa sightseeing"], "months": ["2026-12", "2027-01"], "next": "2026-12-12", "img": "destinations/goa-480.webp", "sortPrice": 24900.0, "otherDates": true}, {"id": "10", "name": "North Goa Heritage Tour", "dest": "Goa", "where": "Goa, India", "trip": "domestic", "days": 4, "nights": 3, "ticks": ["Church visits", "Fort sightseeing", "Hotel stay"], "months": [], "next": null, "img": "locations/goa__fort-aguada-480.webp", "sortPrice": 22000.0, "otherDates": false}, {"id": "8", "name": "Goa Beach Escape", "dest": "Goa", "where": "Goa, India", "trip": "domestic", "days": 5, "nights": 4, "ticks": ["Hotel stay", "Sightseeing", "Airport transfers"], "months": [], "next": null, "img": "locations/goa__palolem-beach-480.webp", "sortPrice": 25000.0, "otherDates": false}, {"id": "11", "name": "Goa Adventure Tour", "dest": "Goa", "where": "Goa, India", "trip": "domestic", "days": 5, "nights": 4, "ticks": ["Water sports", "Sightseeing", "Hotel stay"], "months": [], "next": null, "img": "locations/goa__dudhsagar-falls-480.webp", "sortPrice": 27500.0, "otherDates": false}, {"id": "9", "name": "Goa Cruise Experience", "dest": "Goa", "where": "Goa, India", "trip": "domestic", "days": 4, "nights": 3, "ticks": ["Cruise dinner", "Sightseeing", "Hotel stay"], "months": [], "next": null, "img": "locations/goa__calangute-beach-480.webp", "sortPrice": 28500.0, "otherDates": false}, {"id": "6", "name": "Kashmir", "dest": "Kashmir", "where": "Kashmir, India", "trip": "domestic", "days": 5, "nights": 4, "ticks": ["Houseboat stay in Srinagar", "Hotel stays in Gulmarg & Pahalgam", "Daily breakfast & dinner"], "months": ["2026-12", "2027-01"], "next": "2026-12-12", "img": "destinations/kashmir-480.webp", "sortPrice": 35900.0, "otherDates": true}, {"id": "5", "name": "Thailand", "dest": "Thailand", "where": "Thailand, Thailand", "trip": "international", "days": 6, "nights": 5, "ticks": ["Return flights", "5-night hotel stay", "Daily breakfast"], "months": ["2026-12", "2027-01"], "next": "2026-12-12", "img": "destinations/thailand-480.webp", "sortPrice": 49500.0, "otherDates": true}, {"id": "1", "name": "Dubai", "dest": "Dubai", "where": "Dubai, United Arab Emirates", "trip": "international", "days": 5, "nights": 4, "ticks": ["Return flights", "4-night hotel stay", "Daily breakfast"], "months": ["2026-12", "2027-01"], "next": "2026-12-12", "img": "destinations/dubai-480.webp", "sortPrice": 57900.0, "otherDates": true}, {"id": "4", "name": "Singapore", "dest": "Singapore", "where": "Singapore, Singapore", "trip": "international", "days": 5, "nights": 4, "ticks": ["Return flights", "4-night hotel stay", "Daily breakfast"], "months": ["2026-12", "2027-01"], "next": "2026-12-12", "img": "destinations/singapore-480.webp", "sortPrice": 61900.0, "otherDates": true}, {"id": "2", "name": "Bali", "dest": "Bali", "where": "Bali, Indonesia", "trip": "international", "days": 6, "nights": 5, "ticks": ["Return flights", "5-night villa stay", "Daily breakfast"], "months": ["2026-12", "2027-01"], "next": "2026-12-12", "img": "destinations/bali-480.webp", "sortPrice": 64500.0, "otherDates": true}, {"id": "3", "name": "Maldives", "dest": "Maldives", "where": "Maldives, Maldives", "trip": "international", "days": 4, "nights": 3, "ticks": ["Return flights", "Speedboat transfers", "3-night overwater villa"], "months": ["2026-12", "2027-01"], "next": "2026-12-12", "img": "destinations/maldives-480.webp", "sortPrice": 81000.0, "otherDates": true}];
+    const A = '../../../frontend/assets/';
+    const TRIPS = [['domestic', 'Domestic', 'Trips inside India — beaches, hills and cities.'], ['pilgrimage', 'Pilgrimage', 'Temple towns and holy circuits, planned end to end.'], ['international', 'International', 'Visas, flights and hotels, arranged as one trip.']];
+    const SORTS = [['Price: low to high', (a, b) => a.sortPrice - b.sortPrice], ['Price: high to low', (a, b) => b.sortPrice - a.sortPrice], ['Duration: shortest first', (a, b) => a.days - b.days], ['Duration: longest first', (a, b) => b.days - a.days], ['Departing soonest', (a, b) => (a.next || '9999').localeCompare(b.next || '9999')]];
+    const BANDS = [['1-4', 'Up to 4 days', 1, 4], ['5-7', '5 to 7 days', 5, 7], ['8-99', '8 days or more', 8, 99]];
+    const MONTH = m => new Date(m + '-01T00:00:00').toLocaleDateString('en-IN', { month: 'long', year: 'numeric' });
+    const SHORT = d => new Date(d + 'T00:00:00').toLocaleDateString('en-IN', { day: 'numeric', month: 'short' });
+    const trip = S.trip || '', dest = S.dest || '', month = S.month || '', dur = S.dur || '', so = S.so || 0;
+    const shelfRows = ROWS.filter(r => !trip || r.trip === trip);
+    const count = (rows, key) => { const m = {}; rows.forEach(r => [].concat(key(r)).forEach(v => { m[v] = (m[v] || 0) + 1; })); return m; };
+    const dests = count(shelfRows, r => r.dest), months = count(shelfRows, r => r.months);
+    const bands = BANDS.map(([v, l, a, b]) => [v, l, shelfRows.filter(r => r.days >= a && r.days <= b).length]).filter(b => b[2] > 0);
+    const radio = (cur, key, rows, all) => [{ v: '', label: all, count: '' }].concat(rows).map(o => ({ label: o.label, count: o.count, fw: cur === o.v ? 800 : 500,
+      bd: cur === o.v ? th.accent : th.fieldbd, dot: cur === o.v ? th.accent : 'transparent', pick: () => this.setState({ [key]: o.v }) }));
+    let rows = shelfRows.filter(r => (!dest || r.dest === dest) && (!month || r.months.indexOf(month) > -1));
+    if (dur) { const b = BANDS.find(x => x[0] === dur); rows = rows.filter(r => r.days >= b[2] && r.days <= b[3]); }
+    rows = rows.slice().sort(SORTS[so][1]);
+    const shelf = trip ? TRIPS.find(t => t[0] === trip)[1] : '';
+    const named = [dest && 'destination ' + dest, month && MONTH(month), dur && BANDS.find(x => x[0] === dur)[1].toLowerCase()].filter(Boolean);
+    const open = !!S.open;
+    const allCount = count(ROWS, r => r.trip);
+    return Object.assign(base, {
+      stripMain: [trip && shelf, dest].filter(Boolean).join(' · ') || 'All destinations', stripSub: month ? MONTH(month) : 'Any month',
+      stripRot: open ? 180 : 0, bodyShow: open ? 'flex' : 'none', stripToggle: () => this.setState({ open: !open }),
+      cDest: dest || 'All destinations', cMonth: month ? MONTH(month) : 'Any month', cCat: shelf || 'All categories',
+      go: () => this.setState({ open: false }),
+      tiles: TRIPS.map(([k, l, line], i) => { const n = allCount[k] || 0, on = trip === k;
+        return { label: l, line, count: n ? n + ' package' + (n === 1 ? '' : 's') : 'None on sale yet', cfg: n ? th.text : th.muted,
+          bd: on ? th.accent : th.border, bg: on ? th.chip : th.surface, cur: n ? 'pointer' : 'not-allowed', op: n ? 1 : 0.55,
+          i0: i === 0 ? 'flex' : 'none', i1: i === 1 ? 'flex' : 'none', i2: i === 2 ? 'flex' : 'none',
+          pick: () => { if (n) this.setState({ trip: on ? '' : k, dest: '', month: '', dur: '' }); } }; }),
+      destShow: Object.keys(dests).length > 1 ? 'block' : 'none', durShow: bands.length > 1 ? 'block' : 'none',
+      gDest: radio(dest, 'dest', Object.keys(dests).sort().map(d => ({ v: d, label: d, count: dests[d] })), 'All destinations'),
+      gMonth: radio(month, 'month', Object.keys(months).sort().map(m => ({ v: m, label: MONTH(m), count: months[m] })), 'Any month'),
+      gDur: radio(dur, 'dur', bands.map(([v, l, n]) => ({ v, label: l, count: n })), 'Any length'),
+      clearShow: dest || month || dur ? 'block' : 'none', clear: () => this.setState({ dest: '', month: '', dur: '' }),
+      sortName: SORTS[so][0], sortShow: S.sortOpen ? 'flex' : 'none', sortToggle: () => this.setState({ sortOpen: !S.sortOpen }),
+      sorts: SORTS.map(([l], k) => ({ label: l, bg: so === k ? th.chip : 'transparent', fw: so === k ? 800 : 600, pick: () => this.setState({ so: k, sortOpen: false }) })),
+      countText: rows.length ? rows.length + ' ' + (shelf ? shelf.toLowerCase() + ' ' : '') + 'package' + (rows.length === 1 ? '' : 's') : 'No packages match',
+      emptyShow: rows.length ? 'none' : 'flex', emptyTitle: 'Nothing on this shelf matches' + (named.length ? ' ' + named.join(', ') : '') + '.',
+      cards: rows.map(r => ({ name: r.name, where: r.where, img: A + r.img, tag: r.trip.replace(/^\w/, c => c.toUpperCase()),
+        days: r.days + ' Days' + (r.nights != null ? ' / ' + r.nights + ' Nights' : ''), k0: r.ticks[0] || '', k1: r.ticks[1] || '', k2: r.ticks[2] || '', d0: r.ticks[0] ? 'flex' : 'none', d1: r.ticks[1] ? 'flex' : 'none', d2: r.ticks[2] ? 'flex' : 'none',
+        fromShow: r.otherDates ? 'block' : 'none', next: r.next ? 'Next ' + SHORT(r.next) : 'Dates on request',
+        nbg: r.next ? th.goodbg : th.warnbg, nfg: r.next ? th.good : th.warn }))
+    });
+
+  }
+}
+</script>
+</body>
+</html>

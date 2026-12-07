@@ -236,6 +236,29 @@
       render();
       $('#mktResults')?.scrollIntoView({behavior:'smooth',block:'start'});
     });
+    /* ARRIVING FROM THE LANDING PAGE'S CARD. Its service panels open this page
+       with what was typed in the address (?from=…&date=…), keyed by the same
+       field ids as cfg.fields. Fill the form from it and run the search once,
+       exactly as if the traveller had pressed Search here. Unknown keys and
+       select values that are not one of the options are ignored. */
+    try {
+      const qs = new URLSearchParams(location.search);
+      let filled = false;
+      cfg.fields.forEach(f => {
+        const v = qs.get(f.id);
+        const el = document.getElementById(`mkt-${f.id}`);
+        if (!v || !el) return;
+        if (el.tagName === 'SELECT') {
+          const hit = [...el.options].find(o => o.value.toLowerCase() === v.toLowerCase());
+          if (!hit) return;
+          el.value = hit.value;
+        } else {
+          el.value = v;
+        }
+        filled = true;
+      });
+      if (filled) $('#mktSearchForm').requestSubmit();
+    } catch (e) { /* an old browser keeps the empty form */ }
     filterHost.addEventListener('change', e => {
       const input = e.target.closest('[data-mkt-filter]'); if (!input) return;
       const group = input.dataset.mktFilter; const set = selected.get(group) || new Set();

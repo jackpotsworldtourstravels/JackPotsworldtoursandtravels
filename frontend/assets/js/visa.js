@@ -315,6 +315,15 @@
     const err = document.getElementById('vzXpErr');
     const submit = document.getElementById('vzXpSubmit');
     let opener = null;
+    /* Once a request is sent, the button reopens straight on the thank-you
+       step (on every visa page, across reloads) for a day, so the customer
+       is not asked for the same details again. */
+    const SENT_KEY = 'jpw.visaCallbackSent', SENT_FOR = 24 * 60 * 60 * 1000;
+    const recentlySent = () => {
+      try { const at = +localStorage.getItem(SENT_KEY); return at > 0 && Date.now() - at < SENT_FOR; } catch (e) { return false; }
+    };
+    const markSent = () => { try { localStorage.setItem(SENT_KEY, String(Date.now())); } catch (e) { /* private mode: this visit only */ } };
+    let sentThisVisit = false;
     const show = n => {
       xp.querySelectorAll('.vz-xp-step').forEach(s => { s.hidden = s.dataset.xp !== String(n); });
       const first = xp.querySelector('[data-xp="' + n + '"]').querySelector(n === 3 ? 'h2' : 'select, button:not(.vz-xp-close)');
@@ -323,7 +332,7 @@
     const open = btn => {
       opener = btn; form.reset(); err.hidden = true; submit.disabled = false;
       if (btn.dataset.country) document.getElementById('vzXpCountry').value = btn.dataset.country;
-      xp.hidden = false; document.body.classList.add('vz-xp-lock'); show(1);
+      xp.hidden = false; document.body.classList.add('vz-xp-lock'); show(sentThisVisit || recentlySent() ? 3 : 1);
     };
     const close = () => {
       xp.hidden = true; document.body.classList.remove('vz-xp-lock');
@@ -363,6 +372,7 @@
       submit.disabled = true; submit.textContent = 'Sending…';
       try {
         await VS.requestCallback(country, name, mobile.value);
+        sentThisVisit = true; markSent();
         show(3);
       } catch (ex) {
         err.textContent = ex.message || 'Something went wrong. Please try again.'; err.hidden = false;

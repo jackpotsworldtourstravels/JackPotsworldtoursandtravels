@@ -3617,6 +3617,9 @@ const TravelExplore = (function () {
       if (!badge.dataset.was) badge.dataset.was = badge.textContent;
       const sampleText = (multi || state.trip === 'round') && typeof TravelData !== 'undefined' && TravelData.isSample('flights')
         ? 'Sample schedule \u2014 demonstration data' : badge.dataset.was;
+      /* Remembered on the badge: markSupplierMode() runs after the search and
+         relabels every badge without a text, which used to reset this one. */
+      badge.dataset.sample = sampleText;
       applySupplierBadge(badge, 'flights', sampleText);
     }
   }
@@ -3707,7 +3710,7 @@ const TravelExplore = (function () {
       badge.hidden = true;                                   // real live supplier — not "sample"
     } else {
       badge.hidden = false;
-      badge.textContent = sampleText || badge.dataset.was;   // demo / catalogue default — unchanged
+      badge.textContent = sampleText || badge.dataset.sample || badge.dataset.was;   // demo / catalogue default — unchanged
     }
   }
 

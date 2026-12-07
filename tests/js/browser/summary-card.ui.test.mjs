@@ -37,6 +37,17 @@ const inspect = (sel) => `(() => {
 
 const GOLD = 'linear-gradient(90deg, rgba(217, 178, 111, 0.16), rgba(217, 178, 111, 0.04))';
 
+/* THE SIGNATURE DESIGN (body.sig, docs/web-redesign/boards/FlowFare.html and Hotel*.html) draws the summary as a
+   white card whose TOTAL sits on a pale-gold band (the --chip token, light and dark) instead of the wash. On such a
+   page this returns whether the band under `total` is the chip colour; elsewhere null, and the wash rule applies. */
+const sigBand = (total) => `(() => {
+  if (!document.body.classList.contains('sig')) return null;
+  const t = document.querySelector(${JSON.stringify(total)}); if (!t) return false;
+  const probe = document.createElement('i'); probe.style.background = 'var(--chip)'; document.body.appendChild(probe);
+  const chip = getComputedStyle(probe).backgroundColor; probe.remove();
+  return getComputedStyle(t).backgroundColor === chip;
+})()`;
+
 test('flights: the Fare Summary is pale gold, open, and has no arrow', { timeout: 600000 }, async (t) => {
   if (skipReason) { t.skip(skipReason); return; }
   const problems = [];
@@ -52,7 +63,9 @@ test('flights: the Fare Summary is pale gold, open, and has no arrow', { timeout
       await sleep(1000);
       const at = ` @${w}x${h}`;
       const r = await page.eval(inspect('.bk-sheet.is-flight .bk-price'));
-      if (!r.bg.includes(GOLD)) problems.push('not the Offers-banner gold wash: ' + r.bg.slice(0, 120) + at);
+      const band = await page.eval(sigBand('.bk-sheet.is-flight .bk-price .bk-price-total'));
+      if (band === false) problems.push('the total is not on the Signature pale-gold band' + at);
+      else if (band === null && !r.bg.includes(GOLD)) problems.push('not the Offers-banner gold wash: ' + r.bg.slice(0, 120) + at);
       if (r.chev || r.svgArrows) problems.push(`arrow/fold controls left in the card (${r.chev} controls, ${r.svgArrows} arrows)` + at);
       if (r.hidden) problems.push('part of the fare is hidden' + at);
       if (!/Fare Summary/.test(r.text) || !/Total Amount/.test(r.text) || !/₹/.test(r.text)) problems.push('fare, total or title missing: ' + r.text.slice(0, 80) + at);
@@ -107,7 +120,9 @@ test('hotels: the Booking Summary is pale gold, open, and has no arrow', { timeo
       await sleep(900);
       const at = ` @${w}x${h}`;
       const r = await page.eval(inspect('#hdSummary .hr-summary'));
-      if (!r.bg.includes(GOLD)) problems.push('not the Offers-banner gold wash: ' + r.bg.slice(0, 120) + at);
+      const band = await page.eval(sigBand('#hdSummary .hr-summary .hr-sum-total'));
+      if (band === false) problems.push('the total is not on the Signature pale-gold band' + at);
+      else if (band === null && !r.bg.includes(GOLD)) problems.push('not the Offers-banner gold wash: ' + r.bg.slice(0, 120) + at);
       if (r.chev) problems.push('fold controls in the card' + at);
       if (r.hidden) problems.push('part of the summary is hidden' + at);
       if (!/Booking Summary/.test(r.text) || !/₹/.test(r.text)) problems.push('title or price missing' + at);

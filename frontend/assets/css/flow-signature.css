@@ -1,0 +1,1625 @@
+/* ===========================================================================
+   flow-signature.css — THE SIGNATURE FLIGHT FLOW (F1–F8)
+   ===========================================================================
+   docs/web-redesign/HANDOFF.md §6 and docs/web-redesign/boards/Flow*.html.
+   Loaded by flights.html only, LAST, after signature-base.css (the tokens,
+   header, card dressing and popups it shares with the landing page). Every
+   rule is scoped to body.sig-flow.
+
+   WHAT IT DRESSES, NOT WHAT IT REPLACES. The results are travel-explore.js's,
+   the filters filter-engine.js's, the hero jw-products.js's and the booking
+   screens booking-flows.js's. Their markup, ids and behaviour are unchanged;
+   flow-signature.js only moves a few nodes (see its header) and this sheet
+   re-skins everything in the Signature tokens, light and dark.
+
+   THE PREFIX IS HEAVY ON PURPOSE: body.sig.sig-flow.jw-prod[data-sp-service].
+   This page already carries flights-ref.css, travel-explore.css,
+   jw-products.css, results-card-premium.css and booking-shell.css, whose
+   rules start body.jw-prod[data-sp-service="flights"] or with an id. This
+   prefix outweighs the first and, being the last sheet, wins any tie, so
+   nothing here needs !important.
+   =========================================================================== */
+
+/* The boards' two status colours, which the landing page has no use for. */
+body.sig.sig-flow { --good: #1E7B4F; --goodbg: #E8F5EE; --warn: #9A5B00; --warnbg: #FFF4E0; }
+html[data-sig-theme="dark"] body.sig.sig-flow { --good: #7FC8A0; --goodbg: rgba(127, 200, 160, .12); --warn: #E8B866; --warnbg: rgba(232, 184, 102, .12); }
+
+body.sig.sig-flow.jw-prod[data-sp-service] { background: var(--bg); color: var(--text); font-family: var(--sg-sans); }
+body.sig.sig-flow.jw-prod[data-sp-service] main#main { background: var(--bg); }
+/* booking-shell.css paints #siteHeader navy for every service page; the
+   Signature bar is transparent over the photograph and a dark glass once the
+   page scrolls (jw-header.js's .is-compact). During a booking (.bk-inpage)
+   jw-system.css keeps it solid navy. */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHeader.jw-hdr { background-color: transparent; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHeader.jw-hdr.is-compact { background-color: rgba(8, 12, 22, .76); }
+html[data-sig-theme="dark"] body.sig.sig-flow.jw-prod[data-sp-service] #siteHeader.jw-hdr.is-compact { background-color: rgba(21, 23, 28, .86); }
+body.sig.sig-flow.jw-prod[data-sp-service] .wrap { max-width: 1240px; padding-left: 24px; padding-right: 24px; box-sizing: border-box; }
+body.sig.sig-flow.jw-prod[data-sp-service] :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+
+/* ==========================================================================
+   F1 · 1. THE HERO — the destination photograph, its fades and the route.
+   jw-products.js's journey hero (.jp-jh): the photo layer, then a band with
+   the route drawing and the results heading, then the card. The board has
+   no route drawing; the heading is the board's eyebrow + serif headline.
+   ========================================================================== */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.hero.is-compact {
+  position: relative; display: block; min-height: 0; height: auto;
+  padding: 132px 0 0; margin: 0; overflow: visible;
+  background: var(--bg); color: #fff;
+}
+/* RESERVE THE FINISHED HERO WHILE IT IS BUILT. hero-shell.js mounts #siteHero
+   empty and jw-products.js adds .jp-jh a moment later; jw-products.css holds
+   560-620px open meanwhile, but the rule above resets the height, so the first
+   paint showed a 132px hero and the results were thrown 300-700px down when it
+   filled in (CLS 0.3-1.4). The unfinished stages hold the finished Signature
+   height instead (measured 7 Dec 2026 at 360-1920px), on the photo's dark
+   ground. Hotels (body.sig-stay) has its own heights. */
+body.sig.sig-flow.jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 511px; background: #07111F; }
+body.sig.sig-flow.sig-stay.jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 488px; }
+@media (max-width: 1279px) { body.sig.sig-flow:not(.sig-stay).jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 617px; } }
+@media (max-width: 1060px) { body.sig.sig-flow:not(.sig-stay).jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 642px; } }
+@media (max-width: 900px)  { body.sig.sig-flow:not(.sig-stay).jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 794px; } }
+@media (max-width: 780px)  { body.sig.sig-flow:not(.sig-stay).jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 806px; } }
+@media (max-width: 599px)  { body.sig.sig-flow:not(.sig-stay).jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 846px; } }
+@media (max-width: 880px)  { body.sig.sig-flow.sig-stay.jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 592px; } }
+@media (max-width: 790px)  { body.sig.sig-flow.sig-stay.jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 515px; } }
+@media (max-width: 720px)  { body.sig.sig-flow.sig-stay.jw-prod[data-sp-service] :is(#siteHero:empty, #siteHero.hero.is-compact:not(.jp-jh)) { min-height: 304px; } }
+/* The card is mounted a moment before jw-products.js puts the headline band
+   above it, so it first painted at the top of the hero and was then pushed
+   ~110px down. It waits, laid out but unseen, until the hero is finished. */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.hero.is-compact:not(.jp-jh) #heroSearchDock { visibility: hidden; }
+/* Hotels on a phone finishes FOLDED (jw-products.js adds .jp-fold with the
+   band): the card is folded away and the hero is 304px. Unfinished, the card
+   held it open to ~480px and the results then jumped up 175px; it stays out
+   of the unfinished hero, as it is out of the finished one. */
+@media (max-width: 720px) {
+  body.sig.sig-flow.sig-stay.jw-prod[data-sp-service] #siteHero.hero.is-compact:not(.jp-jh) #heroSearchDock { display: none; }
+}
+/* THE PINNED EDIT SEARCH BAR fades in (flights-sticky-search.js pins the card
+   once the page is past it). Its first frame is unseen, so the card is not
+   drawn jumping from its slot to the top of the window (that jump, counted as
+   a layout shift of 0.10-0.26, is what a reader would have seen flicker). */
+@keyframes sgBarIn { from { opacity: 0; visibility: hidden; transform: translateY(-6px); } to { opacity: 1; visibility: visible; transform: none; } }
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck > .search-card,
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck::before { animation: sgBarIn .22s var(--sg-ease) both; }
+@media (prefers-reduced-motion: reduce) {
+  body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck > .search-card,
+  body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck::before { animation: sgBarIn 1ms both; }
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .jp-jh__media {
+  position: absolute; left: 0; right: 0; top: 0; bottom: auto; height: var(--fs-media-h, 380px);
+  background: #07111F; overflow: hidden;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .jp-jh__media img,
+html.ds-motion body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .jp-jh__media img.ds-dev.is-dev { opacity: 1; filter: none; }
+/* The board's three layers in one: the shade over the photo, the top fade the
+   logo sits on, and the fade into the page at the foot. */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .jp-jh__media::after {
+  content: ''; position: absolute; inset: 0; opacity: 1;
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--top) 94%, transparent) 0%, color-mix(in srgb, var(--top) 94%, transparent) 22%, rgba(0, 0, 0, 0) 100%) top / 100% 240px no-repeat,
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 92%) bottom / 100% 170px no-repeat,
+    linear-gradient(180deg, rgba(7, 17, 31, 0) 0%, rgba(7, 17, 31, .1) 40%, rgba(7, 17, 31, .45) 80%, rgba(7, 17, 31, .35) 100%);
+  transition: background .35s ease;
+}
+/* jw-products.css rules a gold hairline under the band; the board fades
+   into the page instead. */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.hero::after { content: none; display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .hero-media,
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .hero-overlay { display: none; }
+
+/* The band: the heading only. */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .jp-jh__band.wrap {
+  position: relative; z-index: 2; display: block; min-height: 0; max-width: 1240px;
+  margin: 0 auto; padding: 0 24px; grid-template-columns: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .jp-jh__route { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head { display: block; margin: 0; padding: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head > div { display: flex; flex-direction: column-reverse; gap: 10px; }
+/* The renderer's sub-line ("Fri, 18 Dec · 2 Adults") is the board's eyebrow. */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head p#txFlightsSub {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--hero-gold); text-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head p#txFlightsSub::before { content: 'Flights · '; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head h1 {
+  margin: 0; max-width: none; text-wrap: balance;
+  font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98;
+  letter-spacing: -.005em; color: #fff; text-transform: none; text-shadow: 0 2px 30px rgba(0, 0, 0, .25);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head h1::before,
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head h1::after { content: none; display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .tx-head h1 em { font-style: italic; color: var(--hero-gold); }
+
+/* ==========================================================================
+   F1 · 2. MODIFY SEARCH — booking-card.js's results card, open, in the
+   shared .sg-dock dressing. Its summary handle is the collapsed state's, so
+   with the card always open it is not shown.
+   ========================================================================== */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .search-dock.sg-dock {
+  position: relative; z-index: 3; max-width: 1240px; margin: 22px auto 0; padding: 0 24px;
+}
+/* The one-line summary bar is the PINNED state's (flights-sticky-search.js),
+   not the open card's. */
+body.sig.sig-flow.jw-prod[data-sp-service] .sg-dock:not(.is-stuck) .search-card.is-results .search-strip { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .sg-dock .search-card.is-results {
+  border-radius: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, .22);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .sg-dock .search-card.is-results .trip-types::before {
+  content: 'Modify search'; align-self: center; margin-right: 6px;
+  font: 800 13px var(--sg-sans); color: var(--muted);
+}
+
+/* -- the pinned Edit Search bar (flights-sticky-search.js, once the page is
+   past the open card): the page's ground behind it, the card's surface, the
+   accent Edit button. Its layout is flights-ref.css's. ---------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck::before {
+  background: color-mix(in srgb, var(--bg) 94%, transparent); border-bottom: 1px solid var(--border);
+  box-shadow: 0 10px 24px -18px rgba(11, 29, 53, .45); backdrop-filter: blur(8px);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck > .search-card {
+  width: min(1192px, calc(100% - 48px)); border-radius: 14px; background: var(--surface);
+  border: 1px solid var(--border); box-shadow: 0 8px 22px -14px rgba(11, 29, 53, .35);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck .search-strip { background: transparent; border: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck .search-strip-main { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck .search-strip-sub { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck .search-strip-sub::before { background: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck .search-strip-edit {
+  padding: 8px 16px; border-radius: 10px; border: 0; box-shadow: none;
+  background: var(--accent); color: var(--onaccent); font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+@media (max-width: 760px) {
+  body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck > .search-card { width: calc(100% - 24px); border-radius: 12px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck .search-strip-main { font-size: 14px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck .search-strip-sub { font-size: 11px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #heroSearchDock.is-stuck .search-strip-edit { padding: 6px 12px; }
+}
+
+/* ==========================================================================
+   F1 · 3. THE RESULTS — filters | heading, dates, search bar, sort, offers,
+   the flights.
+   ========================================================================== */
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope { background: var(--bg); color: var(--text); padding: 34px 0 56px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-section { max-width: 1240px; margin: 0 auto; padding: 0 24px; background: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-layout.tx-layout-3 {
+  display: grid; grid-template-columns: 290px minmax(0, 1fr); gap: 26px; align-items: start;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-results-col { display: flex; flex-direction: column; gap: 16px; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-results-col > * { margin-top: 0; margin-bottom: 0; }
+
+/* -- the heading row: "Departures" + Sample schedule ----------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] .fs-reshead { display: flex; align-items: baseline; gap: 12px; flex-wrap: wrap; }
+body.sig.sig-flow.jw-prod[data-sp-service] .fs-reshead__title {
+  margin: 0; font-family: var(--sg-serif); font-size: 40px; font-weight: 600; line-height: 1; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .fs-reshead .tx-sample {
+  display: inline-block; margin: 0; padding: 4px 10px; border-radius: 999px;
+  font: 800 11px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase;
+  background: transparent; border: 1px solid var(--accent); color: var(--link);
+}
+
+/* -- the date strip --------------------------------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-dates {
+  display: flex; align-items: stretch; gap: 8px; margin: 0; padding: 0;
+  background: none; border: 0; box-shadow: none; border-radius: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-dates-track { display: grid; grid-template-columns: repeat(7, minmax(0, 1fr)); gap: 8px; flex: 1; min-width: 0; overflow: visible; }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-dates-nav {
+  flex: none; width: 34px; border-radius: 14px; border: 1.5px solid var(--fieldbd);
+  background: var(--surface); color: var(--text); font-size: 18px; box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date {
+  display: flex; flex-direction: column; align-items: center; gap: 2px; min-width: 0;
+  padding: 10px 4px; border-radius: 14px; border: 1.5px solid var(--fieldbd);
+  background: var(--surface); color: var(--text); box-shadow: none; transition: border-color .2s, background-color .2s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date:hover { border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date-day { font: 700 12px var(--sg-sans); color: var(--muted); text-transform: none; letter-spacing: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date-num { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date-fare { font: 700 12px var(--sg-sans); color: var(--muted); min-height: 1.3em; }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date.is-on { border-color: var(--accent); background: var(--chip); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date.is-on .fx-date-num { color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date.is-on .fx-date-day,
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-date.is-on .fx-date-fare { color: var(--chiptext); }
+
+/* -- the search / direct / sort bar ------------------------------------------ */
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-results-col .tx-toolbar {
+  display: flex; align-items: center; gap: 12px; flex-wrap: nowrap; margin: 0;
+  padding: 10px 12px; border-radius: 14px; background: var(--surface); border: 1px solid var(--border); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-search {
+  flex: 1; display: flex; align-items: center; gap: 10px; min-width: 0; height: auto;
+  padding: 8px 10px; border-radius: 10px; background: var(--field); border: 0; color: var(--muted); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-search > i,
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-search > .jpi { position: static; flex: none; width: 18px; height: 18px; transform: none; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-search input {
+  flex: 1; min-width: 0; height: auto; padding: 0; border: 0; background: transparent; box-shadow: none;
+  font: 500 14px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-search input::placeholder { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-sort { display: flex; align-items: center; gap: 8px; padding-left: 12px; border-left: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-sort label { font: 700 14px var(--sg-sans); color: var(--text); text-transform: none; letter-spacing: 0; margin: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-sort select {
+  height: auto; min-height: 0; padding: 6px 24px 6px 4px; border: 0; border-radius: 8px; box-shadow: none;
+  background-color: transparent; font: 700 14px var(--sg-sans); color: var(--link);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-toolbar .tx-filter-toggle { color: var(--text); background: var(--field); border-color: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDirect:empty { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDirect { font: 700 14px var(--sg-sans); color: var(--text); }
+
+/* -- sort chips --------------------------------------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-sortchips { display: flex; gap: 8px; flex-wrap: wrap; align-items: center; margin: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-sortchips .tx-sortchip {
+  height: auto; padding: 9px 16px; border-radius: 999px; border: 1px solid var(--fieldbd);
+  background: transparent; color: var(--text); font: 700 13px var(--sg-sans); box-shadow: none;
+  letter-spacing: 0; text-transform: none; transition: background-color .2s, color .2s, border-color .2s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-sortchips .tx-sortchip:hover { border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-sortchips .tx-sortchip[aria-pressed="true"] { background: var(--pill); border-color: var(--pill); color: var(--pilltext); }
+
+/* -- offers: the board's dark band ------------------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] #fxOffers .fx-offers {
+  display: flex; align-items: center; gap: 16px; margin: 0; padding: 14px 18px; border-radius: 16px; border: 0;
+  background: linear-gradient(100deg, var(--band) 0%, var(--band) 55%, #3A2E14 140%); color: var(--bandtext); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxOffers .fx-offers-label {
+  flex: none; display: grid; place-items: center; width: 42px; height: 42px; border-radius: 12px;
+  background: rgba(233, 207, 142, .16); color: #E9CF8E; font: 800 0/0 var(--sg-sans);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxOffers .fx-offers-label::before {
+  content: ''; width: 20px; height: 20px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z'/%3E%3Ccircle cx='7' cy='7' r='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z'/%3E%3Ccircle cx='7' cy='7' r='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxOffers .fx-offers-track { display: flex; gap: 22px; flex-wrap: wrap; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxOffers .fx-offer {
+  display: flex; flex-direction: column-reverse; gap: 2px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--bandtext);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxOffers .fx-offer span { font: 800 15px var(--sg-sans); color: var(--bandtext); }
+/* The code, in gold, after the board's "Use code". */
+body.sig.sig-flow.jw-prod[data-sp-service] #fxOffers .fx-offer b { font: 800 13px var(--sg-sans); color: #E9CF8E; letter-spacing: .06em; }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxOffers .fx-offer b::before { content: 'Use code '; font-weight: 400; letter-spacing: 0; color: var(--bandmuted); }
+
+/* -- the flight cards (.jf) ---------------------------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList { display: flex; flex-direction: column; gap: 16px; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .tx-flight.jf {
+  display: grid; grid-template-columns: 250px minmax(0, 1fr) 200px; grid-template-rows: auto auto auto auto;
+  column-gap: 24px; align-items: center; margin: 0; padding: 0; overflow: visible;
+  border-radius: 18px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+  box-shadow: none; transition: border-color .2s, box-shadow .25s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .tx-flight.jf:hover { border-color: var(--accent); box-shadow: 0 18px 40px -26px rgba(11, 29, 53, .45); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .tx-flight.jf.is-open { border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf > .jf-main,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf > .jf-stub,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-acts { display: contents; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-stub::before,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-stub::after { display: none; }
+
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-carrier {
+  grid-column: 1; grid-row: 1 / span 2; align-self: center;
+  display: flex; align-items: center; gap: 12px; padding: 22px 0 16px 24px; margin: 0; min-width: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .tx-logo {
+  flex: none; display: grid; place-items: center; width: 92px; height: 44px; border-radius: 12px;
+  background: #fff; border: 1px solid var(--border); box-shadow: none; overflow: hidden;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .tx-logo img { width: auto; height: auto; max-width: 77px; max-height: 22px; display: block; object-fit: contain; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-carrier-txt { display: flex; flex-direction: column; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-airline { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-no { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-status { display: none; }
+
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-route {
+  grid-column: 2; grid-row: 1 / span 2; align-self: center;
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center;
+  padding: 22px 0 16px; margin: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-end { display: flex; flex-direction: column; text-align: left; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-end--to { text-align: right; align-items: flex-end; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-time { font: 800 26px/1 var(--sg-sans); color: var(--text); letter-spacing: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-code { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-city { margin-top: 3px; font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-arc { display: flex; flex-direction: column; align-items: center; gap: 3px; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-dur { font: 700 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-stops { font: 700 12px var(--sg-sans); color: #1E7B4F; text-transform: none; letter-spacing: 0; }
+html[data-sig-theme="dark"] body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-stops { color: #7FC8A0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-arc svg { width: 100%; height: 22px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-arc svg path,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-arc svg line { stroke: var(--border); }
+
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fare {
+  grid-column: 3; grid-row: 1; align-self: end; justify-self: end;
+  display: flex; flex-direction: column; align-items: flex-end; padding: 22px 24px 0 0; margin: 0; text-align: right;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-from { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-amt { font: 800 24px/1 var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-tax { font: 500 11px var(--sg-sans); color: var(--muted); text-transform: none; letter-spacing: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .jf-select.ds-btn {
+  grid-column: 3; grid-row: 2; align-self: start; justify-self: end; margin: 8px 24px 16px 0;
+  width: auto; height: auto; min-height: 0; padding: 11px 22px; border-radius: 12px; border: 0;
+  background: var(--accent); color: var(--onaccent); font: 800 14px var(--sg-sans);
+  letter-spacing: 0; text-transform: none; box-shadow: none; transition: filter .2s, transform .2s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .jf-select.ds-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .jf-select.ds-btn svg { width: 16px; height: 16px; }
+
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-facts {
+  grid-column: 1 / 3; grid-row: 3; display: flex; align-items: center; gap: 18px; flex-wrap: wrap;
+  margin: 0; padding: 12px 0 12px 24px; list-style: none; border-top: 1px dashed var(--border);
+  font: 500 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact { margin: 0; padding: 0; border: 0; background: none; color: var(--muted); font: 500 13px var(--sg-sans); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact span { color: inherit; font: inherit; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact:first-child {
+  padding: 3px 10px; border-radius: 999px; font: 700 12px var(--sg-sans);
+  background: var(--field); color: var(--muted); border: 1px solid var(--border);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact.is-good,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact.is-refund {
+  background: #E8F5EE; color: #1E7B4F; border-color: transparent; font-weight: 800;
+}
+html[data-sig-theme="dark"] body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact.is-good,
+html[data-sig-theme="dark"] body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact.is-refund { background: rgba(127, 200, 160, .12); color: #7FC8A0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact.is-warn { font-weight: 800; font-size: 12px; color: #9A5B00; background: none; }
+html[data-sig-theme="dark"] body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fact.is-warn { color: #E8B866; }
+
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .jf-more {
+  grid-column: 3; grid-row: 3; justify-self: end; align-self: start; min-height: 48px; box-sizing: border-box; display: flex; align-items: center;
+  margin: 0; padding: 12px 24px 12px 0; border: 0; border-top: 1px dashed var(--border); width: 100%; justify-content: flex-end;
+  background: transparent; font: 800 13px var(--sg-sans); color: var(--link); text-transform: none; letter-spacing: 0; cursor: pointer;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .jf-more::after {
+  content: ''; width: 14px; height: 14px; margin-left: 6px; background: currentColor; transition: rotate .25s;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card).is-open .jf-more::after { rotate: 180deg; }
+
+/* -- View details (.tx-details) -------------------------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details {
+  grid-column: 1 / -1; grid-row: 4; margin: 4px 24px 22px; padding: 18px; border-radius: 14px;
+  background: var(--field); border: 0; box-shadow: none; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-head { border: 0; padding: 0 0 12px; background: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-title { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-sub,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-airport,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-when span { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-pill {
+  padding: 4px 10px; border-radius: 999px; background: var(--surface); border: 1px solid var(--border);
+  font: 700 12px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-pill.is-good { color: #1E7B4F; }
+html[data-sig-theme="dark"] body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-pill.is-good { color: #7FC8A0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-card {
+  padding: 14px; border-radius: 12px; background: var(--surface); border: 1px solid var(--border); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-card h5 {
+  margin: 0 0 8px; font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-card,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-card li,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-card p { font: 500 13px/1.5 var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-card li span { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-card li b { color: var(--text); font-weight: 800; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-city,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-when b { color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-tag { background: var(--chip); color: var(--chiptext); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-node { border-color: var(--accent); background: var(--surface); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-node--end { background: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-mid-line { background: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-buy { border-color: var(--border); background: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-amt { font: 800 24px/1 var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-when b { font: 800 22px/1 var(--sg-sans); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-city { font: 800 15px var(--sg-sans); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-mid svg { color: var(--accent); fill: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-from,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-tax { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .tx-details .txd-select.ds-btn {
+  height: auto; padding: 11px 22px; border-radius: 12px; border: 0; box-shadow: none;
+  background: var(--accent); color: var(--onaccent); font: 800 14px var(--sg-sans); text-transform: none; letter-spacing: 0;
+}
+
+/* -- Show more, the count line, the empty state ----------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-more {
+  align-self: center; height: auto; padding: 11px 22px; border-radius: 12px;
+  background: var(--surface); border: 1px solid var(--fieldbd); color: var(--text);
+  font: 800 14px var(--sg-sans); text-transform: none; letter-spacing: 0; box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-more:hover { border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-count-line { color: var(--muted); font: 500 14px var(--sg-sans); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-count-line b { color: var(--text); }
+
+/* -- multi-city: the leg selector (in #fxDates) ------------------------------ */
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-legs {
+  display: grid; grid-auto-flow: column; grid-auto-columns: minmax(220px, 1fr); gap: 10px;
+  margin: 0; padding: 0 0 2px; overflow-x: auto; scrollbar-width: thin;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg {
+  display: flex; align-items: center; gap: 12px; padding: 12px 16px; border-radius: 18px;
+  border: 1.5px solid var(--fieldbd); background: var(--surface); color: var(--text); box-shadow: none;
+  font-family: var(--sg-sans); transform: none; transition: border-color .2s, background-color .2s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg:hover { border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg.is-on { border-color: var(--accent); background: var(--chip); box-shadow: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg-n {
+  width: 34px; height: 34px; border: 1.5px solid var(--fieldbd); background: transparent;
+  font: 800 14px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg.is-on .fx-leg-n { background: var(--pill); border-color: var(--pill); color: var(--pilltext); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg-title { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg-route { font: 600 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg-date { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg-pick { font: 800 12px var(--sg-sans); color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg.is-on .fx-leg-date { color: var(--chiptext); }
+body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-leg-go { color: var(--muted); }
+
+/* -- multi-city: a leg's result card (.jf-leg-card), laid out as the one-way
+   card. Its wrappers step aside so carrier, route, price, Select, the fare
+   facts and View Details sit on the same grid; the sample note is a quiet
+   strip on top. Select, View Details and the drawer share the .jf rules. ---- */
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.tx-flight.jf-leg-card {
+  display: grid; grid-template-columns: 250px minmax(0, 1fr) 200px; grid-template-rows: auto auto auto auto auto auto;
+  column-gap: 24px; align-items: center; margin: 0; padding: 0; overflow: visible;
+  border-radius: 18px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+  box-shadow: none; transition: border-color .2s, box-shadow .25s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.tx-flight.jf-leg-card:hover { border-color: var(--accent); box-shadow: 0 18px 40px -26px rgba(11, 29, 53, .45); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.tx-flight.jf-leg-card:is(.is-open, .is-picked) { border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.tx-flight.jf-leg-card.is-picked { box-shadow: 0 0 0 1px var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card :is(.jfl-main, .jfl-body, .jfl-price, .jf-acts) { display: contents; }
+/* The price panels are dissolved into the grid; they carry no ground or rule of their own (one-way's and multi-city's alike). */
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) :is(.jf-stub, .jfl-price) { background: none; border: 0; box-shadow: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf-code, .jfl-code) { color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-sample {
+  grid-column: 1 / -1; grid-row: 1; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline;
+  margin: 0; padding: 10px 24px; border: 0; border-bottom: 1px solid var(--border); border-radius: 17px 17px 0 0;
+  background: var(--chip); font: 500 13px var(--sg-sans); color: var(--chiptext);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-sample b { font-weight: 800; color: var(--chiptext); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-carrier {
+  grid-column: 1; grid-row: 2 / span 3; display: flex; align-items: center; gap: 12px; padding: 22px 0 16px 24px; min-width: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf-leg-card, .jf-trip) .tx-logo {
+  flex: none; display: grid; place-items: center; width: 92px; height: 44px; border-radius: 12px;
+  background: #fff; border: 1px solid var(--border); box-shadow: none; overflow: hidden;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf-leg-card, .jf-trip) .tx-logo img { width: auto; height: auto; max-width: 77px; max-height: 22px; display: block; object-fit: contain; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-carrier-txt, .jft-carrier-txt) { display: flex; flex-direction: column; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-airline, .jft-airline) { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-no, .jft-no) { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-route {
+  grid-column: 2; grid-row: 2 / span 3; display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; padding: 22px 0 16px;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-end, .jft-end) { display: flex; flex-direction: column; text-align: left; gap: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-end--to, .jft-end--to) { text-align: right; align-items: flex-end; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-time, .jft-time) { font: 800 26px/1 var(--sg-sans); color: var(--text); letter-spacing: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-code, .jft-code) { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-airport, .jft-city) { margin-top: 3px; font: 500 12px var(--sg-sans); color: var(--muted); white-space: normal; }
+/* The base two-line clamp cut the airport name short where the column is narrow (1024px): show it whole. */
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jft-city { display: block; -webkit-line-clamp: unset; line-clamp: none; overflow: visible; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-mid, .jft-arc) { display: flex; flex-direction: column; align-items: center; gap: 4px; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-dur, .jft-dur) { font: 700 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-line, .jft-line) {
+  display: block; width: 100%; height: 0; border: 0; border-top: 1.5px dashed var(--fieldbd); background: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-line, .jft-line)::before,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-line, .jft-line)::after { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-stops, .jft-stops) { font: 700 12px var(--sg-sans); color: var(--warn); text-transform: none; letter-spacing: 0; background: none; padding: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-stops, .jft-stops).is-direct { color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-amt {
+  grid-column: 3; grid-row: 2; align-self: end; justify-self: end; padding: 22px 24px 0 0; font: 800 24px/1 var(--sg-sans); color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-tax {
+  grid-column: 3; grid-row: 3; justify-self: end; padding: 2px 24px 0 0; font: 500 11px var(--sg-sans); color: var(--muted); text-align: right;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jf-select.ds-btn { grid-column: 3; grid-row: 4; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jf-select.ds-btn[aria-pressed="true"] { background: var(--pill); color: var(--pilltext); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-info {
+  grid-column: 1 / 3; grid-row: 5; align-self: stretch; display: flex; align-items: flex-start; gap: 22px; flex-wrap: wrap;
+  margin: 0; padding: 12px 0 12px 24px; border: 0; border-top: 1px dashed var(--border); background: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jf-more { grid-column: 3; grid-row: 5; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .tx-details { grid-row: 6; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-cell, .jft-info-cell) {
+  display: flex; align-items: flex-start; gap: 8px; min-width: 0; padding: 0; border: 0; background: none;
+  font: 500 12.5px/1.45 var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-cell, .jft-info-cell) svg { flex: none; width: 16px; height: 16px; margin-top: 1px; color: var(--link); stroke: currentColor; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-cell, .jft-info-cell) > div { display: flex; flex-direction: column; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-cell, .jft-info-cell) b { font: 800 12px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jfl-cell, .jft-info-cell) span { color: var(--muted); font: inherit; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jft-info-cell span b { font-weight: 700; color: var(--text); margin-right: 4px; }
+
+/* -- round trip: one card, both legs (.jf-trip) ------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.jf-trip {
+  display: grid; grid-template-columns: minmax(0, 1fr) 220px; grid-template-rows: auto auto;
+  margin: 0; padding: 0; overflow: visible; border-radius: 18px; border: 1.5px solid var(--border);
+  background: var(--surface); color: var(--text); box-shadow: none; transition: border-color .2s, box-shadow .25s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.jf-trip:hover { border-color: var(--accent); box-shadow: 0 18px 40px -26px rgba(11, 29, 53, .45); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-sample {
+  grid-column: 1 / -1; display: flex; flex-wrap: wrap; gap: 4px 8px; align-items: baseline;
+  margin: 0; padding: 10px 24px; border: 0; border-bottom: 1px solid var(--border); border-radius: 17px 17px 0 0;
+  background: var(--chip); font: 500 13px var(--sg-sans); color: var(--chiptext);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-sample b { font-weight: 800; color: var(--chiptext); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-body { min-width: 0; padding: 0; background: none; border: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-legs { display: flex; flex-direction: column; gap: 0; padding: 0; background: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-leg {
+  display: grid; grid-template-columns: 226px minmax(0, 1fr); column-gap: 24px; row-gap: 10px; align-items: center;
+  margin: 0; padding: 18px 24px; border: 0; background: none; border-radius: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-leg + .jft-leg { border-top: 1px dashed var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-leghead { grid-column: 1 / -1; display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; border: 0; background: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-tag {
+  padding: 3px 10px; border-radius: 999px; background: var(--chip); color: var(--chiptext); border: 0;
+  font: 800 11px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-rt { font: 800 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-rt i { font-style: normal; color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-date { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-carrier { display: flex; align-items: center; gap: 12px; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-route { display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 16px; align-items: center; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-info {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); align-items: start; gap: 18px; margin: 0;
+  padding: 12px 24px; border: 0; border-top: 1px dashed var(--border); background: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-stub {
+  display: flex; flex-direction: column; align-items: flex-end; justify-content: center; gap: 4px; text-align: right;
+  margin: 0; padding: 22px 24px; border: 0; border-left: 1px dashed var(--border); background: none; border-radius: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-stub::before,
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-stub::after { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-kindrow { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 6px; margin-bottom: 6px; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-kind { font: 800 11px var(--sg-sans); letter-spacing: .1em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-badge {
+  padding: 2px 8px; border-radius: 999px; background: var(--goodbg); color: var(--good); border: 0;
+  font: 800 11px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-price { display: flex; flex-direction: column; align-items: flex-end; }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-amt { font: 800 24px/1 var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-tax { font: 500 11px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-select.ds-btn {
+  margin-top: 8px; width: auto; height: auto; min-height: 0; padding: 11px 22px; border-radius: 12px; border: 0;
+  background: var(--accent); color: var(--onaccent); font: 800 14px var(--sg-sans);
+  letter-spacing: 0; text-transform: none; box-shadow: none; transition: filter .2s, transform .2s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-select.ds-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-select.ds-btn svg { width: 16px; height: 16px; }
+
+/* -- multi-city: the leg's heading and the "book every leg" note ------------ */
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-count-line.tx-trip-head { display: flex; flex-direction: column; gap: 4px; margin: 6px 0 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-trip-head b { font: 600 30px/1.1 var(--sg-serif); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-trip-head span { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .fx-book-note { margin: 0; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .fx-book-note b { color: var(--text); }
+
+/* -- multi-city: the itinerary line under the headline ----------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .tx-head .fx-journey { order: -1; margin: 14px 0 0; width: min(100%, 760px); min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-node {
+  width: 14px; height: 14px; border: 2px solid var(--hero-gold); background: transparent; box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-node::after { inset: 3px; background: var(--hero-gold); }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-code { margin-top: 4px; font: 800 18px var(--sg-sans); letter-spacing: .04em; color: #fff; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-city { font: 500 12px var(--sg-sans); color: rgba(255, 255, 255, .78); }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-hop { height: 14px; }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-hopline { border-top: 1.5px dashed rgba(233, 207, 142, .7); }
+body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-plane { width: 22px; height: 22px; fill: var(--hero-gold); filter: none; }
+
+/* ==========================================================================
+   F1 · 4. THE FILTERS (filter-engine.js) — one surface, sections ruled off.
+   ========================================================================== */
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col { align-self: start; }
+body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col .tx-filters.ff-scope {
+  margin: 0; padding: 0; border-radius: 18px; overflow: hidden;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: none; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-top {
+  display: flex; justify-content: space-between; align-items: center; padding: 18px 20px; margin: 0; border: 0; background: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-heading { margin: 0; font: 800 17px var(--sg-sans); color: var(--text); letter-spacing: 0; text-transform: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-clear, body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope [data-ff-clear] {
+  font: 800 13px var(--sg-sans); color: var(--link); background: none; border: 0; padding: 0; text-transform: none; letter-spacing: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-group { margin: 0; padding: 16px 20px; border: 0; border-top: 1px solid var(--border); background: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-head { margin: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-toggle {
+  display: flex; justify-content: space-between; align-items: center; width: 100%; padding: 0; border: 0; background: none; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-title { font: 800 14px var(--sg-sans); color: var(--text); letter-spacing: 0; text-transform: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-caret { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-body { padding-top: 8px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-opts { display: flex; flex-direction: column; gap: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-opt {
+  display: flex; align-items: center; gap: 10px; padding: 5px 0; margin: 0; border: 0; background: none;
+  font: 500 14px var(--sg-sans); color: var(--text); cursor: pointer;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-opt input[type="checkbox"],
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-opt input[type="radio"] {
+  flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-opt-text { flex: 1; min-width: 0; display: flex; flex-direction: column; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-opt-label { font: 500 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-opt-note { font: 500 11.5px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-count { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-opt.is-disabled { opacity: .55; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-logo { width: 20px; height: 20px; border-radius: 5px; background: #fff; object-fit: contain; }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-range-out { font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-range-track { --ff-track: var(--border); --ff-fill: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-range-fill { background: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope input[type="range"] { accent-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope input[type="search"],
+body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope input[type="text"] {
+  width: 100%; box-sizing: border-box; padding: 8px 10px; border-radius: 10px; border: 1px solid var(--fieldbd);
+  background: var(--surface); color: var(--text); font: 500 13px var(--sg-sans); box-shadow: none;
+}
+
+/* ==========================================================================
+   F2–F8 · THE BOOKING SHEET (booking-flow.js + booking-products.js)
+   --------------------------------------------------------------------------
+   boards/FlowFare.html and its siblings. flow-signature.js §6 has already
+   wrapped the flight line and the stepper in .fs-bkcard, moved Back into the
+   bottom bar and written the hero's eyebrow and display title; this dresses
+   them. booking-ref.css and jw-products.css style the same nodes under
+   `.bk-sheet.is-flight`; the prefix below outweighs both.
+   F2 (fare) is drawn here in full. The shared pieces — page, hero, card,
+   stepper, body, rail and bar — serve F3–F8 too; their own step cards are
+   added below this block, one board at a time.
+   ========================================================================== */
+
+/* -- 1. the page ------------------------------------------------------------ */
+body.sig.sig-flow.jw-prod[data-sp-service] #bkRoot { background: var(--bg); overflow-x: clip; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight {
+  width: min(1192px, 100% - 48px); max-width: none; margin: 0 auto; padding: 0;
+  background: transparent; color: var(--text); font-family: var(--sg-sans);
+}
+
+/* -- 2. the hero: the results page's photograph, the flight as the eyebrow,
+   the step's own heading as the headline. The ground is a full-bleed
+   pseudo-element (the sheet is only 1240px wide); isolation keeps it behind
+   this header and nothing else. ------------------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pagehead {
+  position: relative; isolation: isolate; display: flex; flex-direction: column; gap: 8px;
+  margin: 0; padding: 34px 24px 132px; color: #fff;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pagehead::before {
+  content: ''; position: absolute; z-index: -1; top: 0; bottom: 0; left: 50%; width: 100vw; transform: translateX(-50%);
+  background:
+    linear-gradient(180deg, color-mix(in srgb, var(--top) 94%, transparent) 0%, rgba(0, 0, 0, 0) 62%),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 92%) bottom / 100% 170px no-repeat,
+    linear-gradient(rgba(7, 17, 31, .22), rgba(7, 17, 31, .22)),
+    var(--fs-bk-photo, none) center 42% / cover no-repeat,
+    #07111F;
+  transition: background .35s ease;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pagehead :is(.bk-kicker, .bk-title) {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden;
+  clip: rect(0 0 0 0); clip-path: inset(50%); white-space: nowrap; border: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bk-eyebrow {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--hero-gold);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bk-title {
+  margin: 0; font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98;
+  letter-spacing: -.005em; color: #fff; text-shadow: 0 2px 30px rgba(0, 0, 0, .25);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bk-title em { font-style: italic; color: var(--hero-gold); }
+
+/* -- 3. the card: the flight line over the stepper -------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bkcard {
+  position: relative; z-index: 1; margin: -104px 0 52px; border-radius: 22px;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: 0 24px 60px rgba(0, 0, 0, .16);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bkcard #bkItin { min-width: 0; }
+
+/* The flight line: the legs on the left, the trip and "Modify Flights" on the
+   right behind a rule. The head comes first in the markup, so it is placed. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bkcard .bkf-itin {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; align-items: center; column-gap: 24px;
+  margin: 0; padding: 22px 28px; border: 0; border-radius: 22px 22px 0 0; background: none; box-shadow: none; overflow: visible;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-head {
+  grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 6px;
+  padding: 2px 0 2px 24px; border: 0; border-left: 1px solid var(--border);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-titles { gap: 8px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-title {
+  font: 600 13px var(--sg-sans); letter-spacing: 0; color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-chip {
+  padding: 2px 9px; border-radius: 999px; background: var(--chip); color: var(--chiptext);
+  font: 800 11px var(--sg-sans); letter-spacing: .04em; text-transform: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-head .bkf-obtn {
+  padding: 0; border: 0; border-radius: 0; background: none; box-shadow: none; color: var(--link);
+  font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-head .bkf-obtn:hover { color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-segs {
+  grid-column: 1; grid-row: 1; display: flex; flex-direction: column; gap: 0; min-width: 0;
+}
+/* One leg: logo box · carrier · times on the one-way card's line · the date. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-segs .bkf-seg {
+  display: grid; grid-template-columns: 92px minmax(110px, 160px) minmax(0, 1fr) auto; align-items: center; column-gap: 16px;
+  /* flex: none — booking-ref.css gives each leg a 250px flex-basis below
+     980px, which in this column became 250px of height. */
+  flex: none; padding: 0; border: 0;
+}
+/* `~`, not `+`: a .bkf-seg-link (the plane between legs) sits between them. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-segs .bkf-seg ~ .bkf-seg {
+  margin-top: 16px; padding-top: 16px; border-left: 0; border-top: 1px dashed var(--border);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-link { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-head { display: contents; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg .bkf-n { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg .bkf-logo {
+  grid-column: 1; grid-row: 1; width: 92px; height: 44px; border-radius: 12px;
+  background: #fff; border: 1px solid var(--border);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg .bkf-logo img { width: auto; height: auto; max-width: 77px; max-height: 22px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-carrier {
+  grid-column: 2; grid-row: 1; display: flex; flex-direction: column; align-items: flex-start; gap: 1px; min-width: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-carrier b { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-carrier > span { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-date {
+  grid-column: 4; grid-row: 1; margin: 0; font: 800 14px var(--sg-sans); color: var(--text);
+}
+/* Fixed end columns, so on a round trip both legs' lines start and stop at
+   the same place; a long city name ellipsises (booking-ref.css). */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-leg {
+  grid-column: 3; grid-row: 1; display: grid; grid-template-columns: 140px minmax(60px, 1fr) 140px; gap: 18px; padding: 0 8px;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-leg .bkf-leg-end { min-width: 0; }
+/* The time on top; city and code under it, "Hyderabad (HYD)" as the board has it. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-end { flex-direction: row; flex-wrap: wrap; column-gap: 4px; row-gap: 4px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-end.is-to { justify-content: flex-end; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-time {
+  flex: 0 0 100%; font: 800 28px/1 var(--sg-sans); letter-spacing: 0; color: var(--text); font-variant-numeric: tabular-nums;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-city { order: 1; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-code { order: 2; font: 500 13px var(--sg-sans); letter-spacing: 0; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-code::before { content: '('; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-code::after { content: ')'; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-path { gap: 3px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-dur { font: 700 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-line { gap: 6px; border: 0; background: none; color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-line::before,
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-line::after { height: 0; background: none; opacity: 1; border-top: 1.6px dashed var(--fieldbd); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-line svg { width: 18px; height: 18px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-stops { font: 700 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--warn); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-stops.is-direct { color: var(--good); }
+
+/* The stepper: the card's foot, on the field colour. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bkcard #bkSteps {
+  position: static; margin: 0; padding: 16px 28px; border: 0; border-top: 1px solid var(--border);
+  border-radius: 0 0 21px 21px; background: var(--field); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-steps-list { display: flex; align-items: center; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-steps-list::before,
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-steps-list::after { content: none; display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step {
+  flex: 1 1 auto; flex-direction: row; align-items: center; gap: 10px; min-width: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step:last-child { flex: none; }
+/* The line to the next step: gold once this one is done. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step:not(:last-child)::after {
+  content: ''; flex: 1 1 auto; min-width: 14px; height: 1.5px; margin: 0 0 0 0; border-radius: 2px; background: var(--border);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step.is-done:not(:last-child)::after { background: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step-dot {
+  flex: none; width: 26px; height: 26px; border-radius: 50%; border: 1px solid var(--fieldbd);
+  background: transparent; color: var(--muted); font: 700 12px var(--sg-sans); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step.is-done .bk-step-dot { background: var(--accent); border-color: var(--accent); color: var(--onaccent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step.is-done .bk-step-tick { width: 14px; height: 14px; stroke: var(--onaccent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step.is-current .bk-step-dot {
+  background: var(--chip); border: 1.6px solid var(--accent); color: var(--link); font-weight: 800;
+  box-shadow: 0 0 0 4px color-mix(in srgb, var(--accent) 22%, transparent);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step-label {
+  display: inline; font: 600 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); white-space: nowrap;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step.is-done .bk-step-label { font-weight: 700; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step.is-current .bk-step-label { font-weight: 800; color: var(--text); }
+/* "Step 1 of 7 · Fare", under the card. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-steps-now {
+  position: absolute; left: 0; top: calc(100% + 14px); display: block; margin: 0;
+  font: 500 13px var(--sg-sans); letter-spacing: 0; text-transform: none; text-align: left; color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-steps-now b { font-weight: 700; color: var(--text); }
+
+/* -- 4. the body: the step, and the summary rail ----------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-body {
+  grid-template-columns: minmax(0, 1fr) 370px; gap: 26px; padding-bottom: 40px;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-main { padding: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-side { display: flex; flex-direction: column; gap: 16px; padding: 0; }
+
+/* The step's card. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card {
+  margin: 0 0 18px; border-radius: 20px; border: 1px solid var(--border); background: var(--surface); box-shadow: none; overflow: hidden;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card:last-child { margin-bottom: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card-head { align-items: center; gap: 14px; padding: 22px 26px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card-head > div { flex: 1; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card-head.has-rule { border-bottom: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-h2 {
+  margin: 0; font: 800 21px/1.25 var(--sg-sans); letter-spacing: 0; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sub { margin: 3px 0 0; font: 500 14px/1.45 var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card-body { padding: 22px 26px 26px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:has(.bkf-ff-grid) .bkf-card-body { display: flex; flex-direction: column; gap: 16px; }
+/* The board's icon tile before the heading: a price tag for the fare step. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:has(.bkf-ff-grid) .bkf-card-head::before {
+  content: ''; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--chip);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:has(.bkf-ff-grid) .bkf-card-head::after {
+  content: ''; position: absolute; left: 36px; top: 50%; translate: 0 -50%; width: 20px; height: 20px; background: var(--link);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z'/%3E%3Ccircle cx='7' cy='7' r='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L2 12V2h10l8.6 8.6a2 2 0 0 1 0 2.8z'/%3E%3Ccircle cx='7' cy='7' r='1.5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* Row at every width: booking-ref.css stacks card heads below 560px (for the
+   Travellers step's passenger picker), which put the tile above the heading. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:has(.bkf-ff-grid) .bkf-card-head { position: relative; flex-direction: row; align-items: center; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-strip { padding: 12px 14px; border-radius: 12px; font: 500 13px/1.5 var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-strip.is-warn { background: var(--warnbg); border: 0; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-strip.is-warn svg { color: var(--warn); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-strip.is-info { background: var(--chip); border: 0; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-strip.is-info svg { color: var(--link); }
+
+/* -- 5. F2 · the fare cards ---------------------------------------------------- */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-grid { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+/* One published fare (the usual case) keeps the whole width, as before the
+   redesign: a lone card in a third of the row reads as a layout that lost its
+   siblings. Its lists run across the card instead. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-grid.is-single { grid-template-columns: minmax(0, 1fr); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-grid.is-single .bkf-ff-list { column-gap: 40px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff {
+  gap: 14px; padding: 20px; border-radius: 18px; border: 1.5px solid var(--border); background: var(--surface); color: var(--text);
+  box-shadow: none; transition: border-color .2s, background-color .2s, box-shadow .25s, transform .25s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff:hover { border-color: var(--accent); transform: translateY(-2px); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff.is-on {
+  border-color: var(--accent); background: var(--chip); box-shadow: 0 16px 36px rgba(0, 0, 0, .1);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff:has(input:focus-visible) { outline: 2px solid var(--accent); outline-offset: 3px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-top { align-items: center; gap: 10px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff .bkf-radio {
+  width: 22px; height: 22px; margin: 0; border: 1.6px solid var(--fieldbd); background: transparent;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff.is-on .bkf-radio { border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff.is-on .bkf-radio::after { width: 10px; height: 10px; background: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-name { font: 800 17px/1.2 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-tag {
+  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: transparent;
+  font: 700 11px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-tag.is-good { border-color: transparent; background: var(--goodbg); color: var(--good); font-weight: 800; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-price b { font: 800 26px/1.2 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-price > span { margin-top: 2px; font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-grp {
+  margin: 0; font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-list { gap: 8px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line {
+  padding-left: 23px; font: 500 13px/1.35 var(--sg-sans); color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line b { font-weight: 700; color: var(--text); }
+/* The marks are drawn, not typed: a tick, a cross, a gold dot. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line::before {
+  content: ''; left: 0; top: 1px; width: 15px; height: 15px; background: currentColor;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line.is-yes::before {
+  background: var(--good);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.6' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line.is-no { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line.is-no::before {
+  background: var(--muted);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.4' stroke-linecap='round'%3E%3Cpath d='M18 6 6 18M6 6l12 12'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+/* "Chosen later": the thing on one line, the step that decides it under it. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line.is-later { display: block; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line.is-later > span { display: block; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line.is-later b {
+  display: block; margin-top: 1px; font: 500 12px var(--sg-sans); white-space: normal; color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-line.is-later::before {
+  left: 4px; top: 6px; width: 6px; height: 6px; border-radius: 50%; background: var(--accent);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-rules {
+  padding-top: 12px; border-top: 1px dashed var(--border); font: 500 12px/1.5 var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-cta {
+  padding: 11px; border-radius: 12px; border: 1px solid var(--fieldbd); background: transparent; color: var(--text);
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; text-align: center;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-cta.is-on { background: var(--accent); border-color: var(--accent); color: var(--onaccent); }
+
+/* -- 6. the rail: Fare Summary, the cancellation note, the two promises ------ */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price.bkf-fare {
+  padding: 0; overflow: hidden; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); color: var(--text); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-fare-head { margin: 0; padding: 18px 20px 2px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price h3.bkf-fare-title {
+  font: 800 18px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-fare-body { padding: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-fare-body > * { margin-left: 20px; margin-right: 20px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-fare-trip {
+  margin-top: 0; margin-bottom: 10px; padding: 0 0 14px; border-bottom: 1px solid var(--border);
+  font: 500 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price :is(.bk-price-line, .bkf-fare-seg, .bkf-fare-group > summary, .bkf-fare-group > .bkf-fare-group-head) {
+  padding: 5px 0; font: 500 14px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price .bk-price-line > span:first-child { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price .bk-price-line > span:last-child { font-weight: 700; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price .bk-price-line.is-discount > span { color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price .bkf-rule { background: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price svg { color: var(--link); }
+/* The total: a pale-gold band across the foot of the card. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-fare-body > .bk-price-total {
+  margin: 14px 0 0; padding: 16px 20px 0; border: 0; background: var(--chip);
+  font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-price-total > span:last-child {
+  font: 800 24px/1.1 var(--sg-sans); letter-spacing: 0; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-fare-body > .bkf-incl {
+  margin: 0; padding: 0 20px 16px; background: var(--chip); font: 500 12px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-assure {
+  gap: 12px; margin: 0; padding: 16px 18px; align-items: flex-start;
+  border-radius: 18px; border: 1px solid var(--border); background: var(--goodbg);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-assure svg { width: 20px; height: 20px; color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-assure b { font: 700 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-assure span { margin-top: 2px; font: 500 13px/1.4 var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-assure.is-plain { background: var(--surface); border-color: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-assure.is-plain svg { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-benefits {
+  gap: 0; margin: 0; padding: 6px 18px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-benefits li { align-items: center; gap: 12px; padding: 12px 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-benefits li > .jpi {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--chip); color: var(--link);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-benefits svg { width: 18px; height: 18px; margin: 0; color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-benefits b { font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-benefits span { margin-top: 1px; font: 500 13px/1.4 var(--sg-sans); color: var(--muted); }
+
+/* -- 7. the bottom bar: Back · Secure Booking · the route · total · Continue.
+   Its full-width ground is jw-products.css's ::before, fed these tokens. ---- */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot {
+  --bk-bar-bg: var(--surface); --bk-bar-line: var(--border); --bk-bar-shadow: 0 -12px 30px -22px rgba(11, 29, 53, .45);
+  gap: 0; margin: 0; padding: 14px 0 calc(14px + env(safe-area-inset-bottom)); color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot #bkExit {
+  flex: none; display: inline-flex; align-items: center; gap: 8px; margin: 0 24px 0 0; padding: 10px 16px;
+  border-radius: 12px; border: 1px solid var(--fieldbd); background: var(--surface); color: var(--text);
+  font: 700 14px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: border-color .2s, color .2s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot #bkExit:hover { border-color: var(--accent); color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot #bkExit svg { width: 14px; height: 14px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-trust svg { color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-trust b { font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-trust span { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-leg { border-left-color: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-leg b { font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-leg > div > span { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-total { align-items: flex-end; padding: 0 22px; border-left: 0; text-align: right; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-total > span:first-child { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-total b { font: 800 26px/1.15 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-incl { font: 500 11px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-foot-cta .bk-btn-primary {
+  min-width: 0; height: auto; min-height: 0; padding: 14px 26px; border: 0; border-radius: 14px;
+  background: var(--accent); color: var(--onaccent); box-shadow: none;
+  font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: filter .2s, transform .2s;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-foot-cta .bk-btn-primary:hover:not(:disabled) { background: var(--accent); filter: brightness(1.05); transform: translateY(-1px); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-foot-cta .bk-btn-primary:disabled { background: var(--field); color: var(--muted); filter: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-foot-note { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-foot-msg { padding: 8px 0; background: var(--surface); border-top-color: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-foot-total-label { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-foot-total-amt { font-family: var(--sg-sans); color: var(--text); }
+
+/* -- 9. F3–F8 · the later steps (booking-products.js, booking-flow.js,
+   payment-screen.js, booking-ticket.js), each against its board
+   (boards/FlowTravellers … FlowConfirmed.html); logic and markup unchanged.
+   booking-ref.css paints with --bkf-* and jw-products.css with --ds-*:
+   inside the sheet both point at the Signature tokens first, so anything not
+   restyled below still follows the palette and dark mode. ------------------ */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight {
+  --bkf-line: var(--border); --bkf-ink: var(--text); --bkf-muted: var(--muted); --bkf-red-soft: var(--chip);
+  --bkf-green: var(--good); --bkf-green-ink: var(--good); --bkf-green-soft: var(--goodbg);
+  --ds-ink: var(--text); --ds-ink-2: color-mix(in srgb, var(--text) 62%, var(--muted)); --ds-muted: var(--muted);
+  --ds-line: var(--border); --ds-line-2: var(--fieldbd); --ds-gold-ink: var(--link); --ds-ivory: var(--field); --ds-paper: var(--surface);
+  --ds-success: var(--good); --ds-success-soft: var(--goodbg);
+}
+
+/* The board's icon tile before every step heading (F2 has its own tag). */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:not(:has(.bkf-ff-grid)) .bkf-card > .bkf-card-head:has(> div > .bkf-h2) {
+  --fs-head-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+  position: relative; flex-direction: row; flex-wrap: wrap; align-items: center; gap: 14px;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:not(:has(.bkf-ff-grid)) .bkf-card > .bkf-card-head:has(> div > .bkf-h2)::before {
+  content: ''; flex: none; width: 40px; height: 40px; border-radius: 12px; background: var(--chip);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:not(:has(.bkf-ff-grid)) .bkf-card > .bkf-card-head:has(> div > .bkf-h2)::after {
+  content: ''; position: absolute; left: 36px; top: 32px; width: 20px; height: 20px; background: var(--link);
+  -webkit-mask: var(--fs-card-icon, var(--fs-head-icon)) center / contain no-repeat; mask: var(--fs-card-icon, var(--fs-head-icon)) center / contain no-repeat;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card[data-gst-card] { --fs-card-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8zM14 2v6h6M8 13h8M8 17h5'/%3E%3C/svg%3E"); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card:has(.bkf-seatwrap) { --fs-card-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 18v-6a5 5 0 0 1 10 0v6M5 18h14M5 18v3M19 18v3M7 12H5v6M17 12h2v6'/%3E%3C/svg%3E"); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card:has(.bkf-tabs) { --fs-card-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='6' y='7' width='12' height='14' rx='2'/%3E%3Cpath d='M9 7V4h6v3M10 11v6M14 11v6'/%3E%3C/svg%3E"); border-bottom: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-optional { font-size: 13px; font-weight: 600; color: var(--muted); }
+
+/* The passenger picker in a step head (Seats, Add-ons). */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-paxpick > span { font: 800 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-paxpick select {
+  height: 44px; padding: 0 36px 0 14px; border: 1px solid var(--fieldbd); border-radius: 12px; background-color: var(--surface);
+  color: var(--text); font: 700 14px var(--sg-sans);
+}
+
+/* F3 · TRAVELLERS. The lead traveller's block in the accent with a tinted
+   head and an avatar disc; the board's 12-column rows (title 2, names 4/3/3,
+   then 3s, email and mobile 6 each); uppercase labels; 12px-round fields. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:has(.bkf-pax) .bkf-card-body { display: flex; flex-direction: column; gap: 16px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax { margin: 0; padding: 0; border: 1px solid var(--border); border-radius: 16px; overflow: hidden; background: var(--surface); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax:has(.bkf-pill) { border: 1.5px solid var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax + .bkf-pax { margin-top: 0; padding-top: 0; border-top: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax-head { margin: 0; padding: 14px 18px; gap: 12px; background: var(--field); border: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax:has(.bkf-pill) .bkf-pax-head { background: var(--chip); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax-who { gap: 12px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax-who .bkf-ic { width: 34px; height: 34px; border-radius: 50%; background: var(--surface); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax:has(.bkf-pill) .bkf-pax-who .bkf-ic { background: var(--accent); color: var(--onaccent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax-who .bkf-ic svg { width: 16px; height: 16px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax-who h3 { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pill { padding: 4px 10px; border: 0; border-radius: 999px; background: var(--surface); color: var(--chiptext); font: 700 12px var(--sg-sans); letter-spacing: 0; text-transform: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-switch > span { font: 600 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-switch i { background: var(--fieldbd); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-switch input:checked + i { background: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-pax-body { padding: 18px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-saved { margin-bottom: 16px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-saved.is-hint {
+  flex-direction: row; align-items: center; gap: 10px; padding: 12px 14px; border: 1px solid var(--border); border-radius: 12px;
+  background: none; font: 600 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-saved.is-hint .bkf-ic { color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-saved > label { font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-saved select { height: 48px; border: 1px solid var(--fieldbd); border-radius: 12px; background-color: var(--surface); color: var(--text); font: 600 15px var(--sg-sans); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid { grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 14px 12px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f { grid-column: span 3; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f:nth-child(1) { grid-column: span 2; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f:nth-child(2) { grid-column: span 4; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f:is(.span2, .span3) { grid-column: span 6; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-f > label { margin-bottom: 6px; font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-f > label .req { color: #C0392B; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-f.is-optional > label::after { content: ' (optional)'; font-size: 11px; font-weight: 500; letter-spacing: 0; text-transform: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-f > label { white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-f, .bkf-gst-field) :is(input, select) {
+  height: 48px; min-height: 48px; padding: 0 14px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background-color: var(--surface); color: var(--text); font: 600 15px var(--sg-sans); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-f select { padding-right: 34px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-f, .bkf-gst-field) :is(input, select)::placeholder { color: var(--muted); font-weight: 500; opacity: 1; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-f, .bkf-gst-field) :is(input, select):hover { border-color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-f, .bkf-gst-field) :is(input, select):focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--chip); outline: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-f .is-invalid { border-color: #C0392B !important; box-shadow: 0 0 0 3px rgba(192, 57, 43, .12); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-tel { grid-template-columns: 104px minmax(0, 1fr); gap: 8px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-tel select { font-size: 15px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-f small, .bkf-f .bkf-note) { font-size: 12px; color: var(--muted); }
+/* GST: the tick box, then the fields in the same field style. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-toggle { display: flex; align-items: center; gap: 12px; font: 700 14px var(--sg-sans); color: var(--text); cursor: pointer; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-toggle input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-fields { display: flex; flex-direction: column; gap: 12px; margin-top: 16px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-fields[hidden] { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-row { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-field { display: flex; flex-direction: column; gap: 6px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-field > span { font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-field > span em { font-style: normal; font-weight: 500; letter-spacing: 0; text-transform: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-gst-note { margin: 0; font-size: 12px; color: var(--muted); }
+
+/* F4 · SEATS. A 290px side (the passenger list and the legend as bordered
+   boxes) and the fuselage: a pale cabin with a rounded nose and a cockpit
+   tab, 40px seats. Every seat colour comes from its .bkf-sw-* class, which
+   the legend's swatches share. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatwrap { grid-template-columns: 290px minmax(0, 1fr); gap: 26px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatside { gap: 16px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-box { display: flex; flex-direction: column; gap: 10px; padding: 16px; border: 1px solid var(--border); border-radius: 16px; background: var(--surface); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-box h4 { margin: 0; font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatpax {
+  display: flex; align-items: center; gap: 12px; width: 100%; padding: 12px; text-align: left;
+  border: 1.5px solid var(--border); border-radius: 12px; background: var(--surface); color: var(--text); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatpax.is-active { border-color: var(--accent); background: var(--chip); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatpax .bkf-n { display: grid; place-items: center; width: 32px; height: 32px; flex: none; border-radius: 50%; background: var(--field); color: var(--text); font: 800 13px var(--sg-sans); font-style: normal; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatpax.is-active .bkf-n { background: var(--accent); color: var(--onaccent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatpax-body b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatpax-body span { font-size: 12px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatpax-seat { font: 800 14px var(--sg-sans); color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatpax-seat.is-empty { font: 600 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-clear {
+  align-self: flex-start; padding: 4px 0; border: 0; border-radius: 0; background: none;
+  font: 800 13px var(--sg-sans); color: var(--link); text-decoration: underline; text-transform: none; letter-spacing: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-legend { gap: 10px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-legend > div { gap: 10px; font: 500 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-legend i { width: 22px; height: 22px; border-radius: 6px; border: 1.5px solid; box-sizing: border-box; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-legend b { font: 800 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sw-available { background: var(--surface); border-color: var(--fieldbd); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sw-occupied { background: var(--border); border-color: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sw-preferred { background: var(--chip); border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sw-legroom { background: var(--goodbg); border-color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sw-selected { background: var(--accent); border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sw-blocked { background: var(--field); border-color: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-sample-note { margin: 0 0 10px; font-size: 12px; color: var(--muted); text-align: center; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-cabin { overflow-x: hidden; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-plane {
+  width: 100%; max-width: 470px; box-sizing: border-box; padding: 0 0 28px; border: 2px solid var(--border); border-top: 0;
+  border-radius: 0 0 36px 36px; background: var(--field);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-nose {
+  height: 110px; margin: 0 -2px; padding-bottom: 14px; border: 2px solid var(--border); border-bottom: 0;
+  border-radius: 50% 50% 0 0 / 100% 100% 0 0; background: var(--field);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-nose span { width: 150px; height: 46px; border-radius: 90px 90px 12px 12px; border: 2px solid var(--border); background: var(--surface); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-cols, .bkf-seatrow2) { grid-template-columns: 34px repeat(3, 40px) 34px repeat(3, 40px) 34px; gap: 7px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-cols { padding: 8px 0; font: 800 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatrow2 { margin-bottom: 7px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-planerows { max-height: 430px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rowno { font: 800 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-exit { padding: 0; border: 0; background: none; font: 800 10px var(--sg-sans); letter-spacing: .04em; color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seat {
+  width: 40px; height: 40px; border-width: 1.5px; border-style: solid; border-radius: 9px 9px 6px 6px; box-sizing: border-box;
+  font: 800 12px var(--sg-sans); color: transparent;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seat:hover:not(:disabled) { transform: translateY(-1px); filter: none; border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seat.is-selected { color: var(--onaccent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seat.is-occupied { position: relative; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seat.is-occupied::after { content: '×'; position: absolute; inset: 0; display: grid; place-items: center; font-size: 14px; color: var(--muted); }
+
+/* F5 · ADD-ONS. Underlined tabs, the sector as a navy pill, options three
+   across: the picture first on a pale panel, then the name, then the price. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-tabs { gap: 6px; margin: 0 26px; padding: 0; border-bottom: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-tab {
+  margin-bottom: -1px; padding: 12px 18px; border: 0; border-bottom: 3px solid transparent; background: none;
+  font: 600 15px var(--sg-sans); color: var(--muted); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-tab:hover { color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-tab.is-on { border-bottom-color: var(--accent); color: var(--text); font-weight: 800; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sect { padding: 20px 26px 10px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sect + .bkf-sect { border-top: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sect:last-child { padding-bottom: 24px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sect-head { gap: 10px; margin: 0 0 14px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sect-head .bkf-ic { color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sect-head h3 { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sect-head .bkf-hint { font-size: 12px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sectors { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; border: 0; border-radius: 0; overflow: visible; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sector {
+  flex: none; padding: 9px 14px; border: 1.5px solid var(--border); border-radius: 10px; background: var(--surface); color: var(--text); text-align: left;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sector b { font: 800 13px var(--sg-sans); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sector > span { font-size: 11px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sector.is-on { border-color: var(--pill); background: var(--pill); color: var(--pilltext); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sector.is-on > span { color: var(--pilltext); opacity: .75; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opts { grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt {
+  position: relative; display: flex; flex-direction: column; gap: 12px; padding: 16px; border: 2px solid var(--border); border-radius: 16px;
+  background: var(--surface); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt:hover { border-color: var(--fieldbd); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt.is-on { border-color: var(--accent); background: var(--chip); box-shadow: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt-art { order: -1; flex: none; height: 86px; min-height: 0; margin: 0; border-radius: 12px; background: var(--field); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt.is-on .bkf-opt-art { background: var(--surface); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt-top { gap: 10px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-radio { width: 20px; height: 20px; flex: none; border: 2px solid var(--fieldbd); background: var(--surface); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt.is-on .bkf-radio { border-color: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt.is-on .bkf-radio::after { background: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt-txt b { font: 800 15px/1.25 var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt-txt span { font-size: 12px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt-foot { justify-content: space-between; margin-top: auto; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt-price { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt-price.is-free { color: var(--good); font-weight: 800; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-best {
+  padding: 3px 9px; border: 0; border-radius: 999px; background: var(--good); color: #FFFFFF;
+  font: 800 10px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase;
+}
+/* As on the board: the radio sits bottom right, level with the price, and the
+   Best value tag rides the card's top edge. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt .bkf-radio { position: absolute; right: 16px; bottom: 16px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt-foot { padding-right: 30px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt .bkf-best { position: absolute; top: -10px; right: 14px; }
+/* The board draws the bags in gold (the No extra baggage card stays grey). */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt[data-group="baggage"]:not(:first-child) .bkf-opt-art svg rect[stroke] { stroke: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt[data-group="baggage"]:not(:first-child) .bkf-opt-art svg rect:nth-of-type(2) { fill: var(--accent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opt[data-group="baggage"]:not(:first-child) .bkf-opt-art svg rect:nth-of-type(n+5) { fill: var(--link); }
+
+/* F6 · REVIEW. The heading as a card head; one card per subject with an
+   icon tile, a 21px/800 title and an "Edit" link; travellers with an
+   initials disc; facts as uppercase labels over 15px/800 values. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-rv { display: flex; flex-direction: column; gap: 18px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-rv .bkf-rvcard { margin: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rv-head {
+  --fs-head-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M9 11l3 3L22 4'/%3E%3Cpath d='M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11'/%3E%3C/svg%3E");
+  position: relative; align-items: center; margin: 0; padding: 22px 26px 22px 80px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rv-head::before { content: ''; position: absolute; left: 26px; top: 50%; width: 40px; height: 40px; margin-top: -20px; border-radius: 12px; background: var(--chip); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rv-head::after {
+  content: ''; position: absolute; left: 36px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: var(--link);
+  -webkit-mask: var(--fs-head-icon) center / contain no-repeat; mask: var(--fs-head-icon) center / contain no-repeat;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rv-head .bkf-h2 { font-size: 21px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rv-head .bkf-obtn {
+  padding: 4px 0; border: 0; border-radius: 0; background: none; font: 800 13px var(--sg-sans); color: var(--link); text-transform: none; letter-spacing: 0;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvcard .bkf-card-head { padding: 22px 26px; border-bottom: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvcard.is-shut .bkf-card-head { border-bottom: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvsec + .bkf-rvsec { border-top: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvtitle { gap: 14px; font: 800 21px/1.25 var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvtitle .bkf-ic { width: 40px; height: 40px; border-radius: 12px; background: var(--chip); color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvtitle .bkf-ic svg { width: 20px; height: 20px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvright { flex: none; justify-content: flex-end; gap: 14px; margin-left: auto; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvtitle > span:not(.bkf-ic) { font: inherit; color: inherit; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-edit { display: inline-flex; align-items: center; gap: 6px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-edit::before { content: ''; width: 13px; height: 13px; background: currentColor; -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M12 20h9M16.5 3.5a2.12 2.12 0 0 1 3 3L7 19l-4 1 1-4z'/%3E%3C/svg%3E") center / contain no-repeat; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-verified { font: 800 13px var(--sg-sans); color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-edit { padding: 4px 0; border: 0; background: none; font: 800 13px var(--sg-sans); color: var(--link); letter-spacing: 0; text-transform: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-chev { color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvcard .bkf-card-body { padding: 20px 26px 24px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvpax { gap: 14px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-avatar { display: grid; place-items: center; width: 44px; height: 44px; flex: none; border-radius: 50%; background: var(--chip); color: var(--link); font: 800 14px var(--sg-sans); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvpax-name b { font: 800 16px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvpax-meta { font-size: 13px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvpax-contact { font-size: 13px; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-rvpax-contact .jpi { color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-contact { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 14px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-contact > div { display: flex; flex-direction: column; gap: 4px; min-width: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-contact > div > span, .bkf-row-facts span) { font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-contact b, .bkf-row-facts b) { font: 800 15px var(--sg-sans); color: var(--text); overflow-wrap: anywhere; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-row-facts b.is-seat { color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-okline { margin: 12px 0 0; font: 700 13px var(--sg-sans); color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-row { gap: 18px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-row + .bkf-row { border-top: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-row-lead { gap: 14px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-row-lead .bkf-logo { display: grid; place-items: center; width: 100px; height: 48px; flex: none; border: 1px solid var(--border); border-radius: 12px; background: #FFFFFF; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-row-lead b { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-row-lead span { font-size: 13px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-info-list { margin: 0; padding-left: 18px; font-size: 14px; line-height: 1.65; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-info-list a { font-weight: 700; color: var(--link); }
+/* The coupon in the rail (board: "Coupons & offers"): a field-ground input,
+   a navy Apply, the offers as dashed tickets. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon { display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 16px 20px 18px; border-top: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-label { font: 800 15px var(--sg-sans); color: var(--text); letter-spacing: 0; text-transform: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-row { display: flex; gap: 8px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-row input {
+  flex: 1; min-width: 0; height: 44px; padding: 0 12px; border: 1px solid var(--fieldbd); border-radius: 10px; background: var(--field);
+  color: var(--text); font: 700 14px var(--sg-sans); letter-spacing: .04em; text-transform: uppercase; box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-row input::placeholder { color: var(--muted); font-weight: 600; text-transform: none; letter-spacing: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-row .bk-coupon-apply {
+  height: 44px; min-height: 0; padding: 0 16px; border: 0; border-radius: 10px; background: var(--pill); color: var(--pilltext);
+  font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-link { align-self: flex-start; padding: 0; border: 0; background: none; font: 800 13px var(--sg-sans); color: var(--link); text-decoration: underline; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-list { display: flex; flex-direction: column; gap: 8px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-list[hidden] { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-offer {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 4px; padding: 12px; text-align: left;
+  border: 1.5px dashed var(--fieldbd); border-radius: 12px; background: var(--surface); color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-offer b { padding: 3px 8px; border-radius: 6px; background: var(--chip); color: var(--chiptext); font: 800 12px var(--sg-sans); letter-spacing: .06em; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-offer span { font-size: 13px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bk-coupon-note, .bk-coupon-msg) { margin: 0; font-size: 12px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-applied { display: flex; align-items: center; gap: 8px; padding: 12px; border: 1.5px dashed var(--good); border-radius: 12px; background: var(--goodbg); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-tag { padding: 2px 8px; border-radius: 999px; background: var(--surface); color: var(--good); font: 800 11px var(--sg-sans); text-transform: none; letter-spacing: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-applied b { flex: 1; font: 800 14px var(--sg-sans); letter-spacing: .04em; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-coupon-remove { padding: 0; border: 0; background: none; font: 800 12px var(--sg-sans); color: var(--link); text-decoration: underline; }
+
+/* F7 · PAYMENT. One card: the board's navy band on top ("Amount payable"
+   and the amount in the gold serif), the heading under it, the notes, then
+   the methods two across with an icon tile. payment-screen.js draws no
+   method panel (QR, card brands), so none is invented. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep:not(:has(.jpay)) {
+  display: flex; flex-direction: column; gap: 14px; padding: 0 26px 26px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 20px; background: var(--surface);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep .bk-paytotal {
+  order: -2; display: flex; flex-direction: column; align-items: flex-start; gap: 6px; margin: 0 -26px; padding: 26px 30px;
+  border: 0; border-radius: 0; background: var(--band); color: var(--bandtext);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep .bk-paytotal span { font: 500 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--bandmuted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep .bk-paytotal b { font: 600 58px/1 var(--sg-serif); letter-spacing: 0; color: #E9CF8E; }
+/* The board draws the amount as its own navy card above the payment card. The
+   step is one element, so the white card is painted behind the rows after the band
+   (the band is a fixed 136px tall, then the 20px gap). */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep:not(:has(.jpay)) { position: relative; border: 0; background: none; overflow: visible; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep:not(:has(.jpay))::before {
+  content: ''; position: absolute; inset: 156px 0 0; z-index: 0;
+  border: 1px solid var(--border); border-radius: 20px; background: var(--surface);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep:not(:has(.jpay)) > * { position: relative; z-index: 1; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep:not(:has(.jpay)) .bk-paytotal {
+  box-sizing: border-box; height: 136px; justify-content: center; margin-bottom: 6px; border-radius: 22px; overflow: hidden;
+  background: radial-gradient(120% 160% at 100% 0%, rgba(255, 255, 255, .09), transparent 60%), var(--band);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep .bk-step-title {
+  --fs-head-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='5' width='20' height='14' rx='2'/%3E%3Cpath d='M2 10h20M6 15h4'/%3E%3C/svg%3E");
+  order: -1; position: relative; margin: 0 -26px 4px; padding: 22px 26px 22px 80px; border-bottom: 1px solid var(--border);
+  font: 800 21px/1.25 var(--sg-sans); letter-spacing: 0; text-align: left; color: var(--text);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep .bk-step-title::before { content: ''; position: absolute; left: 26px; top: 50%; width: 40px; height: 40px; margin-top: -20px; border-radius: 12px; background: var(--chip); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep .bk-step-title::after {
+  content: ''; position: absolute; left: 36px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: var(--link);
+  -webkit-mask: var(--fs-head-icon) center / contain no-repeat; mask: var(--fs-head-icon) center / contain no-repeat;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay-secure { display: flex; align-items: center; gap: 10px; margin: 0; padding: 12px 14px; border: 0; border-radius: 12px; background: var(--goodbg); font: 600 13px/1.5 var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay-secure .jpi { color: var(--good); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-demo-note { display: flex; gap: 12px; margin: 0; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--field); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-demo-note .jpi { color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-demo-note b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-demo-note p { margin: 3px 0 0; font-size: 13px; line-height: 1.55; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay-h3 { margin: 6px 0 0; font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pays { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay {
+  display: flex; align-items: center; gap: 12px; min-height: 66px; margin: 0; padding: 13px 14px; border: 1.5px solid var(--border); border-radius: 14px;
+  background: var(--surface); box-shadow: none; transform: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay:hover { border-color: var(--fieldbd); transform: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay.is-on { border-color: var(--accent); background: var(--chip); box-shadow: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay-ic { display: grid; place-items: center; width: 38px; height: 38px; flex: none; border-radius: 10px; background: var(--field); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay.is-on .bk-pay-ic { background: var(--accent); color: var(--onaccent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay-body b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay-body span { font-size: 12px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay-check { width: 20px; height: 20px; border: 2px solid var(--fieldbd); background: var(--surface); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pay.is-on .bk-pay-check { border-color: var(--accent); background: var(--surface); box-shadow: inset 0 0 0 4px var(--surface), inset 0 0 0 10px var(--accent); }
+/* The demo payment's result card. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay { border: 1px solid var(--border); border-radius: 24px; background: var(--surface); color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .12); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay-demo-tag { border: 0; border-radius: 999px; background: var(--chip); color: var(--chiptext); font: 800 11px var(--sg-sans); letter-spacing: .08em; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay-success-title { font: 600 40px/1.05 var(--sg-serif); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay-success-head p { font-size: 15px; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay-summary { border: 1px solid var(--border); border-radius: 14px; overflow: hidden; background: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay-summary-row { border-color: var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay-summary-row dt { font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay-summary-row dd { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .jpay-cta {
+  border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent); box-shadow: none;
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+
+/* F8 · CONFIRMED. The board's result card (a tick in a ring, "Booking
+   confirmed" in the serif); the references as pale tiles in a card; the
+   travellers; the ticket actions. The hero reads "You're going to <city>"
+   (flow-signature.js §6). The step has no rail, so it takes the width. */
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-body:has(.bk-done) { grid-template-columns: minmax(0, 1fr); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done {
+  display: grid; grid-template-columns: auto minmax(0, 1fr); align-items: center; gap: 0 26px; max-width: none; margin: 0; padding: 0; text-align: left;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done::before {
+  content: ''; grid-row: 1 / 3; grid-column: 1 / -1; align-self: stretch;
+  border: 1px solid var(--border); border-radius: 24px; background: var(--surface);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > * { grid-column: 1 / -1; position: relative; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > .bk-done-mark {
+  grid-column: 1; grid-row: 1 / 3; display: grid; place-items: center; width: 84px; height: 84px; margin: 28px 0 28px 32px;
+  border: 3px solid var(--good); border-radius: 50%; background: var(--goodbg); color: var(--good); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done-mark > * { display: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done-mark::after {
+  content: ''; width: 42px; height: 42px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > h2 { grid-column: 2; grid-row: 1; align-self: end; margin: 28px 32px 0 0; font: 600 48px/1 var(--sg-serif); letter-spacing: 0; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > h2 em { font-style: italic; color: var(--link); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > .bk-step-sub { grid-column: 2; grid-row: 2; align-self: start; max-width: none; margin: 8px 32px 28px 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-refs {
+  display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; max-width: none; margin: 20px 0 0; padding: 20px 26px 26px;
+  border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-ref { display: flex; flex-direction: column; gap: 5px; min-width: 0; margin: 0; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--field); text-align: left; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-ref span { font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-ref b { font: 800 15px var(--sg-sans); letter-spacing: 0; color: var(--text); overflow-wrap: anywhere; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-panel { margin: 20px 0 0; padding: 0; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: none; text-align: left; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-panel h3 { margin: 0; padding: 22px 26px; border-bottom: 1px solid var(--border); font: 800 21px/1.25 var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-list { margin: 0; padding: 6px 26px 12px; list-style: none; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-list li { display: flex; justify-content: space-between; gap: 12px; padding: 12px 0; border-top: 1px solid var(--border); font: 700 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-list li:first-child { border-top: 0; }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-list li span { font-weight: 500; color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-done-actions {
+  display: flex; flex-wrap: wrap; gap: 10px; justify-content: flex-start; margin: 20px 0 0; padding: 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-done-actions .bk-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 0; padding: 14px 18px; border: 1px solid var(--border); border-radius: 14px;
+  background: transparent; color: var(--text); font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none; text-decoration: none;
+}
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-done-actions .bk-btn-primary { border-color: var(--accent); background: var(--accent); color: var(--onaccent); }
+body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-demo-foot { margin: 14px 0 0; font-size: 12px; color: var(--muted); text-align: left; }
+
+/* -- 8. narrower (the boards are desktop only; a sensible stack) ------------- */
+@media (max-width: 1100px) {
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-body { grid-template-columns: minmax(0, 1fr) 320px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-grid:not(.is-single) { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step:not(.is-current) .bk-step-label { display: none; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot #bkExit { margin-right: 16px; }
+  /* No room for the date beside the times: it goes under the carrier. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-segs .bkf-seg { grid-template-columns: 92px minmax(96px, 140px) minmax(0, 1fr); row-gap: 2px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg .bkf-logo { grid-row: 1 / span 2; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-carrier { align-self: end; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-date { grid-column: 2; grid-row: 2; align-self: start; font: 700 12px var(--sg-sans); color: var(--muted); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-leg { grid-row: 1 / span 2; }
+}
+@media (max-width: 900px) {
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-body { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-side { position: static; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bkcard .bkf-itin { grid-template-columns: minmax(0, 1fr); row-gap: 14px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-head {
+    grid-column: 1; grid-row: 2; flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between;
+    padding: 14px 0 0; border-left: 0; border-top: 1px dashed var(--border);
+  }
+}
+@media (max-width: 760px) {
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pagehead { padding: 26px 12px 116px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bk-eyebrow { font-size: 12px; letter-spacing: .12em; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bk-title { font-size: 40px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bkcard { margin-top: -90px; border-radius: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bkcard .bkf-itin { padding: 18px; border-radius: 18px 18px 0 0; }
+  /* The leg: logo, carrier and date on one row; the times across the next. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-itin-segs .bkf-seg { grid-template-columns: 72px minmax(0, 1fr) auto; row-gap: 14px; column-gap: 12px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg .bkf-logo { grid-row: 1; width: 72px; height: 38px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg .bkf-logo img { max-width: 58px; max-height: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-carrier { align-self: center; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-date { grid-column: 3; grid-row: 1; align-self: center; font: 800 13px var(--sg-sans); color: var(--text); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seg-leg { grid-column: 1 / -1; grid-row: 2; grid-template-columns: 64px minmax(0, 1fr) 64px; padding: 0; gap: 12px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-time { font-size: 22px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-city { display: none; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-code::before,
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-code::after { content: none; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-leg-code { font-weight: 700; color: var(--text); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .fs-bkcard #bkSteps { padding: 14px 16px; border-radius: 0 0 17px 17px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step { gap: 6px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step:not(:last-child)::after { min-width: 6px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkSteps .bk-step.is-current .bk-step-label { display: none; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-ff-grid:not(.is-single) { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card-head { padding: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card-body { padding: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:has(.bkf-ff-grid) .bkf-card-head::after { left: 28px; }
+  /* The bar keeps booking-ref.css's rows (nothing is hidden: the trust mark
+     and the route stay, as tests/js/browser/booking-footer pins); only sizes. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot { padding-top: 10px; padding-bottom: calc(10px + env(safe-area-inset-bottom)); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot #bkExit { padding: 9px 12px; font-size: 13px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-total b { font-size: 22px; }
+  /* F3–F8 (no board below desktop): fields two up, the seat panel above the
+     map, which scrolls sideways if it must; payment methods one per row. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f, .bkf-grid > .bkf-f:nth-child(1), .bkf-grid > .bkf-f:nth-child(2) { grid-column: span 6; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f:is(.span2, .span3) { grid-column: 1 / -1; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seatwrap { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-cabin { overflow-x: auto; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opts { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-tabs, .bkf-sect { margin-left: 18px; margin-right: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-sect { padding-left: 0; padding-right: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-pays { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-paystep .bk-paytotal b { font-size: 46px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > h2 { margin-right: 18px; font-size: 34px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > .bk-step-sub { margin-right: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-refs { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-contact { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:not(:has(.bkf-ff-grid)) .bkf-card > .bkf-card-head:has(> div > .bkf-h2)::before { align-self: flex-start; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:not(:has(.bkf-ff-grid)) .bkf-card > .bkf-card-head:has(> div > .bkf-h2)::after { left: 28px; top: 28px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-step:not(:has(.bkf-ff-grid)) .bkf-card > .bkf-card-head:has(> div > .bkf-h2) > div:not(.bkf-paxpick) { flex: 1 1 0; min-width: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-card-head .bkf-paxpick { flex: 1 1 100%; }
+}
+@media (max-width: 560px) {
+  /* F3–F8 on a phone: one field per row (title beside first name), smaller seats,
+     one add-on per row; F8 drops the tick to give the heading the width. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f, .bkf-grid > .bkf-f:nth-child(1), .bkf-grid > .bkf-f:nth-child(2) { grid-column: 1 / -1; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f:nth-child(1) { grid-column: span 4; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-grid > .bkf-f:nth-child(2) { grid-column: span 8; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight :is(.bkf-cols, .bkf-seatrow2) { grid-template-columns: 22px repeat(3, 32px) 22px repeat(3, 32px) 22px; gap: 4px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-seat { width: 32px; height: 32px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-exit { font-size: 8px; letter-spacing: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-opts { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > .bk-done-mark { display: none; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > h2, .bk-done > .bk-step-sub { grid-column: 1; margin-left: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done > .bk-step-sub { grid-row: 2; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-done .bk-refs { grid-template-columns: minmax(0, 1fr); }
+
+  /* A phone: Secure Booking with the total, the route, then Back beside a
+     wide Continue on the last row. Back shows only its arrow there; font-size
+     0 hides the words but keeps them as the button's accessible name. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot #bkExit {
+    order: 3; align-self: stretch; justify-content: center; width: 48px; margin-right: 0; padding: 0; font-size: 0;
+  }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight #bkFoot #bkExit svg { width: 18px; height: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bk-foot-cta { order: 4; flex: 1 1 0; min-width: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .bk-sheet.is-flight .bkf-foot-total { padding: 0; }
+}
+
+/* ==========================================================================
+   THE BOOKING FOOTER (hero-shell.js) — quiet, in the page's colours.
+   ========================================================================== */
+body.sig.sig-flow.jw-prod[data-sp-service] #bookingFooter { background: var(--bg); color: var(--muted); border-top: 1px solid var(--border); }
+body.sig.sig-flow.jw-prod[data-sp-service] #bookingFooter a { color: var(--muted); }
+body.sig.sig-flow.jw-prod[data-sp-service] #bookingFooter a:hover { color: var(--link); }
+
+/* ==========================================================================
+   NARROWER SCREENS (the boards are desktop only; this is a sensible stack,
+   not an approved layout — see HANDOFF.md §9).
+   ========================================================================== */
+@media (max-width: 1100px) {
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .tx-flight.jf,
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.tx-flight.jf-leg-card { grid-template-columns: 200px minmax(0, 1fr) 170px; column-gap: 16px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-leg { grid-template-columns: 156px minmax(0, 1fr); column-gap: 16px; }
+}
+@media (max-width: 980px) {
+  body.sig.sig-flow.jw-prod[data-sp-service] .tx-scope .tx-layout.tx-layout-3 { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col { display: none; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col.is-open, body.sig.sig-flow.jw-prod[data-sp-service] .tx-filters.is-open { display: block; }
+  /* The Filters button opens the filters as a sheet (travel-explore.js adds
+     .tx-open to #txFilters); the sheet lives in this column, so the column
+     shows while it is open, or the sheet opened into nothing. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col:has(.tx-filters.tx-open) { display: block; }
+}
+@media (max-width: 760px) {
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.hero.is-compact { padding-top: 112px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head h1 { font-size: 40px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-dates-track { grid-template-columns: repeat(7, minmax(64px, 1fr)); overflow-x: auto; scrollbar-width: none; }
+  /* The results card's fields are taller than the landing card's (a sub-line
+     under each airport), so the shared rule's absolute swap button lands on
+     the wrong row. Here it sits between From and To, turned. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .sg-dock .flight-grid > .swap-btn {
+    position: relative; right: auto; top: auto; z-index: 2; flex: none;
+    margin: -52px auto 4px; transform: rotate(90deg);
+  }
+  body.sig.sig-flow.jw-prod[data-sp-service] .sg-dock .search-card.is-results .trip-types::before { content: none; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .tx-results-col .tx-toolbar { flex-wrap: wrap; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .tx-flight.jf { grid-template-columns: minmax(0, 1fr) auto; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-carrier { grid-column: 1 / -1; grid-row: 1; padding: 18px 18px 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-route { grid-column: 1 / -1; grid-row: 2; padding: 14px 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-fare { grid-column: 1; grid-row: 3; justify-self: start; align-self: center; padding: 0 0 14px 18px; align-items: flex-start; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .jf-select.ds-btn { grid-column: 2; grid-row: 3; margin: 0 18px 14px 0; align-self: center; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .jf-facts { grid-column: 1 / -1; grid-row: 4; padding-left: 18px; padding-right: 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList :is(.jf, .jf-leg-card) .jf-more { grid-column: 1 / -1; grid-row: 5; border-top: 0; padding-top: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf .tx-details { grid-row: 6; margin: 0 14px 14px; }
+  /* the multi-city card: sample note, carrier, route, price + Select, facts, View Details, drawer */
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.tx-flight.jf-leg-card { grid-template-columns: minmax(0, 1fr) auto; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-sample { padding: 10px 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-carrier { grid-column: 1 / -1; grid-row: 2; padding: 18px 18px 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-route { grid-column: 1 / -1; grid-row: 3; padding: 14px 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-amt { grid-column: 1; grid-row: 4; justify-self: start; padding: 0 0 0 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-tax { grid-column: 1; grid-row: 5; justify-self: start; padding: 2px 0 14px 18px; text-align: left; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jf-select.ds-btn { grid-column: 2; grid-row: 4 / span 2; margin: 0 18px 14px 0; align-self: center; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jfl-info { grid-column: 1 / -1; grid-row: 6; padding-left: 18px; padding-right: 18px; flex-direction: column; gap: 10px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .jf-more { grid-column: 1 / -1; grid-row: 7; border-top: 0; padding-top: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-leg-card .tx-details { grid-row: 8; margin: 0 14px 14px; }
+  /* the round-trip card: legs stacked, the price and Select underneath */
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList article.jf-trip { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-sample { padding: 10px 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-leg { grid-template-columns: minmax(0, 1fr); padding: 16px 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-info { grid-template-columns: minmax(0, 1fr); gap: 10px; padding: 12px 18px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-stub {
+    flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; text-align: left;
+    padding: 14px 18px 16px; border-left: 0; border-top: 1px dashed var(--border);
+  }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-kindrow { width: 100%; justify-content: flex-start; margin: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-price { align-items: flex-start; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #txFlightList .jf-trip .jft-select.ds-btn { margin-top: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .tx-head .fx-journey { margin-top: 10px; }
+  /* the itinerary stays one line on a phone: codes only, short hops */
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-route { flex-direction: row; flex-wrap: wrap; row-gap: 10px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-stop { grid-template-columns: auto; row-gap: 2px; justify-items: center; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-node { grid-row: auto; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-hop { flex: 1 1 14px; width: auto; min-width: 12px; max-width: 48px; height: 14px; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-hopline { left: 3px; right: 3px; top: 50%; bottom: auto; border-left: 0; border-top: 1.5px dashed rgba(233, 207, 142, .7); }
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-plane,
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-city { display: none; }
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-code { margin-top: 2px; font-size: 14px; }
+}

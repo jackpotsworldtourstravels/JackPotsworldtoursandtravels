@@ -13,6 +13,7 @@
 import assert from 'node:assert/strict';
 import test, { before, after } from 'node:test';
 import { Chrome, findChrome } from './cdp.mjs';
+import { flightsPath } from './responsive-helpers.mjs';   // tomorrow's flights: today's sample schedule is empty late in the evening
 
 const BASE = (process.env.JPW_BASE || 'http://127.0.0.1:8000').replace(/\/$/, '');
 let chrome = null; let skipReason = null;
@@ -37,7 +38,7 @@ test('flights: results, fare and traveller details share one content width', { t
     const page = await chrome.newPage();
     try {
       await page.viewport({ width: w, height: h, mobile: w < 600 });
-      await page.goto(BASE + '/flights');
+      await page.goto(BASE + flightsPath());
       await page.waitFor(() => document.querySelectorAll('#txFlightList .jf-select').length > 0, { timeout: 12000, label: 'results' });
       await sleep(700);
       const results = await page.eval(box('.tx-section'));
@@ -107,7 +108,7 @@ test('flights and hotels use the same content width as each other', { timeout: 6
   const problems = [];
   for (const [w, h] of VIEWPORTS) {
     const widths = {};
-    for (const [name, path, ready, sel] of [['flights', '/flights', () => document.querySelectorAll('#txFlightList .tx-flight').length > 0, '.tx-section'],
+    for (const [name, path, ready, sel] of [['flights', flightsPath(), () => document.querySelectorAll('#txFlightList .tx-flight').length > 0, '.tx-section'],
       ['hotels', '/hotels', () => document.querySelectorAll('#hrCards .hr-card').length > 0, '#hrRoot .hr-wrap']]) {
       const page = await chrome.newPage();
       try {
@@ -119,7 +120,9 @@ test('flights and hotels use the same content width as each other', { timeout: 6
       } finally { page.close(); }
     }
     if (Math.abs(widths.flights.w - widths.hotels.w) > 2) problems.push(`flights ${widths.flights.w}px vs hotels ${widths.hotels.w}px @${w}`);
-    if (w >= 1456 && Math.abs(widths.flights.w - 1296) > 2) problems.push(`the reference content width is 1296px, got ${widths.flights.w} @${w}`);
+    /* The Signature redesign (docs/web-redesign/HANDOFF.md) set the measure to its 1240px container less two 24px
+       gutters: 1192px, for flights and hotels alike. It was 1296px (1360 less 32px gutters) before. */
+    if (w >= 1456 && Math.abs(widths.flights.w - 1192) > 2) problems.push(`the reference content width is 1192px, got ${widths.flights.w} @${w}`);
   }
   assert.deepEqual(problems, [], 'flights and hotels differ');
 });
