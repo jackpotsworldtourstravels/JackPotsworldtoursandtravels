@@ -82,8 +82,7 @@
     <div class="mb-tabs" id="mbTabs" role="group" aria-label="Filter by product"></div>
     <!-- Filled by my-bookings.js from the SERVER's bookings (flights, hotels,
          tour packages). Local demo rows are not listed on this page. -->
-    <!-- Cab bookings are kept in this browser (frontend demo phase), so they
-         list even signed out; this says why the rest is missing. -->
+    <!-- Says when one part of the list (e.g. cab bookings) could not load. -->
     <p class="mb-note" id="mbNote" hidden></p>
     <div class="mb-list" id="mbList" data-ds-results></div>
   </section>
@@ -114,15 +113,12 @@
 <script src="assets/js/account-center.js?v=a37ba0eb22"></script>
 <script src="components/toast.js?v=88ab32edff"></script>
 <script src="assets/js/jp-icons.js?v=4f07b31ef1"></script>
-<script src="assets/js/booking-api.js?v=3a4c0e56eb"></script>
+<script src="assets/js/booking-api.js?v=66721ca9ef"></script>
 <script src="assets/js/booking-store.js?v=ebdfc503b2"></script>
 <script src="assets/js/booking-ticket.js?v=60fc120e74"></script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<!-- Cab bookings (frontend demo phase): CabStore, the browser store /cabs
-     writes to. Before my-bookings.js, which lists them beside the rest. -->
-<script src="assets/js/cab-data.js?v=4e50f9c55d"></script>
-<script src="assets/js/my-bookings.js?v=a300fc43a7"></script>
+<script src="assets/js/my-bookings.js?v=48dcfcfd46"></script>
 <!-- service-shell.js still runs: it owns this page's theme toggle and its
      .sp-* furniture. It renders NO header here any more - there is no
      #spHeader on the page - so the one nav bar is hero-shell.js's below,
@@ -132,6 +128,6 @@
 <script src="assets/js/hero-shell.js?v=4016f4fe8c"></script>
 <script>HeroShell.mountHeader('/my-bookings');</script>
 <script>HeroShell.mountFooter();</script>
-<script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
+<script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
 </body>
 </html>

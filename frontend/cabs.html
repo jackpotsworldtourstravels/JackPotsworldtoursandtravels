@@ -90,13 +90,15 @@
 <script>HeroShell.mountHeader('/cabs');</script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
+<!-- booking-api.js: the cab calls (search, quote, coupons, bookings, checkout,
+     reconcile). booking-pay.js needs it to open the payment for a booking. -->
+<script src="assets/js/booking-api.js?v=66721ca9ef"></script>
+<script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
 <script src="assets/js/service-directory.js?v=ebf839850d"></script>
 <!-- CAB BOOKING replaces the generic marketplace renderer on this page only
      (marketplace-services.js still serves the other service pages).
-     cab-data.js is the CabStore demo data layer (browser localStorage, shared
-     with Admin > Cab Management); cabs.js renders the customer screens. -->
-<script src="assets/js/cab-data.js?v=4e50f9c55d"></script>
-<script src="assets/js/cabs.js?v=67c95b8060"></script>
+     cabs.js renders the customer screens from /api/customer/cabs/* and
+     /api/customer/cab-bookings/* -- no fares, places or bookings in the page. -->
+<script src="assets/js/cabs.js?v=b8b3e6753a"></script>
 </body>
 </html>

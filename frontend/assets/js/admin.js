@@ -244,7 +244,7 @@ const B2C_RELOAD_ON_VISIT = new Set([
   'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-insurance',
   /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
   'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents', 'visa-support',
-  /* Cab Management (admin-cab.js) re-renders from CabStore on each visit. */
+  /* Cab Management (admin-cab.js) re-reads /api/admin/cabs on each visit. */
   'cab-dashboard', 'cab-bookings', 'cab-drivers', 'cab-vehicles', 'cab-suppliers', 'cab-pricing',
 ]);
 function navigateToSection(name, onArrive) {
@@ -469,8 +469,8 @@ function loadSection(name) {
   if (name === 'visa-types') return initVisaTypes();
   if (name === 'visa-documents') return initVisaDocuments();
   if (name === 'visa-support') return initVisaSupport();
-  /* Cab Management. Defined in admin-cab.js (after cab-data.js), loaded after
-     this file. Frontend demo phase: browser-storage data shared with /cabs. */
+  /* Cab Management. Defined in admin-cab.js, loaded after this file; every
+     screen reads /api/admin/cabs. */
   if (name === 'cab-dashboard') return initCabDashboard();
   if (name === 'cab-bookings') return initCabBookings();
   if (name === 'cab-drivers') return initCabDrivers();

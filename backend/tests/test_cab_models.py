@@ -497,51 +497,76 @@ def test_customer_with_cab_booking_cannot_be_deleted(cab_db, cab_customer):
 
 
 # ---------------------------------------------------------------------------
-# Seed accuracy: migration 0110's reference data IS the frontend demo's
+# Seed accuracy. Migration 0110 seeded the rate card the frontend demo shipped
+# (cab-data.js, removed in Stage 4 when /cabs moved onto the API). The values
+# are pinned here so the seed cannot drift silently.
 # ---------------------------------------------------------------------------
-def _frontend(name):
-    path = FRONTEND_JS / name
+FRONTEND_ROOT = FRONTEND_JS.parent.parent
+
+
+def _frontend(rel):
+    path = FRONTEND_ROOT / rel
     if not path.exists():
-        pytest.skip(f"{name} not in this checkout")
+        pytest.skip(f"{rel} not in this checkout")
     return path.read_text(encoding="utf-8")
 
 
-def test_seed_models_match_cab_data_js():
-    js = _frontend("cab-data.js")
-    rx = re.compile(
-        r"\{ id: '(\w+)', name: '([^']+)', category: '(\w+)', seats: (\d+), luggage: (\d+), "
-        r"ac: (true|false), fuel: '(\w+)', exact: (true|false), rating: ([\d.]+), mult: ([\d.]+)"
-    )
-    frontend = [
-        (c, n, cat, int(s), int(l), ac == "true", f, ex == "true", float(m), float(r))
-        for c, n, cat, s, l, ac, f, ex, r, m in rx.findall(js)
-    ]
-    assert len(frontend) == 12
-    assert list(_load_migration().SEED_MODELS) == frontend
-
-
-def test_seed_pricing_matches_cab_data_js():
-    js = _frontend("cab-data.js")
+def test_seed_models_are_the_shipped_rate_card():
     mig = _load_migration()
-    fares = {
-        cat: tuple(int(x) for x in vals) for cat, *vals in re.findall(
-            r"(hatchback|sedan|suv|premium): \{ baseFare: (\d+), perKm: (\d+), driverAllowance: (\d+), "
-            r"nightCharge: (\d+), tollPer100Km: (\d+) \}", js)
+    assert [(m[0], m[2], m[3], m[8]) for m in mig.SEED_MODELS] == [
+        ("wagonr", "hatchback", 4, 0.85), ("swift", "hatchback", 4, 1.0), ("tiago", "hatchback", 4, 0.96),
+        ("aura", "sedan", 4, 0.88), ("dzire", "sedan", 4, 1.0), ("etios", "sedan", 4, 1.04),
+        ("ertiga", "suv", 6, 0.92), ("innova", "suv", 7, 1.0), ("crysta", "suv", 7, 1.15),
+        ("hycross", "premium", 7, 0.9), ("camry", "premium", 4, 1.0), ("eclass", "premium", 4, 1.45),
+    ]
+
+
+def test_seed_pricing_is_the_shipped_rate_card():
+    mig = _load_migration()
+    assert mig.SEED_FARES == {
+        "hatchback": (250, 11, 300, 200, 150), "sedan": (300, 13, 350, 250, 150),
+        "suv": (400, 17, 400, 300, 175), "premium": (800, 28, 500, 400, 200),
     }
-    assert fares == mig.SEED_FARES
-
-    def num(key):
-        return int(re.search(rf"\b{key}: (\d+)", js).group(1))
     s = mig.SEED_SETTINGS
-    assert (s["airport_fee"], s["min_km_per_day"], s["gst_pct"]) == (num("airportFee"), num("minKmPerDay"), num("gstPct"))
-    assert (s["night_start_hour"], s["night_end_hour"]) == (num("nightStart"), num("nightEnd"))
-    assert (s["free_cancel_hours"], s["partial_charge_pct"], s["no_refund_hours"]) == (
-        num("freeHours"), num("partialPct"), num("noRefundHours"))
+    assert (s["airport_fee"], s["min_km_per_day"], s["gst_pct"]) == (150, 250, 5)
+    assert (s["night_start_hour"], s["night_end_hour"]) == (22, 6)
+    assert (s["free_cancel_hours"], s["partial_charge_pct"], s["no_refund_hours"]) == (6, 25, 2)
+    assert s["min_lead_minutes"] == 60
+    assert mig.SEED_RENTALS == {"4h40": (4, 40), "8h80": (8, 80), "12h120": (12, 120)}
 
-    rentals = {c: (int(h), int(k)) for c, h, k in re.findall(r"\{ id: '(\w+)', hours: (\d+), km: (\d+)", js)}
-    assert rentals == mig.SEED_RENTALS
-    lead = re.search(r"Date\.now\(\) \+ (\d+) \* 60000", _frontend("cabs.js"))
-    assert lead and int(lead.group(1)) == s["min_lead_minutes"]
+
+# ---------------------------------------------------------------------------
+# Stage 4 guard: the cab screens are server-backed. No browser store, no
+# client-side pricing, no demo payments -- the API is the only source.
+# ---------------------------------------------------------------------------
+CAB_SCREENS = ("assets/js/cabs.js", "assets/js/admin-cab.js", "assets/js/my-bookings.js")
+
+
+def test_cab_demo_store_is_gone():
+    assert not (FRONTEND_JS / "cab-data.js").exists()
+    for page in ("cabs.html", "my-bookings.html", "admin/index.html"):
+        assert "cab-data.js" not in _frontend(page), page
+
+
+@pytest.mark.parametrize("rel", CAB_SCREENS)
+def test_cab_screens_hold_no_store_prices_or_demo_payments(rel):
+    js = _frontend(rel)
+    for banned in ("CabStore", "priceFor", "demo_paid", "resetSamples", "DEFAULT_PRICING"):
+        assert banned not in js, f"{rel} still references {banned}"
+    assert not re.search(r"localStorage\.setItem\([^)]*cab", js, re.I), f"{rel} writes cab data to localStorage"
+
+
+def test_cab_screens_call_the_cab_api():
+    api = _frontend("assets/js/booking-api.js")
+    for path in ("/api/customer/cabs/search", "/api/customer/cabs/quote", "/api/customer/cab-bookings"):
+        assert path in api
+    for call in ("searchCabs", "quoteCab", "createCabBooking", "getCabBooking", "cancelCabBooking"):
+        assert "A." + call in _frontend("assets/js/cabs.js"), call
+    assert "listCabBookings" in _frontend("assets/js/my-bookings.js")
+    assert "/api/admin/cabs" in _frontend("assets/js/admin-cab.js")
+    assert "expected_version" in _frontend("assets/js/admin-cab.js")
+    pay = _frontend("assets/js/booking-pay.js")
+    assert "/api/customer/cab-bookings/" in pay or "startCabCheckout" in pay
 
 
 def test_migration_widens_the_notification_outbox_check():

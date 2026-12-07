@@ -25,47 +25,43 @@ const MyBookings = (function () {
   let signedInNow = false;
   let filter = 'all';
 
-  /* CAB BOOKINGS — FRONTEND DEMO PHASE.
-     Cabs have no server yet: /cabs keeps its bookings in this browser through
-     CabStore (cab-data.js). They are listed here beside the server's bookings
-     so a traveller finds every trip in one place, but only the ones made on
-     /cabs in THIS browser (source 'customer'), never the sample rows the demo
-     seeds, and each card says it is a demo. Details, the driver, cancellation
-     and the refund live on the cab page itself, which every card links to.
-     When the cab backend exists, these rows come from BookingStore instead and
-     this block goes. */
+  /* CAB BOOKINGS come from the cab API (/api/customer/cab-bookings), not
+     BookingStore: cabs have their own tables, checkout and cancellation. They
+     are listed here beside the other bookings so a traveller finds every trip
+     in one place. Details, the driver, cancellation and the refund live on the
+     cab page itself, which every card links to. Payment goes through
+     BookingPay (kind 'cab') on that page, so the server decides what is paid. */
   const CAB_DONE = ['completed', 'no_show'];
-  function cabRows() {
-    if (typeof CabStore === 'undefined') return [];
-    try {
-      return CabStore.listBookings().filter(b => b.source === 'customer').map(b => {
-        const st = CabStore.status(b.status);
-        const trip = CabStore.tripType(b.tripType);
-        const from = (b.pickup && b.pickup.name) || '—';
-        const to = b.tripType === 'rental' ? 'Local rental' : ((b.drop && b.drop.name) || '—');
-        const paid = b.paymentStatus === 'demo_paid' ? 'Demo paid'
-          : b.paymentStatus === 'refunded' ? 'Refunded (demo)' : CabStore.paymentLabel(b.paymentStatus);
-        return {
-          id: 'cab:' + b.ref, kind: 'cab', kindLabel: 'Cab', icon: 'cabs', demo: true,
-          ref: b.ref, cabStatus: b.status,
-          title: from + ' → ' + to,
-          subtitle: [trip.label, b.vehicle && b.vehicle.name, paid].filter(Boolean).join(' · '),
-          travelDate: String(b.pickupAt || '').slice(0, 10),
-          passengers: Array.from({ length: +b.passengers || 1 }, () => ({})),
-          bookedAt: b.createdAt,
-          status: b.status === 'cancelled' ? 'Cancelled' : st.cust,
-          total: (b.fare && b.fare.total) || 0,
-          refund: b.cancellation && b.cancellation.refundAmount != null && b.refundStatus !== 'not_applicable'
-            ? CabStore.refundLabel(b.refundStatus) + ' · ' + money(b.cancellation.refundAmount) : '',
-          href: '/cabs#/bookings/' + encodeURIComponent(b.ref),
-          payHref: '/cabs#/pay/' + encodeURIComponent(b.ref),
-        };
-      });
-    } catch (e) { return []; }
+  const CAB_STATUS = { pending: 'Pending', confirmed: 'Confirmed', driver_assigned: 'Driver assigned',
+    on_trip: 'On trip', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No show' };
+  const CAB_TRIP = { oneway: 'One way', round: 'Round trip', rental: 'Local rental', airport: 'Airport transfer' };
+  const CAB_PAY = { captured: 'Paid', refunded: 'Refunded', failed: 'Payment failed', expired: 'Payment expired',
+    cancelled: 'Payment cancelled', processing: 'Payment processing', authorized: 'Payment processing' };
+  let cabServerRows = [];
+  async function cabBookings() {
+    if (typeof BookingApi === 'undefined' || !BookingApi.listCabBookings) return [];
+    const list = await BookingApi.listCabBookings();
+    return (Array.isArray(list) ? list : []).map(b => {
+      const from = (b.pickup && b.pickup.name) || '—';
+      const to = b.trip_type === 'rental' ? 'Local rental' : ((b.drop && b.drop.name) || '—');
+      const pay = b.payment ? (CAB_PAY[b.payment.status] || '') : '';
+      return {
+        id: 'cab:' + b.booking_ref, kind: 'cab', kindLabel: 'Cab', icon: 'cabs', demo: false,
+        ref: b.booking_ref, cabStatus: b.status,
+        title: from + ' → ' + to,
+        subtitle: [CAB_TRIP[b.trip_type] || b.trip_type, b.car && b.car.model_name, pay].filter(Boolean).join(' · '),
+        travelDate: String(b.pickup_at || '').slice(0, 10),
+        passengers: Array.from({ length: +b.passengers || 1 }, () => ({})),
+        bookedAt: b.created_at,
+        status: CAB_STATUS[b.status] || b.status,
+        total: (b.fare && b.fare.total) || 0,
+        href: '/cabs#/bookings/' + encodeURIComponent(b.booking_ref),
+        payHref: '/cabs#/pay/' + encodeURIComponent(b.booking_ref),
+      };
+    });
   }
   function mergeRows() {
-    const cabs = cabRows();
-    rows = (signedInNow ? serverRows : []).concat(cabs)
+    rows = (signedInNow ? serverRows.concat(cabServerRows) : [])
       .sort((x, y) => String(y.bookedAt || '').localeCompare(String(x.bookedAt || '')));
   }
 
@@ -194,8 +190,8 @@ const MyBookings = (function () {
      ride booked for this morning that is still on its way is not "past". */
   const isPast = b => b.kind === 'cab' ? CAB_DONE.indexOf(b.cabStatus) !== -1
     : !!b.travelDate && String(b.travelDate).slice(0, 10) < today();
-  /* A cab is paid on the cab page (demo), so BookingPay knows nothing of it:
-     an unpaid cab booking still counts as awaiting payment here. */
+  /* A cab is paid on the cab page (BookingPay, kind 'cab'); an unpaid cab
+     booking the server still holds counts as awaiting payment here. */
   const needsPay = b => b.kind === 'cab' ? b.cabStatus === 'pending' : payable(b);
   const isUpcoming = b => !isCancelled(b) && !isPast(b);
 
@@ -245,7 +241,6 @@ const MyBookings = (function () {
           <div><dt>Reference</dt><dd>${esc(b.ref || b.id)}</dd></div>
           ${b.pnr ? `<div><dt>PNR</dt><dd>${esc(b.pnr)}</dd></div>` : ''}
           ${b.policyNo ? `<div><dt>Policy no.</dt><dd>${esc(b.policyNo)}</dd></div>` : ''}
-          ${b.kind === 'cab' ? `<div><dt>Mode</dt><dd class="mbc-demo">Demo booking</dd></div>` : ''}
           ${b.refund ? `<div><dt>Refund</dt><dd>${esc(b.refund)}</dd></div>` : ''}
           <div><dt>${b.kind === 'insurance' ? 'Cover' : b.kind === 'cab' ? 'Pickup' : 'Travel date'}</dt><dd>${esc(fmt(b.travelDate))}${b.endDate ? ' – ' + esc(fmt(b.endDate)) : ''}</dd></div>
           <div><dt>Travellers</dt><dd>${esc((b.passengers || []).length || 1)}</dd></div>
@@ -375,18 +370,9 @@ const MyBookings = (function () {
     signedInNow = signedIn;
     const note = document.getElementById('mbNote');
     if (!signedIn) {
-      /* Cab bookings live in this browser, not the account, so they still
-         show signed out; the server's bookings wait for a sign-in. */
+      serverRows = []; cabServerRows = [];
       mergeRows();
       paintHero(); renderSegments(); renderTabs();
-      if (rows.length) {
-        if (note) {
-          note.innerHTML = 'Showing cab bookings saved in this browser. <a href="/login">Sign in</a> to see your flights, hotels and tour packages too.';
-          note.hidden = false;
-        }
-        render();
-        return;
-      }
       if (host) state(host, { kind: 'expired', kicker: 'Signed out', title: 'Sign in to see your bookings',
         body: 'Your bookings are kept with your account, so they are the same on every device.',
         actions: [{ label: 'Sign in', href: '/login' }] });
@@ -394,14 +380,20 @@ const MyBookings = (function () {
     }
     if (host && typeof DS !== 'undefined' && !rows.length) DS.skeleton(host, 'row', 3);
     try {
-      const [bookings, policies] = await Promise.all([
+      const [bookings, policies, cabs] = await Promise.all([
         BookingStore.list(),
         /* Insurance is a separate service: if it fails, show the bookings anyway. */
         insurancePolicies().catch(() => []),
+        /* So are cabs. A failure is said, not hidden behind an empty list. */
+        cabBookings().catch(() => null),
       ]);
+      cabServerRows = cabs || [];
       serverRows = bookings.filter(b => b.demo === false).concat(policies);
       mergeRows();
-      if (note) note.hidden = true;
+      if (note) {
+        note.textContent = cabs === null ? 'Your cab bookings could not be loaded just now. Refresh to try again.' : '';
+        note.hidden = cabs !== null;
+      }
     } catch (err) {
       if (host) state(host, { kind: navigator.onLine === false ? 'offline' : 'error', title: 'We could not load your bookings',
         actions: [{ label: 'Try again', onClick: () => refresh() }] });
@@ -541,13 +533,6 @@ const MyBookings = (function () {
     if (!document.getElementById('mbList')) return;
     const back = handlePaymentReturn();
     bind();
-    /* A cab booking changed — paid, cancelled here, or updated by the admin
-       portal in another tab. Rebuild from the server rows already held; the
-       server is not asked again for a change that is not its own. */
-    if (typeof CabStore !== 'undefined') CabStore.onChange(() => {
-      if (!signedInNow && !cabRows().length) return refresh();
-      mergeRows(); paintHero(); renderSegments(); renderTabs(); render();
-    });
     await refresh();
 
     if (back) {

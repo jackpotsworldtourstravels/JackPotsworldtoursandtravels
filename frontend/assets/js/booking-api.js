@@ -391,6 +391,24 @@ const BookingApi = (function () {
     post(`/api/customer/hotel-bookings/${encodeURIComponent(ref)}/reconcile`,
          handler || {});
 
+  /* CABS. Search, quote and coupon calls carry the trip only -- never a fare.
+     Every rupee on the cab screens is the last figure the server returned, and
+     the booking is re-priced server-side when it is written. */
+  const cabRef = (ref) => `/api/customer/cab-bookings/${encodeURIComponent(ref)}`;
+  const cabLocations = (q, kind, limit) => get('/api/customer/cabs/locations', { q: q || undefined, kind, limit });
+  const cabOptions = () => get('/api/customer/cabs/options');
+  const searchCabs = (trip) => post('/api/customer/cabs/search', trip);
+  const quoteCab = (trip) => post('/api/customer/cabs/quote', trip);
+  const validateCabCoupon = (trip) => post('/api/customer/cabs/coupons/validate', trip);
+  const cabCoupons = (tripType) => get('/api/customer/cabs/coupons', { trip_type: tripType });
+  const createCabBooking = (payload) => post('/api/customer/cab-bookings', payload);
+  const listCabBookings = () => get('/api/customer/cab-bookings');
+  const getCabBooking = (ref) => get(cabRef(ref));
+  const cabCancellationQuote = (ref) => get(`${cabRef(ref)}/cancellation-quote`);
+  const cancelCabBooking = (ref, reason) => post(`${cabRef(ref)}/cancel`, { reason: reason || null });
+  const startCabCheckout = (ref, idempotencyKey) => post(`${cabRef(ref)}/checkout`, { idempotency_key: idempotencyKey });
+  const reconcileCabBooking = (ref, handler) => post(`${cabRef(ref)}/reconcile`, handler || {});
+
   /* reconcilePackageBooking() asks OUR server to ask the PROVIDER where the
      payment actually stands, and returns the booking status that came back.
 
@@ -557,6 +575,9 @@ const BookingApi = (function () {
     paymentConfig, startPackageCheckout, reconcilePackageBooking,
     startFlightCheckout, reconcileFlightBooking,
     startHotelCheckout, reconcileHotelBooking,
+    cabLocations, cabOptions, searchCabs, quoteCab, validateCabCoupon, cabCoupons,
+    createCabBooking, listCabBookings, getCabBooking, cabCancellationQuote, cancelCabBooking,
+    startCabCheckout, reconcileCabBooking,
     packageAddons, quotePackage, createPackageBooking, listPackageBookings,
     getPackageBooking, payPackageBooking, cancelPackageBooking,
     packagePayload, packageAddonPayload,

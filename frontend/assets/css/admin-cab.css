@@ -68,3 +68,16 @@
   .cba-kpis { grid-template-columns: repeat(2, minmax(0, 1fr)); }
   .cba-vd, .cba-acts, .cba-pol, .cba-dl2 { grid-template-columns: 1fr !important; }
 }
+
+/* Server-backed states (Stage 4): payment codes from /api/admin/cabs, loading and error rows. */
+.cba-pay[data-pay="captured"] { background: rgba(22,163,74,.13); color: #15803d; }
+.cba-pay[data-pay="created"], .cba-pay[data-pay="processing"], .cba-pay[data-pay="authorized"] { background: rgba(180,83,9,.13); color: #92400e; }
+.cba-pay[data-pay="expired"], .cba-pay[data-pay="cancelled"] { background: rgba(220,38,38,.12); color: #b91c1c; }
+.cba-ref[data-ref="requested"] { background: rgba(180,83,9,.13); color: #92400e; }
+.cba-av[data-av="off_duty"] { background: rgba(100,116,139,.14); color: #475569; }
+.cba-st[data-st="no_show"] { background: rgba(100,116,139,.18); color: #334155; }
+.cba-loading { padding: 28px 0; }
+.cba-error { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+.cba-range { margin-bottom: 12px; }
+.cba-review li span { white-space: normal; }
+.cba-prc input[type=number] { max-width: 110px; }
