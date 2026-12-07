@@ -44,7 +44,7 @@ class FlightSupplierOption(BaseModel):
     integrated: bool
     #: True for the one currently answering flight searches.
     active: bool
-    #: Whether it holds what it needs to answer (a test token, for Duffel).
+    #: Whether it holds what it needs to answer (TBO credentials).
     #: Never the credential itself.
     configured: bool
     note: str

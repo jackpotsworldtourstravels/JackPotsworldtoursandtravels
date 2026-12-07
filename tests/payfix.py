@@ -153,7 +153,7 @@ class PaymentFixture:
         self.merchant_token = create_access_token(merchant.user_id) if merchant else None
 
         self.provider = (C.settings.payment_provider or "mock").strip().lower()
-        self.webhook_secret = C.settings.razorpay_webhook_secret or "mock_secret"
+        self.webhook_secret = "mock_secret"
         self.webhook_path = f"/api/webhooks/payments/{self.provider}"
 
         self._booking_ids: list[int] = []

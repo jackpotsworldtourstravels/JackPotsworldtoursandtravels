@@ -384,8 +384,8 @@ test('live mode is never reached by default, and a live row is neither sample no
     seen.push(u);
     // The frontend reads /suppliers once to learn the active provider before it
     // searches; answer that, then answer the searches themselves.
-    if (u.includes('/suppliers')) return { ok: true, json: async () => ({ flights: 'duffel', hotels: 'catalogue' }) };
-    return { ok: true, json: async () => ({ results: [{ no: 'XX100', airline: 'Test Air', to: 'BLR', dep: '06:00', arr: '07:00', supplier: 'duffel' }] }) };
+    if (u.includes('/suppliers')) return { ok: true, json: async () => ({ flights: 'tbo', hotels: 'catalogue' }) };
+    return { ok: true, json: async () => ({ results: [{ no: 'XX100', airline: 'Test Air', to: 'BLR', dep: '06:00', arr: '07:00', supplier: 'tbo' }] }) };
   };
   TD.config.useLiveApi.flights = true;
   const q = d => TD.flightQuery({ from: 'HYD', to: 'BLR', date: d, pax: { adults: 2, children: 0, infants: 1 }, cabin: 'premium' });

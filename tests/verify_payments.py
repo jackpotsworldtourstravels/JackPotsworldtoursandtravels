@@ -653,8 +653,6 @@ check("succeeds cleanly on retry", fx.booking_row(bk).status == "confirmed")
 # =========================================================================
 section(9, "SECRET EXPOSURE")
 SECRETS = {
-    "key_secret": C.settings.razorpay_key_secret,
-    "webhook_secret": C.settings.razorpay_webhook_secret,
     "jwt": C.settings.jwt_secret_key,
 }
 st, cfg = call("/api/customer/payments/config")
@@ -687,9 +685,7 @@ logtext = subprocess.run(
      str(ROOT / "backend/app/routers/payment_webhooks.py")],
     capture_output=True, text=True).stdout
 check("no log line interpolates a secret",
-      "key_secret" not in logtext and "webhook_secret" not in logtext
-      or "_redact" in inspect.getsource(
-          __import__("app.services.payments.razorpay_provider", fromlist=["x"])))
+      "key_secret" not in logtext and "webhook_secret" not in logtext)
 
 # =========================================================================
 section(10, "SENSITIVE PAYMENT DATA")
@@ -956,113 +952,6 @@ check("repeated reconciles leave exactly one captured payment",
 check("and no secret leaked into any reconcile response",
       "secret" not in json.dumps(body or {}).lower(), str(body))
 fx.release(b_rc2)
-
-# =========================================================================
-section(17, "CHECKOUT IDEMPOTENCY")
-#
-# Razorpay's receipt is NOT an idempotency key on this platform: duplicate
-# receipts are accepted (uniqueness is an opt-in account setting) and
-# GET /v1/orders?receipt= does not filter. Both verified against a live test
-# account on 2026-09-02. The adapter therefore looks the order up client-side
-# and, when the caller says one may already exist, does so BEFORE creating.
-#
-# No network here: _request is stubbed, so these assert the adapter's logic
-# rather than Razorpay's uptime.
-from app.services.payments.razorpay_provider import RazorpayProvider
-
-def _rzp(pages):
-    """An adapter whose only provider contact is a scripted _request."""
-    a = RazorpayProvider(key_id="rzp_test_x", key_secret="s", webhook_secret="w")
-    a.calls = []
-    def fake(method, path, **kw):
-        a.calls.append(f"{method} {path}")
-        if method == "GET" and path == "/orders":
-            skip = (kw.get("params") or {}).get("skip", 0) // 100
-            return {"items": pages[skip] if skip < len(pages) else []}
-        if method == "POST" and path == "/orders":
-            return {"id": "order_NEW", "amount": (kw.get("json_body") or {})["amount"],
-                    "currency": "INR", "status": "created"}
-        raise AssertionError(f"unexpected {method} {path}")
-    a._request = fake
-    return a
-
-_order = lambda i, r, st="created", amt=150000: {
-    "id": i, "receipt": r, "status": st, "amount": amt, "currency": "INR"}
-_mk = dict(amount_minor=150000, currency="INR", reference="JPP-T")
-
-# -- the happy path must not pay for the fix -------------------------------
-a = _rzp([[]])
-s = a.create_checkout(idempotency_key="key_aaaaaaaa", **_mk)
-check("a first attempt makes exactly one provider call (no lookup)",
-      a.calls == ["POST /orders"], str(a.calls))
-check("...and returns the new order", s.order_id == "order_NEW", s.order_id)
-
-# -- the retry looks BEFORE it creates -------------------------------------
-a = _rzp([[_order("order_OLD", "key_bbbbbbbb")]])
-s = a.create_checkout(idempotency_key="key_bbbbbbbb", may_exist=True, **_mk)
-check("may_exist reuses the order already opened under this key",
-      s.order_id == "order_OLD", s.order_id)
-check("...and never POSTs a second order",
-      "POST /orders" not in a.calls, str(a.calls))
-check("...and the reused session is a complete one the browser can use",
-      s.publishable_key == "rzp_test_x" and s.currency == "INR"
-      and s.amount_minor == 150000 and s.redirect_url is None
-      and s.options.get("description") == "JPP-T", str(s))
-
-# -- nothing to recover: it still creates ----------------------------------
-a = _rzp([[_order("order_SOMEONE_ELSE", "different_key")]])
-s = a.create_checkout(idempotency_key="key_cccccccc", may_exist=True, **_mk)
-check("a receipt belonging to another key is NOT reused",
-      s.order_id == "order_NEW", s.order_id)
-check("...so an order is created after the lookup finds nothing",
-      a.calls[-1] == "POST /orders", str(a.calls))
-
-# -- duplicates already on the account: the paid one must win --------------
-a = _rzp([[_order("order_UNPAID", "key_dddddddd"),
-           _order("order_PAID", "key_dddddddd", st="paid"),
-           _order("order_TRIED", "key_dddddddd", st="attempted")]])
-s = a.create_checkout(idempotency_key="key_dddddddd", may_exist=True, **_mk)
-check("when several orders share a receipt the PAID one is reused",
-      s.order_id == "order_PAID", s.order_id)
-# Reusing a merely-created sibling would show a paid customer a fresh checkout.
-
-# -- a lookup that fails must not be read as 'no order exists' -------------
-a = _rzp([[]])
-def _boom(method, path, **kw):
-    a.calls.append(f"{method} {path}")
-    if path == "/orders" and method == "GET":
-        raise V.payment_providers.PaymentFailed("HTTP 502")
-    return {"id": "order_NEW", "amount": 150000, "currency": "INR", "status": "created"}
-a._request = _boom
-s = a.create_checkout(idempotency_key="key_eeeeeeee", may_exist=True, **_mk)
-check("a failed lookup falls through to creating rather than raising",
-      s.order_id == "order_NEW", s.order_id)
-
-# -- the scan is bounded ---------------------------------------------------
-import app.services.payments.razorpay_provider as _R
-check("the recovery scan is capped at 2 pages",
-      _R.RECOVERY_MAX_PAGES == 2, str(_R.RECOVERY_MAX_PAGES))
-a = _rzp([[_order(f"o{i}", "nope") for i in range(100)],
-          [_order(f"p{i}", "nope") for i in range(100)],
-          [_order("order_TOO_DEEP", "key_ffffffff")]])
-s = a.create_checkout(idempotency_key="key_ffffffff", may_exist=True, **_mk)
-check("...so a match beyond the cap is not searched for indefinitely",
-      s.order_id == "order_NEW" and a.calls.count("GET /orders") == 2, str(a.calls))
-
-# -- the whole point: the SERVICE must pass may_exist ----------------------
-# Asserted on the source because the condition it encodes -- "a row claimed
-# this key but has no order id" -- is the entire fix, and a refactor that
-# dropped the argument would silently restore the duplicate-order bug.
-_svc = inspect.getsource(__import__(
-    "app.services.customer_package_booking_service", fromlist=["x"]))
-check("start_checkout passes may_exist to the provider",
-      "may_exist=existing is not None" in _svc)
-
-# -- and the mock must accept it, or the suite tests a different contract --
-_mock = inspect.getsource(__import__(
-    "app.services.payments.mock_provider", fromlist=["x"]))
-check("the mock provider accepts may_exist too",
-      "may_exist" in _mock)
 
 # =========================================================================
 section(18, "B2B REGRESSION")
