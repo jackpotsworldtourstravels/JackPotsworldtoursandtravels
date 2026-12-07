@@ -62,7 +62,7 @@ class FakeSession:
         self._routes = routes
         self.calls = []
 
-    def post(self, url, headers=None, json=None, timeout=None):
+    def post(self, url, headers=None, json=None, timeout=None, auth=None):
         self.calls.append(url)
         for needle, value in self._routes.items():
             if needle in url:

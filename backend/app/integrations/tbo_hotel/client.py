@@ -20,10 +20,13 @@ the outcome UNKNOWN and is resolved with GetBookingDetail, never a blind retry.
 Cancellation is asynchronous: SendChangeRequest opens a request and the final
 charge/refund arrive via GetChangeRequestStatus — never report an instant refund.
 
-OPEN QUESTION for certification: the TBO Holidays static host's authentication
-(Basic vs TokenId) is not pinned by the web-sourced hotel guide. The static
-methods here send the documented body WITHOUT a session token; confirm the real
-scheme against the live Swagger before relying on them in production.
+STATIC HOST AUTHENTICATION. The TBO Holidays static host uses HTTP Basic auth
+with a SEPARATE username/password pair that TBO's support team issues on
+request — explicitly for static data pulls, not the agency's live API account.
+Those credentials, when set, are attached to every static call; when unset the
+call goes out unauthenticated, exactly as before, so a fresh checkout and the
+existing test suite keep working. See ``settings.tbo_hotel_static_username`` /
+``tbo_hotel_static_password``.
 """
 from __future__ import annotations
 
@@ -49,11 +52,21 @@ class TBOHotelClient:
         search_base_url: str | None = None,
         book_base_url: str | None = None,
         static_base_url: str | None = None,
+        static_username: str | None = None,
+        static_password: str | None = None,
     ) -> None:
         self._session = session or default_session()
         self._search_base = (search_base_url or settings.tbo_hotel_search_base_url).rstrip("/")
         self._book_base = (book_base_url or settings.tbo_hotel_book_base_url).rstrip("/")
         self._static_base = (static_base_url or settings.tbo_hotel_static_base_url).rstrip("/")
+        user = static_username if static_username is not None else settings.tbo_hotel_static_username
+        pw = static_password if static_password is not None else settings.tbo_hotel_static_password
+        user = (user or "").strip()
+        pw = (pw or "").strip()
+        # Basic auth needs the pair — half of it is treated as unset so a
+        # misconfigured deployment degrades to "no auth" rather than sending
+        # Authorization: Basic base64(:password).
+        self._static_auth: tuple[str, str] | None = (user, pw) if user and pw else None
 
     @staticmethod
     def is_configured() -> bool:
@@ -139,14 +152,28 @@ class TBOHotelClient:
 
     # -- static content (TBO Holidays host) -------------------------------- #
 
+    def _static_read(self, path: str, body: Mapping[str, Any]) -> dict:
+        """A static-host POST — HTTP Basic auth, no TokenId, no EndUserIp.
+
+        Attaches the dedicated static-data credentials when configured; sends
+        the request unauthenticated when they are not, preserving the fresh
+        checkout's behaviour.
+        """
+        return self._session.post_read(self._static_base, path, body, auth=self._static_auth)
+
     def country_list(self) -> dict:
-        return self._session.post_read(self._static_base, "/CountryList", {})
+        """``GET /CountryList`` on the TBO Holidays static host.
+
+        The method is GET, not POST — the static host answers 405 on POST for
+        this one path. The other three static methods take a body and are POST.
+        """
+        return self._session.get_read(self._static_base, "/CountryList", auth=self._static_auth)
 
     def city_list(self, country_code: str) -> dict:
-        return self._session.post_read(self._static_base, "/CityList", schemas.city_list_body(country_code))
+        return self._static_read("/CityList", schemas.city_list_body(country_code))
 
     def hotel_code_list(self, city_code: int) -> dict:
-        return self._session.post_read(self._static_base, "/TBOHotelCodeList", schemas.hotel_code_list_body(city_code))
+        return self._static_read("/TBOHotelCodeList", schemas.hotel_code_list_body(city_code))
 
     def hotel_details(self, hotel_codes: str | Sequence[Any], **kwargs: Any) -> dict:
-        return self._session.post_read(self._static_base, "/Hoteldetails", schemas.hotel_details_body(hotel_codes, **kwargs))
+        return self._static_read("/Hoteldetails", schemas.hotel_details_body(hotel_codes, **kwargs))

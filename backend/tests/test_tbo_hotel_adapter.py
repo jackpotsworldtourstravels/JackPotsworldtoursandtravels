@@ -42,9 +42,29 @@ class FakeSession:
     def __init__(self, routes):
         self._routes = routes
         self.calls = []
+        # Per-call records so a test can pin WHAT was sent (not just WHERE):
+        # body + headers + auth + verb, keyed the same way as .calls.
+        self.bodies: list[dict] = []
+        self.auths: list[tuple[str, str] | None] = []
+        self.methods: list[str] = []
 
-    def post(self, url, headers=None, json=None, timeout=None):
+    def post(self, url, headers=None, json=None, timeout=None, auth=None):
         self.calls.append(url)
+        self.bodies.append(dict(json or {}))
+        self.auths.append(auth)
+        self.methods.append("POST")
+        return self._lookup(url)
+
+    def get(self, url, headers=None, timeout=None, auth=None):
+        # GET carries no body; record an empty one so index parity with
+        # .calls / .auths / .methods is kept.
+        self.calls.append(url)
+        self.bodies.append({})
+        self.auths.append(auth)
+        self.methods.append("GET")
+        return self._lookup(url)
+
+    def _lookup(self, url):
         for needle, value in self._routes.items():
             if needle in url:
                 if isinstance(value, list):
@@ -57,11 +77,25 @@ class FakeSession:
     def count(self, needle):
         return sum(1 for u in self.calls if needle in u)
 
+    def auth_for(self, needle):
+        """The auth value sent on the first call whose URL contains ``needle``."""
+        for url, auth in zip(self.calls, self.auths):
+            if needle in url:
+                return auth
+        raise AssertionError(f"no call matched {needle}")
+
+    def body_for(self, needle):
+        """The body sent on the first call whose URL contains ``needle``."""
+        for url, body in zip(self.calls, self.bodies):
+            if needle in url:
+                return body
+        raise AssertionError(f"no call matched {needle}")
+
 
 AUTH_OK = FakeResponse(200, {"Status": 1, "TokenId": TOKEN, "Member": {"MemberId": 1, "AgencyId": 2}})
 
 
-def _client(routes):
+def _client(routes, *, static_username=None, static_password=None):
     fake = FakeSession({"/Authenticate": AUTH_OK, **routes})
     sess = TBOSession(
         client_id="SANDBOX_CID", username="jackpots-api", password="pw",
@@ -73,6 +107,8 @@ def _client(routes):
         search_base_url="http://affiliate.test/HotelAPI",
         book_base_url="http://hotelbe.test/hotelservice.svc/rest",
         static_base_url="http://static.test/TBOHolidays_HotelAPI",
+        static_username=static_username,
+        static_password=static_password,
     )
     return client, fake
 
@@ -198,6 +234,88 @@ def test_switch_recognises_tbo(monkeypatch):
     assert hss.active_provider() == "tbo"
     monkeypatch.setattr(app.config.settings, "hotel_supplier", "nonsense")
     assert hss.active_provider() == "catalogue"             # unknown -> safe default
+
+
+# --------------------------------------------------------------------------- #
+# Static content — HTTP Basic auth, separate credentials, no TokenId
+# --------------------------------------------------------------------------- #
+
+STATIC_OK = FakeResponse(200, {
+    "Status": {"Code": 200, "Description": "Successful"},
+    "HotelDetails": [{"HotelCode": "1402689", "HotelName": "Grand Test"}],
+})
+
+
+def test_static_sends_basic_auth_when_credentials_configured():
+    """The Holidays static host uses its OWN username/password pair — Basic
+    auth on the call, and the shared TokenId stays off the wire there."""
+    client, fake = _client(
+        {"/Hoteldetails": STATIC_OK},
+        static_username="TBOStaticAPITest", static_password="pw-static",
+    )
+    client.hotel_details("1402689")
+    assert fake.auth_for("/Hoteldetails") == ("TBOStaticAPITest", "pw-static")
+    body = fake.body_for("/Hoteldetails")
+    # No session fields leaked onto the static surface.
+    assert "TokenId" not in body and "EndUserIp" not in body
+    # And Authenticate was NOT called for a static-only operation.
+    assert fake.count("/Authenticate") == 0
+
+
+def test_static_sends_no_auth_when_credentials_unset():
+    """A fresh checkout (no static creds) still calls the static host, just
+    without an Authorization header — the pre-existing behaviour. Pass empty
+    strings explicitly so the test does not depend on the server's own .env."""
+    client, fake = _client(
+        {"/CityList": STATIC_OK},
+        static_username="", static_password="",
+    )
+    client.city_list("IN")
+    assert fake.auth_for("/CityList") is None
+    assert fake.count("/Authenticate") == 0
+
+
+def test_country_list_is_a_get_not_a_post():
+    """``CountryList`` on the TBO Holidays static host answers 405 on POST —
+    pin that it goes out as GET with no body."""
+    client, fake = _client(
+        {"/CountryList": STATIC_OK},
+        static_username="TBOStaticAPITest", static_password="pw-static",
+    )
+    client.country_list()
+    # Find the CountryList call and inspect its verb + body.
+    for url, method, body in zip(fake.calls, fake.methods, fake.bodies):
+        if "/CountryList" in url:
+            assert method == "GET"
+            assert body == {}
+            break
+    else:
+        raise AssertionError("CountryList was never called")
+    assert fake.auth_for("/CountryList") == ("TBOStaticAPITest", "pw-static")
+
+
+def test_static_treats_half_a_pair_as_unset():
+    """Basic auth needs BOTH halves — a username with no password must not
+    produce Authorization: Basic base64(user:) on the wire."""
+    client, fake = _client(
+        {"/CityList": STATIC_OK},
+        static_username="TBOStaticAPITest", static_password="   ",
+    )
+    client.city_list("IN")
+    assert fake.auth_for("/CityList") is None
+
+
+def test_live_hotel_search_does_not_use_static_credentials():
+    """The static creds belong to the static host only — Search, PreBook and
+    the classic surface still authenticate via the shared TokenId."""
+    client, fake = _client(
+        {"/Search": SEARCH_OK},
+        static_username="TBOStaticAPITest", static_password="pw-static",
+    )
+    client.search(**_search_args())
+    assert fake.auth_for("/Search") is None
+    # Search carries the TokenId, not Basic auth.
+    assert fake.body_for("/Search").get("TokenId") == TOKEN
 
 
 def test_rooms_to_book_marks_one_lead_with_contact():
