@@ -13,6 +13,7 @@ from __future__ import annotations
 
 import datetime as dt
 import os
+import pathlib
 import tempfile
 from decimal import Decimal
 
@@ -1045,6 +1046,76 @@ def test_cab_scopes_never_make_a_refund_maker_but_refund_scopes_still_do(refund_
     assert e.gateway.calls == []
     # existing domain members are untouched (e.g. a customers-desk operator)
     assert e.client.get(CX, headers=e.as_("desk")).status_code == 200
+
+
+def test_refund_desk_permission_matrix(refund_desk):
+    """Who may see, start and approve a cab refund (Cab Stage 5, task 1).
+
+    The cab booking's "Open refund desk" link 403'd for a super admin: the desk's
+    list and detail need ``customer.view``, which super admin deliberately lacks.
+    The fix is NOT to widen anyone's access: the refund position is shown
+    read-only on the cab booking, and the desk link is offered only to users the
+    desk admits. This pins the server-side matrix the UI mirrors."""
+    e = refund_desk
+    b = _booking(e, paid=True)
+    cref = e.client.post(f"{A}/bookings/{b.booking_ref}/cancel", json={"reason": "No vehicle available"},
+                         headers=e.as_("manager")).json()["cancellations"][0]["cancellation_ref"]
+
+    def code(method, path, who, **kw):
+        return e.client.request(method, path, headers=e.as_(who), **kw).status_code
+
+    # super admin: refund position yes, customer records / money movement no
+    assert code("GET", CX, "super") == 403
+    assert code("GET", f"{CX}/{cref}", "super") == 403
+    assert code("GET", f"{CX}/{cref}/refund", "super") == 200
+    assert code("POST", f"{CX}/{cref}/refund", "super", json={}) == 403
+    # cab-only and no-B2C admins: refused at the desk door for every route
+    for who in ("viewer", "manager", "b2b_admin"):
+        assert code("GET", CX, who) == 403, who
+        assert code("GET", f"{CX}/{cref}", who) == 403, who
+        assert code("GET", f"{CX}/{cref}/refund", who) == 403, who
+        assert code("POST", f"{CX}/{cref}/refund", who, json={}) == 403, who
+    # PRE-EXISTING rule, pinned so any change is deliberate: b2c.pricing.manage
+    # is a shared (hotel + cab) B2C scope, so it -- not the cab scope beside it
+    # -- puts the "pricer" in the refund domain, where the admin role's default
+    # refund.execute makes it a maker. Narrowing that is an owner decision.
+    assert code("GET", CX, "pricer") == 200
+    # a refund-desk member sees the desk
+    for who in ("maker", "checker", "desk"):
+        assert code("GET", CX, who) == 200, who
+        assert code("GET", f"{CX}/{cref}/refund", who) == 200, who
+    # maker-checker: the maker starts, cannot approve its own; super admin and
+    # the cab manager cannot approve; a different explicit authorizer can.
+    r = e.client.post(f"{CX}/{cref}/refund", json={}, headers=e.as_("maker"))
+    assert r.status_code == 200 and r.json()["outcome"] == "awaiting_approval", r.text
+    with e.Session() as s:
+        aid = s.scalar(select(m.CustomerRefundAttempt.refund_attempt_id).where(
+            m.CustomerRefundAttempt.cancellation_ref == cref))
+    auth = f"{CX}/{cref}/refund/attempts/{aid}/authorize"
+    for who in ("maker", "super", "manager", "desk"):
+        assert code("POST", auth, who) == 403, who
+    assert e.gateway.calls == []
+    # the cab booking itself shows every cab viewer the refund position read-only
+    detail = e.client.get(f"{A}/bookings/{b.booking_ref}", headers=e.as_("viewer")).json()
+    ov = detail["cancellations"][0]["refund"]
+    assert float(ov["captured_amount"]) == 1050 and float(ov["previously_refunded"]) == 0
+    (att,) = ov["attempts"]
+    assert att["status_label"] == "Awaiting approval" and att["approval_required"]
+    assert att["initiated_by"]["id"] == e.users["maker"]["id"] and att["approved_by"] is None
+    r = e.client.post(auth, headers=e.as_("checker"))
+    assert r.status_code == 200 and r.json()["outcome"] == "succeeded", r.text
+    att = e.client.get(f"{A}/bookings/{b.booking_ref}", headers=e.as_("viewer")).json()["cancellations"][0]["refund"]["attempts"][0]
+    assert att["approved_by"]["id"] == e.users["checker"]["id"] != att["initiated_by"]["id"]
+
+
+def test_cab_admin_ui_only_links_the_refund_desk_for_users_it_admits():
+    """The cab screen must not send a super admin (or a cab-only user) to a
+    desk that 403s them, and must not grant anything client-side."""
+    js = (pathlib.Path(__file__).resolve().parents[2] / "frontend/assets/js/admin-cab.js").read_text(encoding="utf-8")
+    assert "function canUseRefundDesk" in js
+    assert "indexOf('customer.view')" in js and "CAB_ONLY_SCOPES = ['b2c.cabs.view', 'b2c.cabs.manage']" in js
+    assert "rs.cancellation_ref && P.desk ?" in js
+    assert "refundPosition(b.cancellations" in js
 
 
 @pytest.mark.parametrize("pickup_in, expected", [

@@ -86,11 +86,25 @@
 
   /* Permissions — from /api/auth/me (adminCan). super_admin passes everything. */
   let perms = null;
+  /* Whether the shared Cancellations & Refunds desk would admit this admin --
+     the same two checks the server makes (admin_cancellations.py): the B2C
+     domain gate (super admin, or an explicit b2c.* scope other than the cab
+     ones) AND `customer.view` for its list. A super admin holds refund.view but
+     deliberately not customer.view, so the desk refuses it; such users get the
+     refund position read-only on the cab booking instead of a link to a 403.
+     Display only -- the server decides. */
+  const CAB_ONLY_SCOPES = ['b2c.cabs.view', 'b2c.cabs.manage'];
+  function canUseRefundDesk(me) {
+    const held = (me && me.permissions) || [];
+    const inDomain = me && (me.role === 'super_admin' || held.some(c => /^b2c\./.test(c) && CAB_ONLY_SCOPES.indexOf(c) === -1));
+    return !!inDomain && held.indexOf('customer.view') !== -1;
+  }
   function loadPerms() {
     if (perms) return Promise.resolve(perms);
     const can = c => (typeof adminCan === 'function' ? adminCan(c).catch(() => false) : Promise.resolve(false));
-    return Promise.all([can('b2c.cabs.manage'), can('b2c.pricing.manage')]).then(([m, p]) => {
-      perms = { manage: !!m, price: !!m && !!p };
+    const me = typeof adminMe === 'function' ? adminMe().catch(() => ({})) : Promise.resolve({});
+    return Promise.all([can('b2c.cabs.manage'), can('b2c.pricing.manage'), me]).then(([m, p, who]) => {
+      perms = { manage: !!m, price: !!m && !!p, desk: canUseRefundDesk(who) };
       setTimeout(() => { perms = null; }, 60000); // re-read after a minute: grants change
       return perms;
     });
@@ -362,8 +376,10 @@
           ['Refund status', refundBadge(rs.code)], rs.refund_amount != null ? ['Refund amount', inr(rs.refund_amount)] : null,
           rs.cancellation_ref ? ['Refund request', esc(rs.cancellation_ref) + (rs.attempt_status ? ` · attempt ${esc(rs.attempt_status)}` : '')] : null])
           + ((b.cancellations || []).length ? `<div class="table-wrap"><table><thead><tr><th>Request</th><th>Status</th><th class="num">Refund</th><th>Opened</th></tr></thead><tbody>${b.cancellations.map(c => `<tr><td>${esc(c.cancellation_ref)}</td><td>${esc(c.status)}</td><td class="num">${inr(c.refund_amount)}</td><td>${fmtDT(c.created_at)}</td></tr>`).join('')}</tbody></table></div>` : '')
-          + '<p class="vza-mini">Refunds are approved and paid on the Cancellations &amp; Refunds desk (maker-checker), not on this screen.</p>',
-          rs.cancellation_ref ? '<button type="button" class="btn btn-ghost btn-sm" id="cbaToRefunds">Open refund desk</button>' : '') : ''}
+          + refundPosition(b.cancellations || [])
+          + (P.desk ? '<p class="vza-mini">Refunds are started and approved on the Cancellations &amp; Refunds desk — two different people (maker-checker). No money moves on this screen.</p>'
+            : '<p class="vza-mini">Refunds are started and approved on the Cancellations &amp; Refunds desk by staff with refund-desk access, two different people (maker-checker). Your account sees the refund position here, read-only.</p>'),
+          rs.cancellation_ref && P.desk ? '<button type="button" class="btn btn-ghost btn-sm" id="cbaToRefunds">Open refund desk</button>' : '') : ''}
       </div><div>
         ${card('Fare (frozen at booking)', fr('Base fare', inr(f.base_fare)) + fr(`Distance (${esc(f.billable_km)} km billable)`, inr(f.km_charge))
           + (f.driver_allowance ? fr('Driver allowance', inr(f.driver_allowance)) : '') + (f.night_charge ? fr('Night charge', inr(f.night_charge)) : '')
@@ -378,6 +394,23 @@
     document.getElementById('vzaBack').addEventListener('click', () => { detailRef = null; initCabBookings(); });
     const toR = document.getElementById('cbaToRefunds'); if (toR) toR.addEventListener('click', () => goSection('b2c-refunds'));
     host.querySelectorAll('[data-act]').forEach(btn => btn.addEventListener('click', () => runAction(btn.dataset.act, b)));
+  }
+  /* The refund position the cab API already returns for each request
+     (refund_overview): captured, refunded, in progress, and every attempt with
+     who started it and who approved it. Read-only. */
+  function refundPosition(list) {
+    const rows = [];
+    list.forEach(c => {
+      const r = c.refund || {};
+      (r.attempts || []).forEach(a => rows.push(`<tr><td>${esc(c.cancellation_ref)} #${esc(a.attempt_number)}</td><td class="num">${inr(a.amount)}</td>
+        <td>${esc(a.status_label || a.status)}</td>
+        <td>${esc(a.initiated_by ? a.initiated_by.name : '—')}</td><td>${esc(a.approved_by ? a.approved_by.name : (a.approval_required ? '—' : 'Not required'))}</td></tr>`));
+    });
+    const r0 = (list[0] && list[0].refund) || null;
+    const summary = r0 && r0.captured_amount != null
+      ? `<p class="vza-mini">Captured ${inr(r0.captured_amount)} · refunded ${inr(r0.previously_refunded)} · in progress ${inr(r0.in_progress)} · still refundable ${inr(r0.remaining_refundable)}</p>` : '';
+    return summary + (rows.length ? `<div class="table-wrap"><table><thead><tr><th>Refund attempt</th><th class="num">Amount</th><th>Status</th><th>Started by</th><th>Approved by</th></tr></thead><tbody>${rows.join('')}</tbody></table></div>`
+      : (list.length ? '<p class="vza-mini">No refund attempt has been started yet.</p>' : ''));
   }
   const reopen = ref => { if (detailRef === ref && sectionShowing('cab-bookings')) renderDetail(ref); paintBadge(); };
 
