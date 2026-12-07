@@ -24,6 +24,7 @@ from app.models_customer import (
     CustomerAuditLog,
     CustomerBooking,
     CustomerBookingPayment,
+    CustomerCabBookingPayment,
     CustomerBookingStatus,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
@@ -101,6 +102,8 @@ def make_db():
     Base.metadata.create_all(engine, tables=[
         Customer.__table__, CustomerBooking.__table__, CustomerBookingPayment.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
+        # Cabs (0110): find_payment looks in every product's table.
+        CustomerCabBookingPayment.__table__,
         CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
         CustomerNotification.__table__, CustomerAuditLog.__table__,
     ])

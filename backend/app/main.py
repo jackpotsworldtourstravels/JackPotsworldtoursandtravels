@@ -47,6 +47,7 @@ from app.routers import (
     customer_assistant,
     customer_auth,
     customer_bookings,
+    customer_cab_bookings,
     eticket,
     customer_chat,
     customer_destinations,
@@ -503,6 +504,9 @@ app.include_router(customer_hotel_bookings.router)
 # the catalogue routes (`/packages`, `/packages/{id}`, `/packages/departures`,
 # `/packages/addons`) are public for the same reason the hotel ones are.
 app.include_router(customer_package_bookings.router)
+# Cab bookings (Stage 2): its own tables and reference series (JPC######) —
+# see migration 0110. Search/quote are public; bookings need a customer session.
+app.include_router(customer_cab_bookings.router)
 # The landing page's contact form. Deliberately last and unauthenticated —
 # see routers/public.py.
 app.include_router(public.router)

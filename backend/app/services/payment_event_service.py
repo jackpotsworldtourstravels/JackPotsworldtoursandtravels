@@ -46,6 +46,7 @@ from sqlalchemy.orm import Session
 
 from app.models_customer import (
     CustomerBookingPayment,
+    CustomerCabBookingPayment,
     CustomerHotelBookingPayment,
     CustomerPackageBookingPayment,
     PaymentProviderEvent,
@@ -64,6 +65,8 @@ _PAYMENT_MODELS = (
     CustomerPackageBookingPayment,
     CustomerBookingPayment,
     CustomerHotelBookingPayment,
+    # Cabs (0110): JPC bookings, verified by payment_verification_cab_service.
+    CustomerCabBookingPayment,
 )
 
 #: Outcomes recorded on the event row.
@@ -240,6 +243,12 @@ def verify_payment_row(db: Session, row, provider: str):
 
         return verify_hotel.verify_and_capture(
             db, row.customer_hotel_booking_payment_id, provider_name=provider,
+        )
+    if isinstance(row, CustomerCabBookingPayment):
+        from app.services import payment_verification_cab_service as verify_cab
+
+        return verify_cab.verify_and_capture(
+            db, row.customer_cab_booking_payment_id, provider_name=provider,
         )
     return None
 

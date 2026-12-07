@@ -35,6 +35,7 @@ from app.models_customer import (
     Customer,
     CustomerAuditLog,
     CustomerBookingPayment,
+    CustomerCabBookingPayment,
     CustomerBookingStatus,
     CustomerPackageBookingPayment,
     CustomerHotelBooking,
@@ -102,7 +103,9 @@ def hdb():
         CustomerHotelBookingPayment.__table__, CustomerNotification.__table__,
         CustomerAuditLog.__table__,
         # Looked up (empty) by find_payment, which checks every product.
-        CustomerPackageBookingPayment.__table__, CustomerBookingPayment.__table__,
+        CustomerPackageBookingPayment.__table__,
+        # Cabs (0110): find_payment looks in every product's table.
+        CustomerCabBookingPayment.__table__, CustomerBookingPayment.__table__,
     ])
     with engine.begin() as conn:
         # The event log's Postgres-only '{}'::jsonb default is why this table
