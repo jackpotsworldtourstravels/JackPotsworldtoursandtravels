@@ -262,7 +262,11 @@ const BookingApi = (function () {
      --------------------------------------------------------------------- */
   const searchHotels = () => get('/api/customer/hotels');
 
-  const getHotelDetail = (hotelId) => get(`/api/customer/hotels/${encodeURIComponent(hotelId)}`);
+  const getHotelDetail = (hotelId, params) => {
+    const qs = params && Object.keys(params).length
+      ? '?' + new URLSearchParams(params).toString() : '';
+    return get(`/api/customer/hotels/${encodeURIComponent(hotelId)}${qs}`);
+  };
 
   const hotelAddons = () => get('/api/customer/hotels/addons');
 

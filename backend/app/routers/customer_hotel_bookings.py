@@ -161,16 +161,28 @@ def get_hotel_rooms(hotel: int = Query(..., description="The hotel's id."), db: 
 
 @router.get(
     "/hotels/{hotel_id}",
-    response_model=HotelDetail,
     summary="Hotel Details",
-    description="Public. Images, description, amenities, policies and every room option.",
+    description=(
+        "Public. Images, description, amenities, policies and every room option. "
+        "Accepts a numeric catalogue ID or a supplier ID (e.g. ``mock:AMOCK-12345-1``)."
+    ),
     responses={404: {"description": "No such hotel."}},
 )
-def get_hotel(hotel_id: int, db: Session = Depends(get_db)):
-    hotel = catalog.get_hotel(db, hotel_id)
+def get_hotel(hotel_id: str, request: Request, db: Session = Depends(get_db)):
+    if hotel_supplier.active_provider() != hotel_supplier.CATALOGUE:
+        params = dict(request.query_params)
+        detail = hotel_supplier.get_hotel_detail(hotel_id, params)
+        if detail is not None:
+            return detail
+
+    try:
+        cat_id = int(hotel_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    hotel = catalog.get_hotel(db, cat_id)
     if hotel is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
-    return hotel
+    return HotelDetail.model_validate(hotel).model_dump()
 
 
 # ---------------------------------------------------------------------------
