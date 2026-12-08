@@ -144,21 +144,55 @@ def _nights(check_in: str | None, check_out: str | None) -> int:
 
 
 def _pax_rooms(params: Mapping[str, Any]) -> list[dict]:
-    """``rooms``/``adults``/``children`` -> one ``{adults, children}`` per room.
+    """``pax_rooms``/``rooms``/``adults``/``children`` -> one ``{adults, children, children_ages}`` per room.
 
-    Accepts an explicit ``pax_rooms`` list, or simple counts that describe a
-    single room. Never fabricates child ages — a child with no age is dropped
-    to a conservative adult-only room rather than inventing one.
+    Accepts an explicit ``pax_rooms`` (JSON string or list of per-room dicts
+    with ``adults``, ``children``, ``childAges``), or flat counts spread evenly.
     """
-    pax_rooms = params.get("pax_rooms") or params.get("rooms")
-    if isinstance(pax_rooms, list):
-        return [dict(r) for r in pax_rooms]
+    import json as _json
+
+    raw = params.get("pax_rooms")
+    if isinstance(raw, str) and raw.startswith("["):
+        try:
+            raw = _json.loads(raw)
+        except (ValueError, TypeError):
+            raw = None
+    if isinstance(raw, list) and raw:
+        result = []
+        for r in raw:
+            ages = r.get("children_ages") or r.get("child_ages") or r.get("childAges") or []
+            result.append({
+                "adults": int(r.get("adults") or 1),
+                "children": int(r.get("children") or 0),
+                "children_ages": [int(a) for a in ages],
+            })
+        return result
+
     adults = int(params.get("adults") or 2)
     children = int(params.get("children") or 0)
-    count = int(pax_rooms or params.get("room_count") or 1)
+    count = int(params.get("rooms") or params.get("room_count") or 1)
     count = max(1, count)
-    per = max(1, adults // count)
-    return [{"adults": per, "children": children if i == 0 else 0} for i in range(count)]
+    per_adult = max(1, adults // count)
+    child_ages_raw = params.get("child_ages") or params.get("childAges") or "[]"
+    if isinstance(child_ages_raw, str):
+        try:
+            child_ages_raw = _json.loads(child_ages_raw)
+        except (ValueError, TypeError):
+            child_ages_raw = []
+    all_ages = [int(a) for a in (child_ages_raw if isinstance(child_ages_raw, list) else [])]
+    per_child = children // count if count else children
+    extra = children % count if count else 0
+    age_idx = 0
+    rooms = []
+    for i in range(count):
+        c = per_child + (1 if i < extra else 0)
+        rooms.append({
+            "adults": per_adult,
+            "children": c,
+            "children_ages": all_ages[age_idx:age_idx + c],
+        })
+        age_idx += c
+    return rooms
 
 
 def search_site_hotels(params: Mapping[str, Any]) -> dict:

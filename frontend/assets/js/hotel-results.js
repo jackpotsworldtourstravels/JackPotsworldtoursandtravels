@@ -354,6 +354,10 @@ const HotelResults = (function () {
     set('checkOut', shell.checkOut);
     set('rooms', shell.rooms);
     set('guests', shell.guests);
+    set('adults', shell.adults);
+    set('children', shell.children);
+    set('roomsDetail', shell.roomsDetail && shell.roomsDetail.length
+      ? JSON.stringify(shell.roomsDetail) : '');
     const url = `${location.pathname}?${q.toString()}`;
     if (url !== location.pathname + location.search) history.replaceState(null, '', url);
   }
