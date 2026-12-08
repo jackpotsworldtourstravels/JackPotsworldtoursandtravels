@@ -13,7 +13,10 @@
 .cb-hero--slim { padding-bottom: 58px; }
 .cb-hero--slim h1 { font-size: clamp(26px, 3.8vw, 42px); }
 .cb-crumbs { display: flex; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; font-size: 12px; color: rgba(255,255,255,.62); }
-.cb-crumbs a { color: rgba(255,255,255,.82); text-decoration: none; }
+.cb-crumbs a { color: rgba(255,255,255,.82); text-decoration: none;
+  /* A 34px tap target (the responsive-viewports audit asks for 32+) without moving the line:
+     the padding is taken back by an equal negative margin. */
+  display: inline-block; padding: 8px 4px; margin: -8px -4px; line-height: 18px; }
 .cb-crumbs a:hover { color: #e2c48f; }
 .cb-crumbs [aria-current] { color: #e2c48f; }
 
