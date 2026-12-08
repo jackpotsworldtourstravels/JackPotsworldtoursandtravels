@@ -505,19 +505,6 @@ const BookingCard = (function () {
       + '</div>';
   }
 
-  /* CABS has its own page (/cabs) with four trip types, location
-     autocomplete, results, demo payment and My Bookings. The tab click
-     navigates there; this panel exists only because every tab must have one
-     (the card builds TABS.map(t => PANELS[t.id]())) and as a no-script
-     fallback link. Never in SEARCHABLE. */
-  function cabsPanel() {
-    return panelOpen('cabs')
-      + '<div class="bc-enquire">'
-      + '<p>One-way and round-trip outstation cabs, local rentals by the hour and airport transfers across Telangana and Andhra Pradesh.</p>'
-      + '<a class="bc-enquire-go" href="/cabs">Search Cabs</a>'
-      + '</div></div>';
-  }
-
   /* THE PRODUCT TABS, AND WHY ALL FOUR PANELS ARE BUILT.
 
      The card opens with a Flights / Hotels / Cruises / Tour Packages strip and
@@ -578,7 +565,6 @@ const BookingCard = (function () {
     hotels: hotelsPanel,
     packages: packagesPanel,
     visa: visaPanel,
-    cabs: cabsPanel,
     gaming: gamingPanel,
   };
 
@@ -600,8 +586,9 @@ const BookingCard = (function () {
        it never runs a search. Not in SEARCHABLE. */
     { id: 'visa',     label: 'Visa',             icon: 'globe' },
     /* Cabs opens its own page (/cabs: One Way, Round Trip, Local Rental and
-       Airport Transfer search), exactly as Visa does. Not in SEARCHABLE and
-       no panel: the tab click navigates (see the tab click handler). */
+       Airport Transfer search). Not in SEARCHABLE: the tab click navigates
+       (see the tab click handler). Its panel is the landing card's
+       SERVICE_FORMS.cabs, which the landing card shows in place. */
     { id: 'cabs',     label: 'Cabs',             icon: 'cabs' },
     /* Gaming Tour Packages is disabled business scope (fail-closed). The tab is
        removed from the strip exactly as Cruises/Visa/Villas were — gamingPanel()
@@ -2132,7 +2119,7 @@ const BookingCard = (function () {
        relies on it — app.js's voice search among them. */
     const goToTab = btn => {
       if (btn.dataset.tab === 'gaming') { window.location.href = '/gaming-packages'; return; }
-      if (btn.dataset.tab === 'cabs') { window.location.href = '/cabs'; return; }
+      if (btn.dataset.tab === 'cabs' && !state.services) { window.location.href = '/cabs'; return; }
       activateTab(btn.dataset.tab);
       btn.focus();
     };
@@ -2211,7 +2198,11 @@ const BookingCard = (function () {
            not a two-field panel — the /visa page opens with its own intro. */
         if (btn.dataset.tab === 'visa' && !state.services) { window.location.href = '/visa'; return; }
         /* The landing card (state.services) shows the Visa panel in place,
-           like every other service — its button then opens /visa. */
+           like every other service — its button then opens /visa. Cabs the
+           same: on the landing card its in-place panel hands the search to
+           /cabs (cabs.js reads it back); every other card's Cabs tab opens
+           /cabs directly. */
+        if (btn.dataset.tab === 'cabs' && !state.services) { window.location.href = '/cabs'; return; }
         activateTab(btn.dataset.tab);
       });
       btn.addEventListener('keydown', e => {
@@ -2631,7 +2622,10 @@ const BookingCard = (function () {
          a panel that no longer exists. */
       const savedTab = JPSearchStore.loadTab();
       if (savedTab && PANELS[savedTab] && savedTab !== 'gaming'
-          && tabList().some(t => t.id === savedTab)) state.tab = savedTab;
+          && tabList().some(t => t.id === savedTab)
+          /* Cabs is restored only on the landing card, where it has an
+             in-place panel; elsewhere its tab navigates to /cabs. */
+          && (state.services || savedTab !== 'cabs')) state.tab = savedTab;
     }
     /* ?tab=flights|hotels|packages: the site header's product links, clicked
        from any other page, land here asking for that product's card. It beats

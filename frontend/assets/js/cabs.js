@@ -450,10 +450,55 @@
       last ? { tripType: last.tripType, pickup: last.pickup, drop: last.drop, passengers: last.passengers, rentalPkg: last.rentalPkg, dir: last.dir } : {});
   }
 
+  /* ARRIVING FROM THE LANDING PAGE'S CARD. Its Cabs panel opens /cabs with
+     what was typed, as plain text: ?trip=<pill label>&pickup=&drop=&date=&time=
+     (booking-card.js SERVICE_FORMS.cabs). Read it back into the search form
+     ONCE -- the keys are then removed from the address, so Back or a reload
+     does not overwrite later edits. Text is matched against the server's
+     place list; anything that does not match is left blank for the customer
+     to choose, never guessed. Nothing is searched or priced here. */
+  const HANDOFF_TRIP = { 'airport transfer': 'airport', 'one way': 'oneway', 'outstation': 'oneway',
+    'round trip': 'round', 'hourly rental': 'rental' };
+  const HANDOFF_KEYS = ['trip', 'pickup', 'drop', 'date', 'time'];
+  function applyHandoff(c, q) {
+    if (!HANDOFF_KEYS.some(k => q.get(k))) return c;
+    /* "Hyderabad Airport" names no place outright (the airport is "Rajiv Gandhi
+       International Airport (HYD)", in Shamshabad, Hyderabad): for text that
+       says airport, the other words are matched among AIRPORTS only, and kept
+       only when exactly one airport fits. */
+    const pick = text => {
+      if (!text) return undefined;
+      const hit = searchLocations(text)[0];
+      if (hit) return hit;
+      if (!/airport/i.test(text)) return null;
+      const words = text.replace(/\b(international|airport)\b/ig, ' ').replace(/\s+/g, ' ').trim();
+      const airports = words ? searchLocations(words, 'airport') : [];
+      return airports.length === 1 ? airports[0] : null;
+    };
+    const trip = HANDOFF_TRIP[String(q.get('trip') || '').trim().toLowerCase()];
+    if (trip) c.tripType = trip;
+    const a = pick(q.get('pickup')), b = pick(q.get('drop'));
+    if (a !== undefined) c.pickup = a ? a.code : '';
+    if (b !== undefined) c.drop = b ? b.code : '';
+    if (c.tripType === 'airport') c.dir = b && b.kind === 'airport' && !(a && a.kind === 'airport') ? 'to' : 'from';
+    const date = q.get('date'), time = q.get('time');
+    if (/^\d{4}-\d{2}-\d{2}$/.test(date || '')) {
+      c.pickupAt = date + 'T' + (/^\d{2}:\d{2}$/.test(time || '') ? time : (c.pickupAt || '').slice(11, 16) || '07:00');
+    }
+    try {
+      const keep = new URLSearchParams(location.search);
+      HANDOFF_KEYS.forEach(k => keep.delete(k));
+      const qs = keep.toString();
+      history.replaceState(history.state, '', location.pathname + (qs ? '?' + qs : '') + location.hash);
+    } catch (e) { /* the values are already in the form */ }
+    return c;
+  }
+
   /* ========================================================== 1. LANDING */
   function viewLanding(q) {
     const c = defaultCrit();
     if (q.get('t') && OPTS.trip_types.some(t => t.code === q.get('t'))) c.tripType = q.get('t');
+    applyHandoff(c, q);
     const P = policy();
     page(hero('Cabs · Telangana & Andhra Pradesh', 'Outstation cabs, airport rides <em>and hourly rentals.</em>',
       'One-way and round trips, local rentals by the hour and airport transfers — with verified drivers and an all-inclusive fare shown before you book.'),
