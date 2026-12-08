@@ -3,7 +3,7 @@
     Pay Now  -> POST /api/customer/package-bookings/{ref}/pay
              -> customer_package_booking_service     (booking, amount, rows, audit)
              -> get_provider()                       (this module)
-             -> RazorpayProvider                     (or another adapter)
+             -> HDFCProvider                         (or another adapter)
              -> CheckoutSession                      (order id + publishable key)
              -> the browser's drop-in checkout
 
@@ -88,16 +88,6 @@ def _build() -> PaymentProvider:
             "Set PAYMENT_PROVIDER to switch it on."
         )
 
-    if name == "razorpay":
-        from app.services.payments.razorpay_provider import RazorpayProvider
-
-        return RazorpayProvider(
-            key_id=settings.razorpay_key_id,
-            key_secret=settings.razorpay_key_secret,
-            webhook_secret=settings.razorpay_webhook_secret,
-            timeout_seconds=settings.payment_timeout_seconds,
-        )
-
     if name == "mock":
         # REFUSED WHERE IT COULD TAKE A REAL CUSTOMER'S BOOKING.
         # The mock opens orders that can never be paid. On a local or CI host
@@ -127,8 +117,8 @@ def _build() -> PaymentProvider:
         from app.services.payments.mock_provider import MockPaymentProvider
 
         return MockPaymentProvider(
-            key_id=settings.razorpay_key_id or "mock_key",
-            secret=settings.razorpay_webhook_secret or "mock_secret",
+            key_id="mock_key",
+            secret="mock_secret",
         )
 
     if name == "trustbrick":
@@ -139,7 +129,7 @@ def _build() -> PaymentProvider:
 
     raise PaymentMisconfigured(
         f"Unknown PAYMENT_PROVIDER {name!r}. "
-        "Use 'razorpay', 'hdfc', 'trustbrick', 'mock' or 'none'."
+        "Use 'hdfc', 'trustbrick', 'mock' or 'none'."
     )
 
 
@@ -575,13 +565,6 @@ def check_configuration_at_startup() -> None:
     logger.info(
         "Payments enabled: provider=%s environment=%s", provider_name(), env,
     )
-    if sandbox_guard.razorpay_test_key_blocked(provider_name()):
-        logger.error(
-            "PAYMENTS ARE MISCONFIGURED and no customer will be able to pay: "
-            "RAZORPAY_KEY_ID is a test key (rzp_test_...) on a deployed host "
-            "(DEPLOYED=true). New checkouts are refused; payments already open "
-            "are still verified."
-        )
     if sandbox_guard.restricted(provider_name()):
         # Reaching here means ALLOW_SANDBOX_PAYMENTS=true with a non-empty
         # allowlist (otherwise get_provider() would have raised above).

@@ -16,13 +16,11 @@ TBO (TekTravels) IS THE CHOSEN SOLE SUPPLIER. Its adapter now exists under
 ``integrations/tbo`` and is wired for SEARCH in ``flight_supplier_service``, so
 it is listed as ``integrated: True`` with ``configured`` reflecting whether its
 credentials are set. The booking-path wiring (FareQuote revalidation, then
-Book/Ticket) and the retirement of the demo/Duffel paths are staged for after
-live sandbox verification, which the ``note`` states to the desk. Duffel (test
-mode) keeps its adapter under ``integrations/duffel``.
+Book/Ticket) and the retirement of the demo path are staged for after
+live sandbox verification, which the ``note`` states to the desk.
 """
 from __future__ import annotations
 
-from app.integrations.duffel.client import DuffelClient
 from app.integrations.tbo.client import TBOFlightClient
 from app.services import flight_supplier_service as supplier
 
@@ -52,11 +50,6 @@ def supplier_status() -> dict:
                 "code": supplier.DEMO, "label": "Demo (sample data)", "integrated": True,
                 "active": active == supplier.DEMO, "configured": True,
                 "note": "Served client-side from sample data. The default, and what the site uses today.",
-            },
-            {
-                "code": supplier.DUFFEL, "label": "Duffel (test mode)", "integrated": True,
-                "active": active == supplier.DUFFEL, "configured": DuffelClient.is_configured(),
-                "note": "Adapter built and dormant. Live only when FLIGHT_SUPPLIER=duffel and a test token is set.",
             },
             {
                 "code": supplier.TBO, "label": "TBO / TekTravels", "integrated": True,

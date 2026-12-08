@@ -233,7 +233,6 @@ class Settings(BaseSettings):
     # is a different mechanism with different rules.
     #
     #   "none"     -- no online payment offered (default)
-    #   "razorpay" -- Razorpay Payment Gateway, INR, UPI Intent/QR
     #   "hdfc"     -- HDFC SmartGateway, hosted payment page (HDFC_SG_* below)
     #   "mock"     -- takes no money, cannot report a success; local/CI only
     payment_provider: str = "none"
@@ -241,9 +240,9 @@ class Settings(BaseSettings):
     #: "test" | "live". Guards two things: the mock provider refuses to be
     #: selected outside test, and a live host announces on every boot that it
     #: is taking real money. It does NOT choose the credentials -- the keys
-    #: below do that, because Razorpay's test and live keys are simply
-    #: different strings and a mismatch should fail at the provider rather than
-    #: be second-guessed here.
+    #: below do that, because test and live keys are simply different
+    #: strings and a mismatch should fail at the provider rather than be
+    #: second-guessed here.
     payment_environment: str = "test"
 
     #: "demo" | "real" | unset. DEMO is a local stand-in for a gateway we have
@@ -293,17 +292,6 @@ class Settings(BaseSettings):
     #: because after one we do not know whether an order exists and the retry
     #: must reuse the same idempotency key.
     payment_timeout_seconds: float = 20.0
-
-    #: Razorpay. Required for PAYMENT_PROVIDER=razorpay; the provider refuses
-    #: at construction rather than on the first payment.
-    #:
-    #: ONLY ``razorpay_key_id`` MAY REACH A BROWSER. It is the publishable key
-    #: Razorpay's own checkout script needs. The secret signs API calls and the
-    #: webhook secret verifies deliveries; neither is ever serialised into a
-    #: page, an API response, a log line or an error message.
-    razorpay_key_id: str | None = None
-    razorpay_key_secret: str | None = None
-    razorpay_webhook_secret: str | None = None
 
     #: The deferred-event sweep. Phase 5 records a money-moving webhook and
     #: leaves it ``deferred``; Phase 6 verifies it against the provider. A
@@ -661,44 +649,6 @@ class Settings(BaseSettings):
     #: traveller into an unrelated question.
     travel_ai_context_ttl_seconds: int = 1800
 
-    # ------------------------------------------------------- HOTELBEDS ------
-    # The hotel CONTENT provider. This is the static catalogue — properties,
-    # addresses, images, facilities, room types — and it is a different thing
-    # from live availability, which this block does not configure.
-    #
-    # NEITHER OF THESE MAY EVER REACH A BROWSER. Unlike Razorpay there is no
-    # publishable half: the key identifies the account and the secret signs
-    # every call, so both are strictly server-side. The signature is derived
-    # per request (see integrations/hotelbeds/client.py) and is itself a
-    # credential — never log it, never put it in an error the customer sees.
-    #
-    # Absent credentials are NOT an error. The sync simply refuses to run and
-    # says why; the site keeps serving whatever catalogue is already in the
-    # database. That is what makes it safe to ship this integration before the
-    # account exists.
-    hotelbeds_api_key: str | None = None
-    hotelbeds_secret: str | None = None
-    #: Sandbox by default, on purpose. Production costs money per call and is
-    #: gated behind a signed contract; pointing at it should be a deliberate
-    #: edit to .env, never something a fresh checkout does by accident.
-    hotelbeds_content_base_url: str = "https://api.test.hotelbeds.com/hotel-content-api/1.0"
-    hotelbeds_booking_base_url: str = "https://api.test.hotelbeds.com/hotel-api/1.0"
-    #: Content responses are large and gzipped; the API requires Accept-Encoding
-    #: and a whole page of hotels with fields=all is measured in megabytes.
-    hotelbeds_timeout_seconds: float = 60.0
-    #: Rows per page for the catalogue sync. The API's own default is 100 and
-    #: its parameters are `from`/`to` (inclusive). 1000 keeps the request count
-    #: — and therefore the daily quota — low, which matters enormously: a fresh
-    #: sandbox key allows only 50 requests PER DAY before it answers 403.
-    hotelbeds_page_size: int = 1000
-    #: ISO country for the catalogue sync. India, because that is the market
-    #: this integration was built for; it is a setting rather than a constant
-    #: so a second market never requires a code change.
-    hotelbeds_country_code: str = "IN"
-    #: Language for descriptions. ENG is the API's default; named here so the
-    #: sync is explicit about what it stored rather than inheriting a default.
-    hotelbeds_language: str = "ENG"
-
     # ------------------------------------------------- invoice identity ----
     # WHO THE INVOICE SAYS IT IS FROM, AND WHY MOST OF IT IS EMPTY.
     #
@@ -742,29 +692,15 @@ class Settings(BaseSettings):
     #: configured here rather than guessed.
     invoice_terms: str = ""
 
-    # ---------------------------------------------------------- DUFFEL ------
+    # ------------------------------------------------- FLIGHT SUPPLIER ------
     # The flight SUPPLIER switch. "demo" (the default) is the seeded sample
     # provider the site runs on today — the frontend serves it client-side and
-    # never calls the supplier. "duffel" activates the adapter under
-    # integrations/duffel/, and ONLY then is a token read.
-    #
-    # THE TOKEN IS TEST-MODE ONLY. The client refuses to start unless it begins
-    # with "duffel_test_", so this configuration cannot reach production; going
-    # live is a deliberate code change, never a stray env var. The token is
-    # strictly server-side — it must never reach a browser — and is never
-    # logged. Absent token is not an error: it simply means Duffel is
-    # unavailable and the demo provider stays in force.
-    # FLIGHT_SUPPLIER: "demo" (default, client-side sample) | "duffel" | "tbo" |
+    # never calls the supplier. "tbo" activates the TBO adapter, and ONLY then
+    # are TBO credentials read.
+    # FLIGHT_SUPPLIER: "demo" (default, client-side sample) | "tbo" |
     # "mock". "mock" returns credential-free, clearly-labelled results in the TBO
     # adapter shape for local/CI end-to-end verification — NEVER for production.
     flight_supplier: str = "demo"
-    duffel_access_token: str | None = None
-    duffel_api_base_url: str = "https://api.duffel.com"
-    duffel_api_version: str = "v2"
-    duffel_timeout_seconds: float = 30.0
-    #: Milliseconds Duffel waits for airline searches (2000–60000). Empty/0
-    #: sends Duffel's own default rather than asserting one.
-    duffel_supplier_timeout_ms: int = 20000
 
     # ----------------------------------------------------- TBO / TEKTRAVELS -
     # The CHOSEN sole supplier for BOTH flights and hotels (Travel Boutique
@@ -806,14 +742,30 @@ class Settings(BaseSettings):
     tbo_hotel_book_base_url: str = "https://HotelBE.tektravels.com/hotelservice.svc/rest"
     tbo_hotel_static_base_url: str = "http://api.tbotechnology.in/TBOHolidays_HotelAPI"
 
+    # ----------------------------------------------------- TBO HOTEL STATIC -
+    # DEDICATED STATIC-DATA CREDENTIALS for the TBO Holidays HotelAPI host
+    # (``tbo_hotel_static_base_url``). TBO's support team issues a SEPARATE
+    # username/password pair for pulling static content (CountryList, CityList,
+    # TBOHotelCodeList, Hoteldetails) — not the agency's live API account. They
+    # authenticate with HTTP Basic auth on that host only; they are never used
+    # on Authenticate, Search, PreBook, Book or any classic HotelService call.
+    #
+    # LEAVING BOTH UNSET IS SUPPORTED: the static methods then send no
+    # Authorization header, which is how the existing tests and a fresh
+    # checkout behave. Supplying one without the other is treated as "unset" —
+    # Basic auth needs the pair, and half of it is simply unavailable.
+    #
+    # NEVER logged, NEVER echoed and NEVER reach a browser: like the other TBO
+    # secrets they live only in backend/.env on the server.
+    tbo_hotel_static_username: str | None = None
+    tbo_hotel_static_password: str | None = None
+
     # ------------------------------------------------------- HOTEL SUPPLIER -
     # The hotel SUPPLIER switch — the analogue of FLIGHT_SUPPLIER, which did not
     # exist for hotels before TBO. "catalogue" (the default) is the DATABASE
     # catalogue the site runs on today (customer_hotel_* tables): unchanged,
     # and what a fresh checkout serves. "tbo" activates the live hotel adapter
     # under integrations/tbo_hotel, and ONLY then are TBO credentials read.
-    # Hotelbeds remains a dormant CONTENT sync, not a booking supplier, and is
-    # unaffected by this switch.
     # HOTEL_SUPPLIER: "catalogue" (default, DB) | "tbo" | "mock". "mock" returns
     # credential-free, clearly-labelled supplier-shaped results for local/CI
     # end-to-end verification — NEVER for production.
@@ -861,7 +813,7 @@ class Settings(BaseSettings):
                     raise ValueError(
                         f"{var}=mock is not permitted when DEPLOYED=true. The mock "
                         "supplier is credential-free and for local/CI only. Set "
-                        f"{var} to a real provider (flights: demo/duffel/tbo; "
+                        f"{var} to a real provider (flights: demo/tbo; "
                         "hotels: catalogue/tbo) or unset it to use the default."
                     )
         return self

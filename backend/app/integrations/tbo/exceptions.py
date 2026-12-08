@@ -1,6 +1,6 @@
 """What can go wrong talking to TBO / TekTravels, as types the caller acts on.
 
-The same three-way split the Duffel and Hotelbeds integrations draw, for the
+The same three-way split other supplier integrations draw, for the
 same reason — CONFIGURATION vs TRANSPORT vs REFUSAL each want an opposite
 response:
 

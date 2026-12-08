@@ -563,7 +563,7 @@ const TravelData = (function () {
      so a missing or broken suppliers route degrades to exactly today's site.
      Only the provider NAME crosses the wire — never a credential.
      ---------------------------------------------------------------------- */
-  const LIVE_FLIGHT_PROVIDERS = { duffel: 1, tbo: 1, mock: 1 };
+  const LIVE_FLIGHT_PROVIDERS = { tbo: 1, mock: 1 };
   const SUPPLIER_HOTEL_PROVIDERS = { tbo: 1, mock: 1 };
   let suppliersPromise = null;
 
@@ -621,7 +621,7 @@ const TravelData = (function () {
    *  ('premium' is 'premium_economy'). Unused in sample mode, where the board is
    *  fixed and the page filters by route; sent unchanged to a live supplier so
    *  BOTH legs of a round trip are searched for the same party and cabin. */
-  const DUFFEL_CABIN = { economy: 'economy', premium: 'premium_economy', business: 'business', first: 'first' };
+  const SUPPLIER_CABIN = { economy: 'economy', premium: 'premium_economy', business: 'business', first: 'first' };
   function flightQuery(c) {
     const pax = (c && c.pax) || {};
     return {
@@ -629,7 +629,7 @@ const TravelData = (function () {
       adults: Math.max(1, Number(pax.adults) || 1),
       children: Number(pax.children) || 0,
       infants: Number(pax.infants) || 0,
-      cabin: DUFFEL_CABIN[c.cabin] || 'economy',
+      cabin: SUPPLIER_CABIN[c.cabin] || 'economy',
     };
   }
 

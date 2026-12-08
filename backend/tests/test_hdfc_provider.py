@@ -193,27 +193,6 @@ def test_factory_builds_hdfc_from_settings(monkeypatch):
         P.reset_provider_cache()
 
 
-def test_razorpay_selection_is_unchanged_by_hdfc_settings(monkeypatch):
-    """HDFC configured but PAYMENT_PROVIDER=razorpay: Razorpay still collects,
-    and HDFC is resolvable by NAME only (its webhook/return must still work)."""
-    s = P.app.config.settings
-    for k, v in dict(payment_provider="razorpay", razorpay_key_id="rzp_test_x",
-                     razorpay_key_secret="s", razorpay_webhook_secret="w",
-                     hdfc_sg_base_url=BASE, hdfc_sg_merchant_id=MERCHANT,
-                     hdfc_sg_api_key=API_KEY, hdfc_sg_webhook_username=WEBHOOK_USER,
-                     hdfc_sg_webhook_password=WEBHOOK_PASS,
-                     hdfc_sg_return_url=RETURN_URL).items():
-        monkeypatch.setattr(s, k, v)
-    P.reset_provider_cache()
-    try:
-        assert P.get_provider().name == "razorpay"
-        assert P.get_provider_named("razorpay").name == "razorpay"
-        assert P.get_provider_named("hdfc").name == "hdfc"
-        assert P.publishable_key() == "rzp_test_x"
-    finally:
-        P.reset_provider_cache()
-
-
 def test_hdfc_by_name_without_settings_is_not_configured(monkeypatch):
     s = P.app.config.settings
     monkeypatch.setattr(s, "payment_provider", "none")

@@ -180,7 +180,7 @@ def _booking(env, *, ref, held=True, status=CustomerBookingStatus.PENDING.value,
     b = CustomerBooking(
         customer_booking_id=_id(), booking_ref=ref, customer_id=c.customer_id,
         total_amount=decimal.Decimal("56.00"), currency="INR", status=status,
-        created_at=dt.datetime.now(dt.timezone.utc), supplier="duffel",
+        created_at=dt.datetime.now(dt.timezone.utc), supplier="tbo",
         supplier_offer_id="off_1", supplier_total_amount=decimal.Decimal("10.00"),
         supplier_order_id=order_id,
         supplier_status=G.RESERVATION_MISSING if held else None,

@@ -1,7 +1,6 @@
-"""The Razorpay and TrustBrick test-key guards, and HDFC's, working together.
+"""The TrustBrick test-key guard and HDFC's, working together.
 
-Each guard has its own file (test_razorpay_test_key_guard.py,
-test_trustbrick_test_key_guard.py, test_sandbox_payment_guard.py). This file proves
+Each guard has its own file (test_trustbrick_test_key_guard.py, test_sandbox_payment_guard.py). This file proves
 what only shows when they share one dispatcher: a pilot booking and an ordinary one
 each judged on their OWN provider, the learned-key expiry with its single-flight
 probe (including under concurrent requests), the three booking routes refusing with
@@ -28,7 +27,6 @@ from app.services import payments as P
 from app.services.payments import sandbox_guard
 from app.services.payments import trustbrick_provider as tb
 from tests.test_hdfc_production import _fresh_provider_cache, _set  # noqa: F401  (autouse fixture)
-from tests.test_razorpay_test_key_guard import _razorpay
 from tests.test_sandbox_guard_resume_and_hosts import resume_case  # noqa: F401  (fixture)
 from tests.test_sandbox_payment_guard import NEUTRAL, _deployed_uat, _person
 from tests.test_trustbrick_test_key_guard import (
@@ -73,44 +71,6 @@ def _route(booking, db, customer, key="route-key-0001"):
 # ---------------------------------------------------------------------------
 # One dispatcher, each booking judged on ITS provider
 # ---------------------------------------------------------------------------
-def test_direct_razorpay_test_key_refuses_the_ordinary_booking_but_not_the_live_pilot(monkeypatch):
-    _razorpay(monkeypatch, deployed=True)                       # default: Razorpay, TEST key
-    _configure(monkeypatch, PILOT, key=LIVE_KEY, provider="razorpay")
-    _set(monkeypatch, razorpay_key_id="rzp_test_SYNTHETICKEY01", razorpay_key_secret="s",
-         razorpay_webhook_secret="w")
-
-    pilot = P.get_provider_for_booking(PILOT)
-    assert pilot.name == "trustbrick"
-    P.require_customer_access(pilot, _person(1))                # live TrustBrick: allowed
-
-    ordinary = P.get_provider_for_booking(OTHER)
-    assert ordinary.name == "razorpay"
-    with pytest.raises(P.SandboxPaymentsBlocked) as exc:
-        P.require_customer_access(ordinary, _person(1))
-    assert exc.value.customer_message == NEUTRAL
-    assert "TRUSTBRICK" not in str(exc.value).upper()           # each refusal names its own provider
-
-
-def test_live_razorpay_default_does_not_rescue_a_trustbrick_test_key(monkeypatch):
-    _configure(monkeypatch, PILOT, key=TEST_KEY, provider="razorpay")
-    _set(monkeypatch, razorpay_key_id="rzp_live_SYNTHETICKEY01", razorpay_key_secret="s",
-         razorpay_webhook_secret="w")
-
-    P.require_customer_access(P.get_provider_for_booking(OTHER), _person(1))     # Razorpay live: fine
-    with pytest.raises(P.SandboxPaymentsBlocked):
-        P.require_customer_access(P.get_provider_for_booking(PILOT), _person(1))  # TrustBrick test: no
-
-
-def test_an_unconfigured_pilot_falls_back_to_the_default_and_its_guard_still_applies(monkeypatch):
-    _razorpay(monkeypatch, deployed=True)
-    _set(monkeypatch, trustbrick_base_url=None, trustbrick_pilot_booking_refs=PILOT)
-
-    fallback = P.get_provider_for_booking(PILOT)
-    assert fallback.name == "razorpay"                           # fell back ...
-    with pytest.raises(P.SandboxPaymentsBlocked):                # ... and is still refused
-        P.require_customer_access(fallback, _person(1))
-
-
 def test_hdfc_uat_default_is_unchanged_and_a_live_trustbrick_pilot_still_collects(monkeypatch):
     _deployed_uat(monkeypatch)                                   # the incident configuration
     _set(monkeypatch, trustbrick_base_url="https://tb.example.test", trustbrick_key_id="tb_key",
@@ -120,16 +80,6 @@ def test_hdfc_uat_default_is_unchanged_and_a_live_trustbrick_pilot_still_collect
     P.require_customer_access(P.get_provider_for_booking(PILOT), _person(1))
     with pytest.raises(P.SandboxPaymentsBlocked):                # HDFC UAT on a deployed host: refused as before
         P.get_provider_for_booking(OTHER)
-
-
-def test_neither_guard_applies_on_a_local_host(monkeypatch):
-    _razorpay(monkeypatch, deployed=False)
-    _configure(monkeypatch, PILOT, deployed=False, key=TEST_KEY, provider="razorpay")
-    _set(monkeypatch, razorpay_key_id="rzp_test_SYNTHETICKEY01", razorpay_key_secret="s",
-         razorpay_webhook_secret="w")
-
-    for ref in (PILOT, OTHER):
-        P.require_customer_access(P.get_provider_for_booking(ref), None)
 
 
 # ---------------------------------------------------------------------------
@@ -356,14 +306,11 @@ def test_refusals_by_either_guard_leak_nothing(monkeypatch, caplog, resume_case)
     with caplog.at_level(logging.DEBUG):
         with pytest.raises(HTTPException) as exc:
             _route(booking, db, customer)
-        _razorpay(monkeypatch, deployed=True)
-        with pytest.raises(P.SandboxPaymentsBlocked):
-            P.require_customer_access(P.get_provider(), _person(1))
 
     # What THE GUARDS say (their log lines and the customer's answer) names no key at all ...
     guard_log = "\n".join(r.getMessage() for r in caplog.records if r.name.endswith("sandbox_guard"))
     assert guard_log, "the guards must log an operator diagnostic"
-    for key in (TEST_KEY, "rzp_test_SYNTHETICKEY01"):
+    for key in (TEST_KEY,):
         assert key not in guard_log and key not in str(exc.value.detail)
     # ... and no SECRET reaches any log line or the customer. (The adapters' own "ready" lines print the
     # PUBLISHABLE key id, which is public by design, and mask every secret as <set:N chars>.)

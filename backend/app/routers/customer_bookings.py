@@ -49,12 +49,6 @@ from app.services import customer_pricing_service as pricing
 from app.services import customer_markup_service as markup
 from app.services import flight_supplier_service as flight_supplier
 from app.services import service_registry_service as registry
-from app.integrations.duffel.exceptions import (
-    DuffelAPIError,
-    DuffelNotConfigured,
-    DuffelTimeout,
-    DuffelTransportError,
-)
 from app.integrations.tbo.exceptions import (
     TBOAPIError,
     TBONotConfigured,
@@ -79,8 +73,8 @@ logger = logging.getLogger(__name__)
         "Public. Returns ``{provider, currency, results}`` where ``results`` are internal "
         "flight objects.\n\n"
         "With ``FLIGHT_SUPPLIER=demo`` (the default) flights are served client-side from the "
-        "sample set and this route returns an empty envelope. With ``FLIGHT_SUPPLIER=duffel`` it "
-        "searches Duffel TEST MODE and normalises the offers. ``currency`` is the supplier's own "
+        "sample set and this route returns an empty envelope. With ``FLIGHT_SUPPLIER=tbo`` it "
+        "searches TBO and normalises the offers. ``currency`` is the supplier's own "
         "currency, surfaced without any assumption of INR."
     ),
 )
@@ -94,13 +88,13 @@ def search_flights(request: Request):
     params = dict(request.query_params)
     try:
         return flight_supplier.search_flights(params)
-    except (DuffelNotConfigured, TBONotConfigured) as exc:
+    except TBONotConfigured as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
-    except (DuffelTimeout, TBOTimeout) as exc:
+    except TBOTimeout as exc:
         raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, str(exc))
-    except (DuffelAPIError, DuffelTransportError, TBOAPIError, TBOTransportError) as exc:
+    except (TBOAPIError, TBOTransportError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
 
 
@@ -109,7 +103,7 @@ def search_flights(request: Request):
     summary="Which supplier is serving flights and hotels",
     description=(
         "Public. Returns ``{flights, hotels}`` naming the ACTIVE provider for each product "
-        "(``demo``/``duffel``/``tbo``/``mock`` for flights; ``catalogue``/``tbo``/``mock`` for "
+        "(``demo``/``tbo``/``mock`` for flights; ``catalogue``/``tbo``/``mock`` for "
         "hotels). The frontend reads this once to decide whether to call a live supplier search "
         "or fall back to its sample/catalogue path. Only the provider NAME is exposed — never a "
         "credential, token or host — so it is safe for an unauthenticated page."

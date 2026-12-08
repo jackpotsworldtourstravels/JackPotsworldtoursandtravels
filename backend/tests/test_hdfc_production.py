@@ -104,7 +104,7 @@ def _live_settings(monkeypatch, **overrides):
         payment_sweep_enabled=True,
         # Live payments need a live flight supplier behind flights (see
         # test_flight_supplier_guard.py); demo is a readiness BLOCKER when live.
-        flight_supplier="duffel",
+        flight_supplier="tbo",
     )
     values.update(overrides)
     _set(monkeypatch, **values)
