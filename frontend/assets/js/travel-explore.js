@@ -2323,6 +2323,10 @@ const TravelExplore = (function () {
       state.checkOut = req.checkOut;
       state.rooms = req.rooms;
       state.guests = req.adults + req.children;
+      state.adults = req.adults;
+      state.children = req.children;
+      state.childAges = req.childAges;
+      state.roomsDetail = req.roomsDetail;
       state.priceRange = req.priceRange;
       /* A NEW SEARCH CLEARS THE FILTERS. They were chosen against a different
          destination — a neighbourhood in Hyderabad means nothing in Goa, and a
@@ -2395,6 +2399,10 @@ const TravelExplore = (function () {
       state.checkOut = params.checkOut;
       state.rooms = params.rooms;
       state.guests = params.guests;
+      state.adults = params.adults || undefined;
+      state.children = params.children || undefined;
+      state.childAges = params.childAges || undefined;
+      state.roomsDetail = params.roomsDetail || undefined;
       /* A NEW SEARCH CLEARS THE FILTERS — a neighbourhood in Hyderabad means
          nothing in Goa. Same rule mountHotelSearch applies. */
       if (typeof HotelFilters !== 'undefined') HotelFilters.clear();
@@ -2520,6 +2528,10 @@ const TravelExplore = (function () {
         legs: undefined, leg: undefined, cabin: undefined,
         dest: state.dest, checkIn: state.checkIn, checkOut: state.checkOut,
         rooms: state.rooms, guests: state.guests,
+        adults: state.adults || undefined,
+        children: state.children || undefined,
+        roomsDetail: state.roomsDetail && state.roomsDetail.length
+          ? JSON.stringify(state.roomsDetail) : undefined,
         price: state.priceRange && state.priceRange !== 'any' ? state.priceRange : undefined,
         open: state.openHotel || undefined,
         /* How far down the list they had read. Only once they have paged at
@@ -3357,6 +3369,11 @@ const TravelExplore = (function () {
     const co = day('checkOut');     if (co)   { state.checkOut = co; mark(); }
     if (q.has('guests')) { state.guests = int('guests', 1, 32, state.guests); mark(); }
     if (q.has('rooms'))  { state.rooms = int('rooms', 1, 4, state.rooms); mark(); }
+    if (q.has('adults'))   { state.adults = int('adults', 1, 32, state.adults); }
+    if (q.has('children')) { state.children = int('children', 0, 16, 0); }
+    if (q.has('roomsDetail')) {
+      try { state.roomsDetail = JSON.parse(q.get('roomsDetail')); } catch {}
+    }
 
     const type = str('type', 60);   if (type)  { state.pkgType = type; mark(); }
     const month = str('month', 20); if (month) { state.pkgMonth = month; mark(); }
@@ -3761,8 +3778,13 @@ const TravelExplore = (function () {
           destination: state.dest || '',
           check_in: state.checkIn || '',
           check_out: state.checkOut || '',
-          adults: Number(state.guests) || 2,
+          adults: Number(state.adults) || Number(state.guests) || 2,
+          children: Number(state.children) || 0,
+          child_ages: state.childAges && state.childAges.length
+            ? JSON.stringify(state.childAges) : '',
           rooms: Number(state.rooms) || 1,
+          pax_rooms: state.roomsDetail && state.roomsDetail.length
+            ? JSON.stringify(state.roomsDetail) : '',
         });
         allHotels = rows;
         /* Started, not awaited: the saved set is a decoration on cards that
