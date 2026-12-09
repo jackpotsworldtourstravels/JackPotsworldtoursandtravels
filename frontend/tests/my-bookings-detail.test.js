@@ -24,6 +24,10 @@ const check = (cond, msg) => { if (!cond) failures.push(msg); };
    returns the moment #mbList is absent — so a null-returning stub is enough. */
 const sb = {};
 sb.document = { addEventListener() {}, readyState: 'complete', getElementById() { return null; } };
+/* my-bookings.js reads location.hostname/.port at load for INS_API_BASE (the
+   insurance dev-API-base probe merged in from main); a neutral non-localhost
+   stub keeps INS_API_BASE = '' , matching the production default. */
+sb.location = { hostname: 'example.com', port: '', href: 'https://example.com/my-bookings.html', search: '' };
 sb.escapeHtml = s => String(s == null ? '' : s).replace(/[&<>"']/g,
   c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
 vm.createContext(sb);
