@@ -705,6 +705,26 @@ const BookingProducts = (function () {
     ];
   }
 
+  /** Fields the live supplier (TBO) asks for and the demo flow does not:
+   *  PAN (when the fare requires it), the passport issue date, and the lead
+   *  passenger's address (mandatory on the TBO Book request). Shown only for a
+   *  live-supplier offer — a demo flight never renders them. All optional in
+   *  the form; for a supplier offer the server refuses the booking when the
+   *  offer's own FareQuote flags require one that is missing (PAN, passport
+   *  issue date) and always needs the lead passenger's address. */
+  function supplierSpecs(i) {
+    const p = `p${i}_`;
+    return [
+      { id: p + 'pan', label: 'PAN', required: false, placeholder: 'e.g. ABCDE1234F',
+        hint: 'Required by some fares / for certain international tickets' },
+      { id: p + 'ppiss_date', label: 'Passport issue date', type: 'date', required: false,
+        max: new Date().toISOString().slice(0, 10) },
+      { id: p + 'addr1', label: 'Address line 1', required: false, wide: true },
+      { id: p + 'city', label: 'City', required: false },
+      { id: p + 'addrcc', label: 'Country code', required: false, placeholder: 'e.g. IN' },
+    ];
+  }
+
   const FREQUENT_FLYER_AIRLINES = [
     'Air India', 'IndiGo', 'Vistara', 'SpiceJet', 'Akasa Air',
     'Emirates', 'Qatar Airways', 'Singapore Airlines', 'Etihad Airways',
@@ -797,6 +817,12 @@ const BookingProducts = (function () {
 
       const ffBody = `<div class="bk-grid">${frequentFlyerSpecs(i).map(field).join('')}</div>`;
 
+      // Live-supplier (TBO) offers ask for PAN / passport issue date / address;
+      // a demo flight shows none of this.
+      const supplierOffer = !!(typeof BookingData !== 'undefined'
+        && BookingData.offerHandle && ctx.item && BookingData.offerHandle(ctx.item));
+      const supplierBody = `<div class="bk-grid">${supplierSpecs(i).map(field).join('')}</div>`;
+
       return `<section class="bk-pax ${open ? 'is-open' : ''}" data-pax="${i}">
         <header class="bk-pax-head">
           <button type="button" class="bk-pax-toggle" data-pax-toggle="${i}"
@@ -824,6 +850,9 @@ const BookingProducts = (function () {
               ${disclosure(`${p}pp`, 'Passport details',
                 intl ? 'Required for international travel' : 'Optional for domestic travel',
                 passportBody, { open: intl })}
+              ${supplierOffer ? disclosure(`${p}sup`, 'Supplier requirements (PAN / address)',
+                'Some fares need a PAN; the lead passenger’s address is required to ticket',
+                supplierBody, { open: i === 0 }) : ''}
             </div>` : ''}
         </div>
       </section>`;
@@ -1229,6 +1258,13 @@ const BookingProducts = (function () {
         issuingCountry: pick('ppiss', prev.issuingCountry),
         frequentFlyerAirline: pick('ffair', prev.frequentFlyerAirline),
         frequentFlyer: pick('ff', prev.frequentFlyer),
+        /* Live-supplier (TBO) extras — only rendered for a supplier offer, so
+           a demo flight leaves these empty and the payload carries nulls. */
+        pan: pick('pan', prev.pan),
+        passportIssueDate: pick('ppiss_date', prev.passportIssueDate),
+        addressLine1: pick('addr1', prev.addressLine1),
+        city: pick('city', prev.city),
+        addrCountryCode: pick('addrcc', prev.addrCountryCode),
         countryCode: i === 0 ? pick('ccode', prev.countryCode) : null,
         mobile: i === 0 ? pick('mobile', prev.mobile) : null,
         email: i === 0 ? pick('email', prev.email) : null,
@@ -1279,7 +1315,7 @@ const BookingProducts = (function () {
     return {
       id: 'addons',
       label: 'Add-ons',
-      async load(ctx) { ctx.addonCatalogue = await BookingData.addons(productType); },
+      async load(ctx) { ctx.addonCatalogue = await BookingData.addons(productType, ctx.item); },
       render(ctx) {
         /* Flights wear the supplied reference; the other four products keep
            the tile grid this step has always had. */
@@ -3269,6 +3305,14 @@ const BookingProducts = (function () {
       issuing_country: p.issuingCountry || null,
       frequent_flyer_airline: p.frequentFlyerAirline || null,
       frequent_flyer_number: p.frequentFlyer || null,
+      /* Live-supplier (TBO) fields — null for a demo booking. The server stores
+         them and, for a supplier offer, refuses the booking when the offer's
+         FareQuote flags require one that is missing (plus the lead's address). */
+      pan: p.pan || null,
+      passport_issue_date: p.passportIssueDate || null,
+      address_line1: p.addressLine1 || null,
+      city: p.city || null,
+      country_code: p.addrCountryCode || null,
       /* Only the first traveller carries the booking contact. */
       is_contact: i === 0,
       mobile: i === 0 && p.mobile

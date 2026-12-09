@@ -285,3 +285,12 @@ class FakeProvider:
         raise AssertionError(
             "capture() must not be called for a refunded payment."
         )
+
+
+@pytest.fixture(autouse=True)
+def _no_tbo_capture(monkeypatch):
+    """Never let a developer's TBO_CAPTURE_DIR make tests write mock traffic
+    into the real certification log folder."""
+    from app.config import settings
+
+    monkeypatch.setattr(settings, "tbo_capture_dir", None, raising=False)

@@ -121,7 +121,8 @@ const BookingTicket = (function () {
 
     const rows = (b.passengers || []).map((p, i) => `
       <tr><td>${i + 1}</td>
-        <td>${esc([p.title, p.first, p.last].filter(Boolean).join(' '))}</td>
+        <td>${esc([p.title, p.first, p.last].filter(Boolean).join(' '))}${
+          p.ticketNumber ? `<br><small>Ticket ${esc(p.ticketNumber)}</small>` : ''}</td>
         <td>${esc(p.kind ? p.kind.charAt(0).toUpperCase() + p.kind.slice(1) : 'Adult')}</td>
         <td>${esc((b.seats && b.seats[i]) || p.seat || 'Assigned at check-in')}</td>
         <td>${esc(baggageFor(b, i))}</td></tr>`).join('');
