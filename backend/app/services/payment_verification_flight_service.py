@@ -392,6 +392,13 @@ def _capture_locally(db: Session, payment, booking, remote, code: str) -> Verifi
     # SAME TRANSACTION, SAME LOCK ORDER. The payment row is already locked;
     # confirm_booking() takes the booking row next, so this path is
     # payment -> booking and can never be the other way round.
+    #
+    # A live-supplier (TBO) flight HOLDS here (reservation_missing): capture must
+    # stay fast and money-safe, so it never books/tickets inline. Ticketing is a
+    # SEPARATE, retryable step — the held-booking resolution sweep
+    # (``tbo_reservation_service.resolve_held_tbo_bookings``) and the admin
+    # reconciliation desk both call ``resolve_reservation``, which confirms the
+    # booking through ``complete_reservation`` once TBO reports it ticketed.
     confirmed_now = confirm_booking(db, payment, booking)
 
     return _v(

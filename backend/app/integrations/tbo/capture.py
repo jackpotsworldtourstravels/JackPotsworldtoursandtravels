@@ -3,8 +3,10 @@
 OFF by default. Set ``TBO_CAPTURE_DIR`` to enable. Each call appends one JSON
 line to ``<dir>/tbo_calls.jsonl`` and writes a pretty pair of files
 ``<dir>/<seq>_<Method>_request.json`` / ``_response.json`` — the format TBO's
-certification team asks for. ``Password`` and ``TokenId`` are masked; nothing
-else is altered. Never fatal: a capture failure cannot break a supplier call.
+certification team asks for. Only ``Password`` is masked. ``TokenId`` is kept:
+TBO's Sample Verification checks that ONE TokenId runs through the whole
+booking, and it is TBO's own day-scoped session token (it expires at the end
+of the day). Nothing else is altered. Never fatal: a capture failure cannot break a supplier call.
 """
 from __future__ import annotations
 
@@ -21,7 +23,7 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-_MASKED_KEYS = {"password", "tokenid"}
+_MASKED_KEYS = {"password"}
 _lock = threading.Lock()
 _seq = itertools.count(1)
 

@@ -1,0 +1,774 @@
+{
+  "Response": {
+    "Error": {
+      "ErrorCode": 0,
+      "ErrorMessage": ""
+    },
+    "ResponseStatus": 1,
+    "TraceId": "f46c32c2-afa0-4993-9b80-eeb819b074a8",
+    "FlightItinerary": {
+      "AgentRemarks": "",
+      "CommentDetails": null,
+      "FareClassification": "Spice Saver#rgb(182,215,228)",
+      "IsAutoReissuanceAllowed": true,
+      "IsPartialVoidAllowed": true,
+      "IsSeatsBooked": false,
+      "IssuancePcc": "APITESTID",
+      "JourneyType": 2,
+      "SearchCombinationType": 1,
+      "SupplierFareClasses": "Spice Saver",
+      "TBOConfNo": "TBFR4VAG8",
+      "TBOTripID": null,
+      "TripIndicator": 1,
+      "BookingAllowedForRoamer": true,
+      "BookingId": 2241264,
+      "IsCouponAppilcable": true,
+      "IsManual": false,
+      "PNR": "PDV7HN",
+      "IsDomestic": true,
+      "ResultFareType": "RegularFare",
+      "Source": 3,
+      "Origin": "DEL",
+      "Destination": "BOM",
+      "AirlineCode": "SG",
+      "LastTicketDate": "9999-12-31T05:25:00",
+      "ValidatingAirlineCode": "SG",
+      "AirlineRemark": "SpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet Main",
+      "AirlineTollFreeNo": "9876543210",
+      "IsLCC": true,
+      "NonRefundable": false,
+      "FareType": "PUB",
+      "CreditNoteNo": null,
+      "Fare": {
+        "CFARAmount": 0,
+        "DCFARAmount": 0,
+        "ServiceFeeDisplayType": 0,
+        "Currency": "INR",
+        "BaseFare": 9808,
+        "Tax": 3680,
+        "TaxBreakup": [
+          {
+            "key": "OtherTaxes",
+            "value": 50
+          },
+          {
+            "key": "PSF",
+            "value": 273
+          },
+          {
+            "key": "UDF",
+            "value": 36
+          },
+          {
+            "key": "YR",
+            "value": 195
+          },
+          {
+            "key": "YQTax",
+            "value": 1797
+          },
+          {
+            "key": "RcfTax",
+            "value": 100
+          },
+          {
+            "key": "K3",
+            "value": 630
+          },
+          {
+            "key": "TotalTax",
+            "value": 3680
+          }
+        ],
+        "YQTax": 1797,
+        "AdditionalTxnFeeOfrd": 0,
+        "AdditionalTxnFeePub": 0,
+        "PGCharge": 0,
+        "OtherCharges": 5.31,
+        "ChargeBU": [
+          {
+            "key": "TBOMARKUP",
+            "value": 0
+          },
+          {
+            "key": "GLOBALPROCUREMENTCHARGE",
+            "value": 0
+          },
+          {
+            "key": "OTHERCHARGE",
+            "value": 5.31
+          },
+          {
+            "key": "CONVENIENCECHARGE",
+            "value": 0
+          }
+        ],
+        "Discount": 0,
+        "PublishedFare": 13493.31,
+        "CommissionEarned": 0,
+        "PLBEarned": 0,
+        "IncentiveEarned": 0,
+        "OfferedFare": 13493.31,
+        "TdsOnCommission": 0,
+        "TdsOnPLB": 0,
+        "TdsOnIncentive": 0,
+        "ServiceFee": 0,
+        "TotalBaggageCharges": 0,
+        "TotalMealCharges": 0,
+        "TotalSeatCharges": 0,
+        "TotalSpecialServiceCharges": 0
+      },
+      "CreditNoteCreatedOn": null,
+      "Passenger": [
+        {
+          "BarcodeDetails": {
+            "Id": 3562961,
+            "Barcode": [
+              {
+                "Index": 1,
+                "Format": "PDF417",
+                "Content": "M1ADULTONE/TEST        PDV7HN DELBOMSG 0510 020Y00000000 000",
+                "BarCodeInBase64": null,
+                "JourneyWayType": 3
+              }
+            ]
+          },
+          "DocumentDetails": null,
+          "GuardianDetails": null,
+          "IsReissued": false,
+          "SegmentDetails": null,
+          "PaxId": 3562961,
+          "Title": "Mr",
+          "FirstName": "TESTFIRST",
+          "LastName": "TESTLAST",
+          "PaxType": 1,
+          "DateOfBirth": "2000-01-01T00:00:00",
+          "Gender": 1,
+          "IsPANRequired": false,
+          "IsPassportRequired": false,
+          "PAN": "",
+          "PassportNo": "",
+          "AddressLine1": "REDACTED",
+          "Fare": {
+            "CFARAmount": 0,
+            "DCFARAmount": 0,
+            "ServiceFeeDisplayType": 0,
+            "Currency": "INR",
+            "BaseFare": 2908,
+            "Tax": 999,
+            "TaxBreakup": [
+              {
+                "key": "K3",
+                "value": 182
+              },
+              {
+                "key": "PSF",
+                "value": 91
+              },
+              {
+                "key": "UDF",
+                "value": 12
+              },
+              {
+                "key": "YR",
+                "value": 65
+              },
+              {
+                "key": "YQTax",
+                "value": 599
+              },
+              {
+                "key": "RcfTax",
+                "value": 25
+              },
+              {
+                "key": "TotalTax",
+                "value": 999
+              },
+              {
+                "key": "OtherTaxes",
+                "value": 25
+              }
+            ],
+            "YQTax": 599,
+            "AdditionalTxnFeeOfrd": 0,
+            "AdditionalTxnFeePub": 0,
+            "PGCharge": 0,
+            "OtherCharges": 1.77,
+            "ChargeBU": [
+              {
+                "key": "TBOMARKUP",
+                "value": 0
+              },
+              {
+                "key": "GLOBALPROCUREMENTCHARGE",
+                "value": 0
+              },
+              {
+                "key": "OTHERCHARGE",
+                "value": 1.77
+              },
+              {
+                "key": "CONVENIENCECHARGE",
+                "value": 0
+              }
+            ],
+            "Discount": 0,
+            "PublishedFare": 3908.77,
+            "CommissionEarned": 0,
+            "PLBEarned": 0,
+            "IncentiveEarned": 0,
+            "OfferedFare": 3908.77,
+            "TdsOnCommission": 0,
+            "TdsOnPLB": 0,
+            "TdsOnIncentive": 0,
+            "ServiceFee": 0,
+            "TotalBaggageCharges": 0,
+            "TotalMealCharges": 0,
+            "TotalSeatCharges": 0,
+            "TotalSpecialServiceCharges": 0
+          },
+          "City": "Hyderabad",
+          "CountryCode": "IN",
+          "Nationality": "IN",
+          "ContactNo": "0000000000",
+          "Email": "redacted@example.com",
+          "IsLeadPax": true,
+          "FFAirlineCode": null,
+          "FFNumber": null,
+          "Ssr": [],
+          "Ticket": {
+            "TicketId": 2544774,
+            "TicketNumber": "PDV7HN",
+            "IssueDate": "2026-12-09T12:47:16",
+            "ValidatingAirline": "001",
+            "Remarks": "",
+            "ServiceFeeDisplayType": "ShowInTax",
+            "Status": "OK",
+            "ConjunctionNumber": "",
+            "TicketType": "N"
+          },
+          "SegmentAdditionalInfo": [
+            {
+              "FareBasis": "USAV",
+              "NVA": "",
+              "NVB": "",
+              "Baggage": "15 KG",
+              "Meal": "",
+              "Seat": "",
+              "SpecialService": "",
+              "CabinBaggage": "7KG (7 KG X 1 pcs)"
+            }
+          ]
+        },
+        {
+          "BarcodeDetails": {
+            "Id": 3562962,
+            "Barcode": [
+              {
+                "Index": 1,
+                "Format": "PDF417",
+                "Content": "M1ADULTTWO/TEST        PDV7HN DELBOMSG 0510 020Y00000000 000",
+                "BarCodeInBase64": null,
+                "JourneyWayType": 3
+              }
+            ]
+          },
+          "DocumentDetails": null,
+          "GuardianDetails": null,
+          "IsReissued": false,
+          "SegmentDetails": null,
+          "PaxId": 3562962,
+          "Title": "Mrs",
+          "FirstName": "TESTFIRST",
+          "LastName": "TESTLAST",
+          "PaxType": 1,
+          "DateOfBirth": "2000-01-01T00:00:00",
+          "Gender": 2,
+          "IsPANRequired": false,
+          "IsPassportRequired": false,
+          "PAN": "",
+          "PassportNo": "",
+          "AddressLine1": "REDACTED",
+          "Fare": {
+            "CFARAmount": 0,
+            "DCFARAmount": 0,
+            "ServiceFeeDisplayType": 0,
+            "Currency": "INR",
+            "BaseFare": 2908,
+            "Tax": 999,
+            "TaxBreakup": [
+              {
+                "key": "K3",
+                "value": 182
+              },
+              {
+                "key": "PSF",
+                "value": 91
+              },
+              {
+                "key": "UDF",
+                "value": 12
+              },
+              {
+                "key": "YR",
+                "value": 65
+              },
+              {
+                "key": "YQTax",
+                "value": 599
+              },
+              {
+                "key": "RcfTax",
+                "value": 25
+              },
+              {
+                "key": "TotalTax",
+                "value": 999
+              },
+              {
+                "key": "OtherTaxes",
+                "value": 25
+              }
+            ],
+            "YQTax": 599,
+            "AdditionalTxnFeeOfrd": 0,
+            "AdditionalTxnFeePub": 0,
+            "PGCharge": 0,
+            "OtherCharges": 1.77,
+            "ChargeBU": [
+              {
+                "key": "TBOMARKUP",
+                "value": 0
+              },
+              {
+                "key": "GLOBALPROCUREMENTCHARGE",
+                "value": 0
+              },
+              {
+                "key": "OTHERCHARGE",
+                "value": 1.77
+              },
+              {
+                "key": "CONVENIENCECHARGE",
+                "value": 0
+              }
+            ],
+            "Discount": 0,
+            "PublishedFare": 3908.77,
+            "CommissionEarned": 0,
+            "PLBEarned": 0,
+            "IncentiveEarned": 0,
+            "OfferedFare": 3908.77,
+            "TdsOnCommission": 0,
+            "TdsOnPLB": 0,
+            "TdsOnIncentive": 0,
+            "ServiceFee": 0,
+            "TotalBaggageCharges": 0,
+            "TotalMealCharges": 0,
+            "TotalSeatCharges": 0,
+            "TotalSpecialServiceCharges": 0
+          },
+          "City": "Hyderabad",
+          "CountryCode": "IN",
+          "Nationality": "IN",
+          "ContactNo": "0000000000",
+          "Email": "redacted@example.com",
+          "IsLeadPax": false,
+          "FFAirlineCode": null,
+          "FFNumber": null,
+          "Ssr": [],
+          "Ticket": {
+            "TicketId": 2544775,
+            "TicketNumber": "PDV7HN",
+            "IssueDate": "2026-12-09T12:47:16",
+            "ValidatingAirline": "001",
+            "Remarks": "",
+            "ServiceFeeDisplayType": "ShowInTax",
+            "Status": "OK",
+            "ConjunctionNumber": "",
+            "TicketType": "N"
+          },
+          "SegmentAdditionalInfo": [
+            {
+              "FareBasis": "USAV",
+              "NVA": "",
+              "NVB": "",
+              "Baggage": "15 KG",
+              "Meal": "",
+              "Seat": "",
+              "SpecialService": "",
+              "CabinBaggage": "7KG (7 KG X 1 pcs)"
+            }
+          ]
+        },
+        {
+          "BarcodeDetails": {
+            "Id": 3562963,
+            "Barcode": [
+              {
+                "Index": 1,
+                "Format": "PDF417",
+                "Content": "M1CHILD/TEST           PDV7HN DELBOMSG 0510 020Y00000000 000",
+                "BarCodeInBase64": null,
+                "JourneyWayType": 3
+              }
+            ]
+          },
+          "DocumentDetails": null,
+          "GuardianDetails": null,
+          "IsReissued": false,
+          "SegmentDetails": null,
+          "PaxId": 3562963,
+          "Title": "Mstr",
+          "FirstName": "TESTFIRST",
+          "LastName": "TESTLAST",
+          "PaxType": 2,
+          "DateOfBirth": "2000-01-01T00:00:00",
+          "Gender": 1,
+          "IsPANRequired": false,
+          "IsPassportRequired": false,
+          "PAN": "",
+          "PassportNo": "",
+          "AddressLine1": "REDACTED",
+          "Fare": {
+            "CFARAmount": 0,
+            "DCFARAmount": 0,
+            "ServiceFeeDisplayType": 0,
+            "Currency": "INR",
+            "BaseFare": 2326,
+            "Tax": 969,
+            "TaxBreakup": [
+              {
+                "key": "K3",
+                "value": 152
+              },
+              {
+                "key": "PSF",
+                "value": 91
+              },
+              {
+                "key": "UDF",
+                "value": 12
+              },
+              {
+                "key": "YR",
+                "value": 65
+              },
+              {
+                "key": "YQTax",
+                "value": 599
+              },
+              {
+                "key": "RcfTax",
+                "value": 50
+              },
+              {
+                "key": "TotalTax",
+                "value": 969
+              }
+            ],
+            "YQTax": 599,
+            "AdditionalTxnFeeOfrd": 0,
+            "AdditionalTxnFeePub": 0,
+            "PGCharge": 0,
+            "OtherCharges": 1.77,
+            "ChargeBU": [
+              {
+                "key": "TBOMARKUP",
+                "value": 0
+              },
+              {
+                "key": "GLOBALPROCUREMENTCHARGE",
+                "value": 0
+              },
+              {
+                "key": "OTHERCHARGE",
+                "value": 1.77
+              },
+              {
+                "key": "CONVENIENCECHARGE",
+                "value": 0
+              }
+            ],
+            "Discount": 0,
+            "PublishedFare": 3296.77,
+            "CommissionEarned": 0,
+            "PLBEarned": 0,
+            "IncentiveEarned": 0,
+            "OfferedFare": 3296.77,
+            "TdsOnCommission": 0,
+            "TdsOnPLB": 0,
+            "TdsOnIncentive": 0,
+            "ServiceFee": 0,
+            "TotalBaggageCharges": 0,
+            "TotalMealCharges": 0,
+            "TotalSeatCharges": 0,
+            "TotalSpecialServiceCharges": 0
+          },
+          "City": "Hyderabad",
+          "CountryCode": "IN",
+          "Nationality": "IN",
+          "ContactNo": "0000000000",
+          "Email": "redacted@example.com",
+          "IsLeadPax": false,
+          "FFAirlineCode": null,
+          "FFNumber": null,
+          "Ssr": [
+            {
+              "Detail": "20/01/2018",
+              "SsrCode": "CHLD",
+              "SsrStatus": null,
+              "Status": 1
+            }
+          ],
+          "Ticket": {
+            "TicketId": 2544776,
+            "TicketNumber": "PDV7HN",
+            "IssueDate": "2026-12-09T12:47:16",
+            "ValidatingAirline": "001",
+            "Remarks": "",
+            "ServiceFeeDisplayType": "ShowInTax",
+            "Status": "OK",
+            "ConjunctionNumber": "",
+            "TicketType": "N"
+          },
+          "SegmentAdditionalInfo": [
+            {
+              "FareBasis": "USAV",
+              "NVA": "",
+              "NVB": "",
+              "Baggage": "15 KG",
+              "Meal": "",
+              "Seat": "",
+              "SpecialService": "",
+              "CabinBaggage": "7KG (7 KG X 1 pcs)"
+            }
+          ]
+        },
+        {
+          "BarcodeDetails": {
+            "Id": 3562964,
+            "Barcode": [
+              {
+                "Index": 1,
+                "Format": "PDF417",
+                "Content": "M1INFANT/TEST          PDV7HN DELBOMSG 0510 020Y00000000 000",
+                "BarCodeInBase64": null,
+                "JourneyWayType": 3
+              }
+            ]
+          },
+          "DocumentDetails": null,
+          "GuardianDetails": null,
+          "IsReissued": false,
+          "SegmentDetails": null,
+          "PaxId": 3562964,
+          "Title": "Miss",
+          "FirstName": "TESTFIRST",
+          "LastName": "TESTLAST",
+          "PaxType": 3,
+          "DateOfBirth": "2000-01-01T00:00:00",
+          "Gender": 2,
+          "IsPANRequired": false,
+          "IsPassportRequired": false,
+          "PAN": "",
+          "PassportNo": "",
+          "AddressLine1": "REDACTED",
+          "Fare": {
+            "CFARAmount": 0,
+            "DCFARAmount": 0,
+            "ServiceFeeDisplayType": 0,
+            "Currency": "INR",
+            "BaseFare": 1666,
+            "Tax": 713,
+            "TaxBreakup": [
+              {
+                "key": "K3",
+                "value": 114
+              },
+              {
+                "key": "TotalTax",
+                "value": 713
+              }
+            ],
+            "YQTax": 0,
+            "AdditionalTxnFeeOfrd": 0,
+            "AdditionalTxnFeePub": 0,
+            "PGCharge": 0,
+            "OtherCharges": 0,
+            "ChargeBU": [
+              {
+                "key": "TBOMARKUP",
+                "value": 0
+              },
+              {
+                "key": "GLOBALPROCUREMENTCHARGE",
+                "value": 0
+              },
+              {
+                "key": "OTHERCHARGE",
+                "value": 0
+              },
+              {
+                "key": "CONVENIENCECHARGE",
+                "value": 0
+              }
+            ],
+            "Discount": 0,
+            "PublishedFare": 2379,
+            "CommissionEarned": 0,
+            "PLBEarned": 0,
+            "IncentiveEarned": 0,
+            "OfferedFare": 2379,
+            "TdsOnCommission": 0,
+            "TdsOnPLB": 0,
+            "TdsOnIncentive": 0,
+            "ServiceFee": 0,
+            "TotalBaggageCharges": 0,
+            "TotalMealCharges": 0,
+            "TotalSeatCharges": 0,
+            "TotalSpecialServiceCharges": 0
+          },
+          "City": "Hyderabad",
+          "CountryCode": "IN",
+          "Nationality": "IN",
+          "ContactNo": "0000000000",
+          "Email": "redacted@example.com",
+          "IsLeadPax": false,
+          "FFAirlineCode": null,
+          "FFNumber": null,
+          "Ssr": [
+            {
+              "Detail": "01/09/2025",
+              "SsrCode": "INFT",
+              "SsrStatus": null,
+              "Status": 1
+            }
+          ],
+          "Ticket": {
+            "TicketId": 2544777,
+            "TicketNumber": "PDV7HN",
+            "IssueDate": "2026-12-09T12:47:16",
+            "ValidatingAirline": "001",
+            "Remarks": "",
+            "ServiceFeeDisplayType": "ShowInTax",
+            "Status": "OK",
+            "ConjunctionNumber": "",
+            "TicketType": "N"
+          },
+          "SegmentAdditionalInfo": [
+            {
+              "FareBasis": "USAV",
+              "NVA": "",
+              "NVB": "",
+              "Baggage": "15 KG",
+              "Meal": "",
+              "Seat": "",
+              "SpecialService": "",
+              "CabinBaggage": "7KG (7 KG X 1 pcs)"
+            }
+          ]
+        }
+      ],
+      "CancellationCharges": null,
+      "Segments": [
+        {
+          "Baggage": "15 KG",
+          "CabinBaggage": "7KG (7 KG X 1 pcs)",
+          "CabinClass": 2,
+          "SupplierFareClass": null,
+          "TripIndicator": 1,
+          "SegmentIndicator": 1,
+          "Airline": {
+            "AirlineCode": "SG",
+            "AirlineName": "SpiceJet",
+            "FlightNumber": "510",
+            "FareClass": "RS",
+            "OperatingCarrier": ""
+          },
+          "AirlinePNR": "",
+          "Origin": {
+            "Airport": {
+              "AirportCode": "DEL",
+              "AirportName": "Indira Gandhi Airport",
+              "Terminal": "1D",
+              "CityCode": "DEL",
+              "CityName": "Delhi",
+              "CountryCode": "IN",
+              "CountryName": "India"
+            },
+            "DepTime": "2027-01-20T06:20:00"
+          },
+          "Destination": {
+            "Airport": {
+              "AirportCode": "BOM",
+              "AirportName": "Chhatrapati Shivaji International Airport",
+              "Terminal": "1",
+              "CityCode": "BOM",
+              "CityName": "Mumbai",
+              "CountryCode": "IN",
+              "CountryName": "India"
+            },
+            "ArrTime": "2027-01-20T08:40:00"
+          },
+          "Duration": 140,
+          "GroundTime": 0,
+          "Mile": 0,
+          "StopOver": false,
+          "FlightInfoIndex": "1",
+          "StopPoint": "",
+          "StopPointArrivalTime": null,
+          "StopPointDepartureTime": null,
+          "Craft": "73H",
+          "Remark": "Spice Saver",
+          "IsETicketEligible": true,
+          "FlightStatus": "Confirmed",
+          "Status": "HK",
+          "FareClassification": {
+            "Color": "",
+            "Type": "Spice Saver"
+          }
+        }
+      ],
+      "FareRules": [
+        {
+          "Origin": "DEL",
+          "Destination": "BOM",
+          "Airline": "SG",
+          "FareBasisCode": "USAV",
+          "FareRuleDetail": "The FareBasisCode is: USAV<br /> \r\n\r\n Changes and cancellations are permitted as per applicable rules and charges.\r <br/> <br/>",
+          "FareRestriction": "",
+          "FareFamilyCode": "",
+          "FareRuleIndex": "",
+          "FareInclusions": []
+        }
+      ],
+      "MiniFareRules": [],
+      "PenaltyCharges": {
+        "ReissueCharge": "",
+        "CancellationCharge": ""
+      },
+      "Status": 5,
+      "Invoice": [
+        {
+          "CreditNoteGSTIN": null,
+          "GSTIN": null,
+          "InvoiceCreatedOn": "2026-12-09T12:47:17",
+          "QRCode": "data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAHoAAAB6AQAAAABYInpJAAACDElEQVR4nM3VvYokQQgAYKFSoV6lwFTw1QtMhXoVwbTAc3p3g5tx47umo2+Gbsu/hvz72vCvAMa1CIHJ5CAdSKSmwnTyyBYWQexrqMwxfoFY4+IFU/oN1vEBxBTRgwRjogyZ8RPHG8Cgn2tBC5nqF4RQj3zn4w0OsQ4EYbxGLSBPuPMO8i0mHbCj+dQAg7VbiAPkFRNuRs8OxGUrnMu0NrawLEad6jxnawFG3qF2yMW8hc0py+aEwcbSAWzkqKBs7cnZgYnuKXslrnyS/AFSldQEvpXLbCHMifiQwrbTgq3I45RstLkFulWAMNuo9VMHsuiaKW64d0oHM/nesaEeXDPQAUDVkWHl0spmBy7zzCVI+whJB0YyXudLuIQtqND0kKlXRXqAmZZAe0W9uwNJOMMDU2sKpAOGMew48hiMLVR2U9eI5JiWHQyNcXSshTUELdRf0ZWWVH6mdBAbwYRPZu2EFuBVBKn3At6nlB8QY8yxbFXLzB5qreUORBjhSzogn1fUa07FvYWVaRU1nVu5bsEV1utGs5gtxKyFcqxWTswesNrA/frwGdSC3nsTkYngPEP4AdfXpmpLMQZoIXOGuqBMlyEdwFDW2ia72opbqE9BUFUqkb7a8gPWEy9UlhWewBqwuWvzsW2NX0Br/GzPdfCrDO8gUUtrqNQMQQ9V5Jqg1wzF9x57h//ji/wH3klozYTV8V0AAAAASUVORK5CYII=",
+          "InvoiceId": 65666,
+          "InvoiceNo": "DW/2627/65666",
+          "InvoiceAmount": 13493,
+          "Remarks": "",
+          "InvoiceStatus": 3
+        }
+      ],
+      "InvoiceAmount": 13493,
+      "InvoiceNo": "DW/2627/65666",
+      "InvoiceStatus": 3,
+      "InvoiceCreatedOn": "2026-12-09T12:47:17",
+      "Remarks": "",
+      "IsWebCheckInAllowed": false
+    }
+  }
+}

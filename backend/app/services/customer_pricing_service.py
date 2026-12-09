@@ -216,6 +216,94 @@ def price_addons(addon_selections: list[dict], pax_count: int) -> tuple[dict, li
     return {k: _money(v) for k, v in totals.items()}, rows
 
 
+def _supplier_ssr(flight_key: str) -> dict | None:
+    """The live supplier's SSR for this offer, or ``None`` for a demo flight.
+
+    A supplier failure becomes a :class:`PricingError` (the quote/booking path
+    turns it into a 400) rather than a 500: the customer is told the airline's
+    seat/meal/baggage options could not be read, never shown an invented price.
+    """
+    from app.integrations.tbo.exceptions import TBOError
+    from app.services import flight_supplier_service as fss
+
+    if not fss.is_supplier_offer(flight_key):
+        return None
+    try:
+        return fss.cached_ssr(flight_key)
+    except (TBOError, ValueError) as exc:
+        raise PricingError(
+            "The airline's seat, meal and baggage options could not be loaded. "
+            "Please try again."
+        ) from exc
+
+
+def price_supplier_seats(
+    ssr: dict, seat_selections: list[dict], passenger_types: list[str],
+) -> tuple[Decimal, list[dict]]:
+    """Price chosen seats from the TBO SSR itself: the seat must exist in the
+    SSR, be open (``AvailablityType`` 1) and not be chosen twice. The price is
+    the SSR's own ``Price`` — never the demo seat map's."""
+    from app.integrations.tbo import ssr as tbo_ssr
+
+    offered = {s["Code"]: s for s in tbo_ssr.seats(ssr)}
+    total = Decimal("0")
+    priced: list[dict] = []
+    taken: set[str] = set()
+    for sel in seat_selections:
+        seat_id = (sel.get("seat_number") or "").strip().upper()
+        if not seat_id:
+            continue
+        idx = int(sel.get("passenger_index", 0))
+        seat = offered.get(seat_id)
+        if seat is None:
+            raise PricingError(f"Seat {seat_id} is not offered by the airline on this flight.")
+        if not tbo_ssr.seat_is_open(seat):
+            raise PricingError(f"Seat {seat_id} is no longer available.")
+        if seat_id in taken:
+            raise PricingError(f"Seat {seat_id} was selected twice.")
+        taken.add(seat_id)
+        price = _money(tbo_ssr.price(seat))
+        total += price
+        priced.append({"passenger_index": idx, "seat_number": seat_id, "price": price})
+    return _money(total), priced
+
+
+def price_supplier_addons(
+    ssr: dict, addon_selections: list[dict], pax_count: int,
+) -> tuple[dict, list[dict]]:
+    """Price chosen meals / extra baggage from the TBO SSR (``MealDynamic`` /
+    ``Baggage``) by code. A code the SSR does not offer — or a TBO placeholder
+    (NoMeal / NoBaggage) — is refused. With no ``passenger_index`` the item is
+    for every traveller (one per passenger), exactly as the demo add-ons work;
+    each is later attached to those passengers in the TBO Ticket request."""
+    from app.integrations.tbo import ssr as tbo_ssr
+
+    meals = {m["Code"]: m for m in tbo_ssr.meals(ssr)}
+    bags = {b["Code"]: b for b in tbo_ssr.baggage(ssr)}
+    totals = {"baggage": Decimal("0"), "meal": Decimal("0"), "service": Decimal("0")}
+    rows: list[dict] = []
+    for sel in addon_selections:
+        code = (sel.get("code") or "").strip()
+        if not code:
+            continue
+        if code in meals:
+            item, kind, name = meals[code], "meal", tbo_ssr.meal_label(meals[code])
+        elif code in bags:
+            item, kind, name = bags[code], "baggage", tbo_ssr.baggage_label(bags[code])
+        else:
+            raise PricingError(f"'{code}' is not offered by the airline on this flight.")
+        unit = _money(tbo_ssr.price(item))
+        qty = 1 if sel.get("passenger_index") is not None else max(1, pax_count)
+        line = _money(unit * qty)
+        totals[kind] += line
+        rows.append({
+            "addon_type": kind, "code": code, "name": name, "description": None,
+            "unit_price": unit, "quantity": qty,
+            "passenger_index": sel.get("passenger_index"), "line_total": line,
+        })
+    return {k: _money(v) for k, v in totals.items()}, rows
+
+
 def validate_coupon(
     db: Session,
     code: str,
@@ -333,10 +421,20 @@ def quote(
     festival_amount = pricing_mk["festival_amount"]
     base_fare = pricing_mk["final"]  # what the coupon, the lines and the total use
 
-    seat_charges, priced_seats = price_seats(
-        flight_key, seat_selections or [], passenger_types
-    )
-    addon_totals, addon_rows = price_addons(addon_selections or [], pax_count)
+    # Extras for a live-supplier (TBO) offer are priced and validated from that
+    # offer's own SSR; a demo flight keeps the demo seat map and catalogue.
+    # The SSR is only read when something was actually chosen.
+    ssr = (_supplier_ssr(flight_key)
+           if (seat_selections or addon_selections) else None)
+    if ssr is not None:
+        seat_charges, priced_seats = price_supplier_seats(
+            ssr, seat_selections or [], passenger_types)
+        addon_totals, addon_rows = price_supplier_addons(ssr, addon_selections or [], pax_count)
+    else:
+        seat_charges, priced_seats = price_seats(
+            flight_key, seat_selections or [], passenger_types
+        )
+        addon_totals, addon_rows = price_addons(addon_selections or [], pax_count)
 
     discount = Decimal("0")
     coupon = None

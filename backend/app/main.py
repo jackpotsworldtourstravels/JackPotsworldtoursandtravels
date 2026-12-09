@@ -654,6 +654,21 @@ def _run_payment_sweep() -> None:
             except Exception:                              # noqa: BLE001
                 db.rollback()
                 logger.exception("Refund reconciliation sweep failed; will retry next tick.")
+        # Held TBO flight bookings: captured-but-not-ticketed. Reserve+ticket
+        # each with the supplier and confirm it. Isolated and fail-closed — a
+        # no-op unless FLIGHT_SUPPLIER=tbo with credentials, so nothing changes
+        # for a demo/HDFC-UAT host. A supplier fault never costs the recovery above.
+        try:
+            from app.services import tbo_reservation_service
+
+            held = tbo_reservation_service.resolve_held_tbo_bookings(
+                db, limit=settings.payment_sweep_batch_size,
+            )
+            if held.get("seen"):
+                logger.info("Held TBO booking resolution sweep: %s", held)
+        except Exception:                                  # noqa: BLE001
+            db.rollback()
+            logger.exception("Held TBO resolution sweep failed; will retry next tick.")
     finally:
         db.close()
         activity_service.bind_request(None)

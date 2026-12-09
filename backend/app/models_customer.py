@@ -614,7 +614,11 @@ class CustomerBooking(Base):
     # lands in ``pnr`` above, not here, and the supplier's price is stored
     # verbatim in its own currency — never converted into ``total_amount``.
     supplier: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
-    supplier_offer_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    #: The supplier's opaque offer handle. BUG B1 (migration 0111): a TBO offer
+    #: is a ``"<TraceId>|<ResultIndex>"`` pair ~1,300 chars long, which did not
+    #: fit the original ``String(80)`` — the booking quote/POST returned HTTP 422
+    #: and the column would have truncated it. Widened to 2000 to hold it whole.
+    supplier_offer_id: Mapped[Optional[str]] = mapped_column(String(2000), nullable=True)
     supplier_order_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
     supplier_total_amount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
     supplier_currency: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
@@ -623,6 +627,9 @@ class CustomerBooking(Base):
     supplier_payment_required_by: Mapped[Optional[dt.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True,
     )
+    #: TBO ``InvoiceNo`` (migration 0111). Admin/finance only; NULL until TBO
+    #: issues a ticket. Never shown to the customer.
+    supplier_invoice_no: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
 
     # ---- GST invoicing details (migration 0104) -------------------------- #
     # Optional business-invoice details a traveller provides to receive a GST
@@ -778,6 +785,26 @@ class CustomerBookingPassenger(Base):
     is_contact: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     mobile: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
     email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+
+    # ---- TBO compliance / address fields (migration 0111) ---------------- #
+    # Collected only where TBO requires them (doc §5). ALL NULLABLE so a demo
+    # booking and the existing form are unchanged. PAN when
+    # ``IsPanRequiredAtBook/AtTicket``; passport issue date when
+    # ``IsPassportFullDetailRequiredAtBook``; address (mandatory on the TBO Book
+    # request) from the lead passenger.
+    pan: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    passport_issue_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    address_line1: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    city: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    country_code: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
+
+    # ---- TBO ticket record (migration 0111) ------------------------------ #
+    # Written only when TBO issues a ticket (Passenger[].Ticket). TicketId is
+    # REQUIRED by SendChangeRequest (bug B7), so it must be persisted; stored as
+    # text for parity with ``supplier_passenger_id``. NULL for a demo booking.
+    supplier_ticket_number: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    supplier_ticket_id: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
     )
