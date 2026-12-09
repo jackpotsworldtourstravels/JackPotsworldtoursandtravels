@@ -65,12 +65,14 @@
 
 <link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
 <link rel="stylesheet" href="assets/css/marketplace-services.css?v=ad384f5b75">
+<!-- Cab Booking: cabs.js draws the cab screens with the marketplace page's
+     classes plus its own cb-* ones (cabs.css). -->
+<link rel="stylesheet" href="assets/css/cabs.css?v=52e436a997">
 
 <!-- THE SIGNATURE SHEETS, LAST: signature-base.css is the layer shared with
      the landing page and the other Signature pages (tokens, header, popups;
-     body.sig); mkt-signature.css dresses the preview services page that
-     marketplace-services.js draws (body.sig-mkt). Its markup, handlers and
-     sample data are unchanged. -->
+     body.sig); mkt-signature.css dresses the preview-services markup
+     (body.sig-mkt), which cabs.js reuses for its hero, fields and buttons. -->
 <link rel="stylesheet" href="assets/css/signature-base.css?v=0da58d65db">
 <link rel="stylesheet" href="assets/css/mkt-signature.css?v=980e92cea4">
 </head>
@@ -111,11 +113,19 @@
 <script>HeroShell.mountHeader('/cabs');</script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
+<!-- booking-api.js: the cab calls (search, quote, coupons, bookings, checkout,
+     reconcile). booking-pay.js needs it to open the payment for a booking. -->
+<script src="assets/js/booking-api.js?v=66721ca9ef"></script>
+<script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
 <script src="assets/js/service-directory.js?v=ebf839850d"></script>
-<script src="assets/js/marketplace-services.js?v=58ce2d8cf3"></script>
+<!-- CAB BOOKING replaces the generic marketplace renderer on this page only
+     (marketplace-services.js still serves the other service pages).
+     cabs.js renders the customer screens from /api/customer/cabs/* and
+     /api/customer/cab-bookings/* -- no fares, places or bookings in the page.
+     It also reads back a search handed over by the landing card's Cabs panel. -->
+<script src="assets/js/cabs.js?v=2a1b7e9afe"></script>
 <!-- Last, so everything they arrange already exists: the Light/Dark switch
-     (shared) and the preview-services arrangement (mkt-signature.js). -->
+     (shared) and the Signature header/headline arrangement (mkt-signature.js). -->
 <script src="assets/js/signature-base.js?v=6c49847c40"></script>
 <script src="assets/js/mkt-signature.js?v=1065f6071d"></script>
 </body>

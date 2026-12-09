@@ -47,7 +47,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter(prefix="/api/admin/customer-payments", tags=["admin-customer-payments"])
 
-_PRODUCTS = ("package", "hotel", "flight")
+_PRODUCTS = ("package", "hotel", "flight", "cab")
 
 
 @router.get(
@@ -90,7 +90,7 @@ def list_customer_payments(
     user: User = Depends(require_scope(P.B2C_PAYMENTS_VERIFY, P.PAYMENT_VERIFY)),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=200),
-    product: str | None = Query(None, description="package | hotel | flight"),
+    product: str | None = Query(None, description="package | hotel | flight | cab"),
     payment_status: str | None = Query(None, alias="status"),
     provider: str | None = Query(None),
     search: str | None = Query(None, max_length=120),

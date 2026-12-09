@@ -27,6 +27,8 @@ from app.auth.rbac import P
 from app.auth.security import create_access_token
 from app.database.session import get_db
 from app.models_customer import (
+    CustomerCabBooking, CustomerCabBookingPayment, CustomerCabDriver, CustomerCabModel, CustomerCabSupplier,
+    CustomerCabVehicle,
     Base, Customer, CustomerAdminAuditLog, CustomerBooking, CustomerBookingPayment, CustomerHotelBooking,
     CustomerHotelBookingPayment, CustomerPackageBooking, CustomerPackageBookingPayment, CustomerReview,
     CustomerStatus,
@@ -40,7 +42,10 @@ NOW = dt.datetime.now(dt.timezone.utc)
 URL = "/api/admin/customers"
 _N = {"n": 940000}
 _TABLES = (Customer, CustomerAdminAuditLog, CustomerBooking, CustomerBookingPayment, CustomerHotelBooking,
-           CustomerHotelBookingPayment, CustomerPackageBooking, CustomerPackageBookingPayment, CustomerReview)
+           CustomerHotelBookingPayment, CustomerPackageBooking, CustomerPackageBookingPayment, CustomerReview,
+           # Cab Stage 3: the payment history this screen reuses also reads the cab tables.
+           CustomerCabSupplier, CustomerCabModel, CustomerCabVehicle, CustomerCabDriver, CustomerCabBooking,
+           CustomerCabBookingPayment)
 
 
 def _id():

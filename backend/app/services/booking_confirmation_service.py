@@ -51,7 +51,7 @@ from app.services import (
 
 logger = logging.getLogger("jackpots.booking_confirmation")
 
-PRODUCTS = ("flight", "hotel", "package")
+PRODUCTS = ("flight", "hotel", "package", "cab")
 _EMAIL = "email"
 _SMS = "sms"
 
@@ -132,7 +132,32 @@ def _package_lines(b) -> tuple[str, list[str], str]:
     return headline, lines, "package"
 
 
-_COMPOSERS = {"flight": _flight_lines, "hotel": _hotel_lines, "package": _package_lines}
+def _cab_lines(b) -> tuple[str, list[str], str]:
+    """A cab booking (0110). Contact phone and driver are deliberately left out:
+    the driver is assigned later, and My Bookings shows them once assigned."""
+    pickup = getattr(b, "pickup_name", None)
+    drop = getattr(b, "drop_name", None)
+    route = " → ".join(p for p in (pickup, drop) if p)
+    headline = route or "your cab"
+    lines: list[str] = []
+    if route:
+        lines.append(f"Trip: {route}")
+    car = getattr(b, "model_name", None)
+    if car:
+        exact = ((getattr(b, "fare_breakdown", None) or {}).get("model") or {}).get("is_exact_model")
+        lines.append(f"Car: {car}" if exact else f"Car: {car} or similar")
+    at = getattr(b, "pickup_at", None)
+    if at is not None:
+        ist = at.astimezone(dt.timezone(dt.timedelta(hours=5, minutes=30))) if at.tzinfo else at
+        lines.append(f"Pickup: {ist:%d %b %Y, %I:%M %p} IST")
+    if getattr(b, "return_date", None):
+        lines.append(f"Return: {b.return_date.isoformat()}")
+    if getattr(b, "passengers", None):
+        lines.append(f"Passengers: {b.passengers}")
+    return headline, lines, "cab"
+
+
+_COMPOSERS = {"flight": _flight_lines, "hotel": _hotel_lines, "package": _package_lines, "cab": _cab_lines}
 
 
 def _compose(product: str, booking, customer: Customer) -> tuple[str, str, str]:

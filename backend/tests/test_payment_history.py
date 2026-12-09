@@ -37,6 +37,9 @@ _TABLES = [
     m.CustomerBooking.__table__, m.CustomerBookingPayment.__table__,
     m.CustomerHotelBooking.__table__, m.CustomerHotelBookingPayment.__table__,
     m.CustomerPackageBooking.__table__, m.CustomerPackageBookingPayment.__table__,
+    # Cab Stage 3: the payment desk and My Payments also read the cab tables.
+    m.CustomerCabSupplier.__table__, m.CustomerCabModel.__table__, m.CustomerCabVehicle.__table__,
+    m.CustomerCabDriver.__table__, m.CustomerCabBooking.__table__, m.CustomerCabBookingPayment.__table__,
 ]
 
 

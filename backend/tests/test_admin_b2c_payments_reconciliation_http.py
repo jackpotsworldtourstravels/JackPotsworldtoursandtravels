@@ -30,6 +30,8 @@ from app.auth.rbac import P
 from app.auth.security import create_access_token
 from app.database.session import get_db
 from app.models_customer import (
+    CustomerCabBooking, CustomerCabBookingPayment, CustomerCabDriver, CustomerCabModel, CustomerCabSupplier,
+    CustomerCabVehicle,
     Base, Customer, CustomerAdminAuditLog, CustomerBooking, CustomerBookingPayment, CustomerHotelBooking,
     CustomerHotelBookingPayment, CustomerPackageBooking, CustomerPackageBookingPayment, PaymentProviderEvent,
 )
@@ -82,6 +84,9 @@ def env(monkeypatch):
         CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
         CustomerAdminAuditLog.__table__,
+        # Cab Stage 3: the payment desk and My Payments also read the cab tables.
+        CustomerCabSupplier.__table__, CustomerCabModel.__table__, CustomerCabVehicle.__table__,
+        CustomerCabDriver.__table__, CustomerCabBooking.__table__, CustomerCabBookingPayment.__table__,
     ])
     md = MetaData()
     # ``users`` and ``payment_provider_events`` carry PostgreSQL-only defaults (``'{}'::jsonb``): clone them stripped.

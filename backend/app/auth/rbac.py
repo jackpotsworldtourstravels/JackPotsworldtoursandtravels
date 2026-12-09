@@ -266,6 +266,15 @@ class P:
     # (each of which can email the customer).
     B2C_INSURANCE_VIEW = "b2c.insurance.view"
     B2C_INSURANCE_MANAGE = "b2c.insurance.manage"
+    # Cab Booking desk (B2C Admin, Cab Stage 3). VIEW reads cab bookings (rider
+    # contact details and pickup addresses), the fleet, suppliers and the cab
+    # rate card; MANAGE assigns drivers/vehicles, moves a trip through its
+    # statuses, cancels on the customer's behalf (which opens a refund on the
+    # shared desk -- the refund itself still needs refund.execute/authorize) and
+    # edits drivers, vehicles and suppliers. Editing cab PRICES additionally
+    # needs b2c.pricing.manage (owner decision D1). Absent from every role default.
+    B2C_CABS_VIEW = "b2c.cabs.view"
+    B2C_CABS_MANAGE = "b2c.cabs.manage"
 
 
 # Every B2C scope, for provisioning a B2C administrator and for tests. A user
@@ -282,7 +291,18 @@ B2C_SCOPES: frozenset[str] = frozenset({
     P.B2C_SERVICES_VIEW, P.B2C_SERVICES_MANAGE,
     P.B2C_VISA_VIEW, P.B2C_VISA_MANAGE,
     P.B2C_INSURANCE_VIEW, P.B2C_INSURANCE_MANAGE,
+    P.B2C_CABS_VIEW, P.B2C_CABS_MANAGE,
 })
+
+# Desk scopes that do NOT, on their own, admit a user to the shared cancellation
+# and refund desk (``require_b2c_access``). That gate pairs domain membership with
+# the role-default refund.execute capability, so ANY admitting scope makes an
+# ``admin``-role user a refund maker. A cab dispatcher or viewer must not become
+# one merely by being given the cab desk: a cab-desk operator who also refunds
+# needs a refund-desk scope (e.g. b2c.refunds.view) granted explicitly. Scopes
+# that already admitted users before the cab desk existed are deliberately NOT
+# listed here, so nobody's existing access changes.
+B2C_SCOPES_WITHOUT_REFUND_DESK: frozenset[str] = frozenset({P.B2C_CABS_VIEW, P.B2C_CABS_MANAGE})
 
 
 def has_b2c_scope(user, code: str) -> bool:
@@ -601,7 +621,8 @@ def require_scope(*codes: str, require_all: bool = False):
 def require_b2c_access():
     """Domain gate: the caller is allowed in the B2C environment AT ALL.
 
-    Holds for a super admin or any user explicitly granted some ``b2c.*`` scope.
+    Holds for a super admin or any user explicitly granted some ``b2c.*`` scope
+    other than those in ``B2C_SCOPES_WITHOUT_REFUND_DESK`` (the cab desk scopes).
     It carries NO capability of its own — pair it with a capability check
     (``require(P.REFUND_EXECUTE)`` etc.) when one already exists. That pairing is
     what lets the refund/cancellation module gain B2B/B2C isolation WITHOUT
@@ -618,7 +639,7 @@ def require_b2c_access():
     def _dependency(current_user: User = Depends(get_current_user)) -> User:
         is_super = getattr(current_user, "role", None) is UserRole.SUPER_ADMIN
         held = set(current_user.permissions or [])
-        if not (is_super or (held & B2C_SCOPES)):
+        if not (is_super or (held & (B2C_SCOPES - B2C_SCOPES_WITHOUT_REFUND_DESK))):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="B2C environment access required",

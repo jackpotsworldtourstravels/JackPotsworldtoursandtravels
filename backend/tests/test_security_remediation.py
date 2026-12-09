@@ -225,28 +225,44 @@ def test_health_and_unlisted_paths_are_not_limited(fresh_limits):
         assert pl.check("GET", "/api/customer/profile", "3.3.3.3")[0]            # authenticated: not this module's job
 
 
-def _public_api_routes():
-    """Every route with no authentication dependency, as (method, path, handler key)."""
-    def authed(dep):
-        if dep is None:
-            return False
-        for d in dep.dependencies:
-            name = getattr(d.call, "__name__", "")
-            if name.startswith("get_current") or name in ("_dependency", "_merchant_only", "require_role"):
-                return True
-            if authed(d):
-                return True
-        return False
+def _api_routes(routes):
+    """Every FastAPI endpoint reachable from ``routes``, as seen by a request:
+    full prefixed path, methods, endpoint, and the dependant that includes every
+    dependency added by ``include_router``/``APIRouter(dependencies=...)``.
 
-    # The app mounts its routers as plain FastAPI ``APIRoute`` objects (an older
-    # ``_IncludedRouter``/``effective_route_contexts`` abstraction was refactored
-    # away). Walk the routes directly so the guard actually sees every endpoint
-    # rather than silently finding none.
+    How routers are stored depends on the FastAPI version. Up to the pinned
+    0.122, ``include_router`` copies each route onto ``app.routes`` as a full
+    ``APIRoute``, so the list is already flat. Newer releases (0.141 locally)
+    keep one wrapper per included router instead and expose the flattened view
+    through the public ``fastapi.routing.iter_route_contexts`` -- the same walk
+    FastAPI's own OpenAPI generator uses, nested routers included. Using it
+    when it exists avoids depending on any private wrapper class.
+    """
+    import fastapi.routing as fr  # noqa: PLC0415
+
+    iter_contexts = getattr(fr, "iter_route_contexts", None)
+    if iter_contexts is None:  # older FastAPI: app.routes is already flat
+        return [r for r in routes if isinstance(r, APIRoute)]
+    return [ctx for ctx in iter_contexts(routes) if isinstance(ctx.original_route, APIRoute)]
+
+
+def _is_authed(dep):
+    if dep is None:
+        return False
+    for d in dep.dependencies:
+        name = getattr(d.call, "__name__", "")
+        if name.startswith("get_current") or name in ("_dependency", "_merchant_only", "require_role"):
+            return True
+        if _is_authed(d):
+            return True
+    return False
+
+
+def _public_api_routes(routes=None):
+    """Every route with no authentication dependency, as (method, path, handler key)."""
     out = []
-    for r in app.routes:
-        if not isinstance(r, APIRoute):
-            continue
-        if r.endpoint is None or not r.path.startswith("/api/") or authed(r.dependant):
+    for r in _api_routes(app.routes if routes is None else routes):
+        if r.endpoint is None or not r.path.startswith("/api/") or _is_authed(r.dependant):
             continue
         key = f"{r.endpoint.__module__}.{r.endpoint.__name__}"
         for m in (r.methods or set()) - {"HEAD", "OPTIONS"}:
@@ -264,6 +280,81 @@ def test_every_public_api_route_is_rate_limited():
         if key not in decorated and pl.group_for(m, p) is None and p not in pl.EXEMPT_PATHS
     ]
     assert unprotected == []
+
+
+def test_route_discovery_walks_nested_included_routers():
+    """The drift guard must see endpoints however deeply routers are included,
+    with their full prefixes, and must treat a router-level auth dependency as
+    authentication. Built on a throwaway app so it is independent of app.main."""
+    from fastapi import APIRouter, Depends, FastAPI  # noqa: PLC0415
+
+    def get_current_user_stub():
+        return None
+
+    leaf = APIRouter(prefix="/leaf")
+
+    @leaf.get("/open/{item_id}")
+    def leaf_open(item_id: int):
+        return {}
+
+    @leaf.post("/write")
+    def leaf_write():
+        return {}
+
+    guarded = APIRouter(prefix="/guarded", dependencies=[Depends(get_current_user_stub)])
+
+    @guarded.get("/secret")
+    def guarded_secret():
+        return {}
+
+    middle = APIRouter(prefix="/middle")
+    middle.include_router(leaf)
+    middle.include_router(guarded)
+
+    behind_include_dep = APIRouter(prefix="/via-include")
+
+    @behind_include_dep.get("/thing")
+    def via_include_thing():
+        return {}
+
+    probe = FastAPI()
+
+    @probe.get("/api/top")
+    def top():
+        return {}
+
+    probe.include_router(middle, prefix="/api")
+    probe.include_router(behind_include_dep, prefix="/api", dependencies=[Depends(get_current_user_stub)])
+
+    every = {(m, r.path) for r in _api_routes(probe.routes) for m in r.methods - {"HEAD", "OPTIONS"}}
+    assert every >= {
+        ("GET", "/api/top"),
+        ("GET", "/api/middle/leaf/open/{item_id}"),
+        ("POST", "/api/middle/leaf/write"),
+        ("GET", "/api/middle/guarded/secret"),
+        ("GET", "/api/via-include/thing"),
+    }
+
+    public = {(m, p) for m, p, _key in _public_api_routes(probe.routes)}
+    assert public == {
+        ("GET", "/api/top"),
+        ("GET", "/api/middle/leaf/open/x"),
+        ("POST", "/api/middle/leaf/write"),
+    }
+
+
+def test_route_discovery_sees_the_real_included_routers():
+    """On the real app, discovery reaches endpoints declared in router modules
+    (not only app.main), including the cab admin desk -- found and classified as
+    authenticated, never silently dropped."""
+    routes = _api_routes(app.routes)
+    modules = {r.endpoint.__module__ for r in routes if r.endpoint is not None}
+    assert "app.routers.admin_cab" in modules
+    assert len(modules - {"app.main"}) > 20
+
+    cab_admin = [r for r in routes if r.path.startswith("/api/admin/cabs")]
+    assert len(cab_admin) >= 29
+    assert all(_is_authed(r.dependant) for r in cab_admin)
 
 
 # --------------------------------------------------------------------------- #
