@@ -247,7 +247,118 @@ const BookingData = (function () {
     return Array.isArray(body) ? body : (body.results || body.items || body.data || body);
   }
 
+  /* ---------------------------------------------------------------------
+     TBO live-supplier ancillaries (SSR)
+     ---------------------------------------------------------------------
+     A live-supplier (TBO / mock) flight carries its seats, meals and baggage
+     in its SSR response, NOT the demo catalogue. We fetch that once per offer
+     and transform it into the SAME shapes the demo seat map and add-on list
+     already use, so the existing renderers are untouched. A demo flight never
+     reaches here — offerHandle() returns null for it — so the demo flow is
+     exactly as before. */
+  const _ssrCache = new Map();
+
+  /** The offer handle ("<TraceId>|<ResultIndex>") when this flight is a live
+   *  supplier offer, else null. Detected by the supplier tag or the handle's
+   *  own "|" — a demo flight has neither. */
+  function offerHandle(flight) {
+    if (!flight) return null;
+    const sup = String(flight.supplier || '').toLowerCase();
+    const key = flight.flight_key || flight.id || '';
+    const hasBar = typeof key === 'string' && key.indexOf('|') !== -1;
+    return (sup === 'tbo' || sup === 'mock' || hasBar) ? (key || null) : null;
+  }
+
+  function fetchSSR(handle) {
+    if (_ssrCache.has(handle)) return _ssrCache.get(handle);
+    const p = (typeof BookingApi !== 'undefined' && BookingApi.flightAncillaries)
+      ? BookingApi.flightAncillaries(handle).catch(() => null)
+      : Promise.resolve(null);
+    _ssrCache.set(handle, p);
+    return p;
+  }
+
+  const _SEAT_TYPE = { A: 'window', F: 'window', C: 'aisle', D: 'aisle', B: 'middle', E: 'middle' };
+
+  /* The TBO SSR shape, as the REAL UAT capture shows it (not our old mock):
+     each group opens with a placeholder (NoSeat at RowNo "0", NoMeal,
+     NoBaggage); Description is an integer enum, never a label; a meal's text
+     is AirlineDescription (sometimes wrapped in literal quotes) and a bag has
+     only Weight; prices are Price; AvailablityType 1 is the only open seat.
+     Mirrors backend/app/integrations/tbo/ssr.py, which prices and validates
+     the same items server-side. */
+  const SSR_PLACEHOLDERS = new Set(['NoSeat', 'NoMeal', 'NoBaggage']);
+  const isPlaceholder = it => SSR_PLACEHOLDERS.has(String((it && it.Code) || ''));
+  const ssrPrice = it => Number(it && it.Price) || 0;
+  function mealLabel(m) {
+    const text = String(m.AirlineDescription || '').trim().replace(/^"+|"+$/g, '').trim();
+    return text || String(m.Code || 'Meal');
+  }
+  function baggageLabel(b) {
+    const w = Number(b.Weight) || 0;
+    return w > 0 ? `${w} kg extra baggage` : String(b.Code || 'Extra baggage');
+  }
+
+  /** TBO SSR SeatDynamic -> the demo seat-map shape the renderer consumes. */
+  function ssrToSeatMap(ssr) {
+    const flat = [];
+    ((ssr && ssr.seats) || []).forEach(sd =>
+      ((sd && sd.SegmentSeat) || []).forEach(ss =>
+        ((ss && ss.RowSeats) || []).forEach(rs =>
+          ((rs && rs.Seats) || []).forEach(s => flat.push(s)))));
+    const byRow = new Map();
+    flat.forEach(s => {
+      if (!s || isPlaceholder(s)) return;
+      const row = Number(s.RowNo) || 0;
+      if (row <= 0) return;                       // TBO's row-0 placeholder
+      const letter = String(s.SeatNo || String(s.Code || '').replace(/^\d+/, '') || '').toUpperCase();
+      if (!byRow.has(row)) byRow.set(row, []);
+      byRow.get(row).push({
+        id: s.Code || `${row}${letter}`, row, letter,
+        type: _SEAT_TYPE[letter] || 'middle',
+        occupied: Number(s.AvailablityType) !== 1, price: ssrPrice(s),
+        exit: false, infant_allowed: true,
+      });
+    });
+    if (!byRow.size) return null;
+    const rows = Array.from(byRow.keys()).sort((a, b) => a - b).map(r => ({
+      row: r, exit: false,
+      seats: byRow.get(r).sort((a, b) => a.letter.localeCompare(b.letter)),
+    }));
+    return {
+      aircraft: 'Supplier cabin', layout: '3-3', supplier: true, rows,
+      legend: [
+        { state: 'available', label: 'Available' },
+        { state: 'selected', label: 'Selected' },
+        { state: 'occupied', label: 'Occupied' },
+        { state: 'paid', label: 'Paid' },
+      ],
+    };
+  }
+
+  /** TBO SSR MealDynamic + Baggage -> the flat add-on list the step renders.
+   *  Only TBO's placeholders are dropped; a real item TBO prices at 0 is still
+   *  listed at 0 (what such an item means is for TBO to confirm). De-duplicated
+   *  by code so a connecting itinerary does not list each twice. */
+  function ssrToAddons(ssr) {
+    const seen = new Set();
+    const flat = [];
+    const push = (row) => { if (row && !seen.has(row.code)) { seen.add(row.code); flat.push(row); } };
+    ((ssr && ssr.baggage) || []).forEach(seg => (Array.isArray(seg) ? seg : [seg]).forEach(b => {
+      if (!b || isPlaceholder(b)) return;
+      push({ id: b.Code, code: b.Code, name: baggageLabel(b), price: ssrPrice(b), note: null,
+             group: 'baggage', per: 'passenger', icon: 'transfers' });
+    }));
+    ((ssr && ssr.meals) || []).forEach(seg => (Array.isArray(seg) ? seg : [seg]).forEach(m => {
+      if (!m || isPlaceholder(m)) return;
+      push({ id: m.Code, code: m.Code, name: mealLabel(m), price: ssrPrice(m), note: null,
+             group: 'meal', per: 'passenger', icon: 'activities' });
+    }));
+    return flat;
+  }
+
   return {
+    offerHandle, ssrToSeatMap, ssrToAddons,
     config: CONFIG,
     TITLES, GENDERS, NATIONALITIES, CABIN_CLASSES,
 
@@ -256,6 +367,16 @@ const BookingData = (function () {
        an offline demo, and produces the same aircraft because the Python is a
        port of it. The other products have no backend and stay local. */
     async seatMap(flight) {
+      // A live-supplier offer: real seat map from its SSR, transformed into the
+      // demo seat-map shape so the renderer is untouched. If SSR carries no
+      // seats, fall through to the demo cabin rather than show nothing.
+      const handle = offerHandle(flight);
+      if (handle) {
+        try {
+          const map = ssrToSeatMap(await fetchSSR(handle));
+          if (map && map.rows.length) return map;
+        } catch { /* fall through */ }
+      }
       if (typeof BookingApi !== 'undefined' && BookingApi.isLive('flight')) {
         try {
           return await BookingApi.seatMap(String(flight.id || flight.flightNumberRaw), 30);
@@ -267,7 +388,18 @@ const BookingData = (function () {
     /** Flat list, the shape the add-ons step renders. The server groups them
      *  (baggage / meal / service); the group is kept on each row so the step
      *  can head them without a second request. */
-    async addons(productType) {
+    async addons(productType, flight) {
+      // A live-supplier flight: meals + extra baggage come from its SSR, not the
+      // demo catalogue. Demo flights (no offer handle) use the branches below.
+      if (productType === 'flight') {
+        const handle = offerHandle(flight);
+        if (handle) {
+          try {
+            const flat = ssrToAddons(await fetchSSR(handle));
+            if (flat && flat.length) { flat.included = []; return flat; }
+          } catch { /* fall through to the demo catalogue */ }
+        }
+      }
       if (productType === 'flight' && typeof BookingApi !== 'undefined'
           && BookingApi.isLive('flight')) {
         try {

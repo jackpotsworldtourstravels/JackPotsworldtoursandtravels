@@ -510,7 +510,7 @@ const TravelData = (function () {
   /** How long a catalogue request gets before it is abandoned. A results page
    *  that spins forever is indistinguishable from one that is broken, and the
    *  traveller cannot tell which without being told. */
-  const REQUEST_TIMEOUT_MS = 12000;
+  const REQUEST_TIMEOUT_MS = 45000;
 
   /** Errors carry a `kind` so the page can say WHICH thing went wrong —
    *  "no connection" and "the server refused" need different words and

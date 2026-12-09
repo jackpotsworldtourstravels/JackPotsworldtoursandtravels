@@ -729,6 +729,9 @@ class Settings(BaseSettings):
     tbo_password: str | None = None
     tbo_end_user_ip: str | None = None
     tbo_timeout_seconds: float = 30.0
+    #: Certification capture: when set, every TBO call's full request/response
+    #: JSON (Password/TokenId masked) is written under this directory.
+    tbo_capture_dir: str | None = None
     #: HOST BASES. These default to the DOCUMENTED PRODUCTION hosts for
     #: reference and completeness. For SANDBOX testing they MUST be overridden
     #: (in backend/.env) with the exact sandbox base URLs from the Postman

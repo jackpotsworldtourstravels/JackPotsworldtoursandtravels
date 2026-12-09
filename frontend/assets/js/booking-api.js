@@ -147,6 +147,28 @@ const BookingApi = (function () {
   const addons = (productType) =>
     get('/api/customer/addons', { product_type: productType || 'flight' });
 
+  /* ---------------------------------------------------------------------
+     Live-supplier (TBO) selected-offer calls. Keyed by the offer HANDLE —
+     ``flight_key`` on a live-supplier result, i.e. "<TraceId>|<ResultIndex>".
+     Each 404s under the demo provider (no offer to ask about), so a caller
+     guards on the active supplier before using them. Purely additive: the
+     demo seat map / add-on catalogue above are untouched.
+       fareRules       GET /api/customer/flights/fare-rules  (airline rules text)
+       revalidateOffer GET /api/customer/flights/revalidate   (FareQuote re-price)
+       flightAncillaries GET /api/customer/flights/ancillaries (SSR seats/meals/baggage)
+     NOTE: the figures revalidateOffer returns are the SUPPLIER's own; what the
+     customer is charged is still priced by /bookings/quote (TBO FareQuote-based
+     pricing — bug B5 — and the selling basis — B8 — are a pending decision). */
+  const fareRules = (offerId) =>
+    get('/api/customer/flights/fare-rules', { offer_id: offerId });
+
+  const revalidateOffer = (offerId, shownAmount) =>
+    get('/api/customer/flights/revalidate',
+        { offer_id: offerId, ...(shownAmount != null ? { shown_amount: shownAmount } : {}) });
+
+  const flightAncillaries = (offerId) =>
+    get('/api/customer/flights/ancillaries', { offer_id: offerId });
+
   const reference = () => get('/api/customer/reference');
 
   const paymentMethods = () => get('/api/customer/payment-methods');
@@ -563,6 +585,7 @@ const BookingApi = (function () {
   return {
     isLive, isSignedIn, errorText,
     seatMap, addons, reference, paymentMethods,
+    fareRules, revalidateOffer, flightAncillaries,
     quote, validateCoupon, coupons,
     travellers, profile, lookupPassport, saveTraveller, ocrAvailability, extractPassport,
     createBooking, createMultiSegmentBooking, listBookings, getBooking, payBooking, cancelBooking,

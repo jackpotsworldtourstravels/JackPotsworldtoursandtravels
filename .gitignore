@@ -26,3 +26,6 @@ backend/.venv/
 # README is kept, the contents never are.
 uploads/*
 !uploads/README.md
+
+# TBO certification capture logs
+backend/tbo_cert_logs/
