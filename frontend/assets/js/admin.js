@@ -190,7 +190,7 @@ const sectionTitles = {
   'manual-request': 'Manual Booking',
   /* ---- B2C Management (2026-09-29) ---- */
   'b2c-customers': 'Customers', 'b2c-bookings': 'Bookings',
-  'b2c-refunds': 'Cancellations & Refunds', 'b2c-reschedules': 'Reschedules', 'b2c-reviews': 'Reviews & Ratings',
+  'b2c-refunds': 'Cancellations & Refunds', 'b2c-price-drop-claims': 'Price Drop Claims', 'b2c-reschedules': 'Reschedules', 'b2c-reviews': 'Reviews & Ratings',
   'b2c-communication': 'Communication', 'b2c-activity': 'User Activity',
   'b2c-reconciliation': 'Payment Reconciliation',
   'b2c-cat-flights': 'Flights', 'b2c-cat-hotels': 'Hotels', 'b2c-cat-packages': 'Tour Packages',
@@ -428,6 +428,11 @@ function loadSection(name) {
   if (name === 'b2c-refunds') return initB2CRefunds();
   /* Phase 3C. Defined in admin-b2c-reschedules.js, loaded after this file.
      Read + approve/reject (approve rewrites the booking's date). */
+  /* Price Drop Claims (Increment 5). Claim review desk; panel defined in
+     admin-price-drop-claims-panel.js, loaded after this file. pdcWire() is
+     idempotent. No client gate (portal convention); the server refuses
+     without refund.view / refund.execute / refund.authorize. */
+  if (name === 'b2c-price-drop-claims') return pdcWire();
   if (name === 'b2c-reschedules') return initB2CReschedules();
   /* Phase 5. Defined in admin-b2c-flight-products.js, loaded after this file.
      Config (enable/fee/duration/policy) + read-only holds desk + audit. */
