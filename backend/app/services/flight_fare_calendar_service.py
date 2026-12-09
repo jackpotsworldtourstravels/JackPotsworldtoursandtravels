@@ -54,7 +54,7 @@ def capability() -> dict[str, Any]:
     as unsupported, not as an empty calendar.
     """
     provider = supplier.active_provider()
-    if supplier.duffel_available() or supplier.tbo_available():
+    if supplier.tbo_available():
         return {"supported": True, "provider": provider, "reason": None}
     reason = "demo_supplier" if provider == supplier.DEMO else "supplier_not_configured"
     return {"supported": False, "provider": provider, "reason": reason}

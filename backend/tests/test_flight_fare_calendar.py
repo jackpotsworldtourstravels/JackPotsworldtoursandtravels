@@ -63,7 +63,6 @@ def live(monkeypatch):
 
 # --- gating -----------------------------------------------------------------
 def test_demo_is_gated_with_the_honest_message(monkeypatch):
-    monkeypatch.setattr(cal.supplier, "duffel_available", lambda: False)
     monkeypatch.setattr(cal.supplier, "tbo_available", lambda: False)
     monkeypatch.setattr(cal.supplier, "active_provider", lambda: cal.supplier.DEMO)
     res = cal.fare_calendar({"from": "HYD", "to": "DEL"}, center_date=CENTER, today=TODAY,
@@ -75,9 +74,8 @@ def test_demo_is_gated_with_the_honest_message(monkeypatch):
 
 
 def test_capability_true_only_for_a_configured_live_supplier(monkeypatch):
-    monkeypatch.setattr(cal.supplier, "duffel_available", lambda: True)
-    monkeypatch.setattr(cal.supplier, "tbo_available", lambda: False)
-    monkeypatch.setattr(cal.supplier, "active_provider", lambda: "duffel")
+    monkeypatch.setattr(cal.supplier, "tbo_available", lambda: True)
+    monkeypatch.setattr(cal.supplier, "active_provider", lambda: "tbo")
     assert cal.capability()["supported"] is True
 
 
@@ -172,7 +170,6 @@ def _client(monkeypatch):
 
 
 def test_http_demo_is_gated(monkeypatch):
-    monkeypatch.setattr(cal.supplier, "duffel_available", lambda: False)
     monkeypatch.setattr(cal.supplier, "tbo_available", lambda: False)
     monkeypatch.setattr(cal.supplier, "active_provider", lambda: cal.supplier.DEMO)
     r = _client(monkeypatch).get("/api/customer/flights/fare-calendar",
