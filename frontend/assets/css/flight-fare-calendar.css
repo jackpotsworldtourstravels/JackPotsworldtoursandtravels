@@ -1,0 +1,115 @@
+/* Phase 4 — Flexible-date fare calendar.
+   JackpotsWorld palette: warm cream surfaces, ink text, metallic-gold accent
+   (--sp-accent, #B08A3E). No blue; reuses the booking tokens where present. */
+
+.ffc {
+  --ffc-gold: var(--sp-accent, #B08A3E);
+  --ffc-ink: var(--sp-ink, #1A1A1A);
+  --ffc-muted: var(--sp-muted, #6B6257);
+  --ffc-cream: var(--sp-cream, #FBF7EF);
+  --ffc-line: var(--sp-line, #E6DFD2);
+  background: var(--ffc-cream);
+  border: 1px solid var(--ffc-line);
+  border-radius: 14px;
+  padding: 16px;
+  color: var(--ffc-ink);
+  font-family: inherit;
+}
+
+/* ---- gated / transient states ---- */
+.ffc-gated { text-align: center; padding: 26px 18px; }
+.ffc-gated-ic { font-size: 30px; margin-bottom: 8px; }
+.ffc-gated-msg { font-size: 1.02rem; font-weight: 700; margin: 0 0 6px; color: var(--ffc-ink); }
+.ffc-gated-sub { font-size: .85rem; color: var(--ffc-muted); margin: 0; }
+.ffc-state { text-align: center; color: var(--ffc-muted); padding: 22px; font-size: .92rem; }
+.ffc-error { color: #B3252F; }
+.ffc-spin {
+  display: inline-block; width: 14px; height: 14px; margin-right: 8px; vertical-align: -2px;
+  border: 2px solid var(--ffc-line); border-top-color: var(--ffc-gold); border-radius: 50%;
+  animation: ffc-spin 0.7s linear infinite;
+}
+@keyframes ffc-spin { to { transform: rotate(360deg); } }
+
+/* ---- header ---- */
+.ffc-head { display: flex; align-items: baseline; justify-content: space-between; gap: 10px; margin-bottom: 10px; }
+.ffc-title { font-size: 1.05rem; margin: 0; color: var(--ffc-ink); letter-spacing: .2px; }
+.ffc-src {
+  font-size: .72rem; text-transform: uppercase; letter-spacing: .6px; color: var(--ffc-muted);
+  border: 1px solid var(--ffc-line); border-radius: 999px; padding: 3px 9px;
+}
+.ffc-src.is-mock { color: #8a5a00; background: #FFF4D6; border-color: #EAD9A6; font-weight: 700; }
+
+/* ---- date strip ---- */
+.ffc-strip-wrap { display: flex; align-items: stretch; gap: 6px; }
+.ffc-strip {
+  display: flex; gap: 8px; overflow-x: auto; scroll-snap-type: x proximity;
+  padding: 2px; flex: 1 1 auto;
+}
+.ffc-nav {
+  flex: 0 0 auto; width: 34px; border: 1px solid var(--ffc-line); background: #fff;
+  border-radius: 10px; font-size: 20px; color: var(--ffc-ink); cursor: pointer;
+}
+.ffc-nav:hover { border-color: var(--ffc-gold); color: var(--ffc-gold); }
+.ffc-day {
+  flex: 0 0 auto; min-width: 92px; scroll-snap-align: start;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  padding: 10px 8px; border: 1px solid var(--ffc-line); border-radius: 12px;
+  background: #fff; cursor: pointer; position: relative; transition: border-color .12s, box-shadow .12s;
+}
+.ffc-day:hover { border-color: var(--ffc-gold); }
+.ffc-dow { font-size: .72rem; text-transform: uppercase; letter-spacing: .5px; color: var(--ffc-muted); }
+.ffc-date { font-size: .9rem; font-weight: 700; color: var(--ffc-ink); }
+.ffc-price { font-size: .95rem; font-weight: 800; color: var(--ffc-ink); margin-top: 2px; }
+.ffc-badge {
+  position: absolute; top: -8px; left: 50%; transform: translateX(-50%);
+  background: var(--ffc-gold); color: #1A1A1A; font-size: .62rem; font-weight: 800;
+  text-transform: uppercase; letter-spacing: .5px; padding: 2px 7px; border-radius: 999px; white-space: nowrap;
+}
+.ffc-day.is-cheapest { border-color: var(--ffc-gold); box-shadow: 0 0 0 2px rgba(176,138,62,.22); }
+.ffc-day.is-cheapest .ffc-price { color: #7a5a1e; }
+.ffc-day.is-selected { border-color: var(--ffc-ink); box-shadow: 0 0 0 2px rgba(26,26,26,.18); }
+.ffc-day.is-unavail { background: #F3EFE7; cursor: not-allowed; opacity: .75; }
+.ffc-day.is-unavail .ffc-price { color: var(--ffc-muted); font-weight: 600; font-size: .8rem; }
+
+.ffc-note { font-size: .78rem; color: var(--ffc-muted); margin: 10px 2px 0; }
+
+/* ---- comparison table ---- */
+.ffc-compare { margin-top: 14px; border-top: 1px solid var(--ffc-line); padding-top: 12px; }
+.ffc-compare-head { display: flex; align-items: center; justify-content: space-between; gap: 10px; margin-bottom: 8px; }
+.ffc-compare-head > span:first-child { font-weight: 700; font-size: .9rem; }
+.ffc-sortbtns button {
+  border: 1px solid var(--ffc-line); background: #fff; color: var(--ffc-ink);
+  border-radius: 999px; padding: 4px 11px; font-size: .78rem; cursor: pointer; margin-left: 6px;
+}
+.ffc-sortbtns button.is-on { background: var(--ffc-gold); border-color: var(--ffc-gold); color: #1A1A1A; font-weight: 700; }
+.ffc-table { width: 100%; border-collapse: collapse; font-size: .84rem; }
+.ffc-table th, .ffc-table td { text-align: left; padding: 8px 10px; border-bottom: 1px solid var(--ffc-line); }
+.ffc-table thead th { font-size: .7rem; text-transform: uppercase; letter-spacing: .4px; color: var(--ffc-muted); }
+.ffc-table .ffc-num { text-align: right; white-space: nowrap; }
+.ffc-table tbody tr { cursor: pointer; }
+.ffc-table tbody tr:hover { background: #fff; }
+.ffc-dow-inline { color: var(--ffc-muted); font-size: .76rem; }
+
+/* ---- responsive ---- */
+@media (max-width: 560px) {
+  .ffc { padding: 12px; }
+  .ffc-day { min-width: 82px; }
+  .ffc-compare { overflow-x: auto; }
+  .ffc-table { min-width: 560px; }
+}
+
+/* ---- "Flexible dates" toggle on the flights results page ---- */
+.fx-flex-bar { margin: 12px 0 0; }
+.fx-flex-toggle {
+  display: inline-flex; align-items: center; gap: 7px;
+  background: #fff; border: 1px solid var(--sp-line, #E6DFD2); color: var(--sp-ink, #1A1A1A);
+  border-radius: 999px; padding: 7px 15px; font-size: .85rem; font-weight: 600; cursor: pointer;
+}
+.fx-flex-toggle:hover { border-color: var(--sp-accent, #B08A3E); }
+.fx-flex-toggle.is-on {
+  background: var(--sp-accent, #B08A3E); border-color: var(--sp-accent, #B08A3E);
+  color: #1A1A1A; font-weight: 700;
+}
+.fx-flex-toggle .fx-flex-ic { font-size: 1rem; line-height: 1; }
+.fx-flex-panel { margin-top: 10px; }
+.fx-flex-panel[hidden] { display: none; }

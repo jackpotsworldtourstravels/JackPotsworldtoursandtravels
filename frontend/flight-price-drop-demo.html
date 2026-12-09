@@ -1,0 +1,122 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Internal Price Drop Protection — Product B demo</title>
+<link rel="stylesheet" href="assets/css/flight-price-drop.css?v=f5f3c4ead7">
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background: #0d0f14; color: #f6f1e7; margin: 0; padding: 32px; }
+  h1 { font-size: 20px; letter-spacing: 0.02em; }
+  p.lead { color: #cfc6ae; max-width: 60ch; }
+  .grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 24px; }
+  .cell h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #c9a227; }
+  .note { font-size: 12px; color: #8a8372; margin-top: 28px; }
+</style>
+</head>
+<body>
+  <h1>Internal Price Drop Protection — Product B (demo)</h1>
+  <p class="lead">A reviewable gallery of the honest states the customer component renders.
+  Every number comes from the server; this page feeds the <em>pure render functions</em>
+  sample data (no backend). It is always labelled <b>Price Drop Protection</b>, never a
+  &ldquo;guaranteed fare reduction&rdquo;.</p>
+
+  <div class="grid">
+    <div class="cell"><h2>Offer (enabled, demo mode)</h2><div id="d-offer"></div></div>
+    <div class="cell"><h2>Unavailable</h2><div id="d-off"></div></div>
+    <div class="cell"><h2>Active protection</h2><div id="d-active"></div></div>
+    <div class="cell"><h2>Claimed (drop detected)</h2><div id="d-claimed"></div></div>
+    <div class="cell"><h2>Expired (no drop found)</h2><div id="d-expired"></div></div>
+    <div class="cell"><h2>Cancelled</h2><div id="d-cancelled"></div></div>
+    <div class="cell"><h2>Claim — benefit paid</h2><div id="d-paid"></div></div>
+    <div class="cell"><h2>Claim — rejected</h2><div id="d-rejected"></div></div>
+    <div class="cell"><h2>Claim — demo confirmed</h2><div id="d-demo"></div></div>
+    <div class="cell"><h2>My Trips — protections list</h2><div id="d-list"></div></div>
+    <div class="cell"><h2>Claims list</h2><div id="d-claims"></div></div>
+  </div>
+
+  <p class="note">Live behaviour: the component calls
+  <code>/api/customer/price-drop-protections/*</code> and
+  <code>/api/customer/price-drop-claims/*</code>; on a results page it renders nothing
+  when the product is unavailable.</p>
+
+  <script src="assets/js/flight-price-drop.js?v=bdec41ec10"></script>
+  <script>
+    var FPD = window.FlightPriceDrop;
+
+    // Offer states
+    document.getElementById('d-offer').innerHTML = FPD.renderOffer({
+      available: true, mode: 'demo', label: 'Price Drop Protection',
+      fee_minor: 29900, currency: 'INR', max_benefit_minor: 500000,
+      monitoring_hours: 72,
+      terms: [
+        'Price Drop Protection — if the fare drops after you book, we pay the difference (up to ₹5,000).',
+        'The protection fee is ₹299, paid once at purchase.',
+        'We monitor the fare for 72 hours after purchase.',
+        'Only equivalent fares are compared: same route, dates, passengers, cabin class, and conditions.',
+        'The benefit is capped by the actual drop, the configured maximum, and your payment\'s refundable balance.',
+        'If no qualifying drop is found, the protection expires and the fee is not refunded.',
+      ]
+    });
+    document.getElementById('d-off').innerHTML = FPD.renderOffer({
+      available: false, message: 'Price Drop Protection is not currently available.'
+    });
+
+    // Protection states
+    document.getElementById('d-active').innerHTML = FPD.renderProtection({
+      protection_ref: 'PDP-20261128-000001', booking_ref: 'JPB000777',
+      status: 'active', mode: 'demo', fee_minor: 29900, currency: 'INR',
+      max_benefit_minor: 500000, monitoring_hours: 72,
+      expires_at: '2099-01-20T10:00:00Z',
+    });
+    document.getElementById('d-claimed').innerHTML = FPD.renderProtection({
+      protection_ref: 'PDP-20261128-000002', booking_ref: 'JPB000888',
+      status: 'claimed', mode: 'live', currency: 'INR',
+      max_benefit_minor: 500000,
+    });
+    document.getElementById('d-expired').innerHTML = FPD.renderProtection({
+      protection_ref: 'PDP-20261128-000003', booking_ref: 'JPB000999',
+      status: 'expired', mode: 'live', currency: 'INR',
+      expires_at: '2026-11-25T10:00:00Z',
+    });
+    document.getElementById('d-cancelled').innerHTML = FPD.renderProtection({
+      protection_ref: 'PDP-20261128-000004', booking_ref: 'JPB001000',
+      status: 'cancelled', mode: 'demo', currency: 'INR',
+    });
+
+    // Claim states
+    document.getElementById('d-paid').innerHTML = FPD.renderClaim({
+      claim_ref: 'CLM-20261128-000001', status: 'benefit_paid',
+      benefit_minor: 120000, drop_amount_minor: 150000, currency: 'INR',
+      refund_history: [
+        { attempt_number: 1, status: 'benefit_paid', amount_minor: 120000, created_at: '2026-11-27T14:00:00Z', completed_at: '2026-11-27T14:05:00Z' },
+      ],
+    });
+    document.getElementById('d-rejected').innerHTML = FPD.renderClaim({
+      claim_ref: 'CLM-20261128-000002', status: 'rejected',
+      benefit_minor: 0, drop_amount_minor: 0, currency: 'INR',
+      rejection_reason: 'Fare comparison was inconclusive',
+    });
+    document.getElementById('d-demo').innerHTML = FPD.renderClaim({
+      claim_ref: 'CLM-20261128-000003', status: 'demo_confirmed',
+      benefit_minor: 80000, drop_amount_minor: 100000, currency: 'INR',
+    });
+
+    // Lists
+    document.getElementById('d-list').innerHTML = FPD.renderProtectionList([
+      { protection_ref: 'PDP-A', booking_ref: 'JPB000777', status: 'active', mode: 'demo',
+        currency: 'INR', max_benefit_minor: 500000, monitoring_hours: 72, expires_at: '2099-01-20T10:00:00Z' },
+      { protection_ref: 'PDP-B', booking_ref: 'JPB000888', status: 'claimed', mode: 'live',
+        currency: 'INR', max_benefit_minor: 500000 },
+      { protection_ref: 'PDP-C', booking_ref: 'JPB000999', status: 'expired', mode: 'live',
+        currency: 'INR', expires_at: '2026-11-25T10:00:00Z' },
+    ]);
+    document.getElementById('d-claims').innerHTML = FPD.renderClaimList([
+      { claim_ref: 'CLM-X', status: 'benefit_paid', benefit_minor: 120000, currency: 'INR',
+        refund_history: [{ attempt_number: 1, status: 'benefit_paid', amount_minor: 120000, created_at: '2026-11-27T14:00:00Z' }] },
+      { claim_ref: 'CLM-Y', status: 'pending_review', benefit_minor: 80000, drop_amount_minor: 100000, currency: 'INR' },
+    ]);
+  </script>
+</body>
+</html>

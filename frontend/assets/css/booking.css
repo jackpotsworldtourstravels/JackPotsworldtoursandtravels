@@ -613,14 +613,101 @@ body.bk-inpage > *:not(#spHeader):not(#siteHeader):not(.skip-link):not(#bkRoot):
 .mb-detail { max-width: 720px; margin: 0 auto; padding: 22px; border-radius: 18px;
   background: var(--sp-bg); box-shadow: 0 24px 70px rgba(0,0,0,.38);
   animation: bkRise .3s cubic-bezier(.22,1,.36,1); }
-.mb-detail header { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 16px; }
+/* The overlay header is a DIV, not a <header>: main.css has a global
+   `header { position: fixed }` for the site nav that otherwise caught this
+   element and pinned it to the viewport, so the refs row rode up over it. */
+.mb-detail .mb-dhead { display: flex; align-items: flex-start; justify-content: space-between; gap: 16px; margin-bottom: 18px; }
+.mb-detail .mb-dhead-main { min-width: 0; }
 .mb-detail h2 { margin: 6px 0 3px; font-size: 20px; }
-.mb-detail header p { margin: 0; color: var(--sp-muted); font-size: 13.5px; }
-.mb-detail .bk-close { border-color: var(--sp-line); color: var(--sp-ink); }
+.mb-detail .mb-dhead p { margin: 0; color: var(--sp-muted); font-size: 13.5px; }
+.mb-dstatus { display: inline-block; margin-top: 10px; padding: 4px 12px; border-radius: 999px;
+  font-size: 11px; font-weight: 800; letter-spacing: .04em; text-transform: uppercase; }
+.mb-dstatus.is-ok { color: #1E6B45; background: #EAF6EF; }
+.mb-dstatus.is-wait { color: #9A6A12; background: #FFF6E0; }
+.mb-dstatus.is-cancelled { color: #B3252F; background: #FDECEE; }
+.mb-detail .bk-close { border-color: var(--sp-line); color: var(--sp-ink); flex: none; }
 .mb-detail .bk-close:hover { background: var(--sp-surface-2); }
-.mb-kind-tag { font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
+.mb-kind-tag { display: block; font-size: 10.5px; font-weight: 800; letter-spacing: .05em; text-transform: uppercase;
   color: var(--sp-accent); }
 .mb-detail-actions { display: flex; gap: 10px; flex-wrap: wrap; margin-top: 16px; }
+
+/* Panel head with a status pill on the right (Payment, Cancellation). */
+.mb-detail .bk-panel-head { display: flex; align-items: center; justify-content: space-between; gap: 12px; margin-bottom: 10px; }
+.mb-detail .bk-panel-head h3 { margin: 0; }
+.mb-pay-pill { padding: 3px 11px; border-radius: 999px; font-size: 10.5px; font-weight: 800;
+  letter-spacing: .04em; text-transform: uppercase; }
+.mb-pay-pill.is-ok { color: #1E6B45; background: #EAF6EF; }
+.mb-pay-pill.is-wait { color: #9A6A12; background: #FFF6E0; }
+.mb-pay-pill.is-cancelled { color: #B3252F; background: #FDECEE; }
+.mb-pay-list li { align-items: baseline; }
+.mb-pay-amt { font-variant-numeric: tabular-nums; white-space: nowrap; }
+
+/* One-way flight itinerary strip inside the detail overlay. */
+.mb-itin { display: grid; grid-template-columns: auto 1fr auto; align-items: center; gap: 14px; }
+.mb-itin-end { display: flex; flex-direction: column; gap: 2px; }
+.mb-itin-to { text-align: right; align-items: flex-end; }
+.mb-itin-time { font-size: 22px; font-weight: 800; line-height: 1; letter-spacing: .01em; }
+.mb-itin-code { font-size: 13px; font-weight: 700; color: var(--sp-ink); }
+.mb-itin-city { font-size: 12px; color: var(--sp-muted); }
+.mb-itin-mid { display: flex; flex-direction: column; align-items: center; gap: 5px; color: var(--sp-muted); min-width: 0; }
+.mb-itin-air { font-size: 12px; font-weight: 600; color: var(--sp-ink); }
+.mb-itin-line { position: relative; width: 100%; height: 0; border-top: 2px dashed #C9B27A; }
+.mb-itin-line::after { content: '\2708'; position: absolute; right: -2px; top: -9px; font-size: 13px; color: var(--sp-accent, #B08A3E); }
+.mb-itin-meta { font-size: 11.5px; text-align: center; line-height: 1.4; }
+.mb-itin-date { margin: 12px 0 0; font-size: 12px; color: var(--sp-muted); }
+
+/* Booking history — a simple vertical record. */
+.mb-hist { list-style: none; margin: 0; padding: 0; }
+.mb-hist-item { display: flex; gap: 12px; padding: 7px 0; }
+.mb-hist-item > div { display: flex; flex-direction: column; gap: 1px; }
+.mb-hist-item b { font-size: 13.5px; }
+.mb-hist-item span { font-size: 12px; color: var(--sp-muted); font-variant-numeric: tabular-nums; }
+.mb-hist-dot { flex: none; width: 9px; height: 9px; margin-top: 5px; border-radius: 50%;
+  background: var(--sp-accent, #B08A3E); box-shadow: 0 0 0 3px rgba(176,138,62,.16); }
+
+/* Cancellation quote dialog (Request cancellation). */
+.mb-qdialog .mbq-table { border: 1px solid var(--sp-line); border-radius: 12px; overflow: hidden; margin-bottom: 14px; }
+.mbq-row { display: grid; grid-template-columns: 1fr auto auto; gap: 14px; align-items: baseline; padding: 10px 14px; border-bottom: 1px solid rgba(10,37,64,.06); }
+.mbq-row:last-child { border-bottom: 0; }
+.mbq-head { background: var(--sp-surface-2, #f4f6f9); font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--sp-muted); }
+.mbq-label em { display: block; font-style: normal; font-size: 11px; color: var(--sp-muted); margin-top: 2px; }
+.mbq-paid, .mbq-ref { font-variant-numeric: tabular-nums; min-width: 78px; text-align: right; }
+.mbq-ref.is-ok { color: #1E6B45; font-weight: 600; }
+.mbq-ref.is-zero { color: var(--sp-muted); }
+.mbq-totals { display: flex; flex-direction: column; gap: 6px; padding: 2px 2px 12px; }
+.mbq-totals > div { display: flex; justify-content: space-between; align-items: baseline; }
+.mbq-totals .is-ref b { font-size: 20px; color: #1E6B45; }
+.mbq-reason { display: block; margin: 6px 0 0; }
+.mbq-reason > span { display: block; font-size: 12px; color: var(--sp-muted); margin-bottom: 6px; }
+.mbq-reason em { font-style: normal; }
+.mbq-reason textarea { width: 100%; box-sizing: border-box; border: 1px solid var(--sp-line); border-radius: 10px; padding: 10px 12px; font: inherit; resize: vertical; }
+.mbq-ineligible { padding: 14px 16px; border: 1px dashed #D9A32C; background: #FFFBF0; border-radius: 10px; color: #7a5a12; font-size: 13.5px; line-height: 1.55; }
+.mb-detail-actions .tx-btn.is-danger { color: #B3252F; border-color: rgba(179,37,47,.3); }
+
+/* Reschedule dialog (date -> priced options -> confirm). */
+.mbr-datebar { display: flex; gap: 12px; align-items: flex-end; flex-wrap: wrap; margin-bottom: 14px; }
+.mbr-datebar label { display: flex; flex-direction: column; gap: 6px; flex: 1; min-width: 160px; }
+.mbr-datebar label span { font-size: 12px; color: var(--sp-muted); }
+.mbr-datebar input[type=date] { border: 1px solid var(--sp-line); border-radius: 10px; padding: 10px 12px; font: inherit; }
+.mbr-fee { font-size: 12px; color: var(--sp-muted); margin: 0 0 10px; }
+.mbr-opts { display: flex; flex-direction: column; gap: 8px; }
+.mbr-opt { display: flex; align-items: center; justify-content: space-between; gap: 12px; width: 100%;
+  text-align: left; background: #fff; border: 1px solid var(--sp-line); border-radius: 12px; padding: 12px 14px;
+  cursor: pointer; font: inherit; color: inherit; }
+.mbr-opt:hover { border-color: var(--sp-accent, #B08A3E); }
+.mbr-opt.is-sel { border-color: var(--sp-accent, #B08A3E); box-shadow: 0 0 0 2px rgba(176,138,62,.18); }
+.mbr-opt-main { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.mbr-opt-main > b { font-size: 14px; }
+.mbr-opt-main > span { font-size: 12px; color: var(--sp-muted); }
+.mbr-opt-fare { text-align: right; flex: none; }
+.mbr-opt-fare > b { display: block; font-size: 15px; font-variant-numeric: tabular-nums; }
+.mbr-opt-fare > span { font-size: 10.5px; letter-spacing: .04em; text-transform: uppercase; color: var(--sp-muted); }
+.mbr-summary { margin-top: 16px; border-top: 1px solid var(--sp-line); padding-top: 14px; }
+.mbr-summary-h { font-size: 13.5px; margin-bottom: 10px; }
+
+/* Contact-support dialog select. */
+.mbs-select { width: 100%; box-sizing: border-box; border: 1px solid var(--sp-line); border-radius: 10px;
+  padding: 10px 12px; font: inherit; background: #fff; }
 
 @media (max-width: 700px) {
   .mb-card { grid-template-columns: auto 1fr; }
@@ -1271,3 +1358,8 @@ body.bk-inpage > *:not(#spHeader):not(#siteHeader):not(.skip-link):not(#bkRoot):
   background: var(--sp-accent-soft, rgba(255,77,77,.12));
   color: var(--sp-accent-dk, #E63946); font-weight: 700;
 }
+
+/* Issue #2: the honest stand-in for a Download-ticket button on a booking whose
+   e-ticket is not yet available (unpaid / unconfirmed). */
+.mb-ticket-note{flex:1 1 100%;margin:0;padding:10px 12px;border:1px dashed var(--line,#CBD5E1);
+  border-radius:10px;color:var(--muted,#5A6B80);font-size:.85rem;line-height:1.35;background:#F7F9FC;}

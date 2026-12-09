@@ -267,6 +267,29 @@ class P:
     B2C_INSURANCE_VIEW = "b2c.insurance.view"
     B2C_INSURANCE_MANAGE = "b2c.insurance.manage"
 
+    # Flight Products (B2C Admin, Phase 5): the additional flight products —
+    # Price Lock / Internal Price Hold, Price Drop Protection, Zero Cancellation,
+    # Special Fares, Fare Alerts. VIEW reads each product's config + capability;
+    # MANAGE enables/disables a product and edits its fee/duration/coverage rules.
+    # A WRITE that decides which products the storefront offers and at what price,
+    # distinct from pricing/services, so its own scope. Any MONEY a product pays
+    # out still rides the existing b2c.refunds.* maker-checker; this scope never
+    # authorises a payout. Absent from every role default like the rest of b2c.*.
+    B2C_FLIGHT_PRODUCTS_VIEW = "b2c.flight_products.view"
+    B2C_FLIGHT_PRODUCTS_MANAGE = "b2c.flight_products.manage"
+
+    # Advertisement Banners (B2C Admin, Demo Enhancement Pack Feature 6): the
+    # promotional banners the storefront shows on the homepage, hotels listing
+    # and hotel detail. VIEW reads the banner list, a preview and the aggregate
+    # impression/click counts; MANAGE creates/edits/deletes drafts and drives the
+    # lifecycle (publish / pause / schedule / expire) and display priority. A
+    # WRITE that decides what promotion the public site shows and when, distinct
+    # from pricing/services/coupons, so its own scope. It never authorises money:
+    # banners are marketing only and carry no bank/card or payment offers. Absent
+    # from every role default like the rest of b2c.*.
+    B2C_ADVERTISEMENTS_VIEW = "b2c.advertisements.view"
+    B2C_ADVERTISEMENTS_MANAGE = "b2c.advertisements.manage"
+
 
 # Every B2C scope, for provisioning a B2C administrator and for tests. A user
 # granted this whole set has full B2C-admin access and NO B2B access unless B2B
@@ -282,6 +305,8 @@ B2C_SCOPES: frozenset[str] = frozenset({
     P.B2C_SERVICES_VIEW, P.B2C_SERVICES_MANAGE,
     P.B2C_VISA_VIEW, P.B2C_VISA_MANAGE,
     P.B2C_INSURANCE_VIEW, P.B2C_INSURANCE_MANAGE,
+    P.B2C_FLIGHT_PRODUCTS_VIEW, P.B2C_FLIGHT_PRODUCTS_MANAGE,
+    P.B2C_ADVERTISEMENTS_VIEW, P.B2C_ADVERTISEMENTS_MANAGE,
 })
 
 

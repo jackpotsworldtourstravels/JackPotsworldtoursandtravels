@@ -67,7 +67,7 @@ function catCanManage() {
    the destination reorder arrows, the hotel room edit/add + gallery-remove
    controls, and the add-location button. */
 const CAT_WRITE_SELECTOR =
-  '#pkgNewBtn, #dstNewBtn, .cat-actions, [data-dst-move], [data-htl-room], [data-htl-rm-image], [data-loc]';
+  '#pkgNewBtn, #dstNewBtn, .cat-actions, [data-dst-move], [data-htl-room], [data-htl-rate], [data-htl-rm-image], [data-loc]';
 function catGateWrites(root) {
   catCanManage().then(ok => {
     if (ok) return;   // authorized viewer — leave every control in place

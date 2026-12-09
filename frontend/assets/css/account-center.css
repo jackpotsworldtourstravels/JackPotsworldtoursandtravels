@@ -151,3 +151,48 @@
 @media (max-width:480px){
   .modal-overlay{ padding:12px; }
 }
+
+
+/* =====================================================================
+   Rewards tab (Demo Enhancement Pack, Feature 3) — black / gold / white.
+   ===================================================================== */
+.acct-demo-badge { display:inline-block; font-size:11px; font-weight:800; letter-spacing:.04em;
+  text-transform:uppercase; color:#1a1a1a; background:var(--gold); border-radius:999px; padding:2px 9px; vertical-align:middle; }
+.acct-rewards .rw-note { color:var(--muted); font-size:13.5px; line-height:1.5; margin:0 0 18px; }
+.rw-top { display:grid; grid-template-columns:1fr 1fr; gap:14px; margin-bottom:18px; }
+.rw-tier { display:flex; align-items:center; gap:14px; padding:18px 20px; border-radius:16px;
+  background:linear-gradient(135deg,#0b0b0d,#20222a); color:#fff; position:relative; overflow:hidden; }
+.rw-tier::after { content:""; position:absolute; inset:0; background:radial-gradient(120% 120% at 100% 0,rgba(245,197,66,.3),transparent 55%); }
+.rw-crown { position:relative; width:30px; height:30px; color:var(--gold); }
+.rw-tier > div { position:relative; }
+.rw-tier-label { display:block; font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:rgba(255,255,255,.65); }
+.rw-tier-name { font-size:24px; font-weight:800; color:var(--gold); }
+.rw-balance { padding:18px 20px; border-radius:16px; border:1px solid var(--line); background:#fff; display:flex; flex-direction:column; }
+.rw-balance-label { font-size:12px; letter-spacing:.04em; text-transform:uppercase; color:var(--muted); }
+.rw-balance-value { font-size:30px; font-weight:800; color:var(--navy); line-height:1.1; }
+.rw-balance-sub { font-size:12px; color:var(--muted); }
+.rw-progress { margin-bottom:20px; }
+.rw-progress-head { display:flex; justify-content:space-between; font-size:12px; font-weight:700; color:var(--navy); margin-bottom:6px; }
+.rw-bar { height:8px; border-radius:999px; background:var(--line); overflow:hidden; }
+.rw-bar > span { display:block; height:100%; background:linear-gradient(90deg,var(--gold),var(--gold-dark)); }
+.rw-progress-note { font-size:12.5px; color:var(--muted); margin:6px 0 0; }
+.rw-h3 { font-size:15px; font-weight:800; color:var(--navy); margin:22px 0 10px; }
+.rw-h3 small { font-weight:500; color:var(--muted); font-size:12px; text-transform:uppercase; letter-spacing:.04em; }
+.rw-rewards { list-style:none; margin:0; padding:0; display:grid; gap:8px; }
+.rw-reward { display:grid; grid-template-columns:1fr auto auto; align-items:center; gap:12px;
+  padding:12px 14px; border:1px solid var(--line); border-radius:12px; }
+.rw-reward.is-ready { border-color:var(--gold); }
+.rw-reward-title { font-weight:600; color:var(--navy); }
+.rw-reward-pts { font-weight:700; color:var(--navy); font-size:13.5px; }
+.rw-reward-state { font-size:12px; font-weight:700; padding:3px 10px; border-radius:999px; background:#f1f1f3; color:var(--muted); }
+.rw-reward.is-ready .rw-reward-state { background:var(--gold); color:#1a1a1a; }
+.rw-earn { border:1px solid var(--line); border-radius:12px; padding:14px; }
+.rw-earn-label { display:block; font-size:13px; color:var(--navy); font-weight:600; margin-bottom:8px; }
+.rw-earn-row { display:flex; gap:10px; }
+.rw-earn-row input { flex:1; padding:9px 12px; border:1px solid var(--line); border-radius:8px; font-size:14px; }
+.rw-earn-note { font-size:12px; color:var(--muted); margin:8px 0 0; }
+.rw-table td { vertical-align:top; }
+.rw-ref { display:block; font-size:11px; color:var(--muted); }
+.rw-delta.pos { color:#1b7a43; font-weight:700; }
+.rw-delta.neg { color:#b4231f; font-weight:700; }
+@media (max-width:620px){ .rw-top { grid-template-columns:1fr; } }

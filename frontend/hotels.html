@@ -78,8 +78,11 @@
 <link rel="stylesheet" href="assets/css/results-card-premium.css?v=07be02c56b">
 <!-- The Hotel Results screen. Everything inside is `hr-` scoped, so it cannot
      reach Flights, the Explore band or the shared booking engine. -->
-<link rel="stylesheet" href="assets/css/hotel.css?v=38346e21f2">
+<link rel="stylesheet" href="assets/css/hotel.css?v=0d60523e66">
 <link rel="stylesheet" href="assets/css/hotel-photo.css?v=70468af40c">
+<!-- H3.2 Map view. Leaflet's own CSS is vendored and loaded lazily by hotel-map.js
+     the first time the map is opened; this is only the toggle/pin/layout skin. -->
+<link rel="stylesheet" href="assets/css/hotel-map.css?v=d57d0025a6">
 <!-- The profile chip + dropdown, shared by every page with a header. -->
 <link rel="stylesheet" href="assets/css/profile-menu.css?v=3442d0b80a">
 <!-- The company footer, one stylesheet for every page that renders it. -->
@@ -120,7 +123,7 @@
 <!-- The hotel journey: the stay hero, the three-zone card, the rails and
      every booking screen, recomposed in the design system. After
      jw-products.css, which is the product-page shell it builds on. -->
-<link rel="stylesheet" href="assets/css/jw-hotels.css?v=eef02dd20b">
+<link rel="stylesheet" href="assets/css/jw-hotels.css?v=9fd0c57f25">
 <script src="assets/js/jw-products.js?v=e71e592e1f" defer></script>
 
 <link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
@@ -135,6 +138,7 @@
 <link rel="stylesheet" href="assets/css/signature-base.css?v=0da58d65db">
 <link rel="stylesheet" href="assets/css/flow-signature.css?v=c6827f90e6">
 <link rel="stylesheet" href="assets/css/stay-signature.css?v=cd908782f3">
+<link rel="stylesheet" href="assets/css/ad-banner.css?v=61bf915970">
 </head>
 <body class="sp-continuation jw-prod sig sig-flow sig-stay" data-sp-service="hotels" data-card-open>
 <a href="#spMain" class="skip-link">Skip to content</a>
@@ -150,7 +154,7 @@
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
 <script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
 <script src="assets/js/live-chat.js?v=5c1fc26dee"></script>
-<script src="assets/js/account-center.js?v=a37ba0eb22"></script>
+<script src="assets/js/account-center.js?v=a4d4ddd88e"></script>
 
 <!-- The landing page's navigation bar, from hero-shell.js. See that file's
      header for why the markup lives there and index.html keeps its own copy. -->
@@ -210,6 +214,11 @@
       <div id="hrSearchbar"></div>
       <div id="hrStepper"></div>
 
+      <!-- Advertisement banner (Demo Enhancement Pack, Feature 6) — hotels-listing
+           placement. Rendered by hotel-ad-banner.js; [hidden] until a live banner
+           loads, and only visible once the results screen itself is shown. -->
+      <div class="ad-banner-slot" data-ad-placement="hotels_listing" hidden></div>
+
       <div class="hr-layout">
         <aside class="hr-rail hr-rail-filters" id="hrFilters" aria-label="Filter hotels"></aside>
 
@@ -226,6 +235,19 @@
             </div>
             <div class="hr-toolbar">
               <span class="hr-results-count" id="hrCount" aria-live="polite"></span>
+              <!-- H3.2 List / Map toggle. hotel-results.js binds [data-hr-view]
+                   and shows/hides #hrMap; it is inert (and the map never loads)
+                   until Map is pressed. -->
+              <div class="hr-viewtoggle" id="hrViewToggle" role="group" aria-label="List or map view">
+                <button type="button" data-hr-view="list" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                  List
+                </button>
+                <button type="button" data-hr-view="map" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>
+                  Map
+                </button>
+              </div>
               <!-- Sort chips DRIVE the select; the select is the state. -->
               <div class="hr-sortchips" id="hrSortChips" role="group" aria-label="Sort hotels"></div>
               <div class="hr-sortbar">
@@ -244,7 +266,16 @@
                  strip must never do is invent a discount. Mirrors the flights
                  page's #fxOffers. See renderOffers() in hotel-results.js. -->
             <div id="hrOffers"></div>
-            <div class="hr-cards" id="hrCards" data-ds-results></div>
+            <!-- H3.2: map + list. In List mode #hrMap is hidden and this is a
+                 plain stack; in Map mode hotel-results.js adds .hr-mapmode to
+                 #hrRoot and the two become a sticky-map / scrolling-list split. -->
+            <div class="hr-mapsplit">
+              <div id="hrMap" hidden role="region" aria-label="Hotels on a map"></div>
+              <div class="hr-mapcol">
+                <p class="hr-mapnote" id="hrMapNote" hidden aria-live="polite"></p>
+                <div class="hr-cards" id="hrCards" data-ds-results></div>
+              </div>
+            </div>
           </div>
 
         <!-- NO BOOKING-SUMMARY RAIL ON THE RESULTS SCREEN (owner decision, 2026-10): the grid is the filters
@@ -371,7 +402,7 @@
 <!-- Booking layer. travel-data/booking-data are the read seams, booking-store
      the write seam; booking-flow is the engine and booking-flows the five
      product configurations. travel-explore only says WHICH item was chosen. -->
-<script src="assets/js/booking-api.js?v=3a4c0e56eb"></script>
+<script src="assets/js/booking-api.js?v=cae6922e59"></script>
 <script src="assets/js/booking-data.js?v=1c1bd8477a"></script>
 <script src="assets/js/booking-store.js?v=ebdfc503b2"></script>
 <script src="assets/js/booking-flow.js?v=da9b9f0df3"></script>
@@ -395,17 +426,25 @@
 <script src="assets/js/hotel-filters.js?v=f2d3b5f79c"></script>
 <!-- search-strip.js removed: the obsolete SearchStrip results row is no longer
      mounted here (the premium BookingCard is the one results search card now). -->
-<script src="assets/js/hotel-details.js?v=9df56f9727"></script>
+<script src="assets/js/hotel-ad-banner.js?v=7fff47daf1"></script>
+<script src="assets/js/hotel-details.js?v=111b8b5d1a"></script>
 <script src="assets/js/jw-interest.js?v=1074f0a2c0"></script>
-<script src="assets/js/hotel-rooms.js?v=31fa3679ee"></script>
-<script src="assets/js/hotel-guests.js?v=ba3693cc4d"></script>
-<script src="assets/js/hotel-review.js?v=81289dd5a0"></script>
-<script src="assets/js/hotel-payment.js?v=20b446d20c"></script>
-<script src="assets/js/hotel-confirm.js?v=39ebdd0551"></script>
+<script src="assets/js/hotel-rooms.js?v=6c0bde9129"></script>
+<script src="assets/js/hotel-guests.js?v=255cd13e96"></script>
+<script src="assets/js/hotel-review.js?v=f45f091e56"></script>
+<script src="assets/js/hotel-payment.js?v=b6243b6985"></script>
+<script src="assets/js/hotel-confirm.js?v=dd96fc9fcc"></script>
 <!-- Supplier markup + festival discount on the listing cards (display only;
      the booking flow prices server-side). Before hotel-results.js. -->
 <script src="assets/js/jpw-pricing.js?v=28ffaaaff6"></script>
-<script src="assets/js/hotel-results.js?v=7a98abf8fc"></script>
+<!-- H3.2 Map view (window.HotelMap). Pure marker/coordinate helpers plus a thin
+     Leaflet controller; Leaflet itself is vendored and loaded lazily. Must come
+     before hotel-results.js, which drives it from the List/Map toggle. -->
+<script src="assets/js/hotel-map.js?v=2cfac0f682"></script>
+<!-- H3 server-side search async hygiene (window.HotelSearchRunner): debounce,
+     stale-response protection and dedupe. Before hotel-results.js, which uses it. -->
+<script src="assets/js/hotel-search-runner.js?v=04501e4425"></script>
+<script src="assets/js/hotel-results.js?v=8ff24c3b3a"></script>
 <!-- The hero card renders the Hotels panel in full, Group Deals included, so
      this page needs the enquiry seam its search handler defers to. Before
      travel-explore.js, which is what calls it. -->

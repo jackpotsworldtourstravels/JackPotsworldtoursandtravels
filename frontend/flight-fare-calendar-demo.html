@@ -1,0 +1,77 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Fare Calendar — states (QA harness)</title>
+<link rel="stylesheet" href="assets/css/flight-fare-calendar.css?v=65b17161ca">
+<style>
+  :root { --sp-accent:#B08A3E; --sp-ink:#1A1A1A; --sp-muted:#6B6257; --sp-cream:#FBF7EF; --sp-line:#E6DFD2; }
+  body { margin:0; background:#111; color:#FBF7EF; font-family:'Segoe UI',system-ui,sans-serif; }
+  .wrap { max-width:960px; margin:0 auto; padding:28px 18px 60px; }
+  h1 { font-weight:800; letter-spacing:.3px; font-size:1.5rem; }
+  .lead { color:#C9BFA8; font-size:.9rem; margin-top:-6px; }
+  .section { margin-top:30px; }
+  .section > h2 { font-size:1rem; color:#E8D9A8; text-transform:uppercase; letter-spacing:1px; margin-bottom:4px; }
+  .section > p { color:#B9AF99; font-size:.82rem; margin:0 0 12px; }
+  .mock-banner {
+    background:#FFF4D6; color:#7a5a00; border:1px dashed #C9A84A; border-radius:10px;
+    padding:8px 12px; font-size:.8rem; font-weight:700; margin-bottom:10px;
+  }
+  .surface { background:transparent; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <h1>Flexible-date fare calendar &mdash; both states</h1>
+  <p class="lead">QA harness for Phase 4. The gated state is live from this build's supplier;
+     the calendar state is rendered from a mocked supplier response (test data).</p>
+
+  <div class="section">
+    <h2>State 1 &mdash; Live endpoint, current supplier</h2>
+    <p>Calls <code>/api/customer/flights/fare-calendar</code> on this server. In demo mode it returns
+       the honest gated message &mdash; no fabricated calendar.</p>
+    <div id="live" class="surface"></div>
+  </div>
+
+  <div class="section">
+    <h2>State 2 &mdash; Fare calendar (mocked supplier response)</h2>
+    <div class="mock-banner">TEST DATA &mdash; a mocked supplier response, not live fares. For UI demonstration only.</div>
+    <div id="mock" class="surface"></div>
+  </div>
+</div>
+
+<script src="assets/js/flight-fare-calendar.js?v=a091b55774"></script>
+<script>
+  // State 1: real endpoint (gated in demo). A future date so validation passes.
+  (function () {
+    var d = new Date(); d.setDate(d.getDate() + 30);
+    var date = d.toISOString().slice(0, 10);
+    FlightFareCalendar.mount('#live', { from: 'HYD', to: 'DEL', date: date, span: 3 }, {});
+  })();
+
+  // State 2: a mocked supplier response, clearly labelled as test data.
+  (function () {
+    var mock = {
+      supported: true, provider: 'duffel (mock)', currency: 'INR', partial: true, cheapest_date: '2026-12-11',
+      dates: [
+        { date:'2026-12-09', weekday:'Wed', status:'ok', available:true, is_cheapest:false,
+          lowest:{ price:5890, currency:'INR', airline:'IndiGo', departure:'06:10', arrival:'08:05', duration_minutes:115, duration_label:'1h 55m', stops:0, baggage:{cabin:7,checkIn:15}, offer_reference:'MOCK-09' } },
+        { date:'2026-12-10', weekday:'Thu', status:'ok', available:true, is_cheapest:false,
+          lowest:{ price:6240, currency:'INR', airline:'Air India', departure:'05:30', arrival:'07:40', duration_minutes:130, duration_label:'2h 10m', stops:0, baggage:{cabin:7,checkIn:25}, offer_reference:'MOCK-10' } },
+        { date:'2026-12-11', weekday:'Fri', status:'ok', available:true, is_cheapest:true,
+          lowest:{ price:4730, currency:'INR', airline:'Akasa Air', departure:'09:15', arrival:'11:20', duration_minutes:125, duration_label:'2h 05m', stops:0, baggage:{cabin:7,checkIn:15}, offer_reference:'MOCK-11' } },
+        { date:'2026-12-12', weekday:'Sat', status:'no_flights', available:false, is_cheapest:false, lowest:null },
+        { date:'2026-12-13', weekday:'Sun', status:'ok', available:true, is_cheapest:false,
+          lowest:{ price:7120, currency:'INR', airline:'Vistara', departure:'18:40', arrival:'21:10', duration_minutes:150, duration_label:'2h 30m', stops:1, baggage:{cabin:null,checkIn:null}, offer_reference:'MOCK-13' } },
+        { date:'2026-12-14', weekday:'Mon', status:'timeout', available:false, is_cheapest:false, lowest:null },
+        { date:'2026-12-15', weekday:'Tue', status:'ok', available:true, is_cheapest:false,
+          lowest:{ price:6080, currency:'INR', airline:'IndiGo', departure:'07:00', arrival:'09:00', duration_minutes:120, duration_label:'2h', stops:0, baggage:{cabin:7,checkIn:15}, offer_reference:'MOCK-15' } }
+      ]
+    };
+    document.getElementById('mock').innerHTML =
+      FlightFareCalendar.render(mock, { selectedDate: '2026-12-10', sortId: 'fare', mocked: true, dataLabel: 'TEST DATA · mocked supplier' });
+  })();
+</script>
+</body>
+</html>

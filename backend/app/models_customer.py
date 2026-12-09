@@ -428,6 +428,10 @@ _ITEM_TYPE = SAEnum(
 _NOTIF_TYPE = SAEnum(
     "booking_created", "booking_confirmed", "booking_cancelled",
     "booking_payment", "general",
+    "price_drop_activated", "price_drop_monitoring", "price_drop_detected",
+    "price_drop_claim_submitted", "price_drop_claim_approved",
+    "price_drop_claim_rejected", "price_drop_refund_processing",
+    "price_drop_refund_completed", "price_drop_refund_failed",
     name="customer_notification_type_enum", create_type=False,
 )
 _TICKET_STATUS = SAEnum(
@@ -663,6 +667,27 @@ class CustomerBooking(Base):
             "company_contact": self.gst_company_contact,
         }
 
+    @property
+    def eticket_eligible(self) -> bool:
+        """Whether a confirmed, genuinely-paid e-ticket exists for this booking.
+
+        Computed by ``eticket_service`` from our own status and captured
+        payments only. Surfaced on ``BookingResponse`` so the My Bookings view
+        shows a Download-ticket action only when the backend would honour it;
+        the endpoint re-checks independently, so this is a hint, not the gate."""
+        from app.services import eticket_service
+
+        return eticket_service.is_eligible(self)
+
+    @property
+    def invoice_available(self) -> bool:
+        """Whether a tax invoice can be issued — i.e. money was really captured.
+
+        Computed by ``customer_invoice_service``; the endpoint re-checks."""
+        from app.services import customer_invoice_service
+
+        return customer_invoice_service.is_eligible(self)
+
     passengers: Mapped[list["CustomerBookingPassenger"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan",
         order_by="CustomerBookingPassenger.passenger_index",
@@ -748,6 +773,27 @@ class CustomerBookingPassenger(Base):
     """Who flew. Frozen at booking time; not a link to the saved list."""
 
     __tablename__ = "customer_booking_passengers"
+    __table_args__ = (
+        # Product D (Special Fares, migration 0113). All nullable + additive, so
+        # existing bookings are unaffected; CHECKs allow NULL. Mirrors 0113.
+        CheckConstraint(
+            "special_fare_category IS NULL OR special_fare_category IN "
+            "('student', 'senior', 'corporate', 'promotional')",
+            name="ck_bp_special_fare_category",
+        ),
+        CheckConstraint(
+            "special_fare_mode IS NULL OR special_fare_mode IN ('demo', 'live')",
+            name="ck_bp_special_fare_mode",
+        ),
+        CheckConstraint(
+            "special_fare_price_minor IS NULL OR special_fare_price_minor >= 0",
+            name="ck_bp_special_fare_price_nonneg",
+        ),
+        CheckConstraint(
+            "regular_price_minor IS NULL OR regular_price_minor >= 0",
+            name="ck_bp_regular_price_nonneg",
+        ),
+    )
 
     customer_booking_passenger_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
     customer_booking_id: Mapped[int] = mapped_column(
@@ -778,6 +824,17 @@ class CustomerBookingPassenger(Base):
     is_contact: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
     mobile: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
     email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    # ── Special Fares (Product D, migration 0113) — the confirmed booking
+    #    snapshot. All nullable; set only when a special fare is confirmed. The
+    #    eligibility snapshot records the rule + verified facts (age), NEVER a raw
+    #    identity-document number (v1 collects no document).
+    special_fare_category: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    special_fare_mode: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    special_fare_terms_version: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    special_fare_eligibility: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    regular_price_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    special_fare_price_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    special_fare_supplier_ref: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
     )
@@ -923,6 +980,19 @@ class CustomerRefundAttempt(Base):
         UniqueConstraint("provider", "idempotency_key", name="uq_refund_attempt_idempotency"),
         UniqueConstraint("cancellation_ref", "attempt_number", name="uq_refund_attempt_number"),
         CheckConstraint("amount_minor > 0", name="ck_refund_attempt_amount_positive"),
+        CheckConstraint(
+            "source_type IN ('cancellation', 'price_drop_benefit', 'zero_cancellation_benefit')",
+            name="ck_refund_source_type",
+        ),
+        CheckConstraint(
+            "(source_type = 'cancellation' AND cancellation_ref IS NOT NULL AND price_drop_claim_ref IS NULL "
+            "AND zero_cancellation_claim_ref IS NULL) "
+            "OR (source_type = 'price_drop_benefit' AND price_drop_claim_ref IS NOT NULL AND cancellation_ref IS NULL "
+            "AND zero_cancellation_claim_ref IS NULL) "
+            "OR (source_type = 'zero_cancellation_benefit' AND zero_cancellation_claim_ref IS NOT NULL "
+            "AND cancellation_ref IS NULL AND price_drop_claim_ref IS NULL)",
+            name="ck_refund_source_valid",
+        ),
         Index(
             "uq_refund_attempt_provider_refund", "provider", "provider_refund_id", unique=True,
             postgresql_where=text("provider_refund_id IS NOT NULL"),
@@ -933,13 +1003,53 @@ class CustomerRefundAttempt(Base):
             postgresql_where=text("status IN ('pending', 'processing')"),
             sqlite_where=text("status IN ('pending', 'processing')"),
         ),
+        Index(
+            "uq_refund_attempt_claim_number", "price_drop_claim_ref", "attempt_number", unique=True,
+            postgresql_where=text("price_drop_claim_ref IS NOT NULL"),
+            sqlite_where=text("price_drop_claim_ref IS NOT NULL"),
+        ),
+        Index(
+            "uq_refund_attempt_one_claim_in_flight", "price_drop_claim_ref", unique=True,
+            postgresql_where=text("price_drop_claim_ref IS NOT NULL AND status IN ('pending', 'processing')"),
+            sqlite_where=text("price_drop_claim_ref IS NOT NULL AND status IN ('pending', 'processing')"),
+        ),
+        Index("ix_refund_attempt_claim_ref", "price_drop_claim_ref"),
+        # ── Zero Cancellation benefit anchor (Product C, migration 0112) ──────
+        Index(
+            "uq_refund_attempt_zc_number", "zero_cancellation_claim_ref", "attempt_number", unique=True,
+            postgresql_where=text("zero_cancellation_claim_ref IS NOT NULL"),
+            sqlite_where=text("zero_cancellation_claim_ref IS NOT NULL"),
+        ),
+        Index(
+            "uq_refund_attempt_one_zc_in_flight", "zero_cancellation_claim_ref", unique=True,
+            postgresql_where=text("zero_cancellation_claim_ref IS NOT NULL AND status IN ('pending', 'processing')"),
+            sqlite_where=text("zero_cancellation_claim_ref IS NOT NULL AND status IN ('pending', 'processing')"),
+        ),
+        Index("ix_refund_attempt_zc_ref", "zero_cancellation_claim_ref"),
     )
 
     refund_attempt_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
-    cancellation_ref: Mapped[str] = mapped_column(
+    #: Widened to 30 in 0112 so the 25-char 'zero_cancellation_benefit' fits
+    #: (was String(20) in 0094/0107). Values: cancellation | price_drop_benefit |
+    #: zero_cancellation_benefit.
+    source_type: Mapped[str] = mapped_column(String(30), nullable=False, default="cancellation")
+    cancellation_ref: Mapped[Optional[str]] = mapped_column(
         String(40),
         ForeignKey("customer_cancellation_requests.cancellation_ref", ondelete="RESTRICT"),
-        nullable=False,
+        nullable=True,
+    )
+    price_drop_claim_ref: Mapped[Optional[str]] = mapped_column(
+        String(40),
+        ForeignKey("customer_price_drop_claims.claim_ref", ondelete="RESTRICT"),
+        nullable=True,
+    )
+    #: Dedicated anchor for a Zero Cancellation benefit payout (Product C, 0112),
+    #: mirroring the price-drop anchor. Set only when source_type is
+    #: 'zero_cancellation_benefit'; the ck_refund_source_valid CHECK enforces that.
+    zero_cancellation_claim_ref: Mapped[Optional[str]] = mapped_column(
+        String(40),
+        ForeignKey("customer_zero_cancellation_claims.claim_ref", ondelete="RESTRICT"),
+        nullable=True,
     )
     #: 1, 2, 3... per cancellation. Part of the idempotency key, so a retry after
     #: a clean failure is a NEW key rather than a replay of a burned one.
@@ -974,6 +1084,613 @@ class CustomerRefundAttempt(Base):
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
     )
     completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CustomerRescheduleRequest(Base):
+    """A customer's request to change a flight's date, and the desk's answer —
+    Phase 3B (migration 0105). The reschedule sibling of
+    ``CustomerCancellationRequest``: polymorphic by ``product`` + ``booking_ref``
+    (no FK to a booking table), status is a plain string, the actor lives in the
+    activity log. The ORIGINAL flight is snapshotted here at request time so the
+    change leaves a history; the NEW flight and the server-computed money ride
+    alongside. A reschedule is PAYABLE, never a refund, so there is no refund
+    column. ``__table_args__`` mirrors 0105 so the SQLite test schema enforces
+    the same CHECKs and the one-open-per-booking rule."""
+
+    __tablename__ = "customer_reschedule_requests"
+    __table_args__ = (
+        UniqueConstraint("reschedule_ref", name="uq_customer_reschedule_ref"),
+        CheckConstraint("product IN ('flight', 'hotel', 'package')", name="ck_customer_reschedule_product"),
+        CheckConstraint("status IN ('requested', 'approved', 'rejected')", name="ck_customer_reschedule_status"),
+        CheckConstraint("change_fee IS NULL OR change_fee >= 0", name="ck_customer_reschedule_fee_nonneg"),
+        CheckConstraint("amount_payable IS NULL OR amount_payable >= 0", name="ck_customer_reschedule_payable_nonneg"),
+        Index(
+            "uq_customer_reschedule_one_open", "booking_ref", unique=True,
+            postgresql_where=text("status IN ('requested', 'approved')"),
+            sqlite_where=text("status IN ('requested', 'approved')"),
+        ),
+    )
+
+    reschedule_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    reschedule_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    product: Mapped[str] = mapped_column(String(20), nullable=False)
+    booking_ref: Mapped[str] = mapped_column(String(20), nullable=False)
+    reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="requested")
+
+    original_flight_number: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    original_travel_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    original_departure: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    original_arrival: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    original_base_fare: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+
+    new_flight_number: Mapped[str] = mapped_column(String(16), nullable=False)
+    new_travel_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    new_departure: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    new_arrival: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    new_duration_label: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    new_base_fare: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+
+    fare_difference: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+    change_fee: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+    amount_payable: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+
+    admin_notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+# =====================================================================
+# Phase 5 — Additional flight products. Product A (Price Lock / Internal
+# Price Hold) ships first; the shared config table carries every product's
+# admin on/off switch. See migration 0106 and docs/flights-review/PHASE5-*.
+# =====================================================================
+
+class FlightProductConfig(Base):
+    """Admin on/off switch + settings for one Phase 5 flight product (0106).
+
+    ONE ROW PER PRODUCT (``product_code`` is the PK). ``enabled`` defaults FALSE
+    so NO product is ever live until an admin turns it on with real backing —
+    nothing is enabled in production by default. ``settings`` is per-product JSON
+    (for ``price_lock``: ``fee_minor``, ``duration_hours``, ``currency``,
+    ``fee_refundable_on_expiry``). Read by ``flight_products_service``; written
+    only through the B2C admin desk under ``b2c.flight_products.manage``.
+    ``settings`` is nullable (read as ``{}``) rather than a ``'{}'::jsonb``
+    server default, which the SQLite test schema cannot parse.
+    """
+
+    __tablename__ = "flight_product_configs"
+
+    product_code: Mapped[str] = mapped_column(String(40), primary_key=True)
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    settings: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    #: Admin user-id snapshot of who last changed it (no FK — see the Base docstring).
+    updated_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+class CustomerPriceLock(Base):
+    """An Internal Price Hold on a flight fare — Phase 5 Product A (0106).
+
+    HONEST NAME. This is an internal price HOLD, not a guaranteed fare lock: no
+    supplier contract here guarantees a fare, so the platform holds the PRICE IT
+    SHOWED for a fee and a duration and REVALIDATES the live fare at conversion.
+    It is never labelled a guarantee.
+
+    DEMO vs LIVE. Under the demo supplier a hold is created as a demo hold
+    (``fee_mode='demo'``) and NO real money moves. The fee accounting — credited
+    toward the booking on conversion, forfeited on expiry, refunded on a platform
+    fault through the existing refund process — is recorded the same way in both
+    modes; only ``fee_mode`` differs.
+
+    DERIVED EXPIRY. Like the payment window, a hold past ``expires_at`` reads as
+    expired; no daemon writes the ``expired`` status — a callable sweep or the
+    next read settles it. ``__table_args__`` mirror migration 0106 so the SQLite
+    test schema enforces the same idempotency / one-active-hold / money rules.
+    """
+
+    __tablename__ = "customer_price_locks"
+    __table_args__ = (
+        UniqueConstraint("lock_ref", name="uq_price_lock_ref"),
+        # Idempotent create: a repeat with the same key reuses the hold.
+        Index(
+            "uq_price_lock_idem", "customer_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+        # At most one ACTIVE (held) hold per identical quote per customer.
+        Index(
+            "uq_price_lock_one_active", "customer_id", "quote_hash", unique=True,
+            postgresql_where=text("status = 'held'"),
+            sqlite_where=text("status = 'held'"),
+        ),
+        Index("ix_price_lock_customer", "customer_id"),
+        CheckConstraint("fee_minor >= 0", name="ck_price_lock_fee_nonneg"),
+        CheckConstraint("locked_price_minor >= 0", name="ck_price_lock_price_nonneg"),
+        CheckConstraint(
+            "status IN ('pending_payment', 'held', 'converted', 'expired', 'cancelled')",
+            name="ck_price_lock_status",
+        ),
+        CheckConstraint(
+            "fee_status IN ('pending', 'captured', 'credited', 'forfeited', 'refunded')",
+            name="ck_price_lock_fee_status",
+        ),
+        CheckConstraint("fee_mode IN ('demo', 'live')", name="ck_price_lock_fee_mode"),
+    )
+
+    price_lock_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    lock_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    # --- quote snapshot (what the hold is ON) -------------------------------
+    origin_code: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    destination_code: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    travel_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    journey_type: Mapped[str] = mapped_column(String(16), nullable=False, default="one_way")
+    return_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    cabin: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    airline: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    flight_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    flight_key: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    adults: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    children: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    infants: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: The price being held, in minor units (paise). Server-authoritative.
+    locked_price_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    #: Deterministic hash of the quote identity; the one-active-hold guard keys on it.
+    quote_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+    # --- the hold fee -------------------------------------------------------
+    fee_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    fee_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="demo")
+    fee_status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    fee_provider: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    fee_provider_order_id: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    fee_paid_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: Identifies ONE create; a retried request reuses the hold instead of stacking one.
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    # --- lifecycle ----------------------------------------------------------
+    status: Mapped[str] = mapped_column(String(24), nullable=False, default="held")
+    locked_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    converted_booking_ref: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    #: Fee amount credited toward the booking on conversion (minor units).
+    credited_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    cancel_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    #: The terms snapshot the customer was shown before purchase.
+    terms_version: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+
+class CustomerPriceDropProtection(Base):
+    """Price Drop Protection on a flight booking — Phase 5 Product B (0107).
+
+    OPTIONAL PURCHASE. The customer buys protection on an eligible booking for
+    a fee; the platform monitors the live fare during the monitoring window and
+    pays a capped cash benefit if the fare drops. The benefit is routed through
+    the existing ``CustomerRefundAttempt`` maker-checker (source_type
+    ``price_drop_benefit``), not a separate payout system.
+
+    DEMO vs LIVE. Under the demo supplier a protection is created as a demo
+    purchase (``purchase_mode='demo'``) and NO real money moves. Monitoring is
+    disabled when no live supplier is available.
+
+    ORIGINAL FARE SNAPSHOT. The fare at purchase time is captured here and used
+    as the basis for all comparisons. ``original_fare_conditions_hash`` captures
+    the baggage + cancellation + fare-class conditions so only equivalent fares
+    are compared.
+    """
+
+    __tablename__ = "customer_price_drop_protections"
+    __table_args__ = (
+        UniqueConstraint("protection_ref", name="uq_price_drop_protection_ref"),
+        Index(
+            "uq_price_drop_idem", "customer_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+        Index(
+            "uq_price_drop_one_active", "customer_id", "booking_ref", unique=True,
+            postgresql_where=text("purchase_status IN ('pending', 'active')"),
+            sqlite_where=text("purchase_status IN ('pending', 'active')"),
+        ),
+        Index("ix_price_drop_customer", "customer_id"),
+        Index("ix_price_drop_booking", "booking_ref"),
+        CheckConstraint("purchase_fee_minor >= 0", name="ck_price_drop_fee_nonneg"),
+        CheckConstraint("max_benefit_minor >= 0", name="ck_price_drop_max_benefit_nonneg"),
+        CheckConstraint("original_fare_minor >= 0", name="ck_price_drop_orig_fare_nonneg"),
+        CheckConstraint("monitoring_window_hours > 0", name="ck_price_drop_window_positive"),
+        CheckConstraint(
+            "purchase_status IN ('pending', 'active', 'claimed', 'expired', 'cancelled')",
+            name="ck_price_drop_purchase_status",
+        ),
+        CheckConstraint("purchase_mode IN ('demo', 'live')", name="ck_price_drop_purchase_mode"),
+        CheckConstraint("product IN ('flight', 'hotel', 'package')", name="ck_price_drop_product"),
+    )
+
+    protection_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    protection_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    booking_ref: Mapped[str] = mapped_column(String(20), nullable=False)
+    product: Mapped[str] = mapped_column(String(20), nullable=False, default="flight")
+    purchase_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="demo")
+    purchase_fee_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    purchase_status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    max_benefit_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    monitoring_window_hours: Mapped[int] = mapped_column(Integer, nullable=False)
+    terms_version: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    # ── original fare snapshot ──────────────────────────────────────────────
+    original_fare_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    original_route: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    original_travel_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    original_journey_type: Mapped[str] = mapped_column(String(16), nullable=False, default="one_way")
+    original_cabin: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    original_adults: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    original_children: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    original_infants: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    original_fare_conditions_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    original_return_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    original_fare_family: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    original_baggage_allowance: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    original_cancellation_conditions: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    original_change_conditions: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    original_taxes_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    original_fees_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    original_total_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    # ── lifecycle ───────────────────────────────────────────────────────────
+    expires_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+    # ── monitoring engine (Increment 3, migration 0109) ─────────────────────
+    last_checked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_check_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    check_interval_minutes: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=60)
+
+
+class CustomerPriceDropMonitorRun(Base):
+    """One monitoring pass for a Price Drop Protection — Phase 5 Product B (0107).
+
+    AUDIT TRAIL. Every time the platform checks the live fare for a protection,
+    it creates a run row recording what was queried, what came back, and whether
+    the fare was equivalent and lower. Failed or skipped runs are recorded too.
+    """
+
+    __tablename__ = "customer_price_drop_monitor_runs"
+    __table_args__ = (
+        Index("ix_price_drop_run_protection", "protection_id"),
+        CheckConstraint(
+            "status IN ('started', 'completed', 'failed', 'skipped')",
+            name="ck_price_drop_run_status",
+        ),
+    )
+
+    run_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    protection_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_price_drop_protections.protection_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="started")
+    supplier_queried: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    fare_found_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    fare_equivalent: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    drop_detected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    error_detail: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    started_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    # ── monitoring engine enrichments (Increment 3, migration 0109) ─────────
+    run_ref: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    batch_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    outcome: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    comparison_outcome: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    drop_amount_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    benefit_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    claim_ref: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    retry_count: Mapped[Optional[int]] = mapped_column(Integer, nullable=True, default=0)
+    supplier_response_ms: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+
+
+class CustomerPriceDropClaim(Base):
+    """A price drop detected and claimed — Phase 5 Product B (0107).
+
+    ONE CLAIM PER PROTECTION (at most one active claim per protection, enforced
+    by a partial unique index). The claim records the COMPARISON EVIDENCE:
+    what fare was found, the calculated drop, and the capped benefit. The
+    benefit is paid through the existing refund maker-checker (a
+    ``CustomerRefundAttempt`` with ``source_type='price_drop_benefit'`` and
+    ``price_drop_claim_ref`` pointing here).
+
+    COMPARISON MUST BE EQUIVALENT. ``comparison_fare_conditions_hash`` and all
+    comparison_* columns are stored so the equivalence can be audited. The
+    benefit is min(drop, configured cap, eligible captured amount).
+    """
+
+    __tablename__ = "customer_price_drop_claims"
+    __table_args__ = (
+        UniqueConstraint("claim_ref", name="uq_price_drop_claim_ref"),
+        Index("ix_price_drop_claim_protection", "protection_id"),
+        Index("ix_price_drop_claim_customer", "customer_id"),
+        Index(
+            "uq_price_drop_one_active_claim", "protection_id", unique=True,
+            postgresql_where=text("status NOT IN ('rejected', 'expired', 'benefit_paid')"),
+            sqlite_where=text("status NOT IN ('rejected', 'expired', 'benefit_paid')"),
+        ),
+        CheckConstraint(
+            "status IN ('detected', 'confirmed', 'demo_confirmed', 'pending_review', 'approved', "
+            "'benefit_pending', 'benefit_processing', 'benefit_paid', 'rejected', 'expired')",
+            name="ck_price_drop_claim_status",
+        ),
+        CheckConstraint("comparison_fare_minor >= 0", name="ck_price_drop_cmp_fare_nonneg"),
+        CheckConstraint("drop_amount_minor >= 0", name="ck_price_drop_drop_nonneg"),
+        CheckConstraint("benefit_minor >= 0", name="ck_price_drop_benefit_nonneg"),
+        CheckConstraint("benefit_minor <= drop_amount_minor", name="ck_price_drop_benefit_capped"),
+    )
+
+    claim_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    claim_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    protection_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_price_drop_protections.protection_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="detected")
+    # ── comparison evidence ─────────────────────────────────────────────────
+    comparison_fare_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    drop_amount_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    benefit_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    comparison_evidence: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    comparison_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    comparison_route: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    comparison_travel_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    comparison_journey_type: Mapped[Optional[str]] = mapped_column(String(16), nullable=True)
+    comparison_cabin: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    comparison_adults: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    comparison_children: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    comparison_infants: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    comparison_fare_conditions_hash: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    # ── monitor link ────────────────────────────────────────────────────────
+    monitor_run_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_price_drop_monitor_runs.run_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+    # ── claim lifecycle (Increment 4, migration 0110) ──────────────────────
+    reviewed_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    reviewed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    rejection_reason: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    refund_initiated_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    paid_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CustomerZeroCancellationProtection(Base):
+    """Zero Cancellation protection on a flight booking — Phase 5 Product C (0112).
+
+    OPTIONAL PAID ADD-ON. The customer buys cover on an eligible flight booking
+    for a percentage-based fee; on a covered cancellation a capped cash BENEFIT
+    (partial, never a full waiver) is paid through the existing
+    ``CustomerRefundAttempt`` maker-checker (source_type
+    ``zero_cancellation_benefit``), not a separate payout system.
+
+    PREMIUM LIVES HERE (design R1.2/R1.8). The fee is columns on THIS row
+    (``purchase_fee_minor`` + ``fee_provider*`` + ``fee_paid_at``), mirroring
+    Price Lock / Price Drop. It is **never** a second ``CustomerBookingPayment``
+    row — a second captured payment on the booking would trip the refund
+    service's ``ambiguous_payment`` guard and block every refund on that booking.
+
+    FLIGHT-ONLY v1 (design R1.5). ``product`` is fixed to ``'flight'`` by CHECK;
+    no hotel/package rows exist in Product C.
+
+    DEMO vs LIVE. Under the demo supplier a protection is a demo purchase
+    (``purchase_mode='demo'``, ``purchase_status='active'``) and NO real money
+    moves; live leaves it ``pending`` until the fee is captured. Live premium
+    capture is not implemented in this increment.
+
+    PENDING BUSINESS VALUES. Commercial figures (rates, cap, deadline) are NOT
+    invented here: ``protection_rate_pct``, ``benefit_rate_pct``,
+    ``max_benefit_minor``, ``original_booking_value_minor`` and ``expires_at`` are
+    nullable snapshots, filled at purchase from the product config, or left unset.
+    ``__table_args__`` mirror migration 0112 so the SQLite test schema enforces
+    the same CHECKs/indexes.
+    """
+
+    __tablename__ = "customer_zero_cancellation_protections"
+    __table_args__ = (
+        UniqueConstraint("protection_ref", name="uq_zc_protection_ref"),
+        Index(
+            "uq_zc_idem", "customer_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+        Index(
+            "uq_zc_one_active", "customer_id", "booking_ref", unique=True,
+            postgresql_where=text("purchase_status IN ('pending', 'active')"),
+            sqlite_where=text("purchase_status IN ('pending', 'active')"),
+        ),
+        Index("ix_zc_customer", "customer_id"),
+        Index("ix_zc_booking", "booking_ref"),
+        CheckConstraint("product = 'flight'", name="ck_zc_product_flight_only"),
+        CheckConstraint("purchase_mode IN ('demo', 'live')", name="ck_zc_purchase_mode"),
+        CheckConstraint(
+            "purchase_status IN ('pending', 'active', 'claimed', 'expired', 'cancelled')",
+            name="ck_zc_purchase_status",
+        ),
+        CheckConstraint("purchase_fee_minor >= 0", name="ck_zc_fee_nonneg"),
+        CheckConstraint(
+            "max_benefit_minor IS NULL OR max_benefit_minor >= 0",
+            name="ck_zc_max_benefit_nonneg",
+        ),
+        CheckConstraint(
+            "original_booking_value_minor IS NULL OR original_booking_value_minor >= 0",
+            name="ck_zc_booking_value_nonneg",
+        ),
+    )
+
+    protection_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    protection_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    booking_ref: Mapped[str] = mapped_column(String(20), nullable=False)
+    product: Mapped[str] = mapped_column(String(20), nullable=False, default="flight")
+    # ── premium (on this row; NEVER a CustomerBookingPayment) ────────────────
+    purchase_mode: Mapped[str] = mapped_column(String(10), nullable=False, default="demo")
+    purchase_fee_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    purchase_status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    fee_provider: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    fee_provider_order_id: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    fee_paid_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    terms_version: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    # ── coverage & benefit snapshot (commercial values pending business) ─────
+    protection_rate_pct: Mapped[Optional[float]] = mapped_column(Numeric(6, 3), nullable=True)
+    benefit_rate_pct: Mapped[Optional[float]] = mapped_column(Numeric(6, 3), nullable=True)
+    max_benefit_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    original_booking_value_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    coverage_snapshot: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    # ── lifecycle ────────────────────────────────────────────────────────────
+    activated_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+class CustomerZeroCancellationClaim(Base):
+    """A Zero Cancellation claim on a covered cancellation — Product C (0112).
+
+    ALWAYS ANCHORED TO A REAL CANCELLATION. ``cancellation_ref`` is a NOT NULL FK
+    to ``customer_cancellation_requests.cancellation_ref``: the airline/supplier
+    refund rides that existing flow unchanged; the ZC benefit is a SEPARATE,
+    capped top-up. The benefit is paid through the existing refund maker-checker
+    (a ``CustomerRefundAttempt`` with ``source_type='zero_cancellation_benefit'``
+    and ``zero_cancellation_claim_ref`` pointing here) — no second executor.
+
+    ONE OPEN CLAIM PER PROTECTION (partial unique index). ``benefit_minor`` is
+    capped at ``covered_loss_minor`` by CHECK; the service layer (a later
+    increment) additionally caps it at the configured maximum and the payment's
+    remaining refundable balance. Evidence is stored inline as JSONB (design
+    R1.6-7 default; a dedicated evidence table is deferred to business need).
+    ``__table_args__`` mirror migration 0112.
+    """
+
+    __tablename__ = "customer_zero_cancellation_claims"
+    __table_args__ = (
+        UniqueConstraint("claim_ref", name="uq_zc_claim_ref"),
+        Index("ix_zc_claim_protection", "protection_id"),
+        Index("ix_zc_claim_customer", "customer_id"),
+        Index("ix_zc_claim_cancellation", "cancellation_ref"),
+        Index(
+            "uq_zc_one_active_claim", "protection_id", unique=True,
+            postgresql_where=text("status NOT IN ('rejected', 'expired', 'benefit_paid')"),
+            sqlite_where=text("status NOT IN ('rejected', 'expired', 'benefit_paid')"),
+        ),
+        Index(
+            "uq_zc_claim_idem", "customer_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "status IN ('detected', 'confirmed', 'demo_confirmed', 'pending_review', 'approved', "
+            "'benefit_pending', 'benefit_processing', 'benefit_paid', 'rejected', 'expired')",
+            name="ck_zc_claim_status",
+        ),
+        CheckConstraint("covered_loss_minor >= 0", name="ck_zc_claim_covered_loss_nonneg"),
+        CheckConstraint("benefit_minor >= 0", name="ck_zc_claim_benefit_nonneg"),
+        CheckConstraint("benefit_minor <= covered_loss_minor", name="ck_zc_claim_benefit_capped"),
+        CheckConstraint(
+            "requested_benefit_minor IS NULL OR requested_benefit_minor >= 0",
+            name="ck_zc_claim_requested_nonneg",
+        ),
+        CheckConstraint("cap_minor IS NULL OR cap_minor >= 0", name="ck_zc_claim_cap_nonneg"),
+    )
+
+    claim_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    claim_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    protection_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_zero_cancellation_protections.protection_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    #: The backing cancellation — the ZC-specific link. The airline refund rides
+    #: this existing flow; the ZC benefit is layered separately on top.
+    cancellation_ref: Mapped[str] = mapped_column(
+        String(40),
+        ForeignKey("customer_cancellation_requests.cancellation_ref", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="detected")
+    cancellation_reason: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    # ── amounts (minor units) ────────────────────────────────────────────────
+    covered_loss_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    requested_benefit_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    benefit_minor: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    cap_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    evidence: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    # ── review / approval lifecycle ──────────────────────────────────────────
+    reviewed_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    reviewed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    approved_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    approved_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    rejection_reason: Mapped[Optional[str]] = mapped_column(String(500), nullable=True)
+    refund_initiated_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    paid_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
 
 
 class CustomerCoupon(Base):
@@ -1407,6 +2124,30 @@ class CustomerHotel(Base):
     image_key: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
     images: Mapped[list[str]] = mapped_column(ARRAY(String(160)), nullable=False, default=list)
     cancellation_policy: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+
+    # -- Structured attributes (0105, Phase 2.1) -----------------------------
+    # Display strings from ``app.hotel_attributes``' vocabularies, the same
+    # convention ``amenities`` uses. All additive and empty by default, so an
+    # existing property that predates them stays sellable with no values set.
+    # The database CHECK constraints (migration 0105) and the API validators
+    # both read those vocabularies, so the two can never disagree.
+    #: One of hotel_attributes.PROPERTY_TYPES, or NULL when unknown.
+    property_type: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    #: Any subset of hotel_attributes.HOUSE_RULES.
+    house_rules: Mapped[list[str]] = mapped_column(
+        ARRAY(String(40)), nullable=False, default=list, server_default="{}",
+    )
+    #: Any subset of hotel_attributes.BOOKING_PREFERENCES.
+    booking_preferences: Mapped[list[str]] = mapped_column(
+        ARRAY(String(40)), nullable=False, default=list, server_default="{}",
+    )
+    #: Free-text bullet highlights for the details page. NOT a vocabulary —
+    #: these are editorial copy ("Private beach access"), kept separate from the
+    #: description so they can be listed. Preserves ``description`` untouched.
+    highlights: Mapped[list[str]] = mapped_column(
+        ARRAY(String(160)), nullable=False, default=list, server_default="{}",
+    )
+
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
@@ -1482,6 +2223,68 @@ class CustomerHotel(Base):
         """
         return str(self.cancellation_policy or "").strip().lower().startswith("free cancellation")
 
+    @property
+    def room_views(self) -> list[str]:
+        """Every distinct room view sold here, across ACTIVE rooms.
+
+        A results-row facet derived from the rooms, exactly as ``meal_plans``
+        is: room view is a room fact, and a property offers several. Serialising
+        it on the search result lets the filter rail offer the "Room views"
+        facet without the browser fetching every property's rooms first.
+        """
+        seen: list[str] = []
+        for room in self.rooms:
+            if room.is_active and room.room_view and room.room_view not in seen:
+                seen.append(room.room_view)
+        return seen
+
+    @property
+    def room_amenities(self) -> list[str]:
+        """The union of ACTIVE rooms' amenities — the "Room amenities" facet.
+
+        Kept distinct from the property-level ``amenities`` column: a bathtub is
+        a fact about a room, not the building, and mixing the two would let a
+        building-wide facet claim a room feature it does not have.
+        """
+        seen: list[str] = []
+        for room in self.rooms:
+            if not room.is_active:
+                continue
+            for amenity in (room.room_amenities or []):
+                if amenity and amenity not in seen:
+                    seen.append(amenity)
+        return seen
+
+    @property
+    def room_types(self) -> list[str]:
+        """Every distinct room name sold here, across ACTIVE rooms — the
+        "Room type" results facet. Derived from the rooms exactly as
+        ``meal_plans`` is (cheapest room first, the ``rooms`` order), so the
+        search row can offer the facet without the browser fetching every
+        property's rooms. A room's NAME is its type to the traveller
+        ("Deluxe", "Suite"); kept as the display string, no code table.
+        Uses the existing ``name`` column, so no schema change is needed.
+        """
+        seen: list[str] = []
+        for room in self.rooms:
+            if room.is_active and room.name and room.name not in seen:
+                seen.append(room.name)
+        return seen
+
+    @property
+    def bed_types(self) -> list[str]:
+        """Every distinct bed type sold here, across ACTIVE rooms — the
+        "Bed type" results facet. ``bed_type`` is an existing OPTIONAL room
+        field: a room that records none simply does not contribute, and a
+        property with none recorded serialises an empty list the filter rail
+        ignores. Existing column, so no schema change is needed.
+        """
+        seen: list[str] = []
+        for room in self.rooms:
+            if room.is_active and room.bed_type and room.bed_type not in seen:
+                seen.append(room.bed_type)
+        return seen
+
 
 class CustomerHotelRoom(Base):
     """One sellable room type at a property."""
@@ -1503,9 +2306,103 @@ class CustomerHotelRoom(Base):
     cancellation_policy: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
     perks: Mapped[list[str]] = mapped_column(ARRAY(String(60)), nullable=False, default=list)
     total_inventory: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=5)
+
+    # -- Structured room attributes (0105, Phase 2.1) ------------------------
+    #: One of hotel_attributes.ROOM_VIEWS, or NULL when unknown.
+    room_view: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    #: Any subset of hotel_attributes.ROOM_AMENITIES — room-level, NOT the
+    #: property's ``amenities``.
+    room_amenities: Mapped[list[str]] = mapped_column(
+        ARRAY(String(60)), nullable=False, default=list, server_default="{}",
+    )
+
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
 
     hotel: Mapped["CustomerHotel"] = relationship(back_populates="rooms")
+    #: Rate plans sold on this room type (H2 Phase 2). A room with NONE still
+    #: sells through an implicit default built from its own fields — see
+    #: ``customer_hotel_rate_plan_service``.
+    rate_plans: Mapped[list["CustomerHotelRatePlan"]] = relationship(
+        back_populates="room", cascade="all, delete-orphan",
+        order_by="CustomerHotelRatePlan.price_per_night",
+    )
+
+    @property
+    def active_rate_plans(self) -> list["CustomerHotelRatePlan"]:
+        """Active plans for display (cheapest first). Date-validity and occupancy
+        are enforced at quote/booking time against the actual stay, so this only
+        filters the on/off flag — the Room Selection step lists what is sellable
+        in principle, and the booking call re-checks the specifics."""
+        return [p for p in self.rate_plans if p.is_active]
+
+
+class CustomerHotelRatePlan(Base):
+    """One bookable rate option on a physical room type (H2 Phase 2, migration
+    0119). Several plans — Room Only, Breakfast Included, Flexible Stay — can sit
+    on one ``CustomerHotelRoom``, each with its own meal inclusion, cancellation
+    terms and price.
+
+    IT HOLDS NO INVENTORY. Every plan for a room shares that room's Phase 1
+    per-date stock (reservations key on ``room_id``), so choosing a plan can never
+    create a duplicate physical room or oversell — two bookings on different plans
+    of the same room contend for the same nights.
+
+    A room with no rate-plan rows is sold through an IMPLICIT DEFAULT synthesised
+    from its own ``base_price_per_night`` / ``meal_plan`` / ``cancellation_policy``
+    (see the rate-plan service), so every property that predates this table keeps
+    selling unchanged and no backfill is needed.
+    """
+
+    __tablename__ = "customer_hotel_rate_plans"
+    __table_args__ = (
+        UniqueConstraint("room_id", "code", name="uq_hotel_rate_plan_room_code"),
+        CheckConstraint("price_per_night >= 0", name="ck_hotel_rate_plan_price_nonneg"),
+        CheckConstraint("min_guests IS NULL OR min_guests >= 1", name="ck_hotel_rate_plan_min_guests"),
+        CheckConstraint("max_guests IS NULL OR max_guests >= 1", name="ck_hotel_rate_plan_max_guests"),
+        CheckConstraint(
+            "min_guests IS NULL OR max_guests IS NULL OR max_guests >= min_guests",
+            name="ck_hotel_rate_plan_guest_range",
+        ),
+        Index("ix_hotel_rate_plan_room_active", "room_id", "is_active"),
+    )
+
+    customer_hotel_rate_plan_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    room_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customer_hotel_rooms.customer_hotel_room_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    #: Stable per-room handle (e.g. ``RO`` / ``BB`` / ``FLEX``). Unique per room.
+    code: Mapped[str] = mapped_column(String(30), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(400), nullable=True)
+    meal_plan: Mapped[str] = mapped_column(String(60), nullable=False, default="Room only")
+    #: Does cancelling before the deadline earn a refund review? The AMOUNT stays
+    #: a maker-checker decision; this records only whether the plan is refundable.
+    is_refundable: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false"),
+    )
+    #: Hours before check-in that free cancellation stays open (refundable plans
+    #: only). NULL = refundable with no stated deadline, or not applicable.
+    free_cancellation_until_hours: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    cancellation_policy: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    min_guests: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
+    max_guests: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
+    #: Authoritative nightly price (supplier base, pre-markup — markup/tax are
+    #: applied by the pricing service exactly as for a room's base price).
+    price_per_night: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    valid_from: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    valid_to: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    is_active: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=True, server_default=text("true"),
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+    room: Mapped["CustomerHotelRoom"] = relationship(back_populates="rate_plans")
 
 
 class CustomerHotelBooking(Base):
@@ -1554,6 +2451,16 @@ class CustomerHotelBooking(Base):
     #: Unique per customer; NULL for bookings made before it existed.
     idempotency_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
 
+    #: Optional business-invoice (GST) details — migration 0117 (P2/HB-04), the
+    #: hotel analogue of the flight columns (migration 0104). ALL NULLABLE: a
+    #: personal booking leaves them NULL. Capturing GST records who the invoice
+    #: is billed to; it never changes the stay's tax.
+    gst_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    gst_company_name: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    gst_company_address: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    gst_company_email: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    gst_company_contact: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+
     #: Live-supplier linkage (TBO) — see migration 0101. ALL NULLABLE: a
     #: catalogue booking (every hotel booking today) leaves them NULL and is
     #: unaffected, so these are safe to carry before TBO goes live. When the
@@ -1600,6 +2507,23 @@ class CustomerHotelBooking(Base):
         the flight side read a real column of the same name, so this exists
         only so a hotel booking can be validated the same way."""
         return "hotel"
+
+    @property
+    def gst(self) -> Optional[dict]:
+        """Nested GST block for the API response, or None when no GST was given.
+
+        Mirrors ``CustomerBooking.gst`` so ``HotelBookingResponse`` (from_attributes)
+        surfaces the flat ``gst_*`` columns as one optional object the
+        confirmation / My-Trips view can show."""
+        if not self.gst_number:
+            return None
+        return {
+            "gst_number": self.gst_number,
+            "company_name": self.gst_company_name,
+            "company_address": self.gst_company_address,
+            "company_email": self.gst_company_email,
+            "company_contact": self.gst_company_contact,
+        }
 
     guests: Mapped[list["CustomerHotelBookingGuest"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan",
@@ -1648,6 +2572,37 @@ class CustomerHotelBookingRoom(Base):
     room_name: Mapped[str] = mapped_column(String(120), nullable=False)
     meal_plan: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
     price_per_night: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+
+    # -- Rate-plan snapshot (H2 Phase 2, migration 0119) ---------------------
+    # The exact plan and terms accepted at booking time, frozen here. ALL
+    # NULLABLE: a room booked under the implicit default, or any booking made
+    # before this existed, leaves them NULL and reads exactly as before. Editing
+    # or deactivating a plan later NEVER rewrites these rows. ``rate_plan_id`` is
+    # a historical reference only (ondelete SET NULL); the plan is not required to
+    # stay active, and destructive deletion of a referenced plan is refused in the
+    # admin service, so it normally persists.
+    rate_plan_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_hotel_rate_plans.customer_hotel_rate_plan_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    rate_plan_code: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    rate_plan_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    rate_meal_plan: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    rate_is_refundable: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    #: Absolute instant (UTC) free cancellation closes — computed from the hotel's
+    #: local timezone and check-in at booking time, then frozen. NULL = none.
+    rate_free_cancellation_deadline: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True,
+    )
+    rate_cancellation_policy: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    #: The plan's authoritative nightly price (supplier base) as booked.
+    rate_price_per_night: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+    rate_currency: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
+    #: Full price/terms breakdown needed to reproduce the booked figure (base,
+    #: markup applied, tax rate, meal, cancellation). Immutable.
+    rate_snapshot: Mapped[Optional[dict]] = mapped_column(JSONB, nullable=True)
+
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
     )
@@ -1760,6 +2715,121 @@ class CustomerHotelBookingPayment(Base):
     )
 
     booking: Mapped["CustomerHotelBooking"] = relationship(back_populates="payments")
+
+
+class CustomerHotelRoomInventory(Base):
+    """Per-night sellable allotment for one room type on one hotel-local date.
+
+    THE SUPPLY SIDE of date-based availability (H2 Phase 1, migration 0118). One
+    row per (room, date). A date with no row FALLS BACK to the room's static
+    ``total_inventory`` — so a property that predates this table stays sellable
+    on its old stock, and a row is written only when an admin sets an override or
+    a booking first reserves that date (lazy creation).
+
+    ``allotment`` is how many of this room may be sold that night; ``stop_sell``
+    closes the date regardless of allotment. Consumption is NOT stored here — it
+    is the sum of active rows in ``customer_hotel_booking_reservations`` — so this
+    table is pure supply/admin state and the reservation ledger stays the single
+    source of truth for what is taken. The reserve path locks THIS row
+    ``FOR UPDATE`` as the serialization point, which is why supply lives on its
+    own row even though the count does not.
+
+    Check-out is EXCLUSIVE: a 10→13 stay consumes the nights of the 10th, 11th
+    and 12th, never the 13th.
+    """
+
+    __tablename__ = "customer_hotel_room_inventory"
+    __table_args__ = (
+        UniqueConstraint("room_id", "stay_date", name="uq_hotel_room_inventory_room_date"),
+        CheckConstraint("allotment >= 0", name="ck_hotel_room_inventory_allotment_nonneg"),
+    )
+
+    customer_hotel_room_inventory_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    room_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customer_hotel_rooms.customer_hotel_room_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    stay_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    #: How many of this room may be sold that night. Seeded from the room's
+    #: ``total_inventory`` when the row is first created; an admin may override it.
+    allotment: Mapped[int] = mapped_column(Integer, nullable=False)
+    #: Close the date entirely, regardless of allotment (admin stop-sell).
+    stop_sell: Mapped[bool] = mapped_column(
+        Boolean, nullable=False, default=False, server_default=text("false"),
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+class CustomerHotelBookingReservation(Base):
+    """One (room, night) taken or held by a booking — the DEMAND ledger.
+
+    One row per (booking, room, night); ``quantity`` carries "N of this room
+    type that night", so a stay of two Deluxe rooms is one row per night with
+    quantity 2 rather than two rows. ``status`` is the lifecycle:
+
+      ``held``      a temporary hold taken when the booking is written; counts
+                    against availability until ``expires_at``. An unpaid or
+                    abandoned booking's holds simply lapse at expiry and the
+                    night frees itself — nothing has to sweep them for
+                    availability to be right.
+      ``confirmed`` the stay is paid and confirmed; counts until released, never
+                    expires.
+      ``released``  cancelled or reclaimed; counts for nothing.
+
+    Availability for a (room, date) is the allotment MINUS the sum of ``quantity``
+    over rows that are ``confirmed`` or ``held`` with ``expires_at`` in the
+    future. The reserve path locks the matching ``customer_hotel_room_inventory``
+    row ``FOR UPDATE`` before reading that sum, so two bookings racing for the
+    last room serialise and exactly one wins; the DB can therefore never oversell.
+    """
+
+    __tablename__ = "customer_hotel_booking_reservations"
+    __table_args__ = (
+        UniqueConstraint(
+            "hotel_booking_id", "room_id", "stay_date",
+            name="uq_hotel_reservation_booking_room_date",
+        ),
+        CheckConstraint("quantity > 0", name="ck_hotel_reservation_qty_positive"),
+        CheckConstraint(
+            "status IN ('held', 'confirmed', 'released')",
+            name="ck_hotel_reservation_status",
+        ),
+        Index("ix_hotel_reservation_room_date_status", "room_id", "stay_date", "status"),
+        Index("ix_hotel_reservation_booking", "hotel_booking_id"),
+        Index("ix_hotel_reservation_active_expiry", "status", "expires_at"),
+    )
+
+    customer_hotel_booking_reservation_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    hotel_booking_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_hotel_bookings.customer_hotel_booking_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    room_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customer_hotel_rooms.customer_hotel_room_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    stay_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    quantity: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
+    status: Mapped[str] = mapped_column(
+        String(20), nullable=False, default="held", server_default="held",
+    )
+    #: Only meaningful while ``held``: the hold lapses at this instant. NULL once
+    #: the row is ``confirmed`` (permanent) or ``released``.
+    expires_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True,
+    )
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
 
 
 # =====================================================================
@@ -2766,4 +3836,606 @@ class CustomerActivity(Base):
     meta: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+class CustomerPriceDropMonitorBatch(Base):
+    """Batch-level monitoring statistics — Increment 3 (migration 0109).
+
+    One row per ``run_monitoring_pass()`` invocation. Records aggregate counts
+    so batch performance can be audited without scanning individual runs.
+    """
+
+    __tablename__ = "customer_price_drop_monitor_batches"
+    __table_args__ = (
+        UniqueConstraint("batch_ref", name="uq_price_drop_batch_ref"),
+        CheckConstraint(
+            "status IN ('running', 'completed', 'partial', 'failed')",
+            name="ck_monitor_batch_status",
+        ),
+    )
+
+    batch_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    batch_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    trigger_source: Mapped[str] = mapped_column(String(40), nullable=False, default="manual")
+    started_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="running")
+    total_considered: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    checked_ok: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    drops_found: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    inconclusive: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    supplier_failures: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    skipped: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    retries: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    error_summary: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+
+class CustomerEventNotification(Base):
+    """General-purpose outbox for customer event notifications (email / SMS / in-app).
+
+    Follows the same pattern as CustomerBookingNotification but keyed by a
+    generic (idempotency_key, channel) unique index, so it can serve any
+    business event — price drop, price lock, or any future customer notification
+    that is not a booking confirmation.
+
+    ONE ROW PER (idempotency_key, channel). The idempotency key is composed by the
+    caller (e.g. pd_activated:{protection_ref}) so the same event can never
+    stack duplicate messages. Rows are enqueued in the SAME transaction as the
+    business event, and actual sending is done by a callable outbox processor
+    (never an always-on scheduler).
+
+    is_demo distinguishes demonstration events from live events. Demo
+    notifications are NEVER sent to real customer addresses; the outbox processor
+    respects this flag.
+    """
+
+    __tablename__ = "customer_event_notifications"
+    __table_args__ = (
+        UniqueConstraint("idempotency_key", "channel",
+                         name="uq_customer_event_notif_idempotency"),
+        CheckConstraint("channel IN ('email', 'sms', 'in_app')",
+                        name="ck_customer_event_notif_channel"),
+        CheckConstraint("status IN ('queued', 'sent', 'failed', 'suppressed')",
+                        name="ck_customer_event_notif_status"),
+        Index("ix_customer_event_notif_pending", "status", "created_at"),
+    )
+
+    event_notification_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    event_type: Mapped[str] = mapped_column(String(60), nullable=False)
+    event_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    channel: Mapped[str] = mapped_column(String(10), nullable=False)
+    recipient: Mapped[str] = mapped_column(String(255), nullable=False)
+    subject: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, server_default=text("'queued'"))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    max_attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("3"))
+    error_message: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    idempotency_key: Mapped[str] = mapped_column(String(120), nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+    sent_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+
+
+class CustomerFareAlert(Base):
+    """A standing fare watch on a route/date/party — Phase 5 Product E (0114).
+
+    WATCH-ONLY. A Fare Alert observes prices and notifies; it NEVER reserves a
+    fare, guarantees availability, holds a price, moves money or books anything.
+    It stores the MINIMUM, NON-IDENTIFYING trip description needed to reproduce
+    the fare the customer saw — route, dates, cabin, passenger COUNTS and child
+    AGES (integers only) — and never a DOB, name or any identity document
+    (design R1.1-1). All money is minor-unit integers in the alert's single
+    ``currency``; there is no cross-currency comparison.
+
+    IMMUTABLE BASELINE (design R1.1-2). The ``baseline_*`` columns capture the
+    fare's attributes at creation (price, fare family, refundability, baggage,
+    included services and — for exact mode — the flight id). A drop triggers
+    ONLY against a like-for-like observation that matches this baseline; an
+    unreliable observation never overwrites it.
+
+    ONE ACTIVE ALERT PER IDENTICAL CRITERIA (design R1.1-3). ``uq_fa_one_active``
+    is a partial unique index WHERE ``status='active'`` ONLY — a paused / expired
+    / triggered / deleted row never occupies the slot, so a customer may keep a
+    new active alert alongside an old paused one. The uniqueness key uses
+    passenger COUNTS, not child ages (§17.11). NOTE: ``return_date`` is nullable,
+    so for one-way alerts (return_date NULL) a unique index does not collide on
+    its own (SQL treats NULLs as distinct); the SERVICE layer is the PRIMARY
+    one-active guard and this index is the race backstop (design R1.1-3).
+
+    DEMO vs LIVE. ``mode`` records the mode the alert runs in. v1 is demo-only
+    and fail-closed: demo observations are synthetic and labelled, and no
+    notification reaches a real channel. ``__table_args__`` mirror migration
+    0114 so the SQLite test schema enforces the same CHECKs / indexes.
+    """
+
+    __tablename__ = "customer_fare_alerts"
+    __table_args__ = (
+        UniqueConstraint("alert_ref", name="uq_fa_ref"),
+        Index(
+            "uq_fa_idem", "customer_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+        # One ACTIVE alert per identical criteria per customer. Paused / expired /
+        # triggered / deleted rows are OUTSIDE the index (status='active' only).
+        Index(
+            "uq_fa_one_active",
+            "customer_id", "origin_code", "destination_code", "journey_type",
+            "departure_date", "return_date", "cabin_class", "adults",
+            "children", "infants", "track_mode",
+            unique=True,
+            postgresql_where=text("status = 'active'"),
+            sqlite_where=text("status = 'active'"),
+        ),
+        Index("ix_fa_customer", "customer_id"),
+        Index("ix_fa_due", "status", "next_check_at"),
+        # Grouping key: alerts sharing this route/criteria are checked with one
+        # supplier search (the key control against excessive supplier requests).
+        Index(
+            "ix_fa_criteria",
+            "origin_code", "destination_code", "journey_type",
+            "departure_date", "return_date", "cabin_class",
+        ),
+        CheckConstraint(
+            "journey_type IN ('one_way', 'round_trip')", name="ck_fa_journey_type",
+        ),
+        CheckConstraint(
+            "track_mode IN ('exact', 'comparable')", name="ck_fa_track_mode",
+        ),
+        CheckConstraint(
+            "status IN ('active', 'paused', 'triggered', 'expired', 'deleted')",
+            name="ck_fa_status",
+        ),
+        CheckConstraint("mode IN ('demo', 'live')", name="ck_fa_mode"),
+        CheckConstraint("target_price_minor > 0", name="ck_fa_target_positive"),
+        CheckConstraint(
+            "adults >= 0 AND children >= 0 AND infants >= 0", name="ck_fa_pax_nonneg",
+        ),
+        CheckConstraint(
+            "baseline_price_minor IS NULL OR baseline_price_minor >= 0",
+            name="ck_fa_baseline_price_nonneg",
+        ),
+        CheckConstraint(
+            "last_price_minor IS NULL OR last_price_minor >= 0",
+            name="ck_fa_last_price_nonneg",
+        ),
+    )
+
+    alert_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    alert_ref: Mapped[str] = mapped_column(String(40), nullable=False)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    # ── route / journey / party (non-identifying) ────────────────────────────
+    origin_code: Mapped[str] = mapped_column(String(10), nullable=False)
+    destination_code: Mapped[str] = mapped_column(String(10), nullable=False)
+    journey_type: Mapped[str] = mapped_column(String(12), nullable=False)
+    departure_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    return_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    flexible_dates: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    adults: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    children: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    infants: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: Integer child ages (years), length == ``children``. NON-identifying — ages
+    #: only, never DOB / name / document (design R1.1-1).
+    child_ages: Mapped[Optional[list[int]]] = mapped_column(JSONB, nullable=True)
+    cabin_class: Mapped[str] = mapped_column(String(20), nullable=False)
+    track_mode: Mapped[str] = mapped_column(String(12), nullable=False, default="comparable")
+    #: Required iff ``track_mode='exact'`` (enforced in the service layer).
+    flight_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    target_price_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    # ── immutable baseline captured at creation (design R1.1-2) ──────────────
+    baseline_price_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    baseline_fare_family: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    baseline_refundable: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    baseline_baggage: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    baseline_included: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    baseline_flight_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    baseline_captured_at: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True,
+    )
+    # ── lifecycle / cadence ───────────────────────────────────────────────────
+    status: Mapped[str] = mapped_column(String(12), nullable=False, default="active")
+    mode: Mapped[str] = mapped_column(String(10), nullable=False, default="demo")
+    last_price_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    last_checked_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    next_check_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: When the alert last sent a notification — enforces the per-alert throttle
+    #: window (design R1.1-4). The last NOTIFIED price is derivable from the most
+    #: recent notified ``CustomerFareAlertTrigger``, so it is not denormalised here.
+    last_notified_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    expires_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    terms_version: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+class CustomerFareAlertObservation(Base):
+    """One monitoring observation for a Fare Alert — Product E (0114).
+
+    PRICE HISTORY + AUDIT TRAIL (models ``CustomerPriceDropMonitorRun``). Every
+    check writes a row: what was queried, what came back, and whether it was a
+    like-for-like match. ``not_found`` / ``error`` / ``skipped`` rows are recorded
+    too and they FAIL CLOSED — a non-``comparable`` observation NEVER triggers a
+    drop. Demo observations are synthetic and flagged ``mode='demo'``; a live
+    observation comes only from an authorized supplier. No price is ever
+    fabricated. ``__table_args__`` mirror migration 0114.
+    """
+
+    __tablename__ = "customer_fare_alert_observations"
+    __table_args__ = (
+        Index("ix_fao_alert", "alert_id", "observed_at"),
+        Index("ix_fao_batch", "batch_ref"),
+        # Phase 4: one observation per alert per monitoring batch (dedup backstop).
+        Index(
+            "uq_fao_alert_batch", "alert_id", "batch_ref", unique=True,
+            postgresql_where=text("batch_ref IS NOT NULL"),
+            sqlite_where=text("batch_ref IS NOT NULL"),
+        ),
+        CheckConstraint(
+            "status IN ('observed', 'not_found', 'error', 'skipped')",
+            name="ck_fao_status",
+        ),
+        CheckConstraint(
+            "observed_price_minor IS NULL OR observed_price_minor >= 0",
+            name="ck_fao_price_nonneg",
+        ),
+    )
+
+    observation_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_fare_alerts.alert_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    batch_ref: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="observed")
+    supplier: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    mode: Mapped[str] = mapped_column(String(10), nullable=False, default="demo")
+    flight_id: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    observed_price_minor: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    currency: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
+    cabin_class: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    fare_family: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    refundable: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    baggage: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    comparable: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    drop_detected: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    error_detail: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    observed_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+class CustomerFareAlertTrigger(Base):
+    """A Fare Alert trigger event — Product E (0114).
+
+    A trigger is raised when a ``comparable`` observation is a genuine drop
+    (strictly below the basis) or a target hit (<= target). Delivery itself is
+    the REUSED ``CustomerEventNotification`` outbox, keyed
+    ``fa-{alert_ref}-{observation_id}-{kind}`` — there is no new notification
+    table. ``uq_fat_one_per_observation`` prevents a duplicate trigger for the
+    same (alert, observation), so a retried sweep cannot double-fire.
+    ``__table_args__`` mirror migration 0114.
+    """
+
+    __tablename__ = "customer_fare_alert_triggers"
+    __table_args__ = (
+        Index("ix_fat_alert", "alert_id", "triggered_at"),
+        # At most one trigger per (alert, observation) — the dedup backstop.
+        Index(
+            "uq_fat_one_per_observation", "alert_id", "observation_id", unique=True,
+        ),
+        CheckConstraint("kind IN ('price_drop', 'target_hit')", name="ck_fat_kind"),
+        CheckConstraint("trigger_price_minor >= 0", name="ck_fat_trigger_price_nonneg"),
+        CheckConstraint("target_price_minor >= 0", name="ck_fat_target_price_nonneg"),
+    )
+
+    trigger_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    alert_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_fare_alerts.alert_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    observation_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_fare_alert_observations.observation_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    kind: Mapped[str] = mapped_column(String(16), nullable=False)
+    trigger_price_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    target_price_minor: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    notified: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    triggered_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Hotel Experiences — "Activities & Experiences" (DEMO destination content)
+# =====================================================================
+# DESTINATION-LEVEL, NOT HOTEL-LEVEL, AND DELIBERATELY DEMO.
+#
+# A hotel's "things to do nearby" belong to the destination, not the
+# property: the Heritage Walk near a Hyderabad hotel is the same walk for
+# every Hyderabad hotel. So this table is keyed by ``city`` (the same value
+# ``customer_hotels.city`` already carries, seeded by migration 0120), and a
+# hotel's experiences are "experiences WHERE city = that hotel's city". No
+# foreign key to ``customer_hotels`` — decoupling it this way means adding a
+# property needs no experience rows, and these rows survive a catalogue edit.
+#
+# ``is_demo`` is TRUE for every seeded row and the API echoes it, because this
+# is editorial demo content, NOT bookable supplier inventory. The prices are
+# ``indicative_price_inr`` — a demo guide price, never a quote, never charged,
+# and never wired into the booking/quote/refund maths.
+class HotelExperience(Base):
+    """A demo activity/experience around a destination, shown on hotel detail."""
+
+    __tablename__ = "hotel_experiences"
+    __table_args__ = (
+        Index("ix_hotel_experiences_city_active", "city", "is_active"),
+        CheckConstraint(
+            "category IN ('sightseeing','city','adventure','spa','attraction','family')",
+            name="ck_hotel_experiences_category",
+        ),
+        CheckConstraint(
+            "indicative_price_inr IS NULL OR indicative_price_inr >= 0",
+            name="ck_hotel_experiences_price_nonneg",
+        ),
+    )
+
+    experience_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: The destination this belongs to — matches ``customer_hotels.city``.
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: One of sightseeing | city | adventure | spa | attraction | family.
+    category: Mapped[str] = mapped_column(String(20), nullable=False)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    description: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Human text, e.g. "3 hours", "Half day". Not parsed.
+    duration: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    #: Where it happens, e.g. "Charminar, Old City". Free text.
+    location: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    #: A DEMO guide price in INR. Never a quote, never charged.
+    indicative_price_inr: Mapped[Optional[float]] = mapped_column(Numeric(10, 2), nullable=True)
+    #: A category-illustration key for the UI — NOT a photograph of the place.
+    image_key: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    #: Short editorial bullets for the "View details" panel.
+    highlights: Mapped[list[str]] = mapped_column(
+        ARRAY(String(160)), nullable=False, default=list, server_default="{}",
+    )
+    #: TRUE for all seeded rows — this is demo content, not live inventory.
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Hotel Videos — "Gallery Videos" (DEMO, Feature 2)
+# =====================================================================
+# Destination-level demo clips for the Details-page gallery's Videos tab,
+# keyed by ``city`` like :class:`HotelExperience`. The clips are clearly-marked
+# SAMPLE footage stored locally under ``frontend/assets/videos/demo/`` — they
+# are NOT, and never claim to be, verified footage of the specific property.
+# ``video_url``/``poster_url`` are relative, same-origin paths (validated to be
+# local on write); nothing here fetches third-party media at runtime.
+class HotelVideo(Base):
+    """A demo gallery video for a destination, shown on the hotel Details page."""
+
+    __tablename__ = "hotel_videos"
+    __table_args__ = (
+        Index("ix_hotel_videos_city_active", "city", "is_active"),
+    )
+
+    video_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: Matches ``customer_hotels.city``.
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    title: Mapped[str] = mapped_column(String(150), nullable=False)
+    #: A relative, same-origin path (e.g. ``assets/videos/demo/x.webm``).
+    video_url: Mapped[str] = mapped_column(String(300), nullable=False)
+    #: A relative poster/thumbnail image path shown before play.
+    poster_url: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    duration_seconds: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
+    #: TRUE for all seeded rows — sample footage, not the property's own video.
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    sort_order: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Loyalty & Rewards — DEMO points programme (Feature 3)
+# =====================================================================
+# SIMULATED POINTS WITH NO MONETARY VALUE. This is a demo rewards experience:
+# ``points_balance``/``lifetime_points`` are demo points, never money, never a
+# redeemable balance, and never read by the payment/refund/booking maths. There
+# is no redemption that moves money — the UI shows a *preview* only. One
+# membership per customer; the tier is DERIVED from ``lifetime_points`` (see
+# loyalty_service.tier_for), not stored, so it can never drift from the points.
+class LoyaltyMember(Base):
+    """One customer's demo rewards membership."""
+
+    __tablename__ = "loyalty_members"
+    __table_args__ = (
+        UniqueConstraint("customer_id", name="uq_loyalty_member_customer"),
+        CheckConstraint("points_balance >= 0", name="ck_loyalty_balance_nonneg"),
+        CheckConstraint("lifetime_points >= 0", name="ck_loyalty_lifetime_nonneg"),
+    )
+
+    member_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    #: Current DEMO points balance. Not money, not redeemable for money.
+    points_balance: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    #: Demo points ever earned — drives the derived tier.
+    lifetime_points: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    joined_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+    ledger: Mapped[list["LoyaltyLedgerEntry"]] = relationship(
+        back_populates="member", cascade="all, delete-orphan",
+    )
+
+
+class LoyaltyLedgerEntry(Base):
+    """One line of a member's demo points history (append-only in practice)."""
+
+    __tablename__ = "loyalty_ledger"
+    __table_args__ = (
+        # One ledger entry per member per (non-null) reference: the
+        # database-level idempotency guard mirrored from migration 0123.
+        # Partial, so reference-less entries (e.g. the welcome bonus) are
+        # unaffected.
+        Index(
+            "uq_loyalty_ledger_member_ref", "member_id", "reference", unique=True,
+            postgresql_where=text("reference IS NOT NULL"),
+            sqlite_where=text("reference IS NOT NULL"),
+        ),
+    )
+
+
+    entry_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    member_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("loyalty_members.member_id", ondelete="CASCADE"), nullable=False,
+    )
+    #: Signed demo-point change (+earned). Demo only.
+    delta: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    #: welcome | earn | adjust — a coarse grouping for the history UI.
+    kind: Mapped[str] = mapped_column(String(20), nullable=False, default="earn")
+    description: Mapped[str] = mapped_column(String(160), nullable=False)
+    #: A demo booking/stay reference this relates to, if any.
+    reference: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    #: The running demo balance after this entry, for a truthful history view.
+    balance_after: Mapped[int] = mapped_column(BigInteger, nullable=False)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+    member: Mapped["LoyaltyMember"] = relationship(back_populates="ledger")
+
+
+# =====================================================================
+# Travel Tips — destination guidance for the hotel Details page (Feature 5)
+# =====================================================================
+# DESTINATION-LEVEL, DEMO, EDITORIAL. Keyed by ``city`` like Hotel Experiences,
+# so a hotel's tips are the single row for its city. STRUCTURED DEMO CONTENT,
+# written to AVOID unverified factual claims: general orientation a traveller can
+# sanity-check, never specific statistics, prices or opening hours stated as fact.
+# ``is_demo`` is true for every seeded row and the API echoes it so the UI can
+# label it and tell the reader to verify details before travelling.
+class HotelTravelTip(Base):
+    """One destination's demo travel guidance, shown on hotel detail."""
+
+    __tablename__ = "hotel_travel_tips"
+    __table_args__ = (
+        UniqueConstraint("city", name="uq_hotel_travel_tips_city"),
+    )
+
+    tip_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: The destination this belongs to — matches ``customer_hotels.city``.
+    city: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: A short orientation to the destination. General, never a factual claim.
+    overview: Mapped[str] = mapped_column(Text, nullable=False)
+    #: Seasonal guidance, phrased as general advice ("the cooler months", …).
+    best_time: Mapped[str] = mapped_column(Text, nullable=False)
+    #: How people get around — the kinds of transport available, not timetables.
+    getting_around: Mapped[str] = mapped_column(Text, nullable=False)
+    #: A few nearby points of interest, by name only (no hours or prices).
+    nearby_attractions: Mapped[list[str]] = mapped_column(
+        ARRAY(String(120)), nullable=False, default=list,
+    )
+    #: Practical pointers (currency, connectivity, etiquette) as short lines.
+    practical: Mapped[list[str]] = mapped_column(
+        ARRAY(String(200)), nullable=False, default=list,
+    )
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Advertisement Banners — admin-managed storefront promotions (Feature 6)
+# =====================================================================
+# A full admin-managed promotional banner system for the B2C storefront.
+# Banners are DEMO MARKETING CONTENT (``is_demo`` true for seeded rows): generic
+# travel promotions only — NEVER bank/card offers or payment promotions.
+#
+# Lifecycle (``status``): draft -> scheduled -> published -> paused, and any of
+# scheduled/published -> expired once ``end_at`` passes. The customer feed shows
+# a banner ONLY when it is effectively live (published, or a scheduled window
+# that has started, within [start_at, end_at)); paused and expired never display.
+#
+# Statistics are AGGREGATE COUNTERS ONLY (``impressions`` / ``clicks``) — no
+# per-viewer row, no IP, no identifier is ever stored, so the analytics stay
+# privacy-conscious by construction.
+#
+# NO ARRAY / JSON columns on purpose: the whole admin workflow can then be
+# exercised on the SQLite test engine, not only PostgreSQL.
+AD_BANNER_PLACEMENTS: tuple[str, ...] = ("homepage", "hotels_listing", "hotel_detail")
+AD_BANNER_STATUSES: tuple[str, ...] = ("draft", "scheduled", "published", "paused", "expired")
+
+
+class HotelAdBanner(Base):
+    """One advertisement banner managed from the admin portal (Feature 6)."""
+
+    __tablename__ = "hotel_ad_banners"
+
+    banner_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: Internal-only label for the admin list; never shown to customers.
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    headline: Mapped[str] = mapped_column(String(160), nullable=False)
+    description: Mapped[Optional[str]] = mapped_column(String(400), nullable=True)
+    #: Image URL/key (site-relative or http/https). No upload pipeline in this
+    #: demo; the service validates the scheme and an image-like path.
+    desktop_image_url: Mapped[str] = mapped_column(String(600), nullable=False)
+    #: Optional mobile-specific image; the desktop image is the fallback.
+    mobile_image_url: Mapped[Optional[str]] = mapped_column(String(600), nullable=True)
+    cta_text: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    #: Where the CTA/banner navigates — site-relative or http/https only.
+    target_url: Mapped[str] = mapped_column(String(600), nullable=False)
+    #: One of ``AD_BANNER_PLACEMENTS``.
+    placement: Mapped[str] = mapped_column(String(20), nullable=False)
+    start_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    end_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: Higher shows first within a placement.
+    priority: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: One of ``AD_BANNER_STATUSES``.
+    status: Mapped[str] = mapped_column(String(16), nullable=False, default="draft")
+    is_demo: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Aggregate-only counters. No per-viewer data is ever stored (privacy).
+    impressions: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    clicks: Mapped[int] = mapped_column(BigInteger, nullable=False, default=0)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+        onupdate=func.now(),
     )

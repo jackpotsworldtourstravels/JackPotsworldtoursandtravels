@@ -35,11 +35,33 @@ class CancellationList(BaseModel):
     total_pages: int
 
 
+class CancellationRateTerm(BaseModel):
+    """The immutable rate-plan snapshot a hotel booking froze at booking time
+    (H2 Phase 2), one per booked room — what the desk judges the cancellation
+    against. Editing or deactivating the plan later never changes these; a room
+    booked under the implicit default has no plan id but still carries its terms.
+    """
+
+    room_name: str
+    rate_plan_id: int | None = None
+    rate_plan_name: str | None = None
+    rate_plan_code: str | None = None
+    meal_plan: str | None = None
+    is_refundable: bool | None = None
+    free_cancellation_deadline: dt.datetime | None = None
+    cancellation_policy: str | None = None
+    price_per_night: Decimal | None = None
+    currency: str | None = None
+
+
 class CancellationDetail(CancellationListItem):
     destination: str
     booking_amount: Decimal
     admin_notes: str | None
     updated_at: dt.datetime
+    #: Per-room booked rate-plan terms (hotels only; empty for flight/package or
+    #: a pre-Phase-2 hotel booking). H2 Phase 2.
+    rate_plans: list[CancellationRateTerm] = []
 
 
 class CancellationDecision(BaseModel):

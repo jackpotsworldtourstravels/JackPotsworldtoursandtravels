@@ -205,6 +205,68 @@ def _gst_columns(payload: dict) -> dict:
     }
 
 
+def _special_fare_regular_per_pax_minor(base_fare, taxes, passenger_types, currency) -> int:
+    """The server-priced regular fare share per paying passenger, in minor units.
+    Product D's special fare is a discount on the FARE (base + taxes), never on
+    seats/add-ons, split across paying passengers. Derived entirely from the
+    server ``priced`` result — never from anything the client sent."""
+    paying = max(1, len([t for t in (passenger_types or []) if t != "infant"]))
+    fare = Decimal(str(base_fare or 0)) + Decimal(str(taxes or 0))
+    # Convert to whole minor units FIRST, then split by integer division, so the
+    # per-passenger figure is always a whole number of minor units (never a
+    # fractional paisa, which to_minor rejects).
+    fare_minor = payment_providers.to_minor(fare, (currency or "INR").upper())
+    return fare_minor // paying
+
+
+def _apply_special_fare(db, row, category: str, regular_per_pax_minor: int, travel_date) -> None:
+    """Validate a per-passenger special fare through the Special Fares service and
+    persist its snapshot onto ``row`` IN THIS TRANSACTION (the caller flushes /
+    the router commits), so the booking and the snapshot commit or roll back
+    together. FAIL-CLOSED: any ineligibility / unavailable category / stale or
+    absent offer raises ``BookingError`` (rolling the whole booking back), so a
+    booking can never persist an invalid special-fare selection and the booking
+    API cannot be used to bypass validation. The service derives eligibility,
+    availability and price; the client's category NAME is the only input trusted,
+    and no supplier reference is fabricated (demo leaves it NULL)."""
+    from app.services import special_fares_service as sf
+    try:
+        q = sf.quote(db, category, {"date_of_birth": row.date_of_birth},
+                     regular_per_pax_minor, travel_date=travel_date)
+        sf.confirm_snapshot(row, category=category, quote_result=q, mode=q["mode"])
+    except sf.SpecialFareError as exc:
+        raise BookingError(
+            f"Special fare ({category}) could not be applied for passenger "
+            f"{getattr(row, 'passenger_index', '?')}: {exc}") from exc
+
+
+def revalidate_special_fares(db, booking) -> None:
+    """Pre-payment gate: re-check every special-fare passenger on ``booking`` is
+    STILL eligible and the category STILL available in the current mode, at the
+    last safe point before a payment attempt is recorded. Fail-closed — a config
+    change (category disabled, mode flipped) between booking and payment refuses
+    the payment rather than charging for an invalid fare. Ordinary passengers
+    (no category) are untouched, so ordinary bookings are unaffected."""
+    from app.services import special_fares_service as sf
+    rows = db.execute(
+        select(CustomerBookingPassenger).where(
+            CustomerBookingPassenger.customer_booking_id == booking.customer_booking_id,
+            CustomerBookingPassenger.special_fare_category.isnot(None),
+        )
+    ).scalars().all()
+    for row in rows:
+        try:
+            elig = sf.evaluate_eligibility(
+                db, row.special_fare_category, {"date_of_birth": row.date_of_birth},
+                travel_date=booking.travel_date)
+        except sf.SpecialFareError as exc:
+            raise BookingError(f"Special fare revalidation failed: {exc}") from exc
+        if not elig["eligible"]:
+            raise BookingError(
+                f"Special fare ({row.special_fare_category}) for passenger "
+                f"{row.passenger_index} is no longer valid: {elig['reason']}.")
+
+
 def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerBooking:
     """Price the request from scratch, then write it down.
 
@@ -314,9 +376,10 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerBo
             raise BookingError(str(exc)) from exc
 
     seat_by_index = {s["passenger_index"]: s for s in priced["priced_seats"]}
+    _sf_regular = None
     for i, p in enumerate(passengers):
         seat = seat_by_index.get(i)
-        db.add(CustomerBookingPassenger(
+        pax_row = CustomerBookingPassenger(
             customer_booking_id=booking.customer_booking_id,
             passenger_index=i,
             traveller_type=p.get("traveller_type", "adult"),
@@ -336,7 +399,17 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerBo
             is_contact=bool(p.get("is_contact")),
             mobile=p.get("mobile"),
             email=p.get("email"),
-        ))
+        )
+        db.add(pax_row)
+        # Product D: a passenger's OPTIONAL special-fare category. Validated +
+        # persisted in THIS transaction; fail-closed rolls the whole booking back.
+        category = (p.get("special_fare_category") or "").strip() or None
+        if category:
+            db.flush()   # assign the passenger id before writing its snapshot
+            if _sf_regular is None:
+                _sf_regular = _special_fare_regular_per_pax_minor(
+                    priced["base_fare"], priced["taxes"], passenger_types, priced["currency"])
+            _apply_special_fare(db, pax_row, category, _sf_regular, travel_date)
 
     for row in priced["addon_rows"]:
         db.add(CustomerBookingAddon(
@@ -494,9 +567,10 @@ def create_multi_segment_booking(
     # journey). The legacy per-passenger seat column takes the FIRST segment's
     # seat; the full per-leg seat map lives in each segment's ``seats_json``.
     seat_by_index = {s["passenger_index"]: s for s in priced_segments[0][1]["priced_seats"]}
+    _sf_regular = None
     for i, p in enumerate(passengers):
         seat = seat_by_index.get(i)
-        db.add(CustomerBookingPassenger(
+        pax_row = CustomerBookingPassenger(
             customer_booking_id=booking.customer_booking_id,
             passenger_index=i,
             traveller_type=p.get("traveller_type", "adult"),
@@ -516,7 +590,18 @@ def create_multi_segment_booking(
             is_contact=bool(p.get("is_contact")),
             mobile=p.get("mobile"),
             email=p.get("email"),
-        ))
+        )
+        db.add(pax_row)
+        # Product D: per-passenger special fare across the whole journey — the
+        # regular base is the summed fare (base + taxes) over all segments.
+        category = (p.get("special_fare_category") or "").strip() or None
+        if category:
+            db.flush()
+            if _sf_regular is None:
+                _sf_regular = _special_fare_regular_per_pax_minor(
+                    _sum("base_fare"), _sum("taxes"), passenger_types,
+                    priced_segments[0][1]["currency"])
+            _apply_special_fare(db, pax_row, category, _sf_regular, first_date)
 
     # Add-ons bought on the journey, written at the envelope so the booking's
     # ``addons`` reads them exactly like a one-way booking's (it was empty before).
@@ -618,6 +703,9 @@ def record_payment(
         raise BookingError(f"'{method}' is not a supported payment method.")
     if booking.status == CustomerBookingStatus.CANCELLED.value:
         raise BookingError("This booking has been cancelled.")
+    # Product D: last safe point before a payment attempt — re-validate every
+    # special-fare passenger (eligibility + category still available). Fail-closed.
+    revalidate_special_fares(db, booking)
 
     payment = CustomerBookingPayment(
         customer_booking_id=booking.customer_booking_id,
@@ -809,6 +897,11 @@ def start_checkout(
         raise BookingError("This booking has been cancelled and cannot be paid for.")
     if booking.status == CustomerBookingStatus.COMPLETED.value:
         raise BookingError("This booking is already completed.")
+    # Product D: the SAME authoritative Special Fares revalidation the no-gateway
+    # /pay path runs, applied here BEFORE any payment-gateway session is opened,
+    # so every customer payment-initiation route is covered. Fail-closed on a
+    # category / eligibility / config change; a no-op for ordinary bookings.
+    revalidate_special_fares(db, booking)
 
     already = captured_payment(db, booking)
     if already is not None:

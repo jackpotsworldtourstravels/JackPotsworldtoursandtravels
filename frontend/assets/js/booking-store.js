@@ -182,6 +182,11 @@ const BookingStore = (function () {
          supplied it. Null for a personal booking. The confirmation and My Trips
          views read this to show the invoice party. */
       gst: b.gst || null,
+      /* Server-computed gates (flights): a Download-ticket action shows only
+         when a genuinely-paid e-ticket exists, and a Download-invoice action
+         only once money was captured. The endpoints re-check independently. */
+      eticketEligible: !!b.eticket_eligible,
+      invoiceAvailable: !!b.invoice_available,
       passengers: pax.map(p => ({
         title: p.title, first: p.first_name, last: p.last_name,
         gender: p.gender, dob: p.date_of_birth, kind: p.traveller_type,

@@ -59,6 +59,12 @@ const HotelResults = (function () {
   let shell = null;                    // travel-explore's `state`
   let selectedId = null;
 
+  /* H3.2 Map view. `inst` is the Leaflet controller, created lazily the first
+     time Map is opened (so List-only visitors never download Leaflet). When
+     `moveSearch` is on, panning the map narrows the list to what is in view —
+     `bounds` is the last viewport reported. All inert while `on` is false. */
+  const mapView = { on: false, inst: null, moveSearch: false, bounds: null };
+
   const $ = id => document.getElementById(id);
   const esc = s => String(s == null ? '' : s)
     .replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;')
@@ -195,7 +201,219 @@ const HotelResults = (function () {
    *  here are a definition list in hotel-filters.js, so a facet the API starts
    *  sending appears without an edit to this file. */
   function visible() {
+    /* The client rail still applies the FACET filters (price, stars, amenities)
+       to whatever ``rows`` currently holds. It no longer filters by the map
+       viewport: "Search as I move the map" is now a SERVER query (``?bbox=``),
+       so ``rows`` already is the in-viewport set when that mode is on. */
     return rail() ? rail().apply(rows) : rows.slice();
+  }
+
+  /* =====================================================================
+     H3 — SERVER-SIDE SEARCH CONTROLLER.
+
+     Wires the destination/hotel-name box, sorting, pagination and the map
+     viewport to the backend's ``GET /api/customer/hotels`` (``q``/``sort``/
+     ``bbox``/``limit``/``offset``), with the async hygiene a real search needs:
+       * stale-response protection — a per-request ``seq`` token; a response
+         whose token is no longer current is dropped, so a slow earlier search
+         can never overwrite a newer one.
+       * debounce — map pans are coalesced; discrete submits fire immediately.
+       * dedupe — an identical query (e.g. an unchanged viewport) is not re-sent.
+       * pagination reset — any criteria change restarts at offset 0; load-more
+         appends the next page.
+     The FACET rail stays client-side (the backend has no facet params); it
+     filters whatever page the server returned. Sorting and pagination only reach
+     the server while a query/viewport is active — a plain "show everything" is
+     the catalogue travel-explore already fetched, so it needs no new request. */
+  const PAGE_SIZE_DEFAULT = 24;
+  let fullRows = [];      // the unfiltered catalogue page handed to render()
+  const search = { loaded: 0, exhausted: true, lastKey: null, busy: false, appending: false };
+
+  function pageSize() {
+    // A URL override (``?pageSize=``) exists only so pagination can be exercised
+    // against the small sample catalogue; real use takes the default.
+    const raw = Number(new URLSearchParams(location.search).get('pageSize'));
+    return (raw >= 1 && raw <= 200) ? Math.floor(raw) : PAGE_SIZE_DEFAULT;
+  }
+
+  /** Map the rail's sort id to a backend sort, or undefined for the ones only
+   *  the browser can do (bookable-first, recommended, best value, distance). */
+  function backendSort(id) {
+    const s = String(id || '');
+    if (s.indexOf('price-asc') === 0) return 'price_asc';
+    if (s.indexOf('price-desc') === 0) return 'price_desc';
+    if (s.indexOf('star') === 0) return 'stars';
+    if (s.indexOf('guest') === 0 || s.indexOf('rating') === 0) return 'rating';
+    return undefined;
+  }
+
+  /** Is the server the authority for the current result set? True when a
+   *  destination query or a live map viewport is in play. */
+  function serverNarrowingNeeded() {
+    const q = String((shell && shell.dest) || '').trim();
+    return !!q || !!(mapView.on && mapView.moveSearch && mapView.bounds);
+  }
+
+  /** The query for the current criteria at a given offset. Empty values are
+   *  omitted so ``URLSearchParams`` never sends ``?q=undefined``. */
+  function searchParams(offset) {
+    const p = {};
+    const q = String((shell && shell.dest) || '').trim();
+    if (q) p.q = q;
+    const s = backendSort(rail() ? rail().sort : null);
+    if (s) p.sort = s;
+    if (mapView.on && mapView.moveSearch && mapView.bounds) {
+      const b = mapView.bounds;
+      p.bbox = [b.minLng, b.minLat, b.maxLng, b.maxLat].join(',');
+    }
+    p.limit = pageSize();
+    p.offset = offset || 0;
+    return p;
+  }
+
+  /** A dedupe key over everything except the offset. */
+  function paramKey(p) { const c = Object.assign({}, p); delete c.offset; return JSON.stringify(c); }
+
+  /** The async runner (debounce + stale-guard + dedupe) lives in its own module
+   *  so it can be unit-tested with a fake clock. Built lazily, once. */
+  let _runner = null;
+  function runner() {
+    if (_runner || typeof HotelSearchRunner === 'undefined') return _runner;
+    _runner = HotelSearchRunner.create({
+      debounceMs: 320,
+      fetchPage: params => TravelData.hotels(params),
+      onLoading: ({ append }) => {
+        if (append) { search.appending = true; paintLoadMore(); }
+        else { search.busy = true; skeleton(); }
+      },
+      apply: (fresh, { append, params, key }) => {
+        rows = append ? rows.concat(fresh) : fresh;
+        search.loaded = rows.length;
+        search.exhausted = fresh.length < params.limit;   // a short page is the last page
+        search.lastKey = key;
+        search.busy = false; search.appending = false;
+        if (!append && selectedId && !rows.some(h => String(h.id) === selectedId)) selectedId = null;
+        repaint();
+      },
+      onError: ({ append }) => {
+        search.busy = false; search.appending = false;
+        if (append) paintLoadMore(); else error();
+      },
+    });
+    return _runner;
+  }
+
+  /** Run (or debounce) a server search for the current criteria.
+   *  opts: {append, immediate, force}. A no-op in sample mode (no server). */
+  function runSearch(opts) {
+    opts = opts || {};
+    const live = typeof TravelData !== 'undefined' && TravelData.config
+      && TravelData.config.useLiveApi && TravelData.config.useLiveApi.hotels;
+    const r = runner();
+    if (!live || !r) return;
+    const offset = opts.append ? search.loaded : 0;
+    const params = searchParams(offset);
+    r.run({ params, key: paramKey(params), append: !!opts.append, immediate: !!opts.immediate, force: !!opts.force });
+  }
+
+  /** The "Show more hotels" control — present only while the server reports more
+   *  pages. Built once, then shown/hidden as pagination state changes. */
+  function paintLoadMore() {
+    const host = $('hrCards');
+    if (!host || !host.parentNode) return;
+    let btn = $('hrMore');
+    const show = !search.exhausted && rows.length > 0;
+    if (!btn) {
+      btn = document.createElement('button');
+      btn.id = 'hrMore';
+      btn.type = 'button';
+      btn.className = 'hr-btn hr-btn-secondary hr-more';
+      host.parentNode.insertBefore(btn, host.nextSibling);
+    }
+    btn.hidden = !show;
+    btn.disabled = !!search.appending;
+    btn.textContent = search.appending ? 'Loading…' : 'Show more hotels';
+  }
+
+  /* =====================================================================
+     H3.2 — Map view wiring. The map draws the same rows the list shows and
+     selection is shared both ways: a marker click selects the card, and
+     choosing a card restyles its marker.
+     ===================================================================== */
+
+  /** Create the Leaflet controller once, bound to #hrMap. */
+  function ensureMapInst() {
+    if (mapView.inst || typeof HotelMap === 'undefined') return mapView.inst;
+    const el = $('hrMap');
+    if (!el) return null;
+    mapView.inst = HotelMap.create(el, {
+      priceFmt: rupees,
+      onSelect: id => { const h = rows.find(x => String(x.id) === String(id)); if (h && isBookable(h)) select(id, false); else if (h) openEnquiry(id); },
+      onOpen: id => { const h = rows.find(x => String(x.id) === String(id)); if (h) goToDetails(h); },
+      onViewportChange: b => {
+        mapView.bounds = b;
+        /* "Search as I move the map": fetch the hotels in this viewport from the
+           server. Debounced + deduped inside runSearch, so a pan storm becomes
+           at most one request and an unchanged viewport none. The map is NOT
+           re-fitted afterwards (see repaint), so this cannot loop. */
+        if (mapView.moveSearch) runSearch({});
+      },
+    });
+    return mapView.inst;
+  }
+
+  /** Push the current rows (and selection) to the map. `fit` false keeps the
+     user's current pan/zoom — used after a map move so the view does not jump. */
+  function syncMap(fit) {
+    if (!mapView.on) return;
+    const inst = ensureMapInst();
+    if (!inst) return;
+    const list = visible();
+    inst.setRows(list, { selectedId: selectedId, fit: fit !== false });
+    const hidden = (typeof HotelMap !== 'undefined') ? HotelMap.withoutCoords(list).length : 0;
+    const note = $('hrMapNote');
+    if (note) {
+      if (hidden > 0) {
+        note.hidden = false;
+        note.textContent = `${hidden} ${hidden === 1 ? 'hotel is' : 'hotels are'} not shown on the map — no verified location yet. ${hidden === 1 ? 'It stays' : 'They stay'} in the list.`;
+      } else {
+        note.hidden = true;
+        note.textContent = '';
+      }
+    }
+  }
+
+  /** Switch between List and Map. Idempotent; safe to call with the current view. */
+  function setView(view) {
+    const toMap = view === 'map';
+    mapView.on = toMap;
+    const root = $('hrRoot');
+    if (root) root.classList.toggle('hr-mapmode', toMap);
+    const mapEl = $('hrMap');
+    if (mapEl) mapEl.hidden = !toMap;
+    document.querySelectorAll('#hrViewToggle [data-hr-view]').forEach(b => {
+      b.setAttribute('aria-pressed', String(b.getAttribute('data-hr-view') === view));
+    });
+    ensureMapTools();
+    const note = $('hrMapNote');
+    if (!toMap && note) { note.hidden = true; }
+    if (toMap) { syncMap(true); } else if (mapView.moveSearch) { repaint(); }
+  }
+
+  /** The "search as I move the map" control, built once, shown only in map mode. */
+  function ensureMapTools() {
+    const split = document.querySelector('.hr-mapsplit');
+    if (!split) return;
+    let tools = $('hrMapTools');
+    if (!tools) {
+      tools = document.createElement('div');
+      tools.id = 'hrMapTools';
+      tools.className = 'hr-maptools';
+      tools.innerHTML = '<label><input type="checkbox" id="hrMoveSearch"> Search as I move the map</label>';
+      const mapEl = $('hrMap');
+      if (mapEl && mapEl.parentNode) mapEl.parentNode.insertBefore(tools, mapEl);
+    }
+    tools.hidden = !mapView.on;
   }
 
   /* countIf() lived here and answered "how many would this facet leave, counted
@@ -482,8 +700,15 @@ const HotelResults = (function () {
     const cancelFact = h.freeCancellation === true
       ? `<li class="hc-fact is-good"><span class="hc-fact-k">Cancellation</span>Free cancellation</li>`
       : '';   // not free: the policy text below says what it is, in its own words
-    const distFact = h.distanceKm != null
-      ? `<li class="hc-fact"><span class="hc-fact-k">Airport</span>${esc(h.distanceKm)} km</li>` : '';
+    /* Airport distance. When the catalogue has verified coordinates (H3), show
+       the nearest SOLD airport computed from them — named, so it is a fact and
+       not an unsourced number — as an approximate straight-line "~N km". Without
+       coordinates, fall back to the seeded editorial distance exactly as before. */
+    const air = h.nearest_airport;
+    const distFact = air
+      ? `<li class="hc-fact"><span class="hc-fact-k">Airport</span>~${esc(air.distanceKm)} km · ${esc(air.city)} (${esc(air.code)})</li>`
+      : (h.distanceKm != null
+          ? `<li class="hc-fact"><span class="hc-fact-k">Airport</span>${esc(h.distanceKm)} km</li>` : '');
 
     return `
       <article class="hr-card hc ${picked ? 'is-selected' : ''}" data-hotel="${esc(h.id)}">
@@ -682,6 +907,10 @@ const HotelResults = (function () {
      Paint
      --------------------------------------------------------------------- */
   function paintResults() {
+    /* A full server search is in flight: show the skeleton, not a flash of the
+       previous results or a premature "no hotels". (A load-more append keeps the
+       list and spins its own button instead.) */
+    if (search.busy && !search.appending) { skeleton(); return; }
     const list = visible();
     const el = $('hrCards');
     const count = $('hrCount');
@@ -756,6 +985,11 @@ const HotelResults = (function () {
     paintResults();
     paintSummary();
     paintActionbar();
+    paintLoadMore();
+    /* The result set changed, so the map's markers must follow. Refit to the new
+       set — EXCEPT while "search as I move the map" is on, where refitting would
+       fight the pan the user just made (and retrigger the viewport search). */
+    if (mapView.on) syncMap(!mapView.moveSearch);
   }
 
   function clearAll() {
@@ -791,6 +1025,9 @@ const HotelResults = (function () {
     }
 
     root.addEventListener('click', e => {
+      const viewBtn = e.target.closest('[data-hr-view]');
+      if (viewBtn) { setView(viewBtn.getAttribute('data-hr-view')); return; }
+
       const chip = e.target.closest('[data-hr-sort]');
       if (chip) {
         const sel = $('hrSort');
@@ -820,6 +1057,7 @@ const HotelResults = (function () {
         return;
       }
 
+      if (e.target.closest('#hrMore')) { runSearch({ append: true }); return; }
       if (e.target.closest('#hrClear')) { clearAll(); return; }
       if (e.target.closest('#hrModify')) { modifySearch(); return; }
     });
@@ -827,13 +1065,35 @@ const HotelResults = (function () {
     /* Only the sort is this file's now. Every facet in the rail is the
        engine's, which owns its own delegated listeners on #hrFilters. */
     root.addEventListener('change', e => {
+      if (e.target.id === 'hrMoveSearch') {
+        mapView.moveSearch = !!e.target.checked;
+        if (mapView.moveSearch) {
+          // Seed the viewport from the map as it stands, then fetch that box.
+          if (mapView.inst && mapView.inst.getBounds) mapView.bounds = mapView.inst.getBounds() || mapView.bounds;
+          runSearch({ immediate: true, force: true });
+        } else {
+          mapView.bounds = null;                          // stop narrowing by viewport
+          if (serverNarrowingNeeded()) {
+            runSearch({ immediate: true, force: true });  // back to the destination set
+          } else {
+            rows = fullRows.slice();                      // back to the full catalogue
+            search.loaded = rows.length; search.exhausted = true;
+            search.lastKey = paramKey(searchParams(0));
+            repaint();
+          }
+        }
+        return;
+      }
       if (e.target.id !== 'hrSort') return;
       if (rail()) rail().sort = e.target.value;
-      /* Sorting never touches the filters — a different order of the same
-         results. Only the list is repainted. */
       writeUrl(true);
       paintSortChips();
-      paintResults();
+      /* While a query/viewport is active the server owns the order (so page
+         boundaries stay correct), and the sort change restarts it at offset 0.
+         For a plain show-all the already-loaded set is re-ordered client-side —
+         no request, because none is needed. */
+      if (serverNarrowingNeeded()) runSearch({ immediate: true, force: true });
+      else paintResults();
     });
 
     /* The bespoke price-slider handlers went with the hand-built rail. The
@@ -866,6 +1126,9 @@ const HotelResults = (function () {
     });
     paintSummary();
     paintActionbar();
+    /* Keep the map in step with the list: restyle the chosen property's marker
+       and bring it into view. Skipped (no pan) when the map is not open. */
+    if (mapView.on && mapView.inst) mapView.inst.select(selectedId, true);
     if (andContinue) continueToDetails();
   }
 
@@ -1020,16 +1283,42 @@ const HotelResults = (function () {
   function render(allRows, sharedState) {
     rows = Array.isArray(allRows) ? allRows.slice() : [];
     shell = sharedState || {};
+
+    /* HOTEL-NAME AUTOCOMPLETE. Fold the live catalogue into the destination
+       picker the hero card reads, so typing "Taj" offers the property, not just
+       the 14 seeded cities/regions. ``allRows`` is the full catalogue
+       travel-explore fetched with no query (renderHotels always hands over
+       ``allHotels``), so this is the complete property list, never a narrowed
+       page; merge() replaces its catalogue rows wholesale, so repainting with
+       the same set is idempotent. Done here — not with a new request — because
+       this is the one fetch the page already makes, and the box reads
+       JPDestinations live on every open, so a merge after mount is picked up by
+       the next dropdown. Guarded so a page without destinations.js is untouched. */
+    if (typeof JPDestinations !== 'undefined' && Array.isArray(allRows)) {
+      JPDestinations.merge(allRows);
+    }
+
     /* Before anything reads the dates — the searchbar, the summary, and the
        quote every downstream screen depends on. */
     ensureStayDates(shell);
 
-    /* The destination narrowing the search panel applied belongs to the
-       search, so it is honoured here before the rail's filters run. */
-    const dest = String(shell.dest || '').trim().toLowerCase();
-    if (dest) {
-      rows = rows.filter(h => String(h.location || '').toLowerCase().includes(dest)
-                           || String(h.name || '').toLowerCase().includes(dest));
+    /* H3 — SERVER-SIDE SEARCH. The destination (and a hotel-name query, which is
+       the same box) now narrows on the server via ``?q=``, not by filtering the
+       whole list in the browser. ``allRows`` is the catalogue travel-explore
+       fetched with no query — exactly the right data for a search with no
+       destination, so it is used as-is and NO request is made. The moment a
+       destination (or a live map viewport) is in play, the server owns the set
+       and ``runSearch`` fetches it (with a skeleton until it lands). */
+    fullRows = rows.slice();                     // the unfiltered catalogue page
+    const _key = paramKey(searchParams(0));
+    if (serverNarrowingNeeded()) {
+      if (_key !== search.lastKey) { search.lastKey = null; runSearch({ immediate: true, force: true }); }
+    } else {
+      // Show-all: the passed catalogue IS the answer (travel-explore fetched the
+      // whole thing), so there is nothing to page and nothing to request.
+      search.loaded = rows.length;
+      search.exhausted = true;
+      search.lastKey = _key;
     }
 
     /* Price bounds and the clamping of a stale ceiling were computed here for

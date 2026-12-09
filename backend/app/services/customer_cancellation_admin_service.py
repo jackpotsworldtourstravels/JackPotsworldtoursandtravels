@@ -152,6 +152,32 @@ def list_requests(
     }
 
 
+def _hotel_rate_terms(booking) -> list[dict[str, Any]]:
+    """The immutable rate-plan snapshot each booked room froze at booking time
+    (H2 Phase 2) — the terms the cancellation desk judges against, read straight
+    off ``customer_hotel_booking_rooms`` so a later plan edit cannot change them.
+    Empty when the booking has no rooms (a pre-Phase-2 hotel booking)."""
+    rooms = list(getattr(booking, "rooms", None) or [])
+    terms = []
+    for r in sorted(rooms, key=lambda x: (x.room_index if x.room_index is not None else 0)):
+        terms.append({
+            "room_name": r.room_name,
+            "rate_plan_id": r.rate_plan_id,
+            "rate_plan_name": r.rate_plan_name,
+            "rate_plan_code": r.rate_plan_code,
+            "meal_plan": r.rate_meal_plan or r.meal_plan,
+            "is_refundable": r.rate_is_refundable,
+            "free_cancellation_deadline": r.rate_free_cancellation_deadline,
+            "cancellation_policy": r.rate_cancellation_policy,
+            "price_per_night": (
+                Decimal(str(r.rate_price_per_night)) if r.rate_price_per_night is not None
+                else (Decimal(str(r.price_per_night)) if r.price_per_night is not None else None)
+            ),
+            "currency": r.rate_currency,
+        })
+    return terms
+
+
 def get_request(db: Session, cancellation_ref: str) -> dict[str, Any] | None:
     row = db.execute(
         select(CustomerCancellationRequest, Customer)
@@ -161,8 +187,14 @@ def get_request(db: Session, cancellation_ref: str) -> dict[str, Any] | None:
     if row is None:
         return None
     req, customer = row
-    _product, booking = booking_service.find_booking(db, req.booking_ref)
-    return _row_dict(req, customer, booking)
+    product, booking = booking_service.find_booking(db, req.booking_ref)
+    detail = _row_dict(req, customer, booking)
+    # Expose the frozen hotel rate-plan terms so the desk can see what the guest
+    # actually booked and agreed to (H2 Phase 2). Hotels only; empty otherwise.
+    detail["rate_plans"] = (
+        _hotel_rate_terms(booking) if product == "hotel" and booking is not None else []
+    )
+    return detail
 
 
 def decide(

@@ -6,9 +6,11 @@ Owner decisions under test (ADMIN_PORTAL_IMPLEMENTATION_TRACKER.md, Phase 13 par
   D3   pending -> confirmed ONLY through the product's ``confirm_booking`` (captured payment == total);
        no captured payment / amount mismatch / held flight -> 409, nothing written.
   C3   confirmed -> completed is BLOCKED (409). Any -> pending refused. cancelled / completed are terminal.
-  D5   admin cancel runs the product's own ``cancel()`` (cancelled_at, package seats, refund-owed flag)
-       plus ONE in-app ``booking_cancelled`` notification; no email/SMS/push.
-  D6   cancelling a PAID hotel writes a refund-owed customer-audit entry with amount + currency; no refund.
+  D5   admin cancel runs the product's own ``cancel()`` (cancelled_at, package seats, flight/package
+       refund-owed flag) plus ONE in-app ``booking_cancelled`` notification; no email/SMS/push.
+  D6   cancelling a PAID hotel opens a tracked CustomerCancellationRequest (HP-05/HA-14) routed to the
+       maker-checker refund workflow — amount set by the desk, nothing refunded automatically. (Flights
+       and packages keep the earlier 'refund owed' audit line; only hotels were wired to the desk.)
   X1   approving a cancellation request uses the same path; an already-cancelled booking is not cancelled
        twice; C6 a completed booking is refused; C7 approve/reject need ``b2c.customers.manage``.
   G    status change + side effects + both audit rows commit together (a failing audit write rolls it back).
@@ -37,7 +39,8 @@ from app.database.session import get_db
 from app.models_customer import (
     AdminAuditOutcome, Customer, CustomerAdminAuditLog, CustomerAuditLog, CustomerBooking, CustomerBookingPassenger,
     CustomerBookingPayment, CustomerCancellationRequest, CustomerHotelBooking, CustomerHotelBookingGuest,
-    CustomerHotelBookingPayment, CustomerNotification, CustomerPackage, CustomerPackageBooking,
+    CustomerHotelBookingPayment, CustomerHotelBookingReservation, CustomerHotelBookingRoom, CustomerHotelRoomInventory,
+    CustomerNotification, CustomerPackage, CustomerPackageBooking,
     CustomerPackageBookingPayment, CustomerPackageBookingTraveller, CustomerPackageDeparture, CustomerRefundAttempt,
 )
 from app.models_v2 import User, UserRole, UserStatus
@@ -55,6 +58,12 @@ _N = {"n": 830000}
 _MODELS = (
     Customer, CustomerAdminAuditLog, CustomerAuditLog, CustomerNotification, CustomerBooking, CustomerBookingPassenger,
     CustomerBookingPayment, CustomerHotelBooking, CustomerHotelBookingGuest, CustomerHotelBookingPayment,
+    # H2 Phase 1: confirming/cancelling a hotel booking finalises/releases its
+    # reservations (an UPDATE on this table), so it must exist here.
+    CustomerHotelRoomInventory, CustomerHotelBookingReservation,
+    # H2 Phase 2: the cancellation desk exposes each booked room's frozen
+    # rate-plan snapshot, read off this table.
+    CustomerHotelBookingRoom,
     CustomerPackageDeparture, CustomerPackageBooking, CustomerPackageBookingTraveller,
     CustomerPackageBookingPayment, CustomerCancellationRequest, CustomerRefundAttempt, User,
 )
@@ -93,6 +102,22 @@ def env(monkeypatch):
     fd, path = tempfile.mkstemp(suffix=".sqlite")
     os.close(fd)
     engine = create_engine(f"sqlite:///{path}", connect_args={"check_same_thread": False})
+
+    # SQLite has no sequences; the hotel refund-request path allocates a
+    # cancellation reference via ``nextval(seq_customer_cancellation_number)``.
+    # Register a per-connection ``nextval`` backed by an in-memory counter so the
+    # service's real ref-allocation runs unchanged under the shim.
+    from sqlalchemy import event as _event
+
+    _seqs: dict[str, int] = {}
+
+    @_event.listens_for(engine, "connect")
+    def _register_nextval(dbapi_conn, _rec):  # noqa: ANN001
+        def _nextval(name):
+            _seqs[name] = _seqs.get(name, 0) + 1
+            return _seqs[name]
+        dbapi_conn.create_function("nextval", 1, _nextval)
+
     md = MetaData()
     for model in _MODELS:
         tbl = model.__table__.to_metadata(md)
@@ -262,6 +287,12 @@ def _b2c_audit(env, action, outcome=None):
 
 def _refund_owed(env):
     return [r for r in _rows(env, CustomerAuditLog) if "refund owed" in (r.action or "").lower()]
+
+
+def _hotel_refund_request_audit(env):
+    """HP-05/HA-14: the audit a cancelled PAID hotel now writes — a refund
+    request opened on the desk (replacing the flight/package 'refund owed' line)."""
+    return [r for r in _rows(env, CustomerAuditLog) if "refund request opened" in (r.action or "").lower()]
 
 
 def _patch(env, ref, status, who):
@@ -436,26 +467,39 @@ def test_paid_flight_cancel_flags_refund_only_when_the_reservation_is_missing(en
     assert len(_refund_owed(env)) == 1
 
 
-def test_paid_hotel_admin_cancel_records_refund_owed_with_amount_and_currency(env, manager):
+def test_paid_hotel_admin_cancel_opens_a_refund_request(env, manager):
+    """HP-05/HA-14: a cancelled PAID hotel opens a tracked CustomerCancellationRequest
+    routed to the maker-checker refund workflow — not just a 'refund owed' log line.
+    No money moves here; the desk sets the amount and releases it under maker-checker."""
     _hotel(env, "JPH133", status="confirmed", total="900.00", pay=("captured", "900.00"))
     assert _patch(env, "JPH133", "cancelled", manager).status_code == 200
-    owed = _refund_owed(env)
-    assert len(owed) == 1
-    assert "900" in owed[0].description and "INR" in owed[0].description and "No refund has been issued" in owed[0].description
-    assert str(owed[0].status).lower().endswith("failed")
-    # No refund row was created and no payment changed state.
+    reqs = _rows(env, CustomerCancellationRequest)
+    assert len(reqs) == 1
+    req = reqs[0]
+    assert req.product == "hotel" and req.booking_ref == "JPH133" and req.status == "requested"
+    assert req.refund_amount is None, "the amount is the desk's to set, never defaulted to the total"
+    audit = _hotel_refund_request_audit(env)
+    assert len(audit) == 1
+    assert "900" in audit[0].description and "INR" in audit[0].description
+    assert req.cancellation_ref in audit[0].description
+    assert str(audit[0].status).lower().endswith("success")
+    # Still NO money moved: no refund attempt created, payment stays captured.
     assert _rows(env, CustomerRefundAttempt) == []
     assert [p.status for p in _rows(env, CustomerHotelBookingPayment)] == ["captured"]
-
-
-def test_unpaid_hotel_cancel_records_no_refund_owed(env, manager):
-    _hotel(env, "JPH134", status="pending")
-    assert _patch(env, "JPH134", "cancelled", manager).status_code == 200
+    # The old 'refund owed' line is gone for hotels (flights/packages keep theirs).
     assert _refund_owed(env) == []
 
 
-def test_customer_side_hotel_cancel_also_records_refund_owed(env):
-    """X2 is in the product cancel(), which the customer's own Cancel button calls too."""
+def test_unpaid_hotel_cancel_opens_no_refund_request(env, manager):
+    _hotel(env, "JPH134", status="pending")
+    assert _patch(env, "JPH134", "cancelled", manager).status_code == 200
+    assert _rows(env, CustomerCancellationRequest) == []
+    assert _hotel_refund_request_audit(env) == []
+
+
+def test_customer_side_hotel_cancel_also_opens_a_refund_request(env):
+    """The refund request is opened in the product cancel(), which the customer's
+    own Cancel button calls too — not only the admin desk."""
     from app.services import customer_hotel_booking_service as hotels
 
     _hotel(env, "JPH135", status="confirmed", pay=("captured", "900.00"))
@@ -464,7 +508,28 @@ def test_customer_side_hotel_cancel_also_records_refund_owed(env):
     hotels.cancel(db, booking)
     db.commit()
     db.close()
-    assert len(_refund_owed(env)) == 1 and _booking(env, "JPH135").status == "cancelled"
+    reqs = _rows(env, CustomerCancellationRequest)
+    assert len(reqs) == 1 and reqs[0].product == "hotel" and reqs[0].status == "requested"
+    assert _booking(env, "JPH135").status == "cancelled"
+
+
+def test_hotel_refund_request_is_idempotent_when_one_already_exists(env):
+    """A request the desk already opened (or a retried cancellation) must not
+    spawn a second — the duplicate guard resolves to the open request."""
+    from app.services import customer_cancellation_admin_service as cxl
+    from app.services import customer_hotel_booking_service as hotels
+
+    _hotel(env, "JPH137", status="confirmed", pay=("captured", "500.00"))
+    db = env.db()
+    booking = db.scalars(select(CustomerHotelBooking).where(CustomerHotelBooking.booking_ref == "JPH137")).one()
+    db.add(CustomerCancellationRequest(
+        cancellation_id=_id(), cancellation_ref=cxl.next_reference(db),
+        customer_id=booking.customer_id, product="hotel", booking_ref="JPH137", status="requested"))
+    db.commit()
+    hotels.cancel(db, booking)
+    db.commit()
+    db.close()
+    assert len(_rows(env, CustomerCancellationRequest)) == 1, "no duplicate request"
 
 
 def test_package_admin_cancel_releases_seats_and_flags_a_captured_payment(env, manager):
@@ -521,7 +586,12 @@ def test_approve_cancels_through_the_product_path(env, desk):
     assert r.json()["status"] == "approved"
     row = _booking(env, "JPH151")
     assert row.status == "cancelled" and row.cancelled_at is not None
-    assert len(_refund_owed(env)) == 1, "paid hotel -> refund-owed record (no refund issued)"
+    # HP-05: the paid hotel's refund request is the one being approved — the
+    # product cancel resolves to it rather than opening a duplicate, and records
+    # one refund-request audit (no 'refund owed' line, no refund issued).
+    assert len(_rows(env, CustomerCancellationRequest)) == 1
+    assert len(_hotel_refund_request_audit(env)) == 1
+    assert _refund_owed(env) == []
     notes = _rows(env, CustomerNotification)
     assert len(notes) == 1 and notes[0].notification_type == "booking_cancelled"
     assert _rows(env, CustomerRefundAttempt) == []
@@ -551,10 +621,16 @@ def test_approving_an_already_cancelled_booking_does_not_cancel_or_flag_twice(en
     db.commit()
     db.close()
     first_cancelled_at = _booking(env, "JPH153").cancelled_at
-    assert len(_refund_owed(env)) == 1
+    # The customer's own cancel opened the refund against the existing desk
+    # request (no duplicate) and wrote exactly one refund-request audit.
+    assert len(_rows(env, CustomerCancellationRequest)) == 1
+    assert len(_hotel_refund_request_audit(env)) == 1
     r = _decide(env, ref, "approve", desk)
     assert r.status_code == 200 and r.json()["status"] == "approved"
-    assert len(_refund_owed(env)) == 1, "no second refund-owed record"
+    # Approving the already-cancelled booking re-cancels nothing and opens no
+    # second request or audit.
+    assert len(_rows(env, CustomerCancellationRequest)) == 1
+    assert len(_hotel_refund_request_audit(env)) == 1, "no second refund-request record"
     assert _booking(env, "JPH153").cancelled_at == first_cancelled_at
     assert _rows(env, CustomerNotification) == [], "the customer's own cancel route notifies; approval adds none"
 
@@ -617,3 +693,64 @@ def test_has_b2c_scope_ignores_role_defaults():
     assert has_b2c_scope(granted, P.B2C_CUSTOMERS_MANAGE) is True
     assert has_b2c_scope(granted, P.B2C_CUSTOMERS_EXPORT) is False
     assert has_b2c_scope(legacy, P.B2C_CUSTOMERS_MANAGE) is False
+
+
+# ================================================================== H2 Phase 2
+# The cancellation desk exposes each booked room's immutable rate-plan snapshot
+# and cancellation terms, so an agent judges the refund against what the guest
+# actually booked — not the plan's CURRENT (possibly edited) terms.
+def _hotel_room_snapshot(env, ref, **snap):
+    db = env.db()
+    booking = db.scalars(select(CustomerHotelBooking).where(
+        CustomerHotelBooking.booking_ref == ref)).one()
+    fields = dict(
+        customer_hotel_booking_room_id=_id(),
+        hotel_booking_id=booking.customer_hotel_booking_id, room_index=0,
+        room_id=1, room_name="Deluxe", meal_plan="Breakfast", price_per_night=D("2000.00"),
+    )
+    fields.update(snap)
+    db.add(CustomerHotelBookingRoom(**fields))
+    db.commit()
+    db.close()
+
+
+def test_cancellation_detail_exposes_the_booked_rate_plan_snapshot(env, viewer):
+    _hotel(env, "JPH900", status="cancelled")
+    _hotel_room_snapshot(
+        env, "JPH900", rate_plan_id=4242, rate_plan_code="FLEX", rate_plan_name="Flexible Stay",
+        rate_meal_plan="Breakfast", rate_is_refundable=True,
+        rate_free_cancellation_deadline=NOW + dt.timedelta(days=3),
+        rate_cancellation_policy="Free cancellation up to 24h before check-in",
+        rate_price_per_night=D("2500.00"), rate_currency="INR")
+    ref = _request(env, "JPH900", "hotel")
+    r = env.client.get(f"{CX}/{ref}", headers=viewer["headers"])
+    assert r.status_code == 200, r.text
+    terms = r.json()["rate_plans"]
+    assert len(terms) == 1
+    t = terms[0]
+    assert t["room_name"] == "Deluxe" and t["rate_plan_id"] == 4242
+    assert t["rate_plan_name"] == "Flexible Stay" and t["rate_plan_code"] == "FLEX"
+    assert t["is_refundable"] is True
+    assert t["cancellation_policy"] == "Free cancellation up to 24h before check-in"
+    assert t["free_cancellation_deadline"] is not None
+    assert D(str(t["price_per_night"])) == D("2500.00") and t["currency"] == "INR"
+
+
+def test_cancellation_detail_default_room_still_carries_its_price(env, viewer):
+    """A room booked under the implicit default (no plan id) still exposes the
+    nightly price and meal it was booked at, so the desk sees a figure."""
+    _hotel(env, "JPH901")
+    _hotel_room_snapshot(env, "JPH901", rate_plan_id=None, rate_plan_code="DEFAULT",
+                         rate_price_per_night=None, price_per_night=D("1800.00"))
+    ref = _request(env, "JPH901", "hotel")
+    t = env.client.get(f"{CX}/{ref}", headers=viewer["headers"]).json()["rate_plans"][0]
+    assert t["rate_plan_id"] is None
+    assert D(str(t["price_per_night"])) == D("1800.00")   # falls back to the room price
+
+
+def test_cancellation_detail_for_a_package_has_no_rate_plans(env, viewer):
+    _package(env, "JPK902")
+    ref = _request(env, "JPK902", "package")
+    r = env.client.get(f"{CX}/{ref}", headers=viewer["headers"])
+    assert r.status_code == 200, r.text
+    assert r.json()["rate_plans"] == []
