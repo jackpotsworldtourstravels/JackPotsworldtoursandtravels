@@ -109,19 +109,34 @@ jobs:
           JWT_SECRET_KEY: "ci-migration-key"
         run: alembic upgrade head
 
-      - name: Downgrade one step
+      - name: Downgrade the merge revision (merge-aware; no ambiguous -1)
         working-directory: backend
         env:
           DATABASE_URL: "postgresql+psycopg2://ci_user:ci_pass@localhost:5432/ci_migrations"
           JWT_SECRET_KEY: "ci-migration-key"
-        run: alembic downgrade -1
+        # The graph has an intentional merge revision, 0127_merge_platform_heads,
+        # with two parents (0109_visa_callbacks + 0126_ad_banners). `alembic
+        # downgrade -1` from that head is an "Ambiguous walk": a relative step
+        # cannot choose which parent to walk to. Downgrade the no-op merge
+        # EXPLICITLY by naming a parent revision — this unapplies ONLY 0127 and
+        # restores the two parent heads, exercising the merge revision's own
+        # downgrade() without unwinding any real migration. The refund, hotel-0105
+        # and fail-closed financial-guard tests below are therefore unaffected.
+        run: alembic downgrade 0126_ad_banners
 
-      - name: Re-upgrade to head
+      - name: Re-upgrade to head and verify a single head
         working-directory: backend
         env:
           DATABASE_URL: "postgresql+psycopg2://ci_user:ci_pass@localhost:5432/ci_migrations"
           JWT_SECRET_KEY: "ci-migration-key"
-        run: alembic upgrade head
+        # Re-apply 0127 (back to one applied head) and assert the migration graph
+        # resolves to exactly one head — guarding against a future change that
+        # accidentally introduces a second, unmerged head.
+        run: |
+          alembic upgrade head
+          echo "Migration heads after re-upgrade:"
+          alembic heads
+          test "$(alembic heads | grep -c '(head)')" -eq 1
 
       # Refund concurrency needs a real PostgreSQL: SQLite ignores SELECT ... FOR
       # UPDATE. Uses the schema just migrated; the gateway is a fake, so no
