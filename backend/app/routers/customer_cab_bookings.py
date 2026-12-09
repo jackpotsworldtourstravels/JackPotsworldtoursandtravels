@@ -24,7 +24,6 @@ OWNERSHIP. Every ``/cab-bookings/{ref}`` route resolves the booking through
 ``get_owned``; another customer's reference is a 404, never a 403, so the API
 cannot be used to test whether a reference exists.
 """
-from __future__ import annotations
 
 import logging
 
