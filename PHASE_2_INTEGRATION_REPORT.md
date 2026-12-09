@@ -27,10 +27,12 @@ integration defects were found and fixed.
 | Backend tests | ✅ **4210 passed, 0 failed, 61 skipped** |
 | Full app import / router wiring | ✅ 650 routes, all 10 route families present |
 
-**Commits on the branch (3, local only):**
+**Commits on the branch (local only):**
 - `4444983` — the merge + all 22 conflict resolutions + `0127_merge_platform_heads`
 - `b356b7b` — re-stamp `?v=` asset hashes (11 pages) + stub `location` in one VM test
 - `49be47a` — fare-calendar gates on `tbo_available()` after Duffel removal (the real 500-bug fix)
+- `07c4d24` — this report
+- `a04e344` — **admin nav: wire Price Drop Claims + Reschedules into the B2C sidebar (gap #1 below, now resolved)**
 
 ---
 
@@ -172,12 +174,22 @@ defect, now fixed (→ commit `49be47a`):
 
 ## 7. Known gaps & follow-ups (for the approval decision)
 
-1. **Admin nav — price-drop-claims & reschedules have no sidebar entry.** Keeping main's admin
-   IA (`admin/index.html`) means the stack's `b2c-price-drop-claims` and `b2c-reschedules`
-   desks have **0 nav entries** (their backend routes and admin JS exist and work; the
-   `b2c-advertisements` desk did get an entry via union). This needs a deliberate IA decision —
-   where to place the two desks in main's "Travel Operations"/grouped sidebar — rather than a
-   guessed edit. **Not a backend/data problem; purely the admin sidebar entry point.**
+1. **Admin nav — price-drop-claims & reschedules (RESOLVED, commit `a04e344`).** Both desks now
+   have a B2C sidebar entry, placed right after **Cancellations & Refunds** so the three
+   booking-lifecycle desks sit together, within main's existing IA (no restructuring). Added as
+   plain `.nav-item` links (icons from the inline-SVG vocabulary); `admin.js` gained the
+   `b2c-price-drop-claims` section title + a `loadSection` dispatch (`return pdcWire()`), while
+   `b2c-reschedules` was already wired. **No client-side permission gate** — the portal's
+   documented convention is server-enforced refusal (reschedules: `require_b2c_access` +
+   `customer.view`; price-drop-claims: `require_b2c_access` + `refund.view`/`execute`/`authorize`,
+   the maker-checker model), matching the `b2c-refunds` sibling. Verified: each link renders once
+   (no dupes), routes to its existing section, switches section + sets the page title on click,
+   and inherits the responsive off-canvas sidebar — confirmed live at 375px via the hamburger
+   drawer. Tests: frontend **153/153**; backend reschedules + price-drop desks **88 passed**,
+   including the reschedules authorized-vs-403 RBAC test (`test_rbac_permissioned_admin_allowed_others_denied`).
+   Because the change is frontend-only (no backend code touched), the full 199-file backend
+   suite — already green at 4210/0/61 earlier in Phase 2 — was not re-run; the relevant desk
+   tests were.
 2. **Cosmetic stale label.** `special_fares_service.py` keeps a `"duffel"` key in its static
    capability map (all categories "unsupported"). No attribute access, tests pass — harmless,
    but a candidate to drop for tidiness.
@@ -190,14 +202,14 @@ defect, now fixed (→ commit `49be47a`):
 
 Not done (as instructed — awaiting approval): **no push, no PR, no merge into `main`, no
 production deploy, no production DB access, no destructive DB operation, no changes to the
-original feature branches, no cleanup/deletion of other worktrees.** All work is three local
+original feature branches, no cleanup/deletion of other worktrees.** All work is local
 commits on `integration/hotel-platform-main-0109` inside the isolated worktree. The disposable
 PostgreSQL container was removed after validation.
 
 ## 9. Recommended next steps (on approval)
 
-1. Decide the admin-nav placement for Price Drop Claims & Reschedules (gap #1), add the two
-   entries, re-run `scripts/stamp_asset_versions.py`.
+1. ~~Decide the admin-nav placement for Price Drop Claims & Reschedules~~ — **done** (commit
+   `a04e344`); nothing further needed here.
 2. Open a PR from `integration/hotel-platform-main-0109` → `main` for review.
 3. On merge, production deploy applies exactly one new migration (`0127`, a no-op merge) plus
    the stack's `0105_hotel_*`…`0126` on top of prod's current `0109`; the fail-closed `0107`
