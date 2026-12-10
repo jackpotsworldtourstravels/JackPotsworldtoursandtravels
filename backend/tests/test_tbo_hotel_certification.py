@@ -229,3 +229,14 @@ def test_codes_from_code_list_reads_defensively():
     assert cert.codes_from_code_list({"HotelCodes": ["8", "9"]}) == ["8", "9"]
     with pytest.raises(ValueError):
         cert.resolve_codes(None, [], None)  # type: ignore[arg-type]
+
+
+def test_runner_picks_cheapest_by_total_fare_when_search_has_no_net_amount(tmp_path):
+    search_live = FakeResponse(200, {"Status": {"Code": 200}, "HotelResult": [{
+        "HotelCode": "1047981", "Currency": "INR",
+        "Rooms": [{"Name": ["Deluxe"], "BookingCode": "BC-2", "TotalFare": 9000},
+                  {"Name": ["Standard"], "BookingCode": "BC-1", "TotalFare": 2736.52}],
+    }]})
+    client, _ = _client(**{"/Search": search_live})
+    [r] = cert.run(_cfg(tmp_path), case_numbers=[1], client=client)
+    assert (r.booking_code, r.search_net_amount) == ("BC-1", 2736.52)
