@@ -383,3 +383,19 @@ def test_classic_host_sends_agency_basic_auth_and_token():
                 is_voucher_booking=True, rooms=[{"HotelPassenger": []}])
     assert fake.auth_for("/book/") == ("jackpots-api", "pw")
     assert fake.body_for("/book/")["TokenId"] == TOKEN
+
+
+def test_search_room_price_falls_back_to_total_fare():
+    """Live Search rooms carry TotalFare/TotalTax but no NetAmount
+    (2026-12-10); PreBook carries NetAmount. ``price`` reads whichever exists."""
+    live_shape = FakeResponse(200, {"Status": {"Code": 200}, "HotelResult": [{
+        "HotelCode": "1047981", "Currency": "INR",
+        "Rooms": [{"Name": ["Standard Room"], "BookingCode": "BC-9",
+                   "TotalFare": 2736.52, "TotalTax": 132.22, "MealType": "Room_Only"}],
+    }]})
+    client, _ = _client({"/Search": live_shape})
+    [opt] = client.search(**_search_args())
+    room = opt.rooms[0]
+    assert room.net_amount is None and room.price == 2736.52
+    prebook_shape = schemas._room({"TotalFare": 2736.52, "NetAmount": 2737.18})
+    assert prebook_shape.price == 2737.18

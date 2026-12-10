@@ -195,7 +195,7 @@ def _pick_room(options: Sequence[schemas.TBOHotelOption]):
         for room in opt.rooms:
             if not room.booking_code:
                 continue
-            price = room.net_amount if room.net_amount is not None else room.total_fare
+            price = room.price
             if price is None:
                 continue
             if best is None or price < best[2]:
