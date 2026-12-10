@@ -4,9 +4,11 @@ Unlike the flight interface (one Air-service surface), the hotel surface spans:
 
   * the SHARED service — Authenticate / Logout / GetAgencyBalance (owned by
     ``integrations.tbo.shared``);
-  * the newer "lite" ``affiliate.tektravels.com/HotelAPI`` — Search, PreBook;
+  * the newer "lite" ``affiliate.tektravels.com/HotelAPI`` — Search, PreBook
+    (HTTP Basic auth on the agency login, NOT a TokenId);
   * the classic ``HotelBE.tektravels.com/hotelservice.svc`` — Book,
-    GetBookingDetail, GenerateVoucher, SendChangeRequest, GetChangeRequestStatus;
+    GetBookingDetail, GenerateVoucher, SendChangeRequest, GetChangeRequestStatus
+    (TokenId in the body AND HTTP Basic on the agency login);
   * the TBO Holidays static host ``api.tbotechnology.in/TBOHolidays_HotelAPI`` —
     CountryList, CityList, TBOHotelCodeList, HotelDetails.
 
@@ -42,6 +44,21 @@ from app.integrations.tbo_hotel import schemas
 logger = logging.getLogger(__name__)
 
 
+def _unwrap_result(payload: Any) -> Any:
+    """Strip the classic HotelService's ``<Method>Result`` envelope.
+
+    The live HotelBE host answers e.g. ``{"GetBookingDetailResult": {...}}``
+    (likewise ``BookResult``, ``GenerateVoucherResult`` ...), with
+    ``ResponseStatus`` / ``Error`` / ``BookingId`` INSIDE that object. Reading
+    the top level missed both the error and the booking. An already-flat payload
+    (one carrying ``ResponseStatus`` itself) is returned unchanged.
+    """
+    if not isinstance(payload, Mapping) or "ResponseStatus" in payload:
+        return payload
+    wrapped = [v for k, v in payload.items() if str(k).endswith("Result") and isinstance(v, Mapping)]
+    return wrapped[0] if len(wrapped) == 1 else payload
+
+
 class TBOHotelClient:
     """A typed wrapper over the TBO hotel endpoints we use."""
 
@@ -73,6 +90,10 @@ class TBOHotelClient:
         """True when the shared TBO credentials are present (no network)."""
         return TBOSession.is_configured()
 
+    def authenticate(self) -> None:
+        """Make sure a day TokenId is cached (Authenticates only if needed)."""
+        self._session.token_id()
+
     # -- auth injection ---------------------------------------------------- #
 
     def _auth(self, body: Mapping[str, Any], *, force_token: bool = False) -> dict:
@@ -84,7 +105,12 @@ class TBOHotelClient:
     # -- lite surface (Search / PreBook): Status.Code envelope ------------- #
 
     def _lite_read(self, path: str, body: Mapping[str, Any]) -> dict:
-        payload = self._session.post_read(self._search_base, path, self._auth(body))
+        # The lite host authenticates with HTTP Basic on the agency login, not a
+        # TokenId (TokenId alone is refused with Status.Code 401). EndUserIp is
+        # still sent in the body.
+        out = dict(body)
+        out["EndUserIp"] = self._session.end_user_ip
+        payload = self._session.post_read(self._search_base, path, out, auth=self._session.basic_auth())
         if not schemas.status_code_ok(payload):
             desc = (payload.get("Status") or {}).get("Description") or "TBO hotel request refused"
             code = (payload.get("Status") or {}).get("Code")
@@ -113,18 +139,27 @@ class TBOHotelClient:
     def _classic_read(self, path: str, body: Mapping[str, Any]) -> dict:
         """A retriable classic-service read that re-auths once on expiry."""
         try:
-            payload = self._session.post_read(self._book_base, path, self._auth(body))
-            return self._session.check_response(payload, wrapped=False)
+            payload = self._session.post_read(
+                self._book_base, path, self._auth(body), auth=self._session.basic_auth()
+            )
+            return self._session.check_response(_unwrap_result(payload), wrapped=False)
         except TBOSessionExpired:
             logger.info("TBO hotel session expired on %s — re-authenticating once", path)
             self._session.invalidate()
-            payload = self._session.post_read(self._book_base, path, self._auth(body, force_token=True))
-            return self._session.check_response(payload, wrapped=False)
+            payload = self._session.post_read(
+                self._book_base, path, self._auth(body, force_token=True), auth=self._session.basic_auth()
+            )
+            return self._session.check_response(_unwrap_result(payload), wrapped=False)
 
     def _classic_write(self, path: str, body: Mapping[str, Any]) -> dict:
         """A single-shot classic-service write — NEVER retried / re-authed."""
-        payload = self._session.post_write(self._book_base, path, self._auth(body))
-        return self._session.check_response(payload, wrapped=False)
+        # HotelBE wants the agency Basic header AS WELL AS the TokenId; without
+        # it Book answers "Invalid Login Credentials : Empty Header in request"
+        # (live 2026-12-10).
+        payload = self._session.post_write(
+            self._book_base, path, self._auth(body), auth=self._session.basic_auth()
+        )
+        return self._session.check_response(_unwrap_result(payload), wrapped=False)
 
     def book(self, **kwargs: Any) -> schemas.TBOHotelBooking:
         """``/book/`` — WRITE. ``IsVoucherBooking=false`` holds; voucher later."""

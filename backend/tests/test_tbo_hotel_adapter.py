@@ -305,17 +305,19 @@ def test_static_treats_half_a_pair_as_unset():
     assert fake.auth_for("/CityList") is None
 
 
-def test_live_hotel_search_does_not_use_static_credentials():
-    """The static creds belong to the static host only — Search, PreBook and
-    the classic surface still authenticate via the shared TokenId."""
+def test_live_hotel_search_uses_agency_basic_auth_not_static_or_token():
+    """The lite host (Search/PreBook) takes HTTP Basic on the AGENCY login —
+    verified live 2026-12-10 (TokenId alone → 401). Never the static pair, and
+    no TokenId in the body."""
     client, fake = _client(
         {"/Search": SEARCH_OK},
         static_username="TBOStaticAPITest", static_password="pw-static",
     )
     client.search(**_search_args())
-    assert fake.auth_for("/Search") is None
-    # Search carries the TokenId, not Basic auth.
-    assert fake.body_for("/Search").get("TokenId") == TOKEN
+    assert fake.auth_for("/Search") == ("jackpots-api", "pw")
+    body = fake.body_for("/Search")
+    assert "TokenId" not in body and body["EndUserIp"] == "203.0.113.9"
+    assert fake.count("/Authenticate") == 0  # no token needed for Search
 
 
 def test_rooms_to_book_marks_one_lead_with_contact():
@@ -327,3 +329,57 @@ def test_rooms_to_book_marks_one_lead_with_contact():
     assert pax[0]["LeadPassenger"] is True and pax[0]["Email"] == "x@y.z"
     assert pax[1]["LeadPassenger"] is False and pax[1]["Age"] == 8 and pax[1]["PaxType"] == 2
     assert "Email" not in pax[1]
+
+
+# --------------------------------------------------------------------------- #
+# Live HotelBE wraps each answer in "<Method>Result" (seen 2026-12-10)
+# --------------------------------------------------------------------------- #
+def test_wrapped_getbookingdetail_error_is_raised_not_swallowed():
+    # The exact shape the live HotelBE host returned for an unknown BookingId.
+    refused = FakeResponse(200, {"GetBookingDetailResult": {
+        "ResponseStatus": 2, "Status": 0, "BookingId": 0,
+        "Error": {"ErrorCode": 2, "ErrorMessage": "Unable to retrieve BookingDetail"},
+    }})
+    client, _ = _client({"/Getbookingdetail": refused})
+    with pytest.raises(TBOAPIError, match="Unable to retrieve BookingDetail"):
+        client.get_booking_detail(booking_id=1)
+
+
+def test_wrapped_book_result_is_parsed():
+    wrapped = FakeResponse(200, {"BookResult": {
+        "ResponseStatus": 1, "Error": {"ErrorCode": 0}, "Status": 1, "BookingId": 4242,
+        "ConfirmationNo": "CNF-1", "IsPriceChanged": False,
+    }})
+    client, fake = _client({"/book/": wrapped})
+    booked = client.book(booking_code="BC-1", net_amount=5000, guest_nationality="IN",
+                         is_voucher_booking=True, rooms=[{"HotelPassenger": []}])
+    assert (booked.booking_id, booked.confirmation_no, booked.status) == (4242, "CNF-1", 1)
+    assert fake.count("/book/") == 1
+
+
+def test_wrapped_invalid_session_reauths_once_on_reads():
+    expired = FakeResponse(200, {"GetBookingDetailResult": {
+        "ResponseStatus": 4, "Error": {"ErrorMessage": "InValidSession"}}})
+    ok = FakeResponse(200, {"GetBookingDetailResult": {
+        "ResponseStatus": 1, "Error": {}, "Status": 1, "BookingId": 7, "ConfirmationNo": "C7"}})
+    client, fake = _client({"/Getbookingdetail": [expired, ok]})
+    assert client.get_booking_detail(booking_id=7).booking_id == 7
+    assert fake.count("/Authenticate") == 2
+
+
+def test_flat_classic_payload_still_reads_unchanged():
+    from app.integrations.tbo_hotel.client import _unwrap_result
+    flat = {"ResponseStatus": 1, "BookingId": 1, "SomethingResult": {"x": 1}}
+    assert _unwrap_result(flat) is flat
+
+
+def test_classic_host_sends_agency_basic_auth_and_token():
+    """HotelBE refuses Book without the Basic header ("Empty Header in
+    request", live 2026-12-10); it still takes the TokenId in the body."""
+    ok = FakeResponse(200, {"BookResult": {"ResponseStatus": 1, "Error": {}, "Status": 1,
+                                           "BookingId": 9, "ConfirmationNo": "C9"}})
+    client, fake = _client({"/book/": ok})
+    client.book(booking_code="BC-1", net_amount=1, guest_nationality="IN",
+                is_voucher_booking=True, rooms=[{"HotelPassenger": []}])
+    assert fake.auth_for("/book/") == ("jackpots-api", "pw")
+    assert fake.body_for("/book/")["TokenId"] == TOKEN
