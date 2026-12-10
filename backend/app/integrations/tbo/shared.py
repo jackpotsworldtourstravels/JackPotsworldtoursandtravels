@@ -146,6 +146,18 @@ class TBOSession:
     def end_user_ip(self) -> str:
         return self._end_user_ip
 
+    def basic_auth(self) -> tuple[str, str]:
+        """The agency API login as an HTTP Basic pair.
+
+        The newer hotel host (``affiliate.tektravels.com/HotelAPI`` — Search,
+        PreBook) authenticates with Basic auth on the SAME agency username and
+        password Authenticate uses, not with a TokenId (verified live
+        2026-12-10: TokenId alone → 401, Basic → 200). The pair is handed only to
+        ``requests`` for that header; it is never logged or captured.
+        """
+        self._require_configured()
+        return (self._username, self._password)
+
     def _safe(self, text: str | None) -> str:
         return safe_detail(text, self._password)
 
@@ -222,6 +234,48 @@ class TBOSession:
         except Exception:  # pragma: no cover - telemetry must never break a call
             logger.debug("TBO supplier log skipped", exc_info=True)
 
+    def _capture(
+        self,
+        method: str,
+        url: str,
+        path: str,
+        body: Mapping[str, Any] | None,
+        auth: tuple[str, str] | None,
+        started: float,
+        started_at: dt.datetime,
+        *,
+        resp: Any = None,
+        error: str | None = None,
+    ) -> None:
+        """Hand one attempt to the certification recorder, if one is open.
+
+        A no-op unless :func:`app.integrations.tbo.capture.recording` is active
+        (never in a web request). Never fatal.
+        """
+        sink = capture.active()
+        if sink is None:
+            return
+        try:
+            sink.add_secret(self._password)
+            resp_body: Any = None
+            resp_text: str | None = None
+            if resp is not None:
+                try:
+                    resp_body = resp.json()
+                except ValueError:
+                    resp_text = getattr(resp, "text", None)
+            sink.record(
+                method=method, url=url, path=path, request_body=body,
+                basic_auth=auth is not None,
+                status_code=getattr(resp, "status_code", None),
+                response_headers=dict(getattr(resp, "headers", None) or {}),
+                response_body=resp_body, response_text=resp_text, error=error,
+                started_at=started_at,
+                duration_ms=int((time.perf_counter() - started) * 1000),
+            )
+        except Exception:  # pragma: no cover - evidence capture must never break a call
+            logger.warning("TBO certification capture failed for %s", path, exc_info=True)
+
     def _post(
         self,
         base_url: str,
@@ -249,6 +303,7 @@ class TBOSession:
         corr = uuid.uuid4().hex
         for attempt in range(1, attempts + 1):
             started = time.perf_counter()
+            started_at = dt.datetime.now(dt.timezone.utc)
             try:
                 if method == "GET":
                     resp = self._session.get(
@@ -261,11 +316,13 @@ class TBOSession:
                     )
             except requests.Timeout:
                 self._log(path, "timeout", started, corr)
+                self._capture(method, url, path, body, auth, started, started_at, error="timeout")
                 if not retry:
                     raise TBOTimeout(f"POST {path} timed out — outcome unknown, do not retry")
                 last_exc = TBOTimeout(f"POST {path} timed out")
             except requests.RequestException as exc:
                 self._log(path, "transport_error", started, corr)
+                self._capture(method, url, path, body, auth, started, started_at, error=self._safe(str(exc)))
                 last_exc = TBOTransportError(f"POST {path}: {self._safe(str(exc))}")
                 if not retry:
                     raise last_exc
@@ -279,6 +336,7 @@ class TBOSession:
                     url=url, path=path, request=body, response=_parsed, status=resp.status_code,
                     duration_ms=int((time.perf_counter() - started) * 1000), correlation_id=corr,
                 )
+                self._capture(method, url, path, body, auth, started, started_at, resp=resp)
                 if resp.status_code < 400:
                     try:
                         return resp.json()
