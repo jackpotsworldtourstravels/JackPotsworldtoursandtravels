@@ -15,14 +15,16 @@ pytestmark = [pytest.mark.e2e, pytest.mark.journey]
 # C1 — Registration: form renders (UI), account created via real signup+dev-OTP
 #      (API), and the row is persisted (DB).
 def test_customer_registration_persists(require_server, page, qa_base_url, db_probe):
-    # UI: the registration form is present with its core fields.
+    # UI: /register forwards to the home page's sign-in dialog, opened on its
+    # "Create your account" step (owner's decision, 8 Dec 2026: sign-up is
+    # passwordless, name + email + mobile, then an emailed code).
     page.goto(qa_base_url + "/register", wait_until="domcontentloaded")
-    page.wait_for_timeout(500)
-    for sel in ("input#firstName, input[name='firstName']",
-                "input#email, input[name='email']",
-                "input#password, input[name='password']"):
-        assert page.locator(sel).first.count() == 1, f"register missing {sel}"
-    assert page.get_by_role("button", name="Register").count() >= 1
+    page.wait_for_url(lambda u: "/register" not in u, timeout=10000)
+    signup = page.locator("#authStepSignup")
+    signup.wait_for(state="visible", timeout=10000)
+    for sel in ("input#suName", "input#suEmail", "input#suMobile"):
+        assert signup.locator(sel).count() == 1, f"sign-up step missing {sel}"
+    assert signup.get_by_role("button", name="Create Account").count() >= 1
 
     # API: create an account through the real signup + dev-OTP path (no real OTP).
     from fixtures import auth as A
