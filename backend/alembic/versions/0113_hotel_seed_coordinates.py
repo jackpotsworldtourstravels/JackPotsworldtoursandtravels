@@ -47,8 +47,8 @@ from alembic import op
 import sqlalchemy as sa
 
 
-revision: str = "0112_hotel_seed_coordinates"
-down_revision = ("0111_recover_super_admin_email", "0111_flight_tbo_fields")
+revision: str = "0113_hotel_seed_coordinates"
+down_revision: Union[str, None] = "0112_merge_dual_0111_heads"
 branch_labels = None
 depends_on = None
 
