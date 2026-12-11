@@ -115,13 +115,12 @@ jobs:
           DATABASE_URL: "postgresql+psycopg2://ci_user:ci_pass@localhost:5432/ci_migrations"
           JWT_SECRET_KEY: "ci-migration-key"
         # The graph has an intentional merge revision, 0127_merge_platform_heads,
-        # with two parents (0109_visa_callbacks + 0126_ad_banners). `alembic
-        # downgrade -1` from that head is an "Ambiguous walk": a relative step
-        # cannot choose which parent to walk to. Downgrade the no-op merge
-        # EXPLICITLY by naming a parent revision — this unapplies ONLY 0127 and
-        # restores the two parent heads, exercising the merge revision's own
-        # downgrade() without unwinding any real migration. The refund, hotel-0105
-        # and fail-closed financial-guard tests below are therefore unaffected.
+        # with two parents (0113_hotel_seed_coordinates + 0126_ad_banners).
+        # `alembic downgrade -1` from that head is an "Ambiguous walk": a
+        # relative step cannot choose which parent to walk to. Downgrade the
+        # no-op merge EXPLICITLY by naming a parent revision — this unapplies
+        # ONLY 0127 and restores the two parent heads, exercising the merge
+        # revision's own downgrade() without unwinding any real migration.
         run: alembic downgrade 0126_ad_banners
 
       - name: Re-upgrade to head and verify a single head

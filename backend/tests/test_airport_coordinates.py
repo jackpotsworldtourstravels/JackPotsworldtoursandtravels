@@ -41,7 +41,7 @@ def test_max_km_guard_excludes_a_distant_airport():
 
 def _load_seed():
     path = os.path.join(os.path.dirname(__file__), "..", "alembic", "versions",
-                        "0120_hotel_seed_coordinates.py")
+                        "0113_hotel_seed_coordinates.py")
     spec = importlib.util.spec_from_file_location("mig0120", path)
     mod = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mod)

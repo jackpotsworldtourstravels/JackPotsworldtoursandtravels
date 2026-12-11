@@ -24,6 +24,7 @@ from app.models_customer import (
     CustomerAuditLog,
     CustomerBooking,
     CustomerBookingPayment,
+    CustomerCabBookingPayment,
     CustomerBookingStatus,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
@@ -103,6 +104,8 @@ def make_db():
     Base.metadata.create_all(engine, tables=[
         Customer.__table__, CustomerBooking.__table__, CustomerBookingPayment.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
+        # Cabs (0110): find_payment looks in every product's table.
+        CustomerCabBookingPayment.__table__,
         CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
         # H2 Phase 1: a hotel deferred-sweep confirm promotes its held reservations
         # (an UPDATE on this table), so it must exist here.

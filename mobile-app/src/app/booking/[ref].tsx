@@ -12,7 +12,7 @@ import { StatusBadge, bookingTitle } from '@/features/booking/components/status'
 import { useBooking } from '@/features/booking/hooks';
 import { parseBookingRef } from '@/features/booking/refs';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import type { AnyBooking, HotelBooking, PackageBooking } from '@/types/booking';
 import { formatLongDate, formatShortDate } from '@/utils/dates';
 import { compareMoney, formatMoney, toDecimalString } from '@/utils/money';
@@ -276,7 +276,7 @@ export default function BookingScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   card: { gap: spacing.s3 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s3 },
   line: { flexDirection: 'row', alignItems: 'flex-start', justifyContent: 'space-between', gap: spacing.s3 },
@@ -293,4 +293,4 @@ const styles = StyleSheet.create({
   dateLabel: { letterSpacing: 0.5, fontFamily: fontFamily.sansBold },
   section: { gap: spacing.s3 },
   attempt: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s3 },
-});
+}));

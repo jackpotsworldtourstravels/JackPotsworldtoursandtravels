@@ -37,6 +37,8 @@ from app.auth.rbac import P
 from app.auth.security import create_access_token
 from app.database.session import get_db
 from app.models_customer import (
+    CustomerCabBooking, CustomerCabBookingPayment, CustomerCabDriver, CustomerCabModel, CustomerCabSupplier,
+    CustomerCabVehicle,
     Base, Customer, CustomerBooking, CustomerBookingPayment, CustomerHotelBooking, CustomerHotelBookingPayment,
     CustomerPackageBooking, CustomerPackageBookingPayment, CustomerPaymentStatus, CustomerStatus, _PAYMENT_STATUS,
 )
@@ -50,7 +52,10 @@ NOW = dt.datetime.now(dt.timezone.utc)
 PAY = "/api/admin/customer-payments"
 _N = {"n": 960000}
 _TABLES = (Customer, CustomerBooking, CustomerBookingPayment, CustomerHotelBooking, CustomerHotelBookingPayment,
-           CustomerPackageBooking, CustomerPackageBookingPayment)
+           CustomerPackageBooking, CustomerPackageBookingPayment,
+           # Cab Stage 3: the payment desk and My Payments also read the cab tables.
+           CustomerCabSupplier, CustomerCabModel, CustomerCabVehicle, CustomerCabDriver, CustomerCabBooking,
+           CustomerCabBookingPayment)
 
 #: The eight values the database enum holds (migration 0044 + 0062).
 _EIGHT = ("pending", "processing", "authorized", "captured", "failed", "cancelled", "expired", "refunded")

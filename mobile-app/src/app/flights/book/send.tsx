@@ -7,7 +7,7 @@ import { passengerName, useTripDraft, type TripDraft } from '@/features/flights/
 import { MEALS, rupees, tripTotals } from '@/features/flights/preview/extras';
 import { legsOf } from '@/features/flights/preview/sample';
 import { AirlineBadge, NoTrip } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import { formatShortDate } from '@/utils/dates';
 
 const LEVEL_WORDS = { distance: 'wheelchair (long distances)', steps: 'wheelchair (no steps)', full: 'wheelchair (all the way to the seat)' } as const;
@@ -149,7 +149,7 @@ export default function FlightSendScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   notice: { flexDirection: 'row', gap: spacing.s3, backgroundColor: colors.navy900, borderRadius: 18, padding: spacing.s4 },
   noticeIcon: { width: 40, height: 40, borderRadius: 20, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
@@ -158,4 +158,4 @@ const styles = StyleSheet.create({
   line: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
   totalLine: { paddingTop: spacing.s3, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   bold: { fontFamily: fontFamily.sansBold },
-});
+}));

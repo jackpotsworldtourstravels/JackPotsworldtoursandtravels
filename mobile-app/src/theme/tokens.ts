@@ -9,8 +9,12 @@
  *
  * Keep names aligned with the CSS (`navy800` = `--ds-navy-800`) so a change on
  * the website is a one-line diff here.
+ *
+ * LIGHT AND DARK. `lightColors` is the website's palette. `darkColors` keeps every brand colour (navy bands, gold,
+ * coral) and turns the light surfaces, text, lines and soft washes over. `colors` is the palette in use: the theme
+ * swaps its values when the customer picks a theme (see `./scheme`), and screens read it as they render.
  */
-export const colors = {
+const lightPalette = {
   // Surfaces
   night: '#060A12',
   navy900: '#0A1120',
@@ -91,7 +95,102 @@ export const colors = {
   divider: '#EAECF0',
   /** Skeleton placeholders. */
   skeleton: '#E9EDF3',
-} as const;
+  /** The package search postcard's paper and edge. */
+  postcardPaper: '#FFFDF8',
+  postcardEdge: '#EADFC8',
+  /** Washes behind icons and selected choices: gold, a paler gold, and cool navy. */
+  goldTint: '#FBF3DF',
+  goldTintSoft: '#FFFCF4',
+  navyTint: '#EEF2F7',
+  /** The warm paper of an editorial summary card. */
+  warmPaper: '#F8F4EC',
+  /** A seat, slot or day that cannot be chosen. */
+  unavailableFill: '#D9DEE6',
+  /** Navy text: headings, field labels and typed values on a light page (navy 800); light text in the dark theme. */
+  navyInk: '#0F1B2E',
+  /**
+   * The Flights departure board. Light: a white board with pale fields under the navy band. Dark: the near-black
+   * airport display. The split-flap tiles stay navy in both.
+   */
+  flightsPage: '#F3F5F9',
+  boardFace: '#FFFFFF',
+  boardField: '#F4F6FA',
+  boardEdge: '#E4E7EC',
+  boardTabOn: '#0A1120',
+  boardText: '#151B27',
+  boardText2: '#3B4252',
+  boardMuted: '#5B6577',
+  boardAccent: '#85602A',
+};
+
+export type ColorToken = keyof typeof lightPalette;
+export type Palette = Record<ColorToken, string>;
+
+export const lightColors: Palette = lightPalette;
+
+/**
+ * Dark: a deep navy page, raised navy-grey cards, light text, and each status colour lifted so it still reads on
+ * them. White stays white (it is text on the navy bands); the brand navy bands, gold and coral stay as they are.
+ */
+export const darkColors: Palette = {
+  ...lightPalette,
+  ivory: '#0E1522',
+  sand: '#243049',
+  paper: '#141D2D',
+  surface2: '#1A2436',
+
+  ink: '#EEF1F6',
+  ink2: '#C9D0DC',
+  muted: '#9AA4B5',
+
+  fieldFill: '#1A2436',
+  fieldLine: 'rgba(255,255,255,0.16)',
+  fieldLabel: '#9AA4B5',
+  segFill: '#1A2436',
+
+  line: '#263249',
+
+  goldInk: '#E2C285',
+  coralSoft: 'rgba(201,72,47,0.18)',
+
+  success: '#5CC492',
+  successSoft: 'rgba(29,117,80,0.24)',
+  warning: '#E7B865',
+  warningSoft: 'rgba(217,178,111,0.16)',
+  danger: '#F08A80',
+  dangerSoft: 'rgba(158,42,36,0.26)',
+  info: '#8DB8E8',
+  infoSoft: 'rgba(39,87,138,0.3)',
+
+  bg: '#0B111C',
+  surface: '#141D2D',
+  link: '#F0D9A6',
+  primary: '#2D4A78',
+  textSecondary: '#9AA4B5',
+  textDisabled: '#5F6B7F',
+  divider: '#212C40',
+  skeleton: '#1E293B',
+  postcardPaper: '#1A2233',
+  postcardEdge: '#3A3424',
+  goldTint: 'rgba(217,178,111,0.16)',
+  goldTintSoft: 'rgba(217,178,111,0.09)',
+  navyTint: '#1F2A3E',
+  warmPaper: '#1A2233',
+  unavailableFill: '#2A3448',
+  navyInk: '#EEF1F6',
+  flightsPage: '#0A1120',
+  boardFace: '#060B16',
+  boardField: '#101C30',
+  boardEdge: '#1E3254',
+  boardTabOn: '#22375A',
+  boardText: '#FFFFFF',
+  boardText2: 'rgba(255,255,255,0.92)',
+  boardMuted: 'rgba(255,255,255,0.6)',
+  boardAccent: '#F0D9A6',
+};
+
+/** The palette in use. Its values change with the theme; read them while rendering, never copy them at import. */
+export const colors: Palette = { ...lightColors };
 
 /** The primary button's gradient (135deg, three stops), read from the site's computed style. */
 export const gradients = {
@@ -162,4 +261,3 @@ export const minTouchTarget = 48;
  */
 export const maxChromeFontScale = 1.3;
 
-export type ColorToken = keyof typeof colors;

@@ -147,6 +147,19 @@ ui('/ itself opens the sign-in dialog with ?signin=1 (the form the site now link
   await page.waitFor(() => document.getElementById('authOverlay') && document.getElementById('authOverlay').classList.contains('open'), { timeout: 15000, label: 'sign-in dialog' });
 });
 
+/* /login and /register have no forms of their own: both forward to the dialog on the home page (register.html
+   since 8 Dec 2026; its old form posted to a route that no longer exists). /login opens the email step,
+   /register (?signin=signup) the "Create your account" step. `next` is carried through. */
+for (const [path, step] of [['/login', 'authStepEmail'], ['/register', 'authStepSignup']]) {
+  ui(`${path} forwards to the sign-in dialog on the home page, at ${step}`, async (page) => {
+    await page.goto(`${BASE}${path}?next=%2Fmy-bookings`);
+    await page.waitFor(() => document.getElementById('authOverlay') && document.getElementById('authOverlay').classList.contains('open'), { timeout: 15000, label: 'sign-in dialog' });
+    assert.equal(await page.eval('location.pathname'), '/', 'ends on the landing page');
+    assert.equal(await page.eval(`new URLSearchParams(location.search).get('next')`), '/my-bookings', 'next is kept');
+    assert.equal(await page.eval(`!!document.querySelector('#${step}:not([hidden])')`), true, 'opens at ' + step);
+  });
+}
+
 ui('header, logo and footer link to clean URLs only, on every main public page', async (page) => {
   const audited = JSON.stringify(PAGES);
   for (const path of ['/', '/flights', '/hotels', '/packages', '/about', '/gaming-packages']) {

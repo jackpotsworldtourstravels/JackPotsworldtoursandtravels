@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 import { BottomSheet } from './BottomSheet';
 import { Text } from './Text';
@@ -39,7 +39,7 @@ export function OptionSheet<T extends string>({
               accessibilityLabel={o.label}
               style={({ pressed }) => [styles.row, pressed && styles.pressed]}
             >
-              <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? colors.navy900 : colors.textDisabled} />
+              <Ionicons name={selected ? 'radio-button-on' : 'radio-button-off'} size={22} color={selected ? colors.link : colors.textDisabled} />
               <Text variant="body" color="ink" style={selected ? styles.on : undefined}>
                 {o.label}
               </Text>
@@ -51,8 +51,8 @@ export function OptionSheet<T extends string>({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3, minHeight: 52, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   pressed: { opacity: 0.7 },
   on: { fontFamily: fontFamily.sansBold },
-});
+}));

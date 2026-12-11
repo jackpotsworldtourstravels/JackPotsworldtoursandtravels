@@ -48,6 +48,11 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("GET", r"/api/customer/flights/search", "flight_search"),
         ("GET", r"/api/customer/flights/fare-calendar", "flight_fare_calendar"),
         ("GET", r"/api/customer/flights/seatmap", "flight_search"),
+        # Selected-offer live-supplier calls (FareRule / FareQuote / SSR) each
+        # spend supplier quota like a search, so they share the stricter bucket.
+        ("GET", r"/api/customer/flights/fare-rules", "flight_search"),
+        ("GET", r"/api/customer/flights/revalidate", "flight_search"),
+        ("GET", r"/api/customer/flights/ancillaries", "flight_search"),
         # A hotel supplier search spends supplier quota exactly like a flight
         # search, so it shares the stricter bucket (not the cheap catalogue one).
         # Listed BEFORE the ``hotels/{id}`` catch-all below so it wins.

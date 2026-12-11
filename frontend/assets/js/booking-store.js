@@ -195,6 +195,9 @@ const BookingStore = (function () {
         nationality: p.nationality, issuingCountry: p.issuing_country,
         frequentFlyerAirline: p.frequent_flyer_airline,
         frequentFlyer: p.frequent_flyer_number,
+        /* The airline ticket number, present only once the supplier (TBO) has
+           ticketed the booking; null otherwise — never invented. */
+        ticketNumber: p.supplier_ticket_number || null,
         mobile: p.mobile, email: p.email, isContact: p.is_contact,
       })),
       seats,

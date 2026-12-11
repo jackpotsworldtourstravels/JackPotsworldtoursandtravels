@@ -1083,7 +1083,11 @@ const HotelDetails = (function () {
       if (typeof BookingApi === 'undefined' || !BookingApi.isLive('hotel')) {
         throw new Error('The hotel catalogue is unavailable.');
       }
-      detail = await BookingApi.getHotelDetail(hotelRow.id);
+      detail = await BookingApi.getHotelDetail(hotelRow.id, {
+        dest: shell.dest || '', checkIn: shell.checkIn || '',
+        checkOut: shell.checkOut || '', rooms: shell.rooms || 1,
+        adults: shell.adults || shell.guests || 2,
+      });
       paint();
       window.scrollTo({ top: 0, behavior: 'auto' });
     } catch (err) {

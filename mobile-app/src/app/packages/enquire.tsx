@@ -97,7 +97,7 @@ export default function EnquireScreen() {
     return (
       <Screen header={{ title: 'Enquiry sent', back: true }} scroll>
         <Card>
-          <Text variant="h2" color="navy800" accessibilityRole="header">
+          <Text variant="h2" color="navyInk" accessibilityRole="header">
             Thank you
           </Text>
           <Text variant="body" color="ink2">
@@ -106,7 +106,7 @@ export default function EnquireScreen() {
           <Text variant="caption" color="muted">
             Your reference
           </Text>
-          <Text variant="title" color="navy800" selectable>
+          <Text variant="title" color="navyInk" selectable>
             {done.reference}
           </Text>
         </Card>
@@ -122,7 +122,7 @@ export default function EnquireScreen() {
           <Text variant="eyebrow" color="goldInk">
             Package
           </Text>
-          <Text variant="h3" color="navy800">
+          <Text variant="h3" color="navyInk">
             {packageName}
           </Text>
         </Card>

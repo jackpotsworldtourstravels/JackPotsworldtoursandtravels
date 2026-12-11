@@ -7,7 +7,7 @@ import { passengerName, seated, tripDraft, useTripDraft } from '@/features/fligh
 import { INSURANCE_PRICE, MEALS, PRIORITY_PRICE, rupees, tripTotals } from '@/features/flights/preview/extras';
 import { FLIGHT_STEPS } from '@/features/flights/preview/flow';
 import { NoTrip, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -149,18 +149,18 @@ export default function FlightExtrasScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   pressed: { opacity: 0.8 },
   list: { paddingVertical: spacing.s1, gap: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3, paddingVertical: spacing.s3, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   icon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
-  iconGold: { backgroundColor: '#FBF3DF' },
+  iconGold: { backgroundColor: colors.goldTint },
   right: { alignItems: 'flex-end', gap: 3 },
   added: { backgroundColor: colors.successSoft, borderRadius: 8, paddingHorizontal: 7, paddingVertical: 2 },
   addBtn: { minHeight: 36, borderRadius: 12, borderWidth: 1.5, borderColor: colors.primary, paddingHorizontal: spacing.s3, justifyContent: 'center' },
   more: { marginTop: spacing.s2 },
   toggle: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3, paddingVertical: spacing.s3, borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   noRule: { borderBottomWidth: 0 },
-});
+}));

@@ -5,7 +5,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Text } from '@/components';
-import { colors, fontFamily } from '@/theme';
+import { colors, fontFamily, themedStyles } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -83,7 +83,7 @@ export function BrandTabBar({ state, navigateToTab }: BottomTabBarProps) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   bar: {
     flexDirection: 'row',
     backgroundColor: colors.surface,
@@ -127,4 +127,4 @@ const styles = StyleSheet.create({
     elevation: 8,
   },
   assistantLabel: { position: 'absolute', bottom: 9 },
-});
+}));

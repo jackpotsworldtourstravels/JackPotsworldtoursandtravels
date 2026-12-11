@@ -589,6 +589,11 @@ const BookingCard = (function () {
     /* Visa is back as a MANUAL ENQUIRY tab (visaPanel): its button opens /visa,
        it never runs a search. Not in SEARCHABLE. */
     { id: 'visa',     label: 'Visa',             icon: 'globe' },
+    /* Cabs opens its own page (/cabs: One Way, Round Trip, Local Rental and
+       Airport Transfer search). Not in SEARCHABLE: the tab click navigates
+       (see the tab click handler). Its panel is the landing card's
+       SERVICE_FORMS.cabs, which the landing card shows in place. */
+    { id: 'cabs',     label: 'Cabs',             icon: 'cabs' },
     /* Gaming Tour Packages is disabled business scope (fail-closed). The tab is
        removed from the strip exactly as Cruises/Visa/Villas were — gamingPanel()
        stays defined but unreferenced, so nothing renders and no route opens. */
@@ -612,7 +617,7 @@ const BookingCard = (function () {
      this; every other mount keeps TABS above, so the Flights page and the
      Modify editor are unchanged.
 
-     Flights, Hotels and Holiday Packages are the same searchable panels as
+     Flights, Hotels and Tour Packages are the same searchable panels as
      before. Visa opens its existing enquiry panel in place. The other seven
      have no booking backend (their pages are supplier previews or enquiries),
      so their panels are SERVICE_FORMS: the fields that service's own page
@@ -623,7 +628,7 @@ const BookingCard = (function () {
     { id: 'flights',    label: 'Flights',               icon: 'flights' },
     { id: 'hotels',     label: 'Hotels',                icon: 'hotels' },
     { id: 'villas',     label: 'Villas & Homestays',    icon: 'house' },
-    { id: 'packages',   label: 'Holiday Packages',      icon: 'packages' },
+    { id: 'packages',   label: 'Tour Packages',         icon: 'packages' },
     { id: 'trains',     label: 'Trains',                icon: 'trainFront' },
     { id: 'buses',      label: 'Buses',                 icon: 'busFront' },
     { id: 'cabs',       label: 'Cabs',                  icon: 'carFront' },
@@ -1207,9 +1212,18 @@ const BookingCard = (function () {
       grid = root.querySelector('.flight-grid[data-trip-fields]');
     } else if (state.results && state.tab === 'hotels' && state.hotelMode === 'rooms') {
       grid = root.querySelector('.hotel-grid[data-hotel-fields]');
+    } else if (!state.results && state.tab === 'packages') {
+      /* The landing card's Tour Packages row is two short fields, so Search
+         joins them as a third column instead of sitting alone under them
+         (owner, 10 Dec 2026). home-signature.css sizes the three. */
+      grid = root.querySelector('[data-panel="packages"] .search-fields');
     }
     if (grid) {
-      if (slot.parentElement !== grid) grid.appendChild(slot);
+      /* The slot is the row's LAST cell, not merely somewhere in it: other
+         fields move in and out of this grid too (paintTrip's Passengers and
+         Cabin), and anything that lands after the slot shoves the button
+         into the middle of the row. */
+      if (slot.parentElement !== grid || grid.lastElementChild !== slot) grid.appendChild(slot);
       if (go.parentElement !== slot) slot.appendChild(go);
     } else {
       /* Park the empty slot back in the flights grid (hidden while another tab
@@ -1371,8 +1385,13 @@ const BookingCard = (function () {
     const cabinField = $('fCabinField');
     const home = multi ? $('mcParty') : grid;
     if (home && paxField && cabinField && paxField.parentElement !== home) {
-      home.appendChild(paxField);
-      home.appendChild(cabinField);
+      /* Back in the flights row they go where they were rendered: in front of
+         the premium card's Search slot, which stays parked in this row while
+         Multi City is on. Appended after it, they pushed the button into the
+         middle of the row (One Way -> Multi City -> One Way). */
+      const before = multi ? null : home.querySelector(':scope > [data-fg="go"]');
+      home.insertBefore(paxField, before);
+      home.insertBefore(cabinField, before);
     }
 
     /* RETURN IS A ROUND-TRIP FIELD ONLY. One Way does not show it at all: the
@@ -2127,6 +2146,7 @@ const BookingCard = (function () {
        relies on it — app.js's voice search among them. */
     const goToTab = btn => {
       if (btn.dataset.tab === 'gaming') { window.location.href = '/gaming-packages'; return; }
+      if (btn.dataset.tab === 'cabs' && !state.services) { window.location.href = '/cabs'; return; }
       activateTab(btn.dataset.tab);
       btn.focus();
     };
@@ -2205,7 +2225,11 @@ const BookingCard = (function () {
            not a two-field panel — the /visa page opens with its own intro. */
         if (btn.dataset.tab === 'visa' && !state.services) { window.location.href = '/visa'; return; }
         /* The landing card (state.services) shows the Visa panel in place,
-           like every other service — its button then opens /visa. */
+           like every other service — its button then opens /visa. Cabs the
+           same: on the landing card its in-place panel hands the search to
+           /cabs (cabs.js reads it back); every other card's Cabs tab opens
+           /cabs directly. */
+        if (btn.dataset.tab === 'cabs' && !state.services) { window.location.href = '/cabs'; return; }
         activateTab(btn.dataset.tab);
       });
       btn.addEventListener('keydown', e => {
@@ -2625,7 +2649,10 @@ const BookingCard = (function () {
          a panel that no longer exists. */
       const savedTab = JPSearchStore.loadTab();
       if (savedTab && PANELS[savedTab] && savedTab !== 'gaming'
-          && tabList().some(t => t.id === savedTab)) state.tab = savedTab;
+          && tabList().some(t => t.id === savedTab)
+          /* Cabs is restored only on the landing card, where it has an
+             in-place panel; elsewhere its tab navigates to /cabs. */
+          && (state.services || savedTab !== 'cabs')) state.tab = savedTab;
     }
     /* ?tab=flights|hotels|packages: the site header's product links, clicked
        from any other page, land here asking for that product's card. It beats

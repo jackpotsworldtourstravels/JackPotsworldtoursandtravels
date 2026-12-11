@@ -19,6 +19,8 @@ from app.person_names import GIVEN_NAME_MAX, compose_given_name
 TRAVELLER_TYPES = ("adult", "child", "infant")
 
 _MOBILE_RE = re.compile(r"^\+?\d{8,15}$")
+#: Indian PAN: five letters, four digits, one letter (e.g. ABCDE1234F).
+_PAN_RE = re.compile(r"^[A-Z]{5}[0-9]{4}[A-Z]$")
 
 
 def _clean_mobile(value: str | None) -> str | None:
@@ -54,6 +56,34 @@ class TravellerBase(BaseModel):
     frequent_flyer_number: str | None = Field(default=None, max_length=60)
     mobile: str | None = None
     email: EmailStr | None = None
+
+    # ---- TBO compliance / address (collected only where TBO requires it) ---
+    # Optional in this schema, which cannot see the fare. Presence is enforced
+    # for a live-supplier offer by customer_booking_service.
+    # _enforce_supplier_requirements, against THAT offer's FareQuote flags
+    # (IsPanRequiredAtBook/AtTicket, IsPassportRequiredAtBook/AtTicket,
+    # IsPassportFullDetailRequiredAtBook, IsGSTMandatory) plus the lead
+    # passenger's address. PAN is stored but not yet sent to TBO (its Air Book
+    # field name is unconfirmed).
+    #: Indian PAN. Validated for shape only; uppercased.
+    pan: str | None = Field(default=None, max_length=10)
+    #: Passport issue date — needed when IsPassportFullDetailRequiredAtBook.
+    passport_issue_date: dt.date | None = None
+    #: Mandatory on the TBO Book request (taken from the lead passenger).
+    address_line1: str | None = Field(default=None, max_length=120)
+    city: str | None = Field(default=None, max_length=80)
+    #: ISO 3166-1 alpha-2/3 country code for the TBO address block.
+    country_code: str | None = Field(default=None, max_length=3)
+
+    @field_validator("pan")
+    @classmethod
+    def _pan(cls, v: str | None) -> str | None:
+        if v is None or not v.strip():
+            return None
+        v = v.strip().upper()
+        if not _PAN_RE.match(v):
+            raise ValueError("Enter a valid 10-character PAN (e.g. ABCDE1234F).")
+        return v
 
     @field_validator("traveller_type")
     @classmethod
@@ -131,7 +161,10 @@ class FlightInput(BaseModel):
     between them the server can re-derive every price without trusting one.
     """
 
-    flight_key: str = Field(min_length=1, max_length=80)
+    #: BUG B1: a TBO offer handle (``"<TraceId>|<ResultIndex>"``) is ~1,300
+    #: chars; the old 80-char cap rejected a TBO booking with HTTP 422. Demo
+    #: flight keys are short and unaffected.
+    flight_key: str = Field(min_length=1, max_length=2000)
     flight_number: str = Field(min_length=1, max_length=20)
     airline: str | None = Field(default=None, max_length=100)
     origin_code: str | None = Field(default=None, max_length=10)
@@ -378,6 +411,9 @@ class BookingPassengerResponse(BaseModel):
     is_contact: bool
     mobile: str | None
     email: str | None
+    #: The airline ticket number, present only once TBO has ticketed the
+    #: booking. NULL for a demo booking or before ticketing — never invented.
+    supplier_ticket_number: str | None = None
 
 
 class BookingAddonResponse(BaseModel):

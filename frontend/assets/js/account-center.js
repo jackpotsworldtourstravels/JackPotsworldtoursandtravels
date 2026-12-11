@@ -93,9 +93,8 @@ const AccountCenter = (function () {
         <div class="acct-tab" data-tab="profile"><i data-jp-icon="userRound" class="dd-icon"></i>My Profile</div>
         <div class="acct-tab" data-tab="bookings"><i data-jp-icon="receipt" class="dd-icon"></i>My Bookings</div>
         <div class="acct-tab" data-tab="wishlist"><i data-jp-icon="heart" class="dd-icon"></i>Wishlist<span class="acct-tab-count" data-wishlist-count hidden aria-hidden="true"></span></div>
-        <div class="acct-tab" data-tab="recently"><i data-jp-icon="clock" class="dd-icon"></i>Recently Viewed</div>
-        <div class="acct-tab" data-tab="travellers"><i data-jp-icon="usersRound" class="dd-icon"></i>Saved Travellers</div>
-        <div class="acct-tab" data-tab="payments"><i data-jp-icon="creditCard" class="dd-icon"></i>Payment History</div>
+        <div class="acct-tab" data-tab="recently"><i data-jp-icon="clock3" class="dd-icon"></i>Recently Viewed</div>
+        <div class="acct-tab" data-tab="travellers"><i data-jp-icon="usersRound" class="dd-icon"></i>Saved Travelers</div>
         <div class="acct-tab" data-tab="notifications"><i data-jp-icon="bell" class="dd-icon"></i>Notifications</div>
         <div class="acct-tab" data-tab="support"><i data-jp-icon="circleHelp" class="dd-icon"></i>Support Center</div>
         <div class="acct-tab" data-tab="reviews"><i data-jp-icon="star" class="dd-icon"></i>Reviews</div>
@@ -188,12 +187,25 @@ const AccountCenter = (function () {
 
         <div class="acct-panel" id="acctPanel-travellers">
           <div class="acct-section-head">
-            <h2>Saved Travellers</h2>
-            <button type="button" class="btn btn-navy btn-sm" id="acctTravellerAddBtn">Add traveller</button>
+            <h2>Saved Travelers</h2>
+            <button type="button" class="btn btn-navy btn-sm" id="acctTravellerAddBtn"><i data-jp-icon="userPlus" class="btn-ic"></i>Add Traveler</button>
           </div>
-          <p class="acct-sub-note">Saved travellers let you fill a booking without re-entering passport details. Only you can see them.</p>
-          <form id="acctTravellerForm" hidden novalidate>
+          <p class="acct-sub-note">Saved travelers let you fill a booking without re-entering passport details. Only you can see them.</p>
+          <form id="acctTravellerForm" class="acct-traveller-form" hidden novalidate>
             <input type="hidden" id="acctTravellerId">
+            <input type="hidden" id="acctTravellerType">
+            <!-- Step 1: the type comes first. The details below stay disabled until
+                 one is picked, because the type decides which birth dates are valid. -->
+            <fieldset class="acct-ttype">
+              <legend>Who is this traveler?</legend>
+              <div class="acct-ttype-opts">
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="adult"><span class="tt-ico"><i data-jp-icon="userRound"></i></span><span class="tt-txt"><b>Adult</b><small>12 years and above</small></span></label>
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="child"><span class="tt-ico"><i data-jp-icon="usersRound"></i></span><span class="tt-txt"><b>Child</b><small>2–11 years</small></span></label>
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="infant"><span class="tt-ico"><i data-jp-icon="baby"></i></span><span class="tt-txt"><b>Infant</b><small>Under 2 years</small></span></label>
+              </div>
+              <p class="acct-ttype-hint" id="acctTravellerTypeHint" aria-live="polite"><i data-jp-icon="info"></i><span class="tt-hint-text">Choose Adult, Child or Infant to fill in the details.</span></p>
+            </fieldset>
+            <fieldset class="acct-tfields" id="acctTravellerFields" disabled>
             <div class="acct-form-grid">
               <div class="acct-form-field af-float af-req"><input id="acctTravellerFirst" type="text" placeholder=" " maxlength="100" required><label for="acctTravellerFirst">First name</label></div>
               <div class="acct-form-field af-float"><input id="acctTravellerMiddle" type="text" placeholder=" " maxlength="100"><label for="acctTravellerMiddle">Middle name (optional)</label></div>
@@ -202,26 +214,21 @@ const AccountCenter = (function () {
                 <select id="acctTravellerGender"><option value="">Not specified</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select>
                 <label for="acctTravellerGender">Gender</label>
               </div>
-              <div class="acct-form-field af-float af-filled"><input id="acctTravellerDob" type="date" placeholder=" "><label for="acctTravellerDob">Date of birth</label></div>
+              <div class="acct-form-field af-float af-filled" id="acctTravellerDobField"><input id="acctTravellerDob" type="date" placeholder=" " aria-describedby="acctTravellerDobErr"><label for="acctTravellerDob">Date of birth</label><small class="af-err" id="acctTravellerDobErr" hidden></small></div>
               <div class="acct-form-field af-float"><input id="acctTravellerNationality" type="text" placeholder=" " maxlength="100"><label for="acctTravellerNationality">Nationality</label></div>
               <div class="acct-form-field af-float"><input id="acctTravellerPassport" type="text" placeholder=" " maxlength="40" autocomplete="off"><label for="acctTravellerPassport">Passport number</label></div>
               <div class="acct-form-field af-float af-filled"><input id="acctTravellerPassportExpiry" type="date" placeholder=" "><label for="acctTravellerPassportExpiry">Passport expiry</label></div>
-              <div class="acct-form-field af-float"><input id="acctTravellerMobile" type="tel" inputmode="tel" placeholder=" " maxlength="20" autocomplete="off"><label for="acctTravellerMobile">Traveller phone (optional)</label></div>
-              <div class="acct-form-field af-float"><input id="acctTravellerEmail" type="email" placeholder=" " maxlength="255" autocomplete="off"><label for="acctTravellerEmail">Traveller email (optional)</label></div>
+              <div class="acct-form-field af-float"><input id="acctTravellerMobile" type="tel" inputmode="tel" placeholder=" " maxlength="20" autocomplete="off"><label for="acctTravellerMobile">Traveler phone (optional)</label></div>
+              <div class="acct-form-field af-float"><input id="acctTravellerEmail" type="email" placeholder=" " maxlength="255" autocomplete="off"><label for="acctTravellerEmail">Traveler email (optional)</label></div>
             </div>
-            <div class="ar-note-actions" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.35rem;">
-              <button type="submit" class="btn btn-primary btn-sm" id="acctTravellerSaveBtn">Save traveller</button>
+            </fieldset>
+            <div class="acct-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm" id="acctTravellerSaveBtn" disabled>Save Traveler</button>
               <button type="button" class="btn btn-sm" id="acctTravellerCancelBtn">Cancel</button>
             </div>
             <div class="acct-msg" id="acctTravellerMsg" role="status" aria-live="polite"></div>
           </form>
           <div id="acctTravellersList"><div class="acct-empty">Loading…</div></div>
-        </div>
-
-        <div class="acct-panel" id="acctPanel-payments">
-          <h2>Payment History</h2>
-          <div class="acct-table-wrap"><table class="acct-table" id="acctPaymentsTable"><thead><tr><th>Service</th><th>Date</th><th>Amount</th><th>Method</th><th>Status</th><th>Transaction Ref</th></tr></thead><tbody></tbody></table></div>
-          <div class="acct-pager" id="acctPaymentsPager" hidden></div>
         </div>
 
         <div class="acct-panel" id="acctPanel-notifications">
@@ -441,6 +448,12 @@ acctModalOverlay.addEventListener('click', e => { if (e.target === acctModalOver
 
 function goToAcctTab(name) {
   document.querySelectorAll('.acct-tab').forEach(t => t.classList.toggle('active', t.dataset.tab === name));
+  /* On phones the tabs are a sideways strip: bring the open one into view. */
+  const strip = document.getElementById('acctTabs');
+  const on = strip && strip.querySelector('.acct-tab.active');
+  if (on && strip.scrollWidth > strip.clientWidth + 1) {
+    strip.scrollTo({ left: on.offsetLeft - (strip.clientWidth - on.offsetWidth) / 2, behavior: 'smooth' });
+  }
   document.querySelectorAll('.acct-panel').forEach(p => p.classList.toggle('active', p.id === `acctPanel-${name}`));
   if (!acctLoadedTabs.has(name)) {
     acctLoadedTabs.add(name);
@@ -456,7 +469,6 @@ function loadAcctTab(name) {
   if (name === 'wishlist') return loadAcctWishlist();
   if (name === 'recently') return loadAcctRecentlyViewed();
   if (name === 'travellers') return loadAcctTravellers();
-  if (name === 'payments') return loadAcctPayments();
   if (name === 'notifications') return loadAcctNotifications();
   if (name === 'support') return loadAcctSupportCenter();
   if (name === 'reviews') return loadAcctReviews();
@@ -1257,55 +1269,8 @@ async function loadUpcomingJourney() {
   }
 }
 
-/* ---------- Payment History ---------- */
-/* Flight, hotel and package payments in one table (backend unifies the three
-   sources). `acctPaymentsPage` tracks which page the pager is on; the response
-   carries the total so Prev/Next can be drawn without a second request. */
-const ACCT_PAYMENT_PAGE_SIZE = 20;
-let acctPaymentsPage = 1;
-const ACCT_SERVICE_LABEL = { flight: 'Flight', hotel: 'Hotel', package: 'Package' };
-
-async function loadAcctPayments(page = 1) {
-  acctPaymentsPage = Math.max(1, page);
-  const tbody = document.querySelector('#acctPaymentsTable tbody');
-  const pager = document.getElementById('acctPaymentsPager');
-  try {
-    const { data } = await axios.get(`${API_BASE}/api/customer/payments/history`, {
-      headers: customerHeaders(),
-      params: { page: acctPaymentsPage, page_size: ACCT_PAYMENT_PAGE_SIZE },
-    });
-    const items = (data && data.items) || [];
-    tbody.innerHTML = items.map(p => {
-      const service = ACCT_SERVICE_LABEL[p.service_type] || (p.service_type || '—');
-      const status = p.refund_status === 'refunded' ? 'refunded' : p.status;
-      return `
-      <tr><td><span class="badge acct-svc acct-svc-${escapeHtml(p.service_type || '')}">${escapeHtml(service)}</span></td><td>${fmtDate(p.created_at)}</td><td>${money(p.amount)}${p.currency && p.currency !== 'INR' ? ' ' + escapeHtml(p.currency) : ''}</td><td style="text-transform:capitalize">${escapeHtml(p.method)}</td><td><span class="badge ${escapeHtml(status)}" style="text-transform:capitalize">${escapeHtml(status)}</span></td><td>${escapeHtml(p.transaction_ref || p.booking_ref)}</td></tr>`;
-    }).join('') || `<tr><td colspan="6" class="acct-empty">No payments yet.</td></tr>`;
-    renderAcctPaymentsPager(pager, data || {});
-  } catch (err) {
-    tbody.innerHTML = `<tr><td colspan="6" class="acct-empty">Failed to load payment history.</td></tr>`;
-    if (pager) pager.hidden = true;
-  }
-}
-
-function renderAcctPaymentsPager(pager, data) {
-  if (!pager) return;
-  const total = Number(data.total || 0);
-  const size = Number(data.page_size || ACCT_PAYMENT_PAGE_SIZE) || ACCT_PAYMENT_PAGE_SIZE;
-  const pages = Math.max(1, Math.ceil(total / size));
-  const cur = Number(data.page || 1);
-  if (pages <= 1) { pager.hidden = true; pager.innerHTML = ''; return; }
-  pager.hidden = false;
-  pager.style.cssText = 'display:flex;align-items:center;gap:12px;margin-top:12px;justify-content:flex-end';
-  pager.innerHTML =
-    `<button type="button" class="btn btn-sm" id="acctPayPrev"${cur <= 1 ? ' disabled' : ''}>Previous</button>`
-    + `<span class="acct-pager-label" style="font-size:.85rem;color:var(--muted,#667)">Page ${cur} of ${pages}</span>`
-    + `<button type="button" class="btn btn-sm" id="acctPayNext"${cur >= pages ? ' disabled' : ''}>Next</button>`;
-  const prev = document.getElementById('acctPayPrev');
-  const next = document.getElementById('acctPayNext');
-  if (prev) prev.addEventListener('click', () => loadAcctPayments(cur - 1));
-  if (next) next.addEventListener('click', () => loadAcctPayments(cur + 1));
-}
+/* Payment History was removed from the Account Center at the owner's request
+   (11 Dec 2026); payments stay visible on each booking in My Bookings. */
 
 /* ---------- Wishlist ---------- */
 const ACCT_WISHLIST_ENDPOINTS = { flight: 'flights', hotel: 'customer/hotels', cruise: 'cruises', package: 'customer/packages' };
@@ -1539,7 +1504,7 @@ async function loadAcctRecentlyViewed() {
     const { data } = await axios.get(`${API_BASE}/api/customer/recently-viewed`, { headers: customerHeaders() });
     const items = (data && data.items) || [];
     if (!items.length) {
-      container.innerHTML = '<div class="acct-empty">Nothing viewed yet — browse hotels and holiday packages and they’ll appear here.</div>';
+      container.innerHTML = '<div class="acct-empty">Nothing viewed yet — browse hotels and tour packages and they’ll appear here.</div>';
       return;
     }
     container.innerHTML = items.map(recentlyViewedRowHtml).join('');
@@ -1562,14 +1527,18 @@ function travellerRowHtml(t) {
   const name = [t.first_name, t.middle_name, t.last_name].filter(Boolean).join(' ');
   const bits = [];
   if (t.traveller_type) bits.push(t.traveller_type);
-  if (t.date_of_birth) bits.push(t.date_of_birth);
+  /* 'YYYY-MM-DD' read as a local date, so no timezone moves the birthday. */
+  const born = /^(\d{4})-(\d{2})-(\d{2})$/.exec(t.date_of_birth || '');
+  if (t.date_of_birth) bits.push('Born ' + (born
+    ? new Date(+born[1], +born[2] - 1, +born[3]).toLocaleDateString('en-IN', { day: 'numeric', month: 'short', year: 'numeric' })
+    : t.date_of_birth));
   if (t.nationality) bits.push(t.nationality);
   if (t.passport_number) bits.push('Passport ' + maskPassport(t.passport_number));
   return `
     <div class="acct-row" data-traveller-row="${t.customer_traveller_id}">
-      <div class="ar-icon">${typeof JPIcon !== 'undefined' ? JPIcon.html('userRound', { className: 'icon jpi-field' }) : ''}</div>
+      <div class="ar-icon">${typeof JPIcon !== 'undefined' ? JPIcon.html({ child: 'usersRound', infant: 'baby' }[t.traveller_type] || 'userRound', { className: 'icon jpi-field' }) : ''}</div>
       <div class="ar-main">
-        <div class="ar-title" style="text-transform:none;">${escapeHtml(name || 'Traveller')}</div>
+        <div class="ar-title" style="text-transform:none;">${escapeHtml(name || 'Traveler')}</div>
         <div class="ar-sub" style="text-transform:capitalize;">${bits.map(escapeHtml).join(' · ')}</div>
       </div>
       <div class="ar-note-actions" style="display:flex;gap:.4rem;">
@@ -1594,9 +1563,113 @@ function openTravellerForm(t) {
   set('acctTravellerPassportExpiry', t && t.passport_expiry);
   set('acctTravellerMobile', t && t.mobile);
   set('acctTravellerEmail', t && t.email);
+  /* A new traveler starts with no type: step 1 is choosing one. An edit keeps
+     the saved type, so its details open ready to change. */
+  set('acctTravellerType', t ? (t.traveller_type || 'adult') : '');
   const msg = document.getElementById('acctTravellerMsg'); if (msg) msg.textContent = '';
   form.hidden = false;
-  document.getElementById('acctTravellerFirst')?.focus();
+  syncTravellerTypeUi();
+  showTravellerDobError('');
+  if (t) document.getElementById('acctTravellerFirst')?.focus();
+  else document.querySelector?.('#acctTravellerForm input[name="acctTravellerTypeOpt"]')?.focus();
+}
+/* ---- Traveler type: the age bands the passenger picker already shows ---- */
+const TRAVELLER_TYPE_BANDS = {
+  adult:  { label: 'Adult',  note: '12 years and above', minAge: 12, maxAge: Infinity },
+  child:  { label: 'Child',  note: '2–11 years',         minAge: 2,  maxAge: 11 },
+  infant: { label: 'Infant', note: 'Under 2 years',      minAge: 0,  maxAge: 1 },
+};
+/* 'YYYY-MM-DD' as a local calendar date (not UTC midnight), or null. Pure. */
+function parseIsoDate(s) {
+  const m = /^(\d{4})-(\d{2})-(\d{2})$/.exec(String(s || '').trim());
+  if (!m) return null;
+  const d = new Date(+m[1], +m[2] - 1, +m[3]);
+  return d.getMonth() === +m[2] - 1 ? d : null;
+}
+/* Whole years between two dates, counting a birthday only once it has come. Pure. */
+function ageInYears(dob, on) {
+  let age = on.getFullYear() - dob.getFullYear();
+  const md = (on.getMonth() - dob.getMonth()) || (on.getDate() - dob.getDate());
+  if (md < 0) age--;
+  return age;
+}
+function travellerTypeForAge(age) {
+  return Object.keys(TRAVELLER_TYPE_BANDS).find(k => age >= TRAVELLER_TYPE_BANDS[k].minAge && age <= TRAVELLER_TYPE_BANDS[k].maxAge) || null;
+}
+/* What is wrong with this birth date for this traveler type, or '' when it
+   fits. Age is counted on `today`: a saved traveler is checked against their
+   age now; each booking still checks it against its own travel date. Pure. */
+function travellerDobProblem(type, dobStr, today) {
+  const band = TRAVELLER_TYPE_BANDS[type];
+  if (!band) return '';
+  if (!String(dobStr || '').trim()) {
+    return type === 'adult' ? '' : `Enter the date of birth. It is needed for ${type === 'infant' ? 'an infant' : 'a child'}.`;
+  }
+  const dob = parseIsoDate(dobStr);
+  if (!dob) return 'Enter a valid date of birth.';
+  const now = today || new Date();
+  const day = new Date(now.getFullYear(), now.getMonth(), now.getDate());
+  if (dob > day) return 'Date of birth cannot be in the future.';
+  const age = ageInYears(dob, day);
+  if (age >= band.minAge && age <= band.maxAge) return '';
+  const fits = TRAVELLER_TYPE_BANDS[travellerTypeForAge(age)];
+  if (!fits) return 'Enter a valid date of birth.';
+  return `This date of birth is for ${fits.label === 'Adult' ? 'an adult' : fits.label === 'Infant' ? 'an infant' : 'a child'} (${fits.note}). `
+    + `Choose ${fits.label} above, or check the date.`;
+}
+/* The date picker's own limits for a type, so the calendar opens on dates that fit. Pure. */
+function travellerDobRange(type, today) {
+  const band = TRAVELLER_TYPE_BANDS[type];
+  if (!band) return { min: '', max: '' };
+  const now = today || new Date();
+  const iso = d => `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
+  const yearsAgo = (n, plusDay) => { const d = new Date(now.getFullYear() - n, now.getMonth(), now.getDate()); if (plusDay) d.setDate(d.getDate() + 1); return d; };
+  return {
+    min: band.maxAge === Infinity ? '1900-01-01' : iso(yearsAgo(band.maxAge + 1, true)),
+    max: iso(yearsAgo(band.minAge, false)),
+  };
+}
+/* Reflect the chosen type onto the step-1 cards and unlock the details once
+   there is one. The hidden #acctTravellerType holds the value. */
+function syncTravellerTypeUi() {
+  const type = (document.getElementById('acctTravellerType')?.value || '').trim();
+  document.querySelectorAll?.('#acctTravellerForm input[name="acctTravellerTypeOpt"]').forEach(r => { r.checked = r.value === type; });
+  const fields = document.getElementById('acctTravellerFields');
+  if (fields) fields.disabled = !type;
+  const save = document.getElementById('acctTravellerSaveBtn');
+  if (save) save.disabled = !type;
+  /* The hint line stays put (hiding it made the form jump under the pointer);
+     once a type is chosen it states the age range the birth date must fit. */
+  const hint = document.getElementById('acctTravellerTypeHint');
+  const hintText = hint && hint.querySelector ? hint.querySelector('.tt-hint-text') : null;
+  if (hintText) {
+    const band = TRAVELLER_TYPE_BANDS[type];
+    hintText.textContent = band
+      ? `${band.label}: ${band.note.charAt(0).toLowerCase() + band.note.slice(1)}. The date of birth must fit this.`
+      : 'Choose Adult, Child or Infant to fill in the details.';
+  }
+  const dob = document.getElementById('acctTravellerDob');
+  if (dob && dob.setAttribute) {
+    const r = travellerDobRange(type);
+    if (r.min) dob.setAttribute('min', r.min); else dob.removeAttribute('min');
+    if (r.max) dob.setAttribute('max', r.max); else dob.removeAttribute('max');
+  }
+  const field = document.getElementById('acctTravellerDobField');
+  if (field && field.classList) field.classList.toggle('af-req', type === 'child' || type === 'infant');
+}
+function showTravellerDobError(text) {
+  const err = document.getElementById('acctTravellerDobErr');
+  const field = document.getElementById('acctTravellerDobField');
+  if (err) { err.textContent = text; err.hidden = !text; }
+  if (field && field.classList) field.classList.toggle('af-invalid', !!text);
+}
+/* Check the birth date as soon as it is entered, and again when the type changes. */
+function checkTravellerDob() {
+  const type = (document.getElementById('acctTravellerType')?.value || '').trim();
+  const dob = document.getElementById('acctTravellerDob')?.value || '';
+  const problem = dob ? travellerDobProblem(type, dob) : '';
+  showTravellerDobError(problem);
+  return !problem;
 }
 function closeTravellerForm() {
   const form = document.getElementById('acctTravellerForm');
@@ -1605,6 +1678,7 @@ function closeTravellerForm() {
 function readTravellerForm() {
   const val = id => { const el = document.getElementById(id); return el ? (el.value || '').trim() : ''; };
   return {
+    traveller_type: val('acctTravellerType') || 'adult',
     first_name: val('acctTravellerFirst'),
     /* Blank means "none": on an edit the form was filled from the saved record, so
        an emptied box is the customer clearing it on purpose (PATCH null clears). */
@@ -1639,30 +1713,51 @@ async function loadAcctTravellers() {
     acctTravellersCache = Array.isArray(data) ? data : [];
     container.innerHTML = acctTravellersCache.length
       ? acctTravellersCache.map(travellerRowHtml).join('')
-      : '<div class="acct-empty">No saved travellers yet. Add one to speed up your next booking.</div>';
+      : '<div class="acct-empty">No saved travelers yet. Add one to speed up your next booking.</div>';
     container.querySelectorAll('[data-traveller-edit]').forEach(btn => btn.addEventListener('click', () => {
       const t = acctTravellersCache.find(x => String(x.customer_traveller_id) === btn.dataset.travellerEdit);
       if (t) openTravellerForm(t);
     }));
     container.querySelectorAll('[data-traveller-del]').forEach(btn => btn.addEventListener('click', async () => {
-      if (!confirm('Remove this saved traveller? Bookings already made are not affected.')) return;
+      if (!confirm('Remove this saved traveler? Bookings already made are not affected.')) return;
       try {
         await axios.delete(`${API_BASE}/api/customer/travellers/${btn.dataset.travellerDel}`, { headers: customerHeaders() });
         loadAcctTravellers();
-      } catch (err) { alert('Could not remove the traveller.'); }
+      } catch (err) { alert('Could not remove the traveler.'); }
     }));
   } catch (err) {
-    container.innerHTML = '<div class="acct-empty">Couldn’t load saved travellers. Please try again.</div>';
+    container.innerHTML = '<div class="acct-empty">Couldn’t load saved travelers. Please try again.</div>';
   }
 }
 document.getElementById('acctTravellerAddBtn')?.addEventListener('click', () => openTravellerForm(null));
 document.getElementById('acctTravellerCancelBtn')?.addEventListener('click', closeTravellerForm);
+document.querySelectorAll('#acctTravellerForm input[name="acctTravellerTypeOpt"]').forEach(r => r.addEventListener('change', () => {
+  if (!r.checked) return;
+  const hidden = document.getElementById('acctTravellerType');
+  if (hidden) hidden.value = r.value;
+  syncTravellerTypeUi();
+  checkTravellerDob();
+}));
+document.getElementById('acctTravellerDob')?.addEventListener('change', checkTravellerDob);
+document.getElementById('acctTravellerDob')?.addEventListener('blur', checkTravellerDob);
 document.getElementById('acctTravellerForm')?.addEventListener('submit', async (e) => {
   e.preventDefault();
   const msg = document.getElementById('acctTravellerMsg');
+  const type = (document.getElementById('acctTravellerType')?.value || '').trim();
+  if (!type) {
+    if (msg) msg.textContent = 'Choose Adult, Child or Infant first.';
+    return;
+  }
   const payload = readTravellerForm();
   if (!payload.first_name || !payload.last_name) {
     if (msg) msg.textContent = 'First and last name are required.';
+    return;
+  }
+  const dobProblem = travellerDobProblem(type, payload.date_of_birth || '');
+  if (dobProblem) {
+    showTravellerDobError(dobProblem);
+    document.getElementById('acctTravellerDob')?.focus();
+    if (msg) msg.textContent = '';
     return;
   }
   const id = (document.getElementById('acctTravellerId')?.value || '').trim();
@@ -1672,7 +1767,7 @@ document.getElementById('acctTravellerForm')?.addEventListener('submit', async (
     await saveTraveller(payload, id);
     loadAcctTravellers();
   } catch (err) {
-    if (msg) msg.textContent = 'Could not save the traveller. Please check the details and try again.';
+    if (msg) msg.textContent = 'Could not save the traveler. Please check the details and try again.';
   } finally { if (btn) btn.disabled = false; }
 });
 
@@ -1934,7 +2029,11 @@ function handleServicePageIntent() {
   /* ?account= while signed out is still a request to reach the account, so it
      opens the door rather than doing nothing. */
   if (account && access) openAccountCenter(account);
-  else openAuth('login');
+  /* ?signin=signup (register.html, 8 Dec 2026) opens the dialog straight on
+     "Create your account": an unknown email on the first step only says it
+     found no account, so someone who came to sign up should not have to fail
+     a sign-in first. Every other value opens the email step, as before. */
+  else openAuth(signin === 'signup' && !access ? 'signup' : 'login');
 
   params.delete('signin');
   params.delete('account');

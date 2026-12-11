@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, ScrollView, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, themedStyles } from '@/theme';
 
 import { CONTENT_MAX_WIDTH } from './Screen';
 import { Text } from './Text';
@@ -51,7 +51,7 @@ export function BottomSheet({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: { flex: 1, justifyContent: 'flex-end' },
   backdrop: { ...StyleSheet.absoluteFill, backgroundColor: 'rgba(6,10,18,0.55)' },
   sheet: {
@@ -73,4 +73,4 @@ const styles = StyleSheet.create({
   body: { flexGrow: 0 },
   bodyContent: { gap: spacing.s3, paddingBottom: spacing.s2 },
   footer: { paddingTop: spacing.s3, gap: spacing.s2 },
-});
+}));

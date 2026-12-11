@@ -11,7 +11,7 @@ import { Children, useState, type ReactNode } from 'react';
 import { Pressable, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fontFamily, minTouchTarget, radius, shadow, spacing } from '@/theme';
+import { colors, fontFamily, minTouchTarget, radius, shadow, spacing, themedStyles, type ColorToken } from '@/theme';
 import { formatMoney } from '@/utils/money';
 
 import { Button } from './Button';
@@ -27,11 +27,14 @@ export function SegmentedControl<T extends string>({
   value,
   onChange,
   accessibilityLabel,
+  widths = 'equal',
 }: {
   options: readonly { value: T; label: string }[];
   value: T;
   onChange: (value: T) => void;
   accessibilityLabel?: string;
+  /** `equal` pills, or each as wide as its label needs plus an equal share of the rest (a long label beside "All"). */
+  widths?: 'equal' | 'content';
 }) {
   return (
     <View style={styles.seg} accessibilityRole="tablist" accessibilityLabel={accessibilityLabel}>
@@ -44,7 +47,9 @@ export function SegmentedControl<T extends string>({
             accessibilityRole="tab"
             accessibilityState={{ selected }}
             accessibilityLabel={o.label}
-            style={({ pressed }) => [styles.segItem, selected && styles.segOn, pressed && !selected && styles.dim]}
+            // The pill is 38px tall; vertical hitSlop lifts the touch target to the 48dp minimum.
+            hitSlop={{ top: 6, bottom: 6 }}
+            style={({ pressed }) => [styles.segItem, widths === 'content' && styles.segItemFit, selected && styles.segOn, pressed && !selected && styles.dim]}
           >
             <Text variant="small" color={selected ? 'white' : 'ink2'} chrome numberOfLines={1} style={selected ? styles.segLabelOn : styles.segLabel}>
               {o.label}
@@ -95,6 +100,58 @@ export function ShortcutTile({ icon, label, onPress }: { icon: IconName; label: 
  * A tappable field: a small upper-case label, a large bold value and a muted line under it. Opens a picker or a
  * sheet; it never takes typing itself. The accessible name is "Label: value".
  */
+/**
+ * A search field on a white card: a gold-soft disc with the icon, a small label, the value, and an optional line under
+ * it. Bordered, 14px corners, at least 58 tall. The hotel and package searches are built from these.
+ */
+export function IconField({
+  icon,
+  label,
+  value,
+  sub,
+  placeholder,
+  onPress,
+  chevron = false,
+  accessibilityLabel,
+}: {
+  icon: IconName;
+  label: string;
+  value?: string;
+  sub?: string;
+  placeholder?: string;
+  onPress: () => void;
+  chevron?: boolean;
+  accessibilityLabel?: string;
+}) {
+  return (
+    <Pressable
+      onPress={onPress}
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? `${label}: ${value ?? placeholder ?? 'not set'}`}
+      accessibilityHint="Opens a picker"
+      style={({ pressed }) => [styles.iconField, pressed && styles.fieldPressed]}
+    >
+      <View style={styles.iconDisc}>
+        <Ionicons name={icon} size={18} color={colors.goldInk} />
+      </View>
+      <View style={styles.iconFieldText}>
+        <Text variant="label" color="textSecondary" chrome numberOfLines={1}>
+          {label}
+        </Text>
+        <Text variant="h3" color={value ? 'ink' : 'textSecondary'} numberOfLines={1} style={styles.iconFieldValue}>
+          {value ?? placeholder}
+        </Text>
+        {sub ? (
+          <Text variant="caption" color="textSecondary" numberOfLines={1}>
+            {sub}
+          </Text>
+        ) : null}
+      </View>
+      {chevron ? <Ionicons name="chevron-down" size={16} color={colors.textSecondary} /> : null}
+    </Pressable>
+  );
+}
+
 export function FieldCard({
   label,
   value,
@@ -111,7 +168,7 @@ export function FieldCard({
   sub?: string;
   placeholder?: string;
   onPress: () => void;
-  /** `lg` for airport codes (28 ExtraBold), `md` for dates and counts (20 ExtraBold). */
+  /** `lg` for airport codes (24 ExtraBold), `md` for dates and counts (17 ExtraBold). */
   size?: 'lg' | 'md';
   testID?: string;
   style?: StyleProp<ViewStyle>;
@@ -170,9 +227,10 @@ export function FieldDivider({ inset = true }: { inset?: boolean }) {
 export function LocationPairField({ from, to, onSwap }: { from: ReactNode; to: ReactNode; onSwap: () => void }) {
   return (
     <View>
-      {from}
+      {/* Right padding keeps the From/To text (the long airport name) from running under the swap button. */}
+      <View style={styles.pairField}>{from}</View>
       <FieldDivider />
-      {to}
+      <View style={styles.pairField}>{to}</View>
       <Pressable
         onPress={onSwap}
         accessibilityRole="button"
@@ -249,20 +307,21 @@ export function RatingBadge({ value, label }: { value: string | number | null | 
 
 export type StatusTone = 'success' | 'warning' | 'danger' | 'info' | 'neutral' | 'navy';
 
-const STATUS: Record<StatusTone, { bg: string; fg: 'success' | 'warning' | 'danger' | 'info' | 'ink2' | 'white' }> = {
-  success: { bg: colors.successSoft, fg: 'success' },
-  warning: { bg: colors.warningSoft, fg: 'warning' },
-  danger: { bg: colors.dangerSoft, fg: 'danger' },
-  info: { bg: colors.infoSoft, fg: 'info' },
-  neutral: { bg: colors.sand, fg: 'ink2' },
-  navy: { bg: colors.navy900, fg: 'white' },
+// Colour names, not values: they are looked up as the pill draws, so they follow the theme.
+const STATUS: Record<StatusTone, { bg: ColorToken; fg: 'success' | 'warning' | 'danger' | 'info' | 'ink2' | 'white' }> = {
+  success: { bg: 'successSoft', fg: 'success' },
+  warning: { bg: 'warningSoft', fg: 'warning' },
+  danger: { bg: 'dangerSoft', fg: 'danger' },
+  info: { bg: 'infoSoft', fg: 'info' },
+  neutral: { bg: 'sand', fg: 'ink2' },
+  navy: { bg: 'navy900', fg: 'white' },
 };
 
 /** A booking or payment status as a coloured pill with an icon. */
 export function StatusPill({ label, tone, icon }: { label: string; tone: StatusTone; icon?: IconName }) {
   const s = STATUS[tone];
   return (
-    <View style={[styles.pill, { backgroundColor: s.bg }]}>
+    <View style={[styles.pill, { backgroundColor: colors[s.bg] }]}>
       {icon ? <Ionicons name={icon} size={13} color={colors[s.fg]} /> : null}
       <Text variant="caption" color={s.fg} chrome style={styles.pillText}>
         {label}
@@ -275,7 +334,8 @@ export function StatusPill({ label, tone, icon }: { label: string; tone: StatusT
 export function GoldBadge({ label }: { label: string }) {
   return (
     <View style={styles.goldBadge}>
-      <Text variant="caption" color="navy900" chrome style={styles.pillText}>
+      {/* One line, never shrunk: on Android a wrapped "3N / 4D" showed only "3N /". */}
+      <Text variant="caption" color="navy900" chrome numberOfLines={1} style={[styles.pillText, styles.noShrink]}>
         {label}
       </Text>
     </View>
@@ -374,7 +434,7 @@ export function StickyTabs<T extends string>({ tabs, value, onChange }: { tabs: 
           const selected = t.value === value;
           return (
             <Pressable key={t.value} onPress={() => onChange(t.value)} accessibilityRole="tab" accessibilityState={{ selected }} accessibilityLabel={t.label} style={styles.tab}>
-              <Text variant="bodyStrong" color={selected ? 'navy900' : 'textSecondary'} chrome style={selected ? styles.tabOn : undefined}>
+              <Text variant="bodyStrong" color={selected ? 'ink' : 'textSecondary'} chrome style={selected ? styles.tabOn : undefined}>
                 {t.label}
               </Text>
               <View style={[styles.tabBar, selected && styles.tabBarOn]} />
@@ -458,12 +518,13 @@ export function Section({ title, right, children, style }: { title?: string; rig
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1 },
   dim: { opacity: 0.7 },
 
   seg: { flexDirection: 'row', backgroundColor: colors.sand, borderRadius: radius.pill, padding: 3 },
   segItem: { flex: 1, minHeight: 38, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.s2 },
+  segItemFit: { flexBasis: 'auto', flexShrink: 0 },
   segOn: { backgroundColor: colors.navy900 },
   segLabel: { fontFamily: fontFamily.sansSemiBold },
   segLabelOn: { fontFamily: fontFamily.sansBold },
@@ -477,15 +538,32 @@ const styles = StyleSheet.create({
   shortcutIcon: { width: 44, height: 44, borderRadius: radius.md, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   shortcutLabel: { fontFamily: fontFamily.sansSemiBold, fontSize: 11.5, lineHeight: 14 },
 
-  field: { paddingVertical: spacing.s3, paddingHorizontal: spacing.s4, gap: 2, minHeight: minTouchTarget },
+  field: { paddingVertical: 10, paddingHorizontal: spacing.s4, gap: 2, minHeight: minTouchTarget },
   fieldPressed: { backgroundColor: colors.bg },
-  fieldValueLg: { letterSpacing: 0.3 },
-  fieldValueMd: { fontFamily: fontFamily.sansExtraBold },
+  iconField: {
+    minHeight: 58,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.s3,
+    paddingVertical: spacing.s2,
+    paddingHorizontal: spacing.s3,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  iconDisc: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.warningSoft, alignItems: 'center', justifyContent: 'center' },
+  iconFieldText: { flex: 1, minWidth: 0 },
+  iconFieldValue: { fontFamily: fontFamily.sansExtraBold, fontSize: 15, lineHeight: 19, marginTop: 2 },
+  fieldValueLg: { fontSize: 24, lineHeight: 30, letterSpacing: 0.3 },
+  fieldValueMd: { fontFamily: fontFamily.sansExtraBold, fontSize: 17, lineHeight: 22 },
   split: { flexDirection: 'row' },
   splitCell: { flex: 1, minWidth: 0 },
   splitDivider: { borderLeftWidth: StyleSheet.hairlineWidth, borderLeftColor: colors.line },
   hr: { height: StyleSheet.hairlineWidth, backgroundColor: colors.line },
   hrInset: { marginHorizontal: spacing.s4 },
+  // Clears the 42px swap button (at right: spacing.s4) so field text ellipsises before it, never under it.
+  pairField: { paddingRight: 52 },
   swap: {
     position: 'absolute',
     right: spacing.s4,
@@ -507,7 +585,8 @@ const styles = StyleSheet.create({
   ratingText: { fontFamily: fontFamily.sansBold },
   pill: { flexDirection: 'row', alignItems: 'center', gap: 5, height: 24, paddingHorizontal: 10, borderRadius: radius.pill, alignSelf: 'flex-start' },
   pillText: { fontFamily: fontFamily.sansBold, fontSize: 11.5 },
-  goldBadge: { height: 22, paddingHorizontal: 8, borderRadius: 6, backgroundColor: colors.gold, justifyContent: 'center', alignSelf: 'flex-start' },
+  noShrink: { flexShrink: 0 },
+  goldBadge: { height: 22, paddingHorizontal: 8, borderRadius: 6, backgroundColor: colors.gold, justifyContent: 'center', alignSelf: 'flex-start', flexShrink: 0 },
 
   footer: {
     flexDirection: 'row',
@@ -535,7 +614,7 @@ const styles = StyleSheet.create({
   tab: { paddingTop: spacing.s3, minHeight: 46, justifyContent: 'space-between' },
   tabOn: { fontFamily: fontFamily.sansBold },
   tabBar: { height: 3, borderTopLeftRadius: 3, borderTopRightRadius: 3, marginTop: spacing.s2, backgroundColor: 'transparent' },
-  tabBarOn: { backgroundColor: colors.navy900 },
+  tabBarOn: { backgroundColor: colors.gold },
 
   acc: {},
   accDivider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.line },
@@ -553,4 +632,4 @@ const styles = StyleSheet.create({
 
   section: { gap: spacing.s3 },
   sectionHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
-});
+}));

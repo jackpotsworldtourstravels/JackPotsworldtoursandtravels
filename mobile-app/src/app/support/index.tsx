@@ -85,7 +85,7 @@ function EarlierRequests() {
 
   return (
     <View style={styles.section}>
-      <Text variant="h2" color="navy800" accessibilityRole="header">
+      <Text variant="h2" color="navyInk" accessibilityRole="header">
         Earlier requests
       </Text>
       <Text variant="small" color="muted">
@@ -102,7 +102,7 @@ function EarlierRequests() {
           >
             <Card style={styles.ticket}>
               <View style={styles.ticketText}>
-                <Text variant="bodyStrong" color="navy800" numberOfLines={2}>
+                <Text variant="bodyStrong" color="navyInk" numberOfLines={2}>
                   {t.subject}
                 </Text>
                 <Text variant="small" color="muted">

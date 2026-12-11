@@ -31,6 +31,8 @@ from app.models_customer import (
     Customer,
     CustomerBooking,
     CustomerBookingPayment,
+    CustomerCabBooking,
+    CustomerCabBookingPayment,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
     CustomerPackageBooking,
@@ -69,7 +71,20 @@ _PRODUCTS = (
         CustomerBooking.flight_number,
         CustomerBooking.travel_date,
     ),
+    (
+        # Cab (Stage 3). The title is the route; the travel "date" is the
+        # pickup time, shown as its IST date by _row.
+        "cab",
+        CustomerCabBookingPayment,
+        CustomerCabBooking,
+        CustomerCabBookingPayment.cab_booking_id,
+        (CustomerCabBooking.pickup_name + " → "
+         + func.coalesce(CustomerCabBooking.drop_name, "local rental")).label("cab_route"),
+        CustomerCabBooking.pickup_at,
+    ),
 )
+
+_IST = dt.timezone(dt.timedelta(hours=5, minutes=30))
 
 #: Statuses the filter offers. The database's own vocabulary, unchanged —
 #: ``captured`` is not renamed to ``paid`` here or anywhere below the UI.
@@ -81,6 +96,9 @@ STATUSES = (
 
 def _row(product: str, payment, booking, customer, title, travel) -> dict[str, Any]:
     """One flat row. Only the fields the schema allows through."""
+    if isinstance(travel, dt.datetime):  # a cab's pickup time -> its IST date
+        aware = travel if travel.tzinfo else travel.replace(tzinfo=dt.timezone.utc)
+        travel = aware.astimezone(_IST).date()
     return {
         "payment_id": _pk(payment),
         "product": product,
@@ -113,6 +131,7 @@ def _pk(payment) -> int:
         "customer_package_booking_payment_id",
         "customer_hotel_booking_payment_id",
         "customer_booking_payment_id",
+        "customer_cab_booking_payment_id",
     ):
         value = getattr(payment, attr, None)
         if value is not None:
@@ -158,6 +177,7 @@ def _booking_pk(book_model):
         "customer_package_booking_id",
         "customer_hotel_booking_id",
         "customer_booking_id",
+        "customer_cab_booking_id",
     ):
         col = getattr(book_model, attr, None)
         if col is not None:
@@ -277,6 +297,7 @@ def _pk_col(pay_model):
         "customer_package_booking_payment_id",
         "customer_hotel_booking_payment_id",
         "customer_booking_payment_id",
+        "customer_cab_booking_payment_id",
     ):
         col = getattr(pay_model, attr, None)
         if col is not None:

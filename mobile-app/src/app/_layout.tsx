@@ -1,11 +1,13 @@
 import { useFonts } from 'expo-font';
-import { SplashScreen, Stack } from 'expo-router';
+import { SplashScreen, Stack, usePathname, useRouter } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
-import { useEffect } from 'react';
+import { useEffect, useRef } from 'react';
 
 import { useReturnAfterSignIn } from '@/features/auth/useReturnTo';
+import { primeLoaderRotation } from '@/features/loaders/rotation';
 import { AppProviders } from '@/providers/AppProviders';
 import { useAuth } from '@/providers/AuthProvider';
+import { useTheme } from '@/providers/ThemeProvider';
 import { colors, fontAssets } from '@/theme';
 
 // Keep the branded splash up until the fonts and the stored session are read,
@@ -45,8 +47,30 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     if (ready) SplashScreen.hide();
   }, [ready]);
 
+  // Pick this visit's hotel and holiday search animations (never the same as last time).
+  useEffect(() => {
+    void primeLoaderRotation();
+  }, []);
+
   // After signing in from a booking form (or a signed-out tab), go back to it.
   useReturnAfterSignIn(hasSession);
+
+  // A theme change rebuilds every screen (the navigator is keyed on the palette), which starts it again at Home; this
+  // takes the customer straight back to the page they changed it from (Profile, or wherever the phone switched).
+  const router = useRouter();
+  const pathname = usePathname();
+  const { version } = useTheme();
+  const lastPath = useRef(pathname);
+  const lastVersion = useRef(version);
+  useEffect(() => {
+    if (version === lastVersion.current) {
+      lastPath.current = pathname;
+      return;
+    }
+    lastVersion.current = version;
+    const back = lastPath.current;
+    if (back && back !== '/') setTimeout(() => router.navigate(back as never), 0);
+  }, [version, pathname, router]);
 
   if (!ready) return null;
 
@@ -58,7 +82,7 @@ function RootNavigator({ fontsReady }: { fontsReady: boolean }) {
     <>
       {/* Each Screen sets the status bar to suit its header (light on navy, dark on white/ivory); this is the default. */}
       <StatusBar style="light" />
-      <Stack screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
+      <Stack key={version} screenOptions={{ headerShown: false, contentStyle: { backgroundColor: colors.bg } }}>
         {/* SIGN IN FIRST. With no session at all, the tabs are not available and the router sends the visitor to
             sign-in; "Explore first" there starts a guest session, which opens them. */}
         <Stack.Protected guard={canBrowse} redirectTo="/sign-in">

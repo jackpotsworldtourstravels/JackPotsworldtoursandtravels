@@ -7,7 +7,7 @@ import { Text } from '@/components';
 import { RemoteImage } from '@/components/RemoteImage';
 import { destinationPhotoUrl } from '@/features/media/mediaUrl';
 import { mapTo, Reveal, useElementTop, useScrollMotion, useScrub } from '@/features/motion/ScrollMotion';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import type { Destination } from '@/types/discovery';
 
 /** `FIRST_SHOWN` in `frontend/assets/js/home-destinations.js`: nine cards, then "View all N destinations". */
@@ -68,7 +68,7 @@ export function DestinationGrid({ destinations, onOpen }: { destinations: readon
       </View>
       {destinations.length > FIRST_SHOWN && !expanded ? (
         <Pressable onPress={() => setExpanded(true)} accessibilityRole="button" accessibilityLabel={`View all ${destinations.length} destinations`} style={styles.more}>
-          <Text variant="bodyStrong" color="navy800" chrome style={styles.moreText}>
+          <Text variant="bodyStrong" color="navyInk" chrome style={styles.moreText}>
             {`VIEW ALL ${destinations.length} DESTINATIONS`}
           </Text>
         </Pressable>
@@ -177,7 +177,7 @@ function Card({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: GAP },
   card: {
     borderRadius: 22,
@@ -240,9 +240,9 @@ const styles = StyleSheet.create({
     paddingHorizontal: 30,
     borderRadius: 999,
     borderWidth: 1,
-    borderColor: 'rgba(21,27,39,0.2)',
+    borderColor: colors.fieldLine,
     minHeight: 48,
     justifyContent: 'center',
   },
   moreText: { fontSize: 12, letterSpacing: 2.2, fontWeight: '700' },
-});
+}));

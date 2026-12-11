@@ -13,7 +13,7 @@ export function ComingSoon({ title, message }: { title: string; message: string 
       <Text variant="eyebrow" color="goldInk">
         Coming soon
       </Text>
-      <Text variant="h2" color="navy800" accessibilityRole="header">
+      <Text variant="h2" color="navyInk" accessibilityRole="header">
         {title}
       </Text>
       <Text variant="body" color="muted">

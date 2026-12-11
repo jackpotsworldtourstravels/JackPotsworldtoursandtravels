@@ -117,6 +117,56 @@ def search_hotels(params: Mapping[str, Any], *, client: TBOHotelClient | None = 
     }
 
 
+def get_hotel_detail(hotel_id: str, params: Mapping[str, Any]) -> dict | None:
+    """Hotel detail for a supplier hotel ID (e.g. ``mock:AMOCK-12345-1``).
+
+    Returns a dict in the same shape as ``option_to_search_result`` (which the
+    frontend's hotel-details.js reads), or ``None`` if the provider is catalogue
+    (the caller handles catalogue hotels from the DB).
+    """
+    provider = active_provider()
+    if provider == CATALOGUE:
+        return None
+
+    parts = str(hotel_id).split(":", 1)
+    if len(parts) == 2:
+        _, hotel_code = parts
+    else:
+        hotel_code = hotel_id
+
+    check_in = params.get("check_in") or params.get("checkIn") or params.get("checkin")
+    check_out = params.get("check_out") or params.get("checkOut") or params.get("checkout")
+    nights = _nights(check_in, check_out)
+
+    if provider == MOCK:
+        from app.integrations.tbo_hotel.mock import MockTBOHotelClient
+
+        client = MockTBOHotelClient()
+        city = params.get("destination") or params.get("dest") or ""
+        options = client.search(city=str(city), check_in=check_in, check_out=check_out,
+                                pax_rooms=_pax_rooms(params))
+        match = next((o for o in options if o.hotel_code == hotel_code), None)
+        if not match:
+            return None
+        content_map = tbo_hotel_mapper.static_content(
+            client.hotel_details(hotel_code, city=str(city)))
+        return tbo_hotel_mapper.option_to_search_result(
+            match, content_map.get(hotel_code), nights=nights, provider=MOCK)
+
+    tbo = TBOHotelClient()
+    options = tbo.search(
+        check_in=check_in, check_out=check_out, hotel_codes=hotel_code,
+        guest_nationality=params.get("guest_nationality") or params.get("nationality") or "IN",
+        pax_rooms=_pax_rooms(params),
+    )
+    match = next((o for o in options if o.hotel_code == hotel_code), None)
+    if not match:
+        return None
+    content_map = tbo_hotel_mapper.static_content(tbo.hotel_details(hotel_code))
+    return tbo_hotel_mapper.option_to_search_result(
+        match, content_map.get(hotel_code), nights=nights, provider=TBO)
+
+
 def prebook(booking_code: str, *, client: TBOHotelClient | None = None):
     """Re-price a chosen room before Book (the authoritative NetAmount).
 

@@ -1108,6 +1108,167 @@ body:has(> #spHeader.sp-header) .sp-hero { padding-top: clamp(56px, 8vw, 104px);
 }
 
 /* ==========================================================================
+   THE ACCOUNT SUITE IN SIGNATURE (owner, 11 Dec 2026) — the same modal in the
+   redesign's look: a navy sidebar, a white pane, fields on the cool grey,
+   gold pill buttons, and spacing on one 4px step. Its own --ac-* tokens hold
+   fixed light values so pages without the Signature skin show the same look
+   (main.css and this file both define --bg and --muted at the root). On
+   Signature pages they follow the live tokens, which gives dark mode.
+   Overrides the block above by coming later at the same strength.
+   ========================================================================== */
+#accountModalOverlay {
+  --ac-pane: #FFFFFF; --ac-field: #F4F6FA; --ac-text: #0B1D35; --ac-muted: #5A6478;
+  --ac-border: #E3E7EF; --ac-fieldbd: #D5DBE6; --ac-accent: #D4AF5A; --ac-link: #8A6A1F;
+  --ac-onaccent: #0B1D35; --ac-chip: #FBF3DF; --ac-chiptext: #6B5114; --ac-pill: #0B1D35; --ac-pilltext: #FFFFFF;
+  --ac-side: #0B1D35; --ac-sidetext: #F7F3EA; --ac-sidemuted: #C9CFDA; --ac-gold: #E9CF8E;
+  --ac-danger: #B4372E; --ac-ok: #1E7A4C; --ac-ring: 0 0 0 3px rgba(212, 175, 90, .28);
+  --ac-sans: 'Plus Jakarta Sans', 'Montserrat', system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --ac-serif: 'Cormorant Garamond', Georgia, 'Times New Roman', serif;
+}
+body.sig #accountModalOverlay {
+  --ac-pane: var(--surface); --ac-field: var(--field); --ac-text: var(--text); --ac-muted: var(--muted);
+  --ac-border: var(--border); --ac-fieldbd: var(--fieldbd); --ac-accent: var(--accent); --ac-link: var(--link);
+  --ac-onaccent: var(--onaccent); --ac-chip: var(--chip); --ac-chiptext: var(--chiptext); --ac-pill: var(--pill); --ac-pilltext: var(--pilltext);
+}
+html[data-sig-theme="dark"] body.sig #accountModalOverlay {
+  --ac-side: #15171C; --ac-sidetext: #ECE7DC; --ac-sidemuted: #B8B2A5; --ac-gold: #CDB88A;
+  --ac-danger: #E58A80; --ac-ok: #7FCFA2; --ac-ring: 0 0 0 3px rgba(205, 184, 138, .3);
+}
+
+/* Frame */
+#accountModalOverlay .modal-card { background: var(--ac-pane); border-radius: 22px; border: 1px solid rgba(255, 255, 255, .08); font-family: var(--ac-sans); color: var(--ac-text); }
+#accountModalOverlay .acct-header { gap: 10px; padding: 28px 22px 20px; background: radial-gradient(ellipse 120% 80% at 0% 0%, rgba(212, 175, 90, .16), transparent 70%), var(--ac-side); }
+#accountModalOverlay .acct-header-avatar { width: 56px; height: 56px; font: 700 18px var(--ac-sans); color: #0B1D35; background: linear-gradient(135deg, #E9CF8E, #D4AF5A); box-shadow: 0 0 0 4px rgba(212, 175, 90, .2); }
+#accountModalOverlay .acct-header-name { margin-top: 4px; font: 500 24px/1.15 var(--ac-serif); color: var(--ac-sidetext); }
+#accountModalOverlay .acct-header-email { font-size: 12.5px; line-height: 1.4; color: var(--ac-sidemuted); }
+#accountModalOverlay .acct-tabs { padding: 10px 12px 20px; background: var(--ac-side); border-top: 1px solid rgba(255, 255, 255, .08); }
+html[data-sig-theme="dark"] body.sig #accountModalOverlay :is(.acct-header, .acct-tabs) { border-right: 1px solid var(--ac-border); }
+#accountModalOverlay .acct-tab { gap: 12px; margin: 2px 0; padding: 11px 14px; border-radius: 12px; font: 600 14px/1.2 var(--ac-sans); letter-spacing: 0; color: var(--ac-sidemuted); }
+#accountModalOverlay .acct-tab:hover { padding-left: 14px; background: rgba(255, 255, 255, .06); color: var(--ac-sidetext); }
+#accountModalOverlay .acct-tab.active { background: rgba(212, 175, 90, .16); color: var(--ac-gold); }
+#accountModalOverlay .acct-tab.active::before { background: var(--ac-accent); }
+#accountModalOverlay .acct-tab .dd-icon { flex: none; width: 18px; height: 18px; }
+#accountModalOverlay .acct-tab:focus-visible { outline: none; box-shadow: var(--ac-ring); }
+
+/* Pane: the close button sits in its top-right corner, so headings keep clear of it. */
+#accountModalOverlay .acct-panels { padding: 32px 40px 40px; background: var(--ac-pane); color: var(--ac-text); }
+#accountModalOverlay .acct-panel h2 { margin: 0 0 20px; padding-right: 56px; font: 500 34px/1.1 var(--ac-serif); letter-spacing: -.01em; color: var(--ac-text); }
+#accountModalOverlay .acct-section-head { display: flex; align-items: center; justify-content: space-between; gap: 16px; flex-wrap: wrap; margin: 0 0 8px; padding-right: 56px; }
+#accountModalOverlay .acct-section-head h2 { margin: 0; padding-right: 0; }
+#accountModalOverlay .acct-sub-note { margin: 0 0 20px; font-size: 14px; line-height: 1.55; color: var(--ac-muted); }
+#accountModalOverlay .modal-close { top: 22px; right: 22px; width: 40px; height: 40px; border: 1px solid var(--ac-border); background: var(--ac-pane); color: var(--ac-text); }
+#accountModalOverlay .modal-close:hover { background: var(--ac-text); color: var(--ac-pane); }
+#accountModalOverlay .modal-close:focus-visible { box-shadow: var(--ac-ring); }
+
+/* Fields: the search card's — grey field, soft border, gold focus. */
+#accountModalOverlay .acct-form-grid { gap: 0 16px; max-width: 720px; }
+#accountModalOverlay .acct-form-field label { color: var(--ac-muted); }
+#accountModalOverlay .acct-form-field :is(input, select, textarea) {
+  min-height: 54px; border-radius: 12px; border: 1px solid var(--ac-fieldbd); background-color: var(--ac-field); color: var(--ac-text); font: 500 15px var(--ac-sans);
+}
+#accountModalOverlay .acct-form-field :is(input, select, textarea):focus { border-color: var(--ac-accent); background-color: var(--ac-pane); box-shadow: var(--ac-ring); outline: none; }
+#accountModalOverlay .acct-form-field input[readonly], #accountModalOverlay .acct-form-field :is(input, select):disabled { background-color: var(--ac-field); color: var(--ac-muted); }
+#accountModalOverlay .acct-form-field.af-float label { left: 15px; top: 17px; font: 600 14px/1.2 var(--ac-sans); letter-spacing: 0; text-transform: none; color: var(--ac-muted); }
+#accountModalOverlay .acct-form-field.af-float :is(input, select) { padding: 22px 15px 8px; }
+#accountModalOverlay .acct-form-field.af-float input:focus + label,
+#accountModalOverlay .acct-form-field.af-float input:not(:placeholder-shown) + label,
+#accountModalOverlay .acct-form-field.af-float select:focus + label,
+#accountModalOverlay .acct-form-field.af-filled label { transform: translateY(-10px) scale(.76); color: var(--ac-link); }
+#accountModalOverlay .acct-form-field.af-req label::after { color: var(--ac-danger); }
+#accountModalOverlay .acct-form-field.af-invalid :is(input, select) { border-color: var(--ac-danger); box-shadow: 0 0 0 3px color-mix(in srgb, var(--ac-danger) 18%, transparent); }
+#accountModalOverlay .acct-form-field.af-invalid label { color: var(--ac-danger); }
+#accountModalOverlay .af-err { margin-top: 6px; font-size: 12.5px; line-height: 1.45; font-weight: 600; color: var(--ac-danger); }
+#accountModalOverlay .af-err[hidden] { display: none; }
+#accountModalOverlay input[type="date"]::-webkit-calendar-picker-indicator { opacity: .7; cursor: pointer; }
+
+/* Buttons: gold pill to act, navy pill to add, outline for the rest. Sentence case, like the search card. */
+#accountModalOverlay .btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 46px; padding: 0 24px; border-radius: 999px;
+  border: 1px solid transparent; font: 700 14px/1 var(--ac-sans); letter-spacing: 0; text-transform: none; white-space: nowrap;
+  background: var(--ac-pane); color: var(--ac-text); border-color: var(--ac-fieldbd); }
+#accountModalOverlay .btn-sm { min-height: 40px; padding: 0 18px; font-size: 13.5px; }
+#accountModalOverlay .btn:hover { transform: translateY(-1px); border-color: var(--ac-accent); }
+#accountModalOverlay .btn:disabled { opacity: .5; cursor: not-allowed; transform: none; }
+#accountModalOverlay .btn:focus-visible { box-shadow: var(--ac-ring); }
+#accountModalOverlay :is(.btn-coral, .btn-primary) { background: var(--ac-accent); color: var(--ac-onaccent); border-color: var(--ac-accent); box-shadow: 0 10px 22px -14px rgba(212, 175, 90, .9); }
+#accountModalOverlay :is(.btn-coral, .btn-primary):hover { filter: brightness(1.04); }
+#accountModalOverlay .btn-navy { background: var(--ac-pill); color: var(--ac-pilltext); border-color: var(--ac-pill); }
+#accountModalOverlay .btn-danger { background: transparent; color: var(--ac-danger); border-color: color-mix(in srgb, var(--ac-danger) 40%, transparent); }
+#accountModalOverlay .btn-danger:hover { border-color: var(--ac-danger); }
+#accountModalOverlay .btn .btn-ic, #accountModalOverlay .btn svg { flex: none; width: 16px; height: 16px; }
+#accountModalOverlay .acct-msg { margin-top: 10px; font-size: 13.5px; line-height: 1.45; color: var(--ac-ok); }
+#accountModalOverlay .acct-msg:empty { display: none; }
+#accountModalOverlay .acct-msg.error, #accountModalOverlay #acctTravellerMsg { color: var(--ac-danger); }
+#accountModalOverlay .acct-form-actions { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; margin-top: 4px; }
+
+/* Rows and cards */
+#accountModalOverlay .acct-row { gap: 14px; margin-bottom: 12px; padding: 16px 18px; border-radius: 16px; background: var(--ac-pane); border: 1px solid var(--ac-border); box-shadow: 0 1px 2px rgba(11, 29, 53, .04); }
+#accountModalOverlay .acct-row:hover { box-shadow: 0 12px 26px -18px rgba(11, 29, 53, .35); border-color: color-mix(in srgb, var(--ac-accent) 55%, var(--ac-border)); }
+#accountModalOverlay .acct-row .ar-icon { flex: none; width: 44px; height: 44px; display: grid; place-items: center; border-radius: 12px; background: var(--ac-chip); color: var(--ac-chiptext); }
+#accountModalOverlay .acct-row .ar-icon svg { width: 20px; height: 20px; }
+#accountModalOverlay .acct-row .ar-main { min-width: 0; }
+#accountModalOverlay .acct-row .ar-title { font: 700 15.5px/1.3 var(--ac-sans); color: var(--ac-text); }
+#accountModalOverlay .acct-row .ar-sub { margin-top: 3px; font-size: 13px; line-height: 1.45; color: var(--ac-muted); }
+#accountModalOverlay .acct-row .ar-amount { font: 700 17px var(--ac-sans); color: var(--ac-text); }
+#accountModalOverlay .acct-row .ar-note-actions { flex: none; gap: 8px !important; }
+#accountModalOverlay .acct-empty { padding: 36px 24px; border-radius: 16px; border: 1px dashed var(--ac-fieldbd); background: var(--ac-field); color: var(--ac-muted); font-size: 14px; line-height: 1.5; text-align: center; }
+#accountModalOverlay .acct-table-wrap { border-radius: 16px; background: var(--ac-pane); border: 1px solid var(--ac-border); box-shadow: none; }
+#accountModalOverlay .acct-table th { color: var(--ac-muted); border-bottom-color: var(--ac-border); }
+#accountModalOverlay .acct-table td { color: var(--ac-text); border-bottom-color: var(--ac-border); }
+#accountModalOverlay .acct-notif-item { border-radius: 14px; background: var(--ac-pane); border: 1px solid var(--ac-border); color: var(--ac-text); }
+#accountModalOverlay .acct-notif-item.unread { border-color: color-mix(in srgb, var(--ac-accent) 60%, var(--ac-border)); background: var(--ac-chip); box-shadow: inset 3px 0 0 var(--ac-accent); }
+#accountModalOverlay .acct-notif-item .nt { color: var(--ac-text); }
+#accountModalOverlay .acct-notif-clearbar { background: linear-gradient(color-mix(in srgb, var(--ac-pane) 0%, transparent), var(--ac-pane) 45%); }
+#accountModalOverlay .acct-pref-row { color: var(--ac-text); }
+#accountModalOverlay .acct-star-input span.active { color: var(--ac-accent); }
+
+/* Saved Travelers: step 1 picks the type, step 2 is the details. */
+#accountModalOverlay .acct-traveller-form { margin: 0 0 24px; padding: 22px 22px 20px; border-radius: 18px; background: var(--ac-pane); border: 1px solid var(--ac-border); box-shadow: 0 18px 40px -30px rgba(11, 29, 53, .4); }
+#accountModalOverlay .acct-traveller-form fieldset { min-width: 0; margin: 0; padding: 0; border: 0; }
+#accountModalOverlay .acct-ttype { margin-bottom: 20px !important; }
+#accountModalOverlay .acct-ttype legend { margin: 0 0 12px; padding: 0; font: 700 15px/1.3 var(--ac-sans); color: var(--ac-text); }
+#accountModalOverlay .acct-ttype-opts { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; max-width: 720px; }
+#accountModalOverlay .acct-ttype-opt { position: relative; display: flex; align-items: center; gap: 12px; min-width: 0; padding: 14px 16px; border-radius: 14px;
+  border: 1.5px solid var(--ac-fieldbd); background: var(--ac-field); cursor: pointer; transition: border-color .2s ease, background-color .2s ease, box-shadow .2s ease; }
+#accountModalOverlay .acct-ttype-opt:hover { border-color: var(--ac-accent); }
+#accountModalOverlay .acct-ttype-opt input { position: absolute; inset: 0; margin: 0; opacity: 0; cursor: pointer; }
+#accountModalOverlay .acct-ttype-opt .tt-ico { flex: none; width: 40px; height: 40px; display: grid; place-items: center; border-radius: 12px; background: var(--ac-chip); color: var(--ac-chiptext); transition: background-color .2s ease, color .2s ease; }
+#accountModalOverlay .acct-ttype-opt .tt-ico svg { width: 20px; height: 20px; }
+#accountModalOverlay .acct-ttype-opt .tt-txt { display: grid; gap: 2px; min-width: 0; }
+#accountModalOverlay .acct-ttype-opt b { font: 700 15px/1.2 var(--ac-sans); color: var(--ac-text); }
+#accountModalOverlay .acct-ttype-opt small { font-size: 12.5px; line-height: 1.3; color: var(--ac-muted); }
+#accountModalOverlay .acct-ttype-opt:has(input:checked) { border-color: var(--ac-accent); background: var(--ac-chip); box-shadow: var(--ac-ring); }
+#accountModalOverlay .acct-ttype-opt:has(input:checked) .tt-ico { background: var(--ac-accent); color: var(--ac-onaccent); }
+#accountModalOverlay .acct-ttype-opt:has(input:focus-visible) { box-shadow: var(--ac-ring); border-color: var(--ac-accent); }
+#accountModalOverlay .acct-ttype-hint { display: flex; align-items: center; gap: 8px; margin: 12px 0 0; font-size: 13px; line-height: 1.4; color: var(--ac-muted); }
+#accountModalOverlay .acct-ttype-hint[hidden] { display: none; }
+#accountModalOverlay .acct-ttype-hint svg { flex: none; width: 16px; height: 16px; color: var(--ac-link); }
+#accountModalOverlay .acct-tfields { transition: opacity .2s ease; }
+#accountModalOverlay .acct-tfields:disabled { opacity: .5; }
+#accountModalOverlay .acct-tfields:disabled :is(input, select, label) { cursor: not-allowed; }
+
+@media (max-width: 760px) {
+  #accountModalOverlay .modal-card { border-radius: 18px; }
+  #accountModalOverlay .acct-header { gap: 12px; padding: 18px 64px 12px 18px; }
+  #accountModalOverlay .acct-header-name { margin-top: 0; font-size: 21px; }
+  #accountModalOverlay .acct-tabs { gap: 6px; padding: 8px 12px 10px; border-top: 1px solid rgba(255, 255, 255, .08); }
+  #accountModalOverlay .acct-tab { flex: none; margin: 0; padding: 10px 14px; font-size: 13.5px; }
+  #accountModalOverlay .modal-close { top: 18px; right: 16px; }
+  #accountModalOverlay .acct-panels { padding: 22px 16px 28px; }
+  #accountModalOverlay .acct-panel h2 { margin-bottom: 16px; padding-right: 0; font-size: 28px; }
+  #accountModalOverlay .acct-section-head { padding-right: 0; }
+  #accountModalOverlay .acct-traveller-form { padding: 16px 14px; border-radius: 16px; }
+  #accountModalOverlay .acct-row { flex-wrap: wrap; padding: 14px; }
+  #accountModalOverlay .acct-row .ar-main { flex: 1 1 0; }
+  #accountModalOverlay .acct-row .ar-note-actions { flex: 1 0 100%; justify-content: flex-end; }
+}
+@media (max-width: 560px) {
+  #accountModalOverlay .acct-ttype-opts { gap: 8px; }
+  #accountModalOverlay .acct-ttype-opt { flex-direction: column; justify-content: flex-start; gap: 8px; padding: 12px 6px; text-align: center; }
+  #accountModalOverlay .acct-ttype-opt .tt-txt { justify-items: center; }
+  #accountModalOverlay .acct-ttype-opt small { font-size: 11.5px; }
+}
+
+/* ==========================================================================
    THE SIGN-IN DIALOG (index.html #authModal .auth-split) — its left panel in
    the design system. The form on the right keeps every id and handler; it
    takes the system's type and its one primary action.

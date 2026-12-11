@@ -1,4 +1,4 @@
-"""merge platform heads — main (0109_visa_callbacks) + hotel stack (0126_ad_banners).
+"""merge platform heads — main (0113_hotel_seed_coordinates) + hotel stack (0126_ad_banners).
 
 Strategy-C hotel-platform integration. Production's main lineage ended at
 ``0109_visa_callbacks`` (supplier_api_calls -> visa -> travel_insurance ->
@@ -24,7 +24,7 @@ import sqlalchemy as sa  # noqa: F401
 # revision identifiers, used by Alembic.
 revision: str = "0127_merge_platform_heads"
 down_revision: Union[str, Sequence[str], None] = (
-    "0109_visa_callbacks",
+    "0113_hotel_seed_coordinates",
     "0126_ad_banners",
 )
 branch_labels: Union[str, Sequence[str], None] = None

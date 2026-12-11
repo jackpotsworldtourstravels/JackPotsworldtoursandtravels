@@ -356,7 +356,7 @@ const fakeRoot = fields => ({ querySelector: sel => fields[sel] || null });
       'while loading -> the empty slot only, nothing visible (no flicker)');
 
     const empty = harness({ list: [] }).m.bkfSavedPickerHtml(0);
-    check(/no saved travellers/i.test(empty), 'loaded but empty -> an invite to save');
+    check(/no saved travelers/i.test(empty), 'loaded but empty -> an invite to save');
 
     const loaded = harness({ list: [TRAVELLER] }).m.bkfSavedPickerHtml(2);
     check(loaded.includes('data-saved-pick="2"'), 'the select is bound to this passenger index');

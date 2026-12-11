@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { EmptyState, Text } from '@/components';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import { formatShortDate } from '@/utils/dates';
 
 import { useTripDraft } from './draft';
@@ -84,7 +84,7 @@ export function PassengerTabs({ people, active, onChange }: { people: { index: n
             style={[styles.person, on && styles.personOn]}
           >
             <View style={[styles.avatar, on && styles.avatarOn]}>
-              <Text variant="caption" chrome color={on ? 'white' : 'navy900'} style={styles.badgeText}>
+              <Text variant="caption" chrome color={on ? 'white' : 'ink'} style={styles.badgeText}>
                 {p.name
                   .split(/\s+/)
                   .slice(0, 2)
@@ -137,13 +137,13 @@ export function useHasTrip(): boolean {
   return useTripDraft().search !== null;
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   notice: {
     flexDirection: 'row',
     alignItems: 'center',
     gap: spacing.s2,
-    backgroundColor: '#FFFCF4',
+    backgroundColor: colors.goldTintSoft,
     borderWidth: 1,
     borderColor: '#F1D9A6',
     borderRadius: 12,
@@ -177,4 +177,4 @@ const styles = StyleSheet.create({
   personOn: { borderWidth: 2, borderColor: colors.primary },
   avatar: { width: 30, height: 30, borderRadius: 15, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   avatarOn: { backgroundColor: colors.primary },
-});
+}));

@@ -3,7 +3,7 @@ import type { ReactNode } from 'react';
 import { Modal, Pressable, SectionList, StyleSheet, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 
 import { Text } from './Text';
 
@@ -112,7 +112,7 @@ export function SearchListScreen({
               >
                 {item.code ? (
                   <View style={styles.code}>
-                    <Text variant="bodyStrong" color="navy900" chrome style={styles.codeText}>
+                    <Text variant="bodyStrong" color="ink" chrome style={styles.codeText}>
                       {item.code}
                     </Text>
                   </View>
@@ -146,7 +146,7 @@ export function SearchListScreen({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1, minWidth: 0 },
   dim: { opacity: 0.6 },
@@ -180,4 +180,4 @@ const styles = StyleSheet.create({
   code: { width: 46, height: 34, borderRadius: radius.sm, backgroundColor: colors.sand, alignItems: 'center', justifyContent: 'center' },
   codeText: { fontFamily: fontFamily.sansExtraBold, fontSize: 13 },
   empty: { padding: spacing.s6 },
-});
+}));

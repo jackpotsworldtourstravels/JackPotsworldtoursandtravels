@@ -17,7 +17,7 @@ import { resolveHotelPhoto } from '@/features/media/hotelPhoto';
 import { StayFields } from '@/features/search/StayFields';
 import { normaliseParty, partySummary, type Party } from '@/features/search/party';
 import { defaultStay, stayFromParams, stayProblem, type StayDates } from '@/features/search/stay';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import type { RoomOption } from '@/types/booking';
 import { nightsBetween } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
@@ -348,7 +348,7 @@ export default function HotelDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s3 },
@@ -363,4 +363,4 @@ const styles = StyleSheet.create({
   grid: { flexDirection: 'row', flexWrap: 'wrap', rowGap: spacing.s3 },
   amenity: { width: '50%', flexDirection: 'row', alignItems: 'center', gap: spacing.s2, paddingRight: spacing.s2 },
   policies: { paddingVertical: 0, borderRadius: radius.md },
-});
+}));

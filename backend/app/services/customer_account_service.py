@@ -18,6 +18,8 @@ from app.models_customer import (
     CustomerBooking,
     CustomerBookingPayment,
     CustomerBookingStatus,
+    CustomerCabBooking,
+    CustomerCabBookingPayment,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
     CustomerNotification,
@@ -132,6 +134,17 @@ def _collect_payments(db: Session, customer: Customer) -> list[dict]:
         .where(CustomerPackageBooking.customer_id == customer.customer_id)
     ).all()
     entries.extend(_payment_entry("package", p, ref) for p, ref in package)
+
+    # Cab (Stage 3): the same ownership filter -- the booking's customer_id.
+    cab = db.execute(
+        select(CustomerCabBookingPayment, CustomerCabBooking.booking_ref)
+        .join(
+            CustomerCabBooking,
+            CustomerCabBooking.customer_cab_booking_id == CustomerCabBookingPayment.cab_booking_id,
+        )
+        .where(CustomerCabBooking.customer_id == customer.customer_id)
+    ).all()
+    entries.extend(_payment_entry("cab", p, ref) for p, ref in cab)
 
     # Newest first, with a stable tie-break so the order is deterministic across
     # runs and engines (two payments at the same instant never swap places, so

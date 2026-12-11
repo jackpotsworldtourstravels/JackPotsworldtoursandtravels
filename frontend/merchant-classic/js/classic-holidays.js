@@ -16,8 +16,8 @@ function clInitHolidays() {
     <div class="cl-panel">
       <div class="cl-blank">
         <span class="cl-blank-ico">${clIco('sun', { size: 26 })}</span>
-        <b>Holiday Packages</b>
-        <p>Holiday packages will be available soon.</p>
+        <b>Tour Packages</b>
+        <p>Tour packages will be available soon.</p>
       </div>
     </div>`;
 }

@@ -1,9 +1,9 @@
 import type { Href } from 'expo-router';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Text } from '@/components';
 import { couponHeadline } from '@/features/discovery/cards';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import type { Coupon } from '@/types/discovery';
 
 export type OfferProduct = 'hotel' | 'package' | 'flight';
@@ -80,7 +80,7 @@ export function VoucherCard({ coupon, product, compact = false, onUse }: { coupo
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   card: { flexDirection: 'row', backgroundColor: colors.surface, borderRadius: 18, overflow: 'hidden', minHeight: 104 },
   compact: { width: 252, minHeight: 84 },
   pressed: { opacity: 0.85 },
@@ -108,4 +108,4 @@ const styles = StyleSheet.create({
   code: { borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.gold, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3, alignSelf: 'flex-start' },
   codeText: { fontFamily: fontFamily.sansExtraBold, letterSpacing: 0.8 },
   use: { marginLeft: 'auto', fontFamily: fontFamily.sansExtraBold },
-});
+}));

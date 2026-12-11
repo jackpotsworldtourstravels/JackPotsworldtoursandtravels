@@ -180,6 +180,71 @@ def test_search_maps_into_the_internal_flight_shape():
     assert f["supplier"] == "tbo" and f["supplier_is_lcc"] is True
 
 
+def _connecting_result(*, accumulated=None):
+    """A two-segment (one-stop) result with a real layover between the legs."""
+    node = {
+        "ResultIndex": "OB9", "Source": 6, "IsLCC": True, "IsRefundable": False,
+        "ResultFareType": "RegularFare", "LastTicketDate": None,
+        "Fare": {"Currency": "INR", "BaseFare": 6000, "Tax": 900,
+                 "PublishedFare": 6900, "OfferedFare": 6800},
+        "Segments": [[
+            {"Duration": 60,
+             "Airline": {"AirlineCode": "6E", "AirlineName": "IndiGo", "FlightNumber": "101"},
+             "Origin": {"Airport": {"AirportCode": "HYD"}, "DepTime": "2026-10-10T06:00:00"},
+             "Destination": {"Airport": {"AirportCode": "BOM"}, "ArrTime": "2026-10-10T07:00:00"}},
+            {"Duration": 120,
+             "Airline": {"AirlineCode": "6E", "AirlineName": "IndiGo", "FlightNumber": "202"},
+             "Origin": {"Airport": {"AirportCode": "BOM"}, "DepTime": "2026-10-10T08:00:00"},
+             "Destination": {"Airport": {"AirportCode": "DEL"}, "ArrTime": "2026-10-10T10:00:00"}},
+        ]],
+    }
+    if accumulated is not None:
+        node["AccumulatedDuration"] = accumulated
+    return schemas.parse_result(node)
+
+
+def test_connecting_flight_duration_includes_the_layover():
+    # Bug B3: the old mapper summed segment Durations (60+120=180) and lost the
+    # 60-minute layover. The true journey is 06:00 -> 10:00 = 240 minutes.
+    f = mapper.result_to_flight(_connecting_result(), TRACE)
+    assert f["stops"] == 1
+    assert f["durationMinutes"] == 240            # not 180 (the old segment sum)
+    assert f["durationLabel"] == "4h 00m"
+
+
+def test_accumulated_duration_wins_when_tbo_provides_it():
+    # TBO's own end-to-end figure is authoritative; prefer it over any computed one.
+    f = mapper.result_to_flight(_connecting_result(accumulated=255), TRACE)
+    assert f["durationMinutes"] == 255
+
+
+def test_result_detail_enrichment_surfaces_terminals_seats_family_operator():
+    node = {
+        "ResultIndex": "OB5", "Source": 6, "IsLCC": True, "IsRefundable": True,
+        "ResultFareType": "RegularFare",
+        "FareClassification": {"Type": "Value", "Color": "#0a0"},
+        "Fare": {"Currency": "INR", "OfferedFare": 5000, "PublishedFare": 5300},
+        "Segments": [[
+            {"Duration": 60, "NoOfSeatAvailable": 3,
+             "Airline": {"AirlineCode": "AI", "AirlineName": "Air India", "FlightNumber": "101"},
+             "Origin": {"Airport": {"AirportCode": "HYD", "Terminal": "T1"}, "DepTime": "2026-10-10T06:00:00"},
+             "Destination": {"Airport": {"AirportCode": "BOM", "Terminal": "T2"}, "ArrTime": "2026-10-10T07:00:00"}},
+            {"Duration": 120, "NoOfSeatAvailable": 9,
+             "Airline": {"AirlineCode": "AI", "AirlineName": "Air India", "FlightNumber": "202",
+                         "OperatingCarrier": "9I"},
+             "Origin": {"Airport": {"AirportCode": "BOM", "Terminal": "T2"}, "DepTime": "2026-10-10T08:00:00"},
+             "Destination": {"Airport": {"AirportCode": "DEL", "Terminal": "T3"}, "ArrTime": "2026-10-10T10:00:00"}},
+        ]],
+    }
+    f = mapper.result_to_flight(schemas.parse_result(node), TRACE)
+    assert f["origin"]["terminal"] == "T1" and f["destination"]["terminal"] == "T3"
+    assert f["seatsLeft"] == 3 and f["seatsLow"] is True          # min across legs
+    assert f["fareFamily"] == "Value"
+    # Per-leg detail covers both flight numbers + the codeshare operator.
+    assert [s["flightNumber"] for s in f["segmentsDetail"]] == ["AI 101", "AI 202"]
+    assert f["segmentsDetail"][1]["operatingCarrier"] == "9I"
+
+
 def test_offer_handle_round_trips_and_rejects_malformed():
     h = mapper.offer_handle(TRACE, "OB1")
     assert mapper.parse_offer_handle(h) == (TRACE, "OB1")

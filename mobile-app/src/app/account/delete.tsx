@@ -102,7 +102,7 @@ function AlreadyAsked({ ticket }: { ticket: SupportTicket }) {
   const router = useRouter();
   return (
     <Card style={styles.card}>
-      <Text variant="h3" color="navy800" accessibilityRole="header">
+      <Text variant="h3" color="navyInk" accessibilityRole="header">
         You’ve already asked us to delete your account
       </Text>
       <Text variant="body" color="ink2">
@@ -118,7 +118,7 @@ function AskedByEmail({ askedAt }: { askedAt: string }) {
   const router = useRouter();
   return (
     <Card style={styles.card}>
-      <Text variant="h3" color="navy800" accessibilityRole="header">
+      <Text variant="h3" color="navyInk" accessibilityRole="header">
         You’ve already asked us to delete your account
       </Text>
       <Text variant="body" color="ink2">

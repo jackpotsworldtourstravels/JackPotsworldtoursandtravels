@@ -231,6 +231,17 @@ class TBOHotelRoom:
     cancel_policies: tuple[Mapping[str, Any], ...]
     raw: Mapping[str, Any] = field(default=None, repr=False)  # type: ignore[assignment]
 
+    @property
+    def price(self) -> float | None:
+        """What this room costs, from whichever price field TBO sent.
+
+        Search rooms carry only ``TotalFare`` / ``TotalTax`` — no ``NetAmount``
+        (verified live 2026-12-10) — while PreBook carries both. So read
+        ``NetAmount`` when present and fall back to ``TotalFare``. The price to
+        BOOK at is still PreBook's NetAmount, never this.
+        """
+        return self.net_amount if self.net_amount is not None else self.total_fare
+
 
 def _room(node: Mapping[str, Any]) -> TBOHotelRoom:
     names = node.get("Name")

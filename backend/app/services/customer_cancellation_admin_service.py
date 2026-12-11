@@ -248,6 +248,14 @@ def decide(
                 except booking_service.StatusChangeRefused:
                     db.rollback()
                     return "booking_not_cancellable"
+                if product == "cab" and refund_amount is None and row.refund_amount is None:
+                    # Cab only (Stage 3): with no amount entered, default to the
+                    # booking's own frozen cancellation policy as of when the
+                    # customer asked -- what an online cancellation would have
+                    # refunded. Other products are unchanged.
+                    from app.services import customer_cab_admin_service as cab_desk  # noqa: PLC0415
+
+                    refund_amount = cab_desk.policy_refund_for_request(db, booking, row.created_at)
         if refund_amount is not None:
             row.refund_amount = refund_amount
 

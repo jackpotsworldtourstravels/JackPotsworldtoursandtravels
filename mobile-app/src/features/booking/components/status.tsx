@@ -3,7 +3,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 
 import { Card } from '@/components/Card';
 import { Text } from '@/components/Text';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import type { AnyBooking } from '@/types/booking';
 import { formatLongDate } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
@@ -108,7 +108,7 @@ export function BookingRowCard({ booking, onPress }: { booking: AnyBooking; onPr
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   badge: { flexDirection: 'row', alignItems: 'center', gap: 5, alignSelf: 'flex-start', paddingHorizontal: 10, height: 24, borderRadius: radius.pill },
   badgeText: { fontFamily: fontFamily.sansBold },
   pressed: { opacity: 0.9 },
@@ -117,4 +117,4 @@ const styles = StyleSheet.create({
   icon: { width: 40, height: 40, borderRadius: radius.md, backgroundColor: colors.bg, alignItems: 'center', justifyContent: 'center' },
   rowText: { flex: 1, gap: 3 },
   foot: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s3, paddingTop: spacing.s3, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
-});
+}));

@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { PriceTag, Screen, StickyFooter, Text } from '@/components';
 import { passengerName, seated, tripDraft, useTripDraft } from '@/features/flights/preview/draft';
 import { BAGGAGE_OPTIONS, rupees, tripTotals } from '@/features/flights/preview/extras';
 import { NoTrip, PassengerTabs, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 /** EXTRA BAGGAGE. What each ticket already includes, then extra check-in weight per traveller, for every flight. */
 export default function FlightBaggageScreen() {
@@ -116,7 +116,7 @@ export default function FlightBaggageScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   included: { backgroundColor: colors.navy900, borderRadius: 18, padding: spacing.s4, gap: spacing.s3 },
@@ -125,7 +125,7 @@ const styles = StyleSheet.create({
   box: { flex: 1, backgroundColor: colors.navy800, borderRadius: 14, padding: spacing.s3, gap: 4 },
   grid: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   option: { flexGrow: 1, flexBasis: '30%', minHeight: 84, borderRadius: 16, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface, alignItems: 'center', justifyContent: 'center', gap: 2 },
-  optionOn: { borderWidth: 2, borderColor: colors.gold, backgroundColor: '#FFFCF4' },
+  optionOn: { borderWidth: 2, borderColor: colors.gold, backgroundColor: colors.goldTintSoft },
   tick: { position: 'absolute', top: 8, right: 8, width: 20, height: 20, borderRadius: 10, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   note: { flexDirection: 'row', gap: spacing.s2, alignItems: 'flex-start' },
-});
+}));

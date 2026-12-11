@@ -16,7 +16,7 @@ function SessionList() {
     <View style={styles.list}>
       {sessions.data.map((s) => (
         <Card key={s.id} style={styles.item}>
-          <Text variant="bodyStrong" color="navy800">
+          <Text variant="bodyStrong" color="navyInk">
             {describeSession(s)}
           </Text>
           <Text variant="small" color="muted">

@@ -208,6 +208,8 @@ const sectionTitles = {
   'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements', 'visa-support': 'Visa Support',
   'b2c-services': 'Service Management',
   'b2c-advertisements': 'Advertisement Banners',
+  'cab-dashboard': 'Cab Dashboard', 'cab-bookings': 'Cab Bookings', 'cab-drivers': 'Drivers',
+  'cab-vehicles': 'Vehicles', 'cab-suppliers': 'Cab Suppliers', 'cab-pricing': 'Cab Pricing',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
      admin-gaming-enquiries.js. Each gets its own topbar title even though
      all four share section-gaming-tour-enquiries. */
@@ -247,6 +249,8 @@ const B2C_RELOAD_ON_VISIT = new Set([
   /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
   'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents', 'visa-support',
   'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-advertisements',
+  /* Cab Management (admin-cab.js) re-reads /api/admin/cabs on each visit. */
+  'cab-dashboard', 'cab-bookings', 'cab-drivers', 'cab-vehicles', 'cab-suppliers', 'cab-pricing',
 ]);
 function navigateToSection(name, onArrive) {
   /* The single Travel Insurance item became a menu (2026-12-05); a remembered
@@ -486,6 +490,14 @@ function loadSection(name) {
      admin-b2c-advertisements.js, loaded after this file. CRUD + lifecycle +
      preview + aggregate stats; writes need b2c.advertisements.manage. */
   if (name === 'b2c-advertisements') return initB2CAdvertisements();
+  /* Cab Management. Defined in admin-cab.js, loaded after this file; every
+     screen reads /api/admin/cabs. */
+  if (name === 'cab-dashboard') return initCabDashboard();
+  if (name === 'cab-bookings') return initCabBookings();
+  if (name === 'cab-drivers') return initCabDrivers();
+  if (name === 'cab-vehicles') return initCabVehicles();
+  if (name === 'cab-suppliers') return initCabSuppliers();
+  if (name === 'cab-pricing') return initCabPricing();
   /* Every module in the B2C Management tree has its own screen; there are no
      placeholder screens left to route. */
 }

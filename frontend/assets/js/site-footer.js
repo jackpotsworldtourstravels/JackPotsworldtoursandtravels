@@ -47,7 +47,7 @@ const SiteFooter = (function () {
       ['Flights',                 '/flights'],
       ['Hotels',                  '/hotels'],
       ['Villas & Homestays',      '/villas'],
-      ['Holiday Packages',        '/packages'],
+      ['Tour Packages',           '/packages'],
       ['Trains',                  '/trains'],
       ['Buses',                   '/buses'],
       ['Cabs',                    '/cabs'],

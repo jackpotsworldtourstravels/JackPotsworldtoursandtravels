@@ -35,6 +35,7 @@ from app.models_customer import (
     Customer,
     CustomerAuditLog,
     CustomerBookingPayment,
+    CustomerCabBookingPayment,
     CustomerBookingStatus,
     CustomerPackageBookingPayment,
     CustomerHotelBooking,
@@ -104,7 +105,9 @@ def hdb():
         CustomerHotelBookingPayment.__table__, CustomerNotification.__table__,
         CustomerAuditLog.__table__,
         # Looked up (empty) by find_payment, which checks every product.
-        CustomerPackageBookingPayment.__table__, CustomerBookingPayment.__table__,
+        CustomerPackageBookingPayment.__table__,
+        # Cabs (0110): find_payment looks in every product's table.
+        CustomerCabBookingPayment.__table__, CustomerBookingPayment.__table__,
         # H2 Phase 1: confirming/cancelling a hotel booking finalises/releases its
         # reservations (an UPDATE on this table), so it must exist here.
         CustomerHotelBookingReservation.__table__, CustomerHotelRoomInventory.__table__,

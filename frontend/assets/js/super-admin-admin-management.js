@@ -345,6 +345,8 @@ const SA_B2C_SCOPES = [
   ['b2c.visa.manage',        'Visa desk — work enquiries (status, requests, customer emails) and edit the visa catalogue'],
   ['b2c.insurance.view',     'Travel Insurance desk — view enquiries, traveller passports, quotes and policy PDFs'],
   ['b2c.insurance.manage',   'Travel Insurance desk — quote, record payments, issue and cancel policies, email customers'],
+  ['b2c.cabs.view',          'Cab desk — view cab bookings, drivers, vehicles, suppliers and the rate card'],
+  ['b2c.cabs.manage',        'Cab desk — assign drivers, change trip status, cancel bookings, edit the fleet (pricing writes also need Suppliers & Pricing)'],
   ['b2c.payments.verify',    'Verify B2C payments / reconciliation'],
   ['b2c.reports.view',       'View B2C reports and the B2C dashboard'],
   ['b2c.reports.export',     'Export B2C reports'],

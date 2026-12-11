@@ -60,6 +60,7 @@ from app.config import settings
 from app.models_customer import (
     Customer,
     CustomerBookingPayment,
+    CustomerCabBookingPayment,
     CustomerCancellationRequest,
     CustomerHotelBookingPayment,
     CustomerPackageBookingPayment,
@@ -134,6 +135,8 @@ _PAYMENT_MODELS = {
     CustomerBookingPayment.__tablename__: (CustomerBookingPayment, "customer_booking_payment_id"),
     CustomerHotelBookingPayment.__tablename__: (CustomerHotelBookingPayment, "customer_hotel_booking_payment_id"),
     CustomerPackageBookingPayment.__tablename__: (CustomerPackageBookingPayment, "customer_package_booking_payment_id"),
+    # Cab (Stage 3). The DB CHECK ck_refund_attempt_payment_table allows it (0110).
+    CustomerCabBookingPayment.__tablename__: (CustomerCabBookingPayment, "customer_cab_booking_payment_id"),
 }
 
 
