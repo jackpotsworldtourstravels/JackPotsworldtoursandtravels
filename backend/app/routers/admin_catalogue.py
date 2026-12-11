@@ -9,7 +9,7 @@ from __future__ import annotations
 
 from fastapi import APIRouter, Depends, HTTPException, Query, status
 
-from app.auth.rbac import P, require_scope
+from app.auth.rbac import P, require, require_scope
 from app.models_v2 import User
 from app.schemas.catalogue_admin import FlightSupplierStatus, ImageChoice
 from app.services import catalogue_flight_admin_service, catalogue_images

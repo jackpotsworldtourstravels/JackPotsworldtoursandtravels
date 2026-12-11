@@ -80,6 +80,9 @@
      reach Flights, the Explore band or the shared booking engine. -->
 <link rel="stylesheet" href="assets/css/hotel.css?v=38346e21f2">
 <link rel="stylesheet" href="assets/css/hotel-photo.css?v=70468af40c">
+<!-- H3.2 Map view. Leaflet's own CSS is vendored and loaded lazily by hotel-map.js
+     the first time the map is opened; this is only the toggle/pin/layout skin. -->
+<link rel="stylesheet" href="assets/css/hotel-map.css?v=d57d0025a6">
 <!-- The profile chip + dropdown, shared by every page with a header. -->
 <link rel="stylesheet" href="assets/css/profile-menu.css?v=3442d0b80a">
 <!-- The company footer, one stylesheet for every page that renders it. -->
@@ -226,6 +229,19 @@
             </div>
             <div class="hr-toolbar">
               <span class="hr-results-count" id="hrCount" aria-live="polite"></span>
+              <!-- H3.2 List / Map toggle. hotel-results.js binds [data-hr-view]
+                   and shows/hides #hrMap; it is inert (and the map never loads)
+                   until Map is pressed. -->
+              <div class="hr-viewtoggle" id="hrViewToggle" role="group" aria-label="List or map view">
+                <button type="button" data-hr-view="list" aria-pressed="true">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/></svg>
+                  List
+                </button>
+                <button type="button" data-hr-view="map" aria-pressed="false">
+                  <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M9 4 3 6v14l6-2 6 2 6-2V4l-6 2-6-2zM9 4v14M15 6v14"/></svg>
+                  Map
+                </button>
+              </div>
               <!-- Sort chips DRIVE the select; the select is the state. -->
               <div class="hr-sortchips" id="hrSortChips" role="group" aria-label="Sort hotels"></div>
               <div class="hr-sortbar">
@@ -244,7 +260,16 @@
                  strip must never do is invent a discount. Mirrors the flights
                  page's #fxOffers. See renderOffers() in hotel-results.js. -->
             <div id="hrOffers"></div>
-            <div class="hr-cards" id="hrCards" data-ds-results></div>
+            <!-- H3.2: map + list. In List mode #hrMap is hidden and this is a
+                 plain stack; in Map mode hotel-results.js adds .hr-mapmode to
+                 #hrRoot and the two become a sticky-map / scrolling-list split. -->
+            <div class="hr-mapsplit">
+              <div id="hrMap" hidden role="region" aria-label="Hotels on a map"></div>
+              <div class="hr-mapcol">
+                <p class="hr-mapnote" id="hrMapNote" hidden aria-live="polite"></p>
+                <div class="hr-cards" id="hrCards" data-ds-results></div>
+              </div>
+            </div>
           </div>
 
         <!-- NO BOOKING-SUMMARY RAIL ON THE RESULTS SCREEN (owner decision, 2026-10): the grid is the filters
@@ -367,7 +392,7 @@
 <script src="assets/js/hotel-image-map.js?v=7f2a787199"></script>
 <!-- airports.js, which travel-data.js reads, is loaded in <head> for the hero
      search card — so it already precedes this. -->
-<script src="assets/js/travel-data.js?v=b6fee4f6a1"></script>
+<script src="assets/js/travel-data.js?v=ec2bb1988b"></script>
 <!-- Booking layer. travel-data/booking-data are the read seams, booking-store
      the write seam; booking-flow is the engine and booking-flows the five
      product configurations. travel-explore only says WHICH item was chosen. -->
@@ -405,7 +430,9 @@
 <!-- Supplier markup + festival discount on the listing cards (display only;
      the booking flow prices server-side). Before hotel-results.js. -->
 <script src="assets/js/jpw-pricing.js?v=28ffaaaff6"></script>
-<script src="assets/js/hotel-results.js?v=7d365ba400"></script>
+<script src="assets/js/hotel-map.js?v=2cfac0f682"></script>
+<script src="assets/js/hotel-search-runner.js?v=04501e4425"></script>
+<script src="assets/js/hotel-results.js?v=9e3a47b7e7"></script>
 <!-- The hero card renders the Hotels panel in full, Group Deals included, so
      this page needs the enquiry seam its search handler defers to. Before
      travel-explore.js, which is what calls it. -->

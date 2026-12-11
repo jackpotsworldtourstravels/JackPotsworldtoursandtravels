@@ -20,10 +20,11 @@ from __future__ import annotations
 
 from decimal import Decimal
 
-from sqlalchemy import select
+from sqlalchemy import or_, select
 from sqlalchemy.orm import Session, selectinload
 
 from app.models_customer import CustomerHotel, CustomerHotelRoom
+from app.services import airport_coordinates as airports
 
 #: All four are billed once per booking, not per guest — a room only gets one
 #: breakfast spread and one late checkout, however many people are in it.
@@ -63,6 +64,87 @@ def list_hotels(db: Session) -> list[CustomerHotel]:
             .order_by(CustomerHotel.customer_hotel_id)
         ).scalars()
     )
+
+
+#: The sorts the search endpoint offers. A key the client does not send falls
+#: through to the stable id order, so an unknown ``sort`` is ignored, never an error.
+_SORTS = {
+    "price_asc": CustomerHotel.price_per_night.asc(),
+    "price_desc": CustomerHotel.price_per_night.desc(),
+    "stars": CustomerHotel.star_rating.desc(),
+    "rating": CustomerHotel.guest_rating.desc(),
+}
+
+
+def _attach_nearest_airport(hotels: list[CustomerHotel]) -> list[CustomerHotel]:
+    """Stamp each property with its nearest sold airport (or None) as a transient
+    attribute the result schema reads. Computed here, once per row, from the
+    property's own coordinates — the row carries no distance it cannot justify."""
+    for h in hotels:
+        h.nearest_airport = airports.nearest_airport(h.latitude, h.longitude)
+    return hotels
+
+
+def search_hotels(
+    db: Session,
+    *,
+    q: str | None = None,
+    destination_id: int | None = None,
+    bbox: tuple[float, float, float, float] | None = None,
+    sort: str | None = None,
+    limit: int | None = None,
+    offset: int | None = None,
+) -> list[CustomerHotel]:
+    """Active properties narrowed server-side — the real-search upgrade behind H3.1.
+
+    Every argument is optional, and with none supplied this returns exactly what
+    :func:`list_hotels` always did (every active property, id order) plus the H3
+    geography fields — so the existing results page is unchanged while the new
+    Smart Search, map viewport and pagination have a server to talk to.
+
+      * ``q``             free text matched against name/location/city (ILIKE).
+      * ``destination_id`` the geography filter (migration 0072's link).
+      * ``bbox``          (min_lng, min_lat, max_lng, max_lat) map-viewport filter.
+                          Rows with no coordinates are EXCLUDED here on purpose:
+                          the viewport is a question about the map, and a hotel
+                          with no point is not on the map. The list view does not
+                          pass a bbox, so it never loses those rows.
+      * ``sort``          one of ``_SORTS``; anything else keeps the id order.
+      * ``limit``/``offset`` pagination; omitted means the whole (narrowed) set,
+                          preserving the current fetch-all behaviour by default.
+
+    ``rooms`` is eager-loaded for the same reason :func:`list_hotels` does it — the
+    row's derived fields (meal plans, facets) read them, so leaving it lazy would
+    reintroduce the N+1 this seam was built to avoid.
+    """
+    stmt = (
+        select(CustomerHotel)
+        .options(selectinload(CustomerHotel.rooms))
+        .where(CustomerHotel.is_active.is_(True))
+    )
+    if destination_id is not None:
+        stmt = stmt.where(CustomerHotel.destination_id == destination_id)
+    if q and q.strip():
+        like = f"%{q.strip()}%"
+        stmt = stmt.where(or_(
+            CustomerHotel.name.ilike(like),
+            CustomerHotel.location.ilike(like),
+            CustomerHotel.city.ilike(like),
+        ))
+    if bbox is not None:
+        min_lng, min_lat, max_lng, max_lat = bbox
+        stmt = stmt.where(
+            CustomerHotel.latitude.is_not(None),
+            CustomerHotel.longitude.is_not(None),
+            CustomerHotel.latitude >= min_lat,
+            CustomerHotel.latitude <= max_lat,
+            CustomerHotel.longitude >= min_lng,
+            CustomerHotel.longitude <= max_lng,
+        )
+    stmt = stmt.order_by(_SORTS.get(sort or "", CustomerHotel.customer_hotel_id))
+    if limit is not None:
+        stmt = stmt.limit(limit).offset(offset or 0)
+    return _attach_nearest_airport(list(db.execute(stmt).scalars()))
 
 
 def get_hotel(db: Session, hotel_id: int) -> CustomerHotel | None:
