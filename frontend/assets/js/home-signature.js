@@ -59,7 +59,7 @@
   const OFFER_KINDS = [
     { type: 'flight',  label: 'Flights',          img: 'dubai',   href: '/flights' },
     { type: 'hotel',   label: 'Hotels',           img: 'goa',     href: '/hotels' },
-    { type: 'package', label: 'Holiday packages', img: 'kashmir', href: '/packages' },
+    { type: 'package', label: 'Tour packages',    img: 'kashmir', href: '/packages' },
   ];
 
   function offerCard(kind, c) {

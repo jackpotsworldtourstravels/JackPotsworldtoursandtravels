@@ -8,7 +8,7 @@
 
    WHAT IS HERE: the colour tokens (light, and dark under
    html[data-sig-theme="dark"]), the header (jw-header.js's bar dressed with
-   the glass My Partner, the 24×7 line, the Light/Dark switch and a gold Sign
+   the glass My Partner, the Light/Dark switch (icons) and a gold Sign
    in), the motion utilities (.sg-ken, .sg-rise, .sg-stagger), the booking
    card's dressing (.sg-dock — booking-card.js's markup, ids and behaviour
    unchanged) and the card's popups in dark.
@@ -81,7 +81,7 @@ html[data-sig-theme="dark"] { background: #15171C; }
    The primary nav is not on this page's bar (the card carries every service
    and the footer every page); the burger and drawer take over below 1100px
    exactly as everywhere else. 84px logo with no chip, a glass My Partner, the
-   24×7 line, the Light/Dark switch and a gold Sign in.
+   Light/Dark switch (two icons) and a gold Sign in.
    ========================================================================== */
 body.sig .jw-hdr .jw-hdr__nav.navlinks { display: none; }
 body.sig .jw-hdr .jw-hdr__bar { grid-template-columns: auto minmax(0, 1fr); max-width: 1240px; padding: 0 24px; }
@@ -102,25 +102,20 @@ body.sig .jw-hdr .jw-hdr__partner {
 body.sig .jw-hdr .jw-hdr__partner:hover { background: rgba(255, 255, 255, .26); border-color: rgba(255, 255, 255, .6); color: #fff; }
 body.sig .jw-hdr .jw-hdr__partner .jw-hdr__svg { width: 17px; height: 17px; }
 
-body.sig .sg-hdr-phone {
-  display: inline-flex; align-items: center; gap: 8px; white-space: nowrap;
-  font: 700 14px var(--sg-sans); color: #fff; text-decoration: none;
-  text-shadow: 0 1px 8px rgba(0, 0, 0, .4);
-}
-body.sig .sg-hdr-phone .jw-hdr__svg { width: 17px; height: 17px; color: var(--hero-gold); }
-body.sig .sg-hdr-phone:hover { color: var(--hero-gold); }
-
 body.sig .sg-theme {
   display: inline-flex; gap: 2px; padding: 3px; border-radius: 999px;
   border: 1px solid rgba(255, 255, 255, .4); background: rgba(255, 255, 255, .12);
   -webkit-backdrop-filter: blur(10px); backdrop-filter: blur(10px);
 }
+/* Icons only (owner, 10 Dec 2026): the words sit in each button's aria-label
+   and title, so the switch takes the room of two small circles. */
 body.sig .sg-theme__btn {
-  display: inline-flex; align-items: center; gap: 6px; border: 0; cursor: pointer;
-  padding: 8px 13px; border-radius: 999px; background: transparent; color: #fff;
+  display: inline-flex; align-items: center; justify-content: center; gap: 6px; border: 0; cursor: pointer;
+  width: 34px; height: 34px; padding: 0; border-radius: 999px; background: transparent; color: #fff;
   font: 700 13px var(--sg-sans); transition: background-color .25s, color .25s;
 }
-body.sig .sg-theme__btn svg { flex: none; width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+body.sig .sg-theme__btn span { display: none; }
+body.sig .sg-theme__btn svg { flex: none; width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
 body.sig .sg-theme__btn:hover { background: rgba(255, 255, 255, .16); }
 body.sig .sg-theme__btn[aria-pressed="true"] { background: #fff; color: #0B1D35; }
 html[data-sig-theme="dark"] body.sig .sg-theme__btn[aria-pressed="true"] { background: #CDB88A; color: #15171C; }
@@ -136,28 +131,22 @@ body.sig header.jw-hdr.jw-hdr .pm-slot .pm-login svg { color: var(--onaccent); }
 
 @media (max-width: 1360px) {
   /* jw-system.css folds Partners to an icon here; the Signature bar has room
-     for the label until the phone line has to go. */
+     for the label down to 1100px. */
   body.sig .jw-hdr .jw-hdr__partner { width: auto; padding: 10px 14px; }
   body.sig .jw-hdr .jw-hdr__partner span { display: inline; }
 }
 @media (max-width: 1100px) {
   body.sig .jw-hdr .jw-hdr__partner span { display: none; }
   body.sig .jw-hdr .jw-hdr__partner { width: 42px; height: 42px; padding: 0; justify-content: center; }
-  body.sig .sg-hdr-phone span { display: none; }
-  body.sig .sg-hdr-phone { width: 42px; height: 42px; justify-content: center; border-radius: 12px; border: 1px solid rgba(255, 255, 255, .45); background: rgba(255, 255, 255, .12); }
 }
 @media (max-width: 760px) {
   body.sig .jw-hdr:not(.is-compact):not(.jw-hdr--solid) .jw-hdr__bar { height: 92px; }
   body.sig .jw-hdr:not(.is-compact):not(.jw-hdr--solid) .jw-hdr__mark { height: 60px; }
   body.sig .jw-hdr .jw-hdr__actions { gap: 8px; }
-  body.sig .sg-theme__btn span { display: none; }
-  body.sig .sg-theme__btn { padding: 8px 10px; }
-  body.sig .sg-hdr-phone { display: none; }
 }
 /* Touch screens: every header control is at least a 32px target. */
 @media (pointer: coarse) {
   body.sig .sg-theme__btn { min-height: 34px; }
-  body.sig .sg-hdr-phone { min-height: 34px; }
 }
 @media (max-width: 640px) {
   body.sig .jw-hdr .jw-hdr__bar { padding: 0 16px; }
@@ -292,7 +281,10 @@ body.sig .sg-dock .fld-sub {
    calendar glyph is a control (it opens the picker), so it stays, small, in
    the box's top-right corner beside the label. */
 body.sig .sg-dock .fld-ic { display: none; }
-body.sig .sg-dock .field-date .cal-icon {
+/* .search-fields in the selector: results-card-premium.css pins the Flights
+   page's glyph 15px from the left (.flight-grid), on top of the label. */
+body.sig .sg-dock .field-date .cal-icon,
+body.sig .sg-dock .search-fields .field-date .cal-icon {
   position: absolute; left: auto; right: 12px; top: 13px; bottom: auto;
   width: 18px; height: 18px; transform: none; color: var(--link); cursor: pointer;
 }
@@ -510,6 +502,13 @@ html[data-sig-theme="dark"] body.sig .jw-sel-pop {
   body.sig .sg-dock .hotel-grid > .field { flex: 1 1 180px; }
   body.sig .sg-dock .hotel-grid > [data-hf="dest"] { flex: 1 1 100%; }
 }
+/* main.css holds form inputs at 16px here (so iOS does not zoom on focus);
+   Passengers / Rooms & Guests is text in a button, not an input, so it was
+   left at 19px beside its 16px neighbours (owner, 11 Dec 2026). */
+@media (max-width: 900px), (hover: none) and (pointer: coarse) {
+  body.sig .sg-dock .pax-trigger-text,
+  body.sig .sg-dock .flight-grid .pax-trigger-text { font-size: 16px; }
+}
 @media (max-width: 760px) {
   body.sig .sg-dock-wrap { margin-top: -240px; }
   body.sig .sg-dock.wrap { padding-left: 12px; padding-right: 12px; }
@@ -518,6 +517,9 @@ html[data-sig-theme="dark"] body.sig .jw-sel-pop {
   body.sig .sg-dock .search-tab { font-size: 12.5px; padding: 10px 4px 12px; }
   body.sig .sg-dock .trip-types,
   body.sig .sg-dock .bc-pills { margin: 14px 14px 2px; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; }
+  /* Compact, so One Way · Round Trip · Multi City fit a phone's row whole. */
+  body.sig .sg-dock .trip-type,
+  body.sig .sg-dock .bc-pill { padding: 8px 13px; font-size: 13px; }
   body.sig .sg-dock .search-panel .search-fields { padding: 12px 14px 2px; gap: 10px; }
   body.sig .sg-dock .search-panel .field { min-height: 76px; padding: 12px 14px; }
   /* Inputs stay 16px+ on a phone so iOS does not zoom on focus. */
@@ -545,6 +547,12 @@ html[data-sig-theme="dark"] body.sig .jw-sel-pop {
      the row never scrolled and ran off the screen instead). */
   body.sig .sg-dock .hr-fares-group { min-width: 0; align-self: stretch; }
   body.sig .sg-dock .hr-fare-row { flex: 1 1 100%; flex-wrap: nowrap; overflow-x: auto; scrollbar-width: none; max-width: 100%; min-width: 0; }
+  /* The row scrolls sideways with its bar hidden; the fading edge says there
+     is more (Senior Citizen, Marine Fare) past the card (owner, 11 Dec 2026). */
+  body.sig .sg-dock .hr-fare-row { padding-right: 28px; -webkit-mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); mask-image: linear-gradient(90deg, #000 calc(100% - 36px), transparent); }
+  /* Departure and Passengers share a row: their labels line up at the top
+     (Passengers' value is shorter, so centring dropped its label 9px). */
+  body.sig .sg-dock .search-panel :is(.field-date, .field-pax) { justify-content: flex-start; }
   body.sig .sg-dock .hr-fare { flex: none; }
   body.sig .sg-dock .trust-row { margin: 14px 14px 0; padding: 12px 0 14px; }
   body.sig .sg-dock .trust-row .bc-benefit { flex-direction: column; gap: 6px; padding: 0 6px; text-align: center; }

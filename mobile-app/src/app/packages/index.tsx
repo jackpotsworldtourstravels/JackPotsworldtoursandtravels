@@ -8,6 +8,7 @@ import { OptionSheet } from '@/components/OptionSheet';
 import { PackageCard } from '@/features/discovery/cards';
 import { usePackages } from '@/features/discovery/hooks';
 import { PACKAGE_SORTS, sortPackages, type PackageSort } from '@/features/discovery/packages';
+import { packageLoaderFor } from '@/features/loaders/rotation';
 import { spacing } from '@/theme';
 import type { PackageQuery } from '@/types/discovery';
 
@@ -49,6 +50,8 @@ export default function PackagesScreen() {
   const tripTitle = TRIPS.find((t) => t.value === tripType)?.title;
   // The first answer gets the full-screen take-off; changing the trip type later shows the skeleton.
   const searching = useFirstSearch(query.isPending);
+  // A beach or hill destination gets its own animation; otherwise this visit's pick. Fixed while the screen is open.
+  const [loader] = useState(() => packageLoaderFor(destination));
 
   return (
     <Screen
@@ -95,6 +98,7 @@ export default function PackagesScreen() {
       )}
       <SearchingScreen
         visible={searching}
+        loader={loader}
         title={destination ? `Finding holidays in ${destination}` : 'Finding holidays for you'}
         subtitle={tripTitle ?? 'All trip types'}
         onCancel={() => (router.canGoBack() ? router.back() : router.replace('/search/packages'))}

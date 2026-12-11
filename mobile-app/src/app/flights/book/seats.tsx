@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { PriceTag, Screen, StepIndicator, StickyFooter, Text } from '@/components';
 import { passengerName, seated, tripDraft, useTripDraft } from '@/features/flights/preview/draft';
@@ -9,7 +9,7 @@ import { rupees, SEAT_ROWS, seatPrice, tripTotals } from '@/features/flights/pre
 import { FLIGHT_STEPS } from '@/features/flights/preview/flow';
 import { legsOf } from '@/features/flights/preview/sample';
 import { NoTrip, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 const LEFT = ['A', 'B', 'C'];
 const RIGHT = ['D', 'E', 'F'];
@@ -150,7 +150,7 @@ export default function FlightSeatsScreen() {
               style={[styles.person, on && styles.personOn]}
             >
               <View style={[styles.avatar, on && styles.avatarOn]}>
-                <Text variant="caption" chrome color={on ? 'white' : 'navy900'} style={styles.bold}>
+                <Text variant="caption" chrome color={on ? 'white' : 'ink'} style={styles.bold}>
                   {initialsOf(i)}
                 </Text>
               </View>
@@ -220,7 +220,7 @@ export default function FlightSeatsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   legRow: { gap: spacing.s2 },
@@ -258,10 +258,10 @@ const styles = StyleSheet.create({
   aisle: { width: 28, alignItems: 'center' },
   seat: { width: SEAT, height: SEAT, borderRadius: 9, alignItems: 'center', justifyContent: 'center' },
   seatFree: { borderWidth: 1.5, borderColor: '#B9C3D1', backgroundColor: colors.surface },
-  seatFront: { borderWidth: 1.5, borderColor: '#8FA8C8', backgroundColor: '#EEF3FA' },
-  seatExtra: { borderWidth: 1.5, borderColor: colors.gold, backgroundColor: '#FBF3DF' },
+  seatFront: { borderWidth: 1.5, borderColor: '#8FA8C8', backgroundColor: colors.navyTint },
+  seatExtra: { borderWidth: 1.5, borderColor: colors.gold, backgroundColor: colors.goldTint },
   seatMine: { backgroundColor: colors.primary },
-  seatTaken: { backgroundColor: '#D9DEE6' },
+  seatTaken: { backgroundColor: colors.unavailableFill },
   seatText: { fontFamily: fontFamily.sansExtraBold, fontSize: 11 },
   exitNote: { maxWidth: 260, alignSelf: 'center', marginTop: spacing.s2 },
-});
+}));

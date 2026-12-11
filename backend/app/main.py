@@ -733,6 +733,24 @@ def log_b2c_audit_readiness() -> None:
 
 
 @app.on_event("startup")
+def log_b2c_audit_readiness() -> None:
+    """Announce whether the B2C admin audit store is usable (Stage 3 M0).
+
+    Log-only — does NOT block startup. When not ready, the audited B2C admin
+    operations fail closed with 503 (readiness gate) until migration 0095 is
+    applied; unaudited reads and all B2B functionality are unaffected."""
+    from app.database.session import engine
+    from app.services import b2c_admin_readiness
+    if b2c_admin_readiness.is_ready(engine):
+        logger.info("B2C admin audit store ready (customer_admin_audit_logs present and compatible).")
+    else:
+        logger.warning(
+            "B2C admin audit store NOT ready: %s — audited B2C admin operations will return 503 "
+            "until migration 0095 is applied.", b2c_admin_readiness.reason(engine),
+        )
+
+
+@app.on_event("startup")
 async def warn_if_otp_echo_is_on() -> None:
     """Say it loudly, every boot, if login codes are not being emailed.
 

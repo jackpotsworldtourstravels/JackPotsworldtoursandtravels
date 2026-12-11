@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect, useRouter, type Href } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { BottomSheet, Button, Card, ListRow, Screen, Text } from '@/components';
 import { sampleFlightBooking } from '@/features/flights/preview/sampleBooking';
 import { SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import { addDays, formatShortDate } from '@/utils/dates';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -108,11 +108,11 @@ export default function FlightManageScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   kicker: { fontFamily: fontFamily.sansExtraBold, letterSpacing: 0.6, paddingHorizontal: spacing.s1 },
   group: { gap: spacing.s2 },
   card: { paddingVertical: 0 },
   sheet: { gap: spacing.s3 },
-  soon: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, backgroundColor: '#FFFCF4', borderRadius: 12, borderWidth: 1, borderColor: '#F1D9A6', padding: spacing.s3 },
-});
+  soon: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, backgroundColor: colors.goldTintSoft, borderRadius: 12, borderWidth: 1, borderColor: '#F1D9A6', padding: spacing.s3 },
+}));

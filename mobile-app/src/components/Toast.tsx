@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useEffect } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, radius, shadow, spacing } from '@/theme';
+import { colors, radius, shadow, spacing, themedStyles } from '@/theme';
 
 import { Text } from './Text';
 
@@ -31,8 +31,8 @@ export function Toast({ message, visible, onHide, tone = 'success', duration = 2
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: { position: 'absolute', left: spacing.s4, right: spacing.s4, alignItems: 'center' },
   toast: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, paddingVertical: spacing.s3, paddingHorizontal: spacing.s4, borderRadius: radius.pill, backgroundColor: colors.navy900, ...shadow.md },
   text: { flexShrink: 1 },
-});
+}));

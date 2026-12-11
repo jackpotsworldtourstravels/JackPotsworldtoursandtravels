@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
-import { colors, minTouchTarget, radius, spacing } from '@/theme';
+import { colors, minTouchTarget, radius, spacing, themedStyles } from '@/theme';
 
 import { Text } from './Text';
 
@@ -46,7 +46,7 @@ export function Checkbox({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: { gap: spacing.s1 },
   row: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s3, minHeight: minTouchTarget },
   box: {
@@ -56,11 +56,11 @@ const styles = StyleSheet.create({
     borderRadius: radius.sm,
     borderWidth: 1.5,
     borderColor: colors.line,
-    backgroundColor: colors.white,
+    backgroundColor: colors.surface,
     alignItems: 'center',
     justifyContent: 'center',
   },
   boxChecked: { backgroundColor: colors.navy800, borderColor: colors.navy800 },
   boxError: { borderColor: colors.danger },
   label: { flex: 1 },
-});
+}));

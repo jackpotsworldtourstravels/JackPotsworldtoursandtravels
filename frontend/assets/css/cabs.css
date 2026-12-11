@@ -52,6 +52,29 @@ svg { flex: none; }
 .cb-seg button.is-on { background: #0a1120; color: #fff; }
 .cb-err { margin: 12px 0 0; padding: 10px 13px; border-radius: 10px; background: #fdece8; color: #b42318; font-size: 12.5px; font-weight: 600; line-height: 1.6; }
 .cb-search--compact { margin: 0 0 18px; padding: 20px; }
+/* On the Signature page mkt-signature.css takes the marketplace card's padding
+   off (its header and grid carry their own) and clips it. The cab form has
+   neither, so its pills and boxes ran to the card's edge, and the clipping
+   would cut off the place suggestions that drop below it (owner, 11 Dec 2026). */
+body.sig.sig-mkt :is(#mktRoot, main) .mkt-search-card.cb-search { padding: 22px 26px 24px; overflow: visible; }
+body.sig.sig-mkt :is(#mktRoot, main) .mkt-search-card.cb-search.cb-search--compact { padding: 20px 22px; }
+/* A box's control fills it and no more: a native date input's own width
+   ran past its box and under the next one. */
+body.sig.sig-mkt :is(#mktRoot, main) .cb-search .mkt-field { grid-template-columns: minmax(0, 1fr); }
+body.sig.sig-mkt :is(#mktRoot, main) .cb-search .mkt-field :is(input, select) { width: 100%; min-width: 0; }
+/* One row on a PC: the date, time and passengers boxes get a floor so
+   "12-12-2026", "07:00" and "2 passengers" show whole; the place boxes,
+   whose values are long anyway, give up the room (owner, 11 Dec 2026). */
+@media (min-width: 1181px) {
+  body.sig.sig-mkt :is(#mktRoot, main) .cb-search .cb-grid--oneway { grid-template-columns: minmax(0,1.2fr) 40px minmax(0,1.2fr) minmax(150px,1fr) minmax(118px,.85fr) minmax(176px,1.1fr) auto; }
+  body.sig.sig-mkt :is(#mktRoot, main) .cb-search .cb-grid--round { grid-template-columns: minmax(0,1.1fr) 40px minmax(0,1.1fr) minmax(150px,1fr) minmax(118px,.85fr) minmax(150px,1fr) minmax(176px,1.1fr) auto; }
+  body.sig.sig-mkt :is(#mktRoot, main) .cb-search .cb-grid--rental { grid-template-columns: minmax(0,1.6fr) minmax(0,1.2fr) minmax(150px,1fr) minmax(118px,.85fr) minmax(176px,1.1fr) auto; }
+  body.sig.sig-mkt :is(#mktRoot, main) .cb-search .cb-grid--airport { grid-template-columns: auto minmax(0,1.3fr) minmax(0,1.3fr) minmax(150px,1fr) minmax(118px,.85fr) minmax(176px,1.1fr) auto; }
+}
+@media (max-width: 640px) {
+  body.sig.sig-mkt :is(#mktRoot, main) .mkt-search-card.cb-search,
+  body.sig.sig-mkt :is(#mktRoot, main) .mkt-search-card.cb-search.cb-search--compact { padding: 16px 14px 18px; }
+}
 
 /* autocomplete */
 .cb-ac { position: relative; }
@@ -123,7 +146,7 @@ svg { flex: none; }
 .cb-dash { display: inline-block; width: 46px; border-top: 2px dashed #d9b26f; }
 .cb-pill { padding: 3px 10px; border-radius: 99px; background: rgba(217,178,111,.18); color: #e2c48f; font-size: 12px; }
 .cb-res { display: grid; grid-template-columns: 260px minmax(0,1fr); gap: 22px; align-items: start; }
-.cb-filters { position: sticky; top: 96px; padding: 4px 18px 10px; border: 1px solid #e6e1d8; border-radius: 15px; background: #fff; box-shadow: 0 5px 20px rgba(10,17,32,.04); }
+.cb-filters { position: sticky; top: 96px; max-height: calc(100vh - 116px); overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; padding: 4px 18px 10px; border: 1px solid #e6e1d8; border-radius: 15px; background: #fff; box-shadow: 0 5px 20px rgba(10,17,32,.04); }
 .cb-fh { display: flex; align-items: center; justify-content: space-between; padding: 12px 0 6px; }
 .cb-fh h2 { margin: 0; font: 500 19px var(--ds-display, Georgia, serif); color: #151b27; }
 .cb-fg { margin: 0; padding: 12px 0; border: 0; border-top: 1px solid #ece7de; }
@@ -366,7 +389,7 @@ svg { flex: none; }
 }
 @media (max-width: 960px) {
   .cb-res { grid-template-columns: 1fr; }
-  .cb-filters { position: static; display: none; }
+  .cb-filters { position: static; display: none; max-height: none; overflow-y: visible; }
   .cb-filters.is-open { display: block; }
   .cb-filter-toggle { display: inline-flex !important; }
   .cb-cab-main { grid-template-columns: 150px minmax(0,1fr); }
@@ -409,4 +432,183 @@ svg { flex: none; }
   #siteHeader, #jwServiceDirectory, .sp-footer, .cb-steps, .cb-detail-actions, .cb-done-actions, .mkt-preview-alert, .cb-back { display: none !important; }
   .mkt-hero { padding: 10px 0 !important; background: none !important; color: #000 !important; }
   .mkt-hero h1, .mkt-hero .mkt-kicker { color: #000 !important; }
+}
+
+/* ---------- dark theme (generated from the light colours above, owner 11 Dec 2026) ----------
+   The cab page came in with fixed light colours, so in dark mode its cards stayed
+   white and its headings went dark on dark. Each light colour maps to the
+   Signature dark token (surface, field, text, muted, border, accent). Keep it in
+   step when a light colour above changes. */
+html[data-sig-theme="dark"] body.sig .cb-trip { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-trip.is-on { background: var(--accent); border-color: var(--accent); color: var(--onaccent); }
+html[data-sig-theme="dark"] body.sig .cb-inp > svg { color: var(--link); }
+html[data-sig-theme="dark"] body.sig .mkt-field textarea { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+html[data-sig-theme="dark"] body.sig .mkt-field input:disabled { background: var(--field); color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-swap { border: 1px solid var(--border); background: var(--surface); color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-swap:hover { background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-seg { border: 1px solid var(--border); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-seg button { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-seg button.is-on { background: var(--accent); color: var(--onaccent); }
+html[data-sig-theme="dark"] body.sig .cb-err { background: rgba(194,52,29,.18); color: #F08A7A; }
+html[data-sig-theme="dark"] body.sig .cb-ac-list { background: var(--surface); border: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-ac-opt:hover, html[data-sig-theme="dark"] body.sig .cb-ac-opt.is-on { background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-ac-opt b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-ac-opt b mark { color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-ac-opt small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-ac-opt em { background: var(--field); color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-ac-ic { border: 1px solid var(--border); background: var(--field); color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-ac-empty { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-mine { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-mine > svg { background: var(--chip); }
+html[data-sig-theme="dark"] body.sig .cb-mine small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-quick-note { color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-h2 { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-h3 { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-route { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-route-top i { color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-route small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-route-fare { color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-route-fare b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-fleet-card { border: 1px solid var(--border); background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-fleet-card b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-fleet-card small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-fleet-card span { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-fleet-card em { color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-why > div { border: 1px solid var(--border); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-why-ic { background: var(--chip); }
+html[data-sig-theme="dark"] body.sig .cb-why b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-why small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-steps { background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-steps li { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-steps i { border: 2px solid var(--border); background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-steps .is-done { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-steps .is-on { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-steps .is-on i { background: var(--accent); border-color: var(--accent); }
+html[data-sig-theme="dark"] body.sig .cb-filters { border: 1px solid var(--border); background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-fh h2 { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-fg { border-top: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-fg legend { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-fo { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-fo em { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-range { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-range b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-tripstrip { border: 1px solid var(--border); background: var(--surface); color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-tripstrip svg { color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-tripstrip b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-sortbar { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-sortbar select { border: 1px solid var(--border); background: var(--surface); color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-cab { border: 1px solid var(--border); background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-cab-img { border: 1px solid var(--border); background: linear-gradient(180deg,var(--field),var(--field)); }
+html[data-sig-theme="dark"] body.sig .cb-cat { background: var(--chip); }
+html[data-sig-theme="dark"] body.sig .cb-cat--premium { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-cab h3 { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-cab h3 small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-specs { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-specs svg { color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-specs .cb-nonac { color: #E8B866; }
+html[data-sig-theme="dark"] body.sig .cb-specs .cb-nonac svg { color: #E8B866; }
+html[data-sig-theme="dark"] body.sig .cb-rate { background: rgba(21,128,61,.18); color: #6FCF8F !important; }
+html[data-sig-theme="dark"] body.sig .cb-rate svg { color: #6FCF8F !important; }
+html[data-sig-theme="dark"] body.sig .cb-incl li { border: 1px solid var(--border); background: var(--field); color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-incl svg { color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-cab-price { border-left: 1px dashed var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-cab-price > b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-cab-price small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-details { border-top: 1px solid var(--border); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-details h4 { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-li li { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-li li.ok svg { color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-li li.no svg { color: #F08A7A; }
+html[data-sig-theme="dark"] body.sig .cb-kv { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-kv b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-kv--save b, html[data-sig-theme="dark"] body.sig .cb-kv--save span { color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-kv--total { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-empty { border: 1px dashed var(--border); background: var(--surface); color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-empty b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-btn, html[data-sig-theme="dark"] body.sig a.cb-btn { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-btn--line, html[data-sig-theme="dark"] body.sig a.cb-btn--line { background: var(--surface); border-color: var(--border); color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-btn--line:hover { background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-btn--ghost, html[data-sig-theme="dark"] body.sig a.cb-btn--ghost { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-btn--ghost:hover { color: var(--text); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-btn--danger { background: rgba(194,52,29,.18); color: #F08A7A; }
+html[data-sig-theme="dark"] body.sig .cb-link { color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-mini { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-card { border: 1px solid var(--border); background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-card-h { border-bottom: 1px solid var(--border); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-card-h h2 { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-trip-sum small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-trip-sum b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-trip-sum span { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-trip-sum .cb-when { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-trip-mid { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-sel-cab { border: 1px solid var(--border); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-sel-cab b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-sel-cab small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-note--ok { background: rgba(21,128,61,.18); color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-note--info { background: rgba(30,78,140,.22); color: #8FB4E6; }
+html[data-sig-theme="dark"] body.sig .cb-cp-msg.is-ok { color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-cp-msg.is-err { color: #F08A7A; }
+html[data-sig-theme="dark"] body.sig .cb-cp { border: 1px dashed var(--border); background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-cp b { background: var(--field); color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-cp small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-cp.is-on { background: rgba(21,128,61,.18); }
+html[data-sig-theme="dark"] body.sig .cb-demo-tag { background: var(--chip); color: #E8B866; }
+html[data-sig-theme="dark"] body.sig .cb-alert--err { background: rgba(194,52,29,.18); }
+html[data-sig-theme="dark"] body.sig .cb-alert--warn { background: var(--chip); }
+html[data-sig-theme="dark"] body.sig .cb-alert--info { background: rgba(30,78,140,.22); color: #8FB4E6; }
+html[data-sig-theme="dark"] body.sig .cb-paytabs { border-bottom: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-paytab { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-paytab.is-on { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-payopt { border: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-payopt:has(input:checked) { background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-payopt b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-payopt small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-processing { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-spin { border: 3px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-mini-sum { border-bottom: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-mini-sum b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-mini-sum small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-done-head { border-bottom: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-done-head p { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-done-ic { background: rgba(21,128,61,.18); color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-ref { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-block { border: 1px solid var(--border); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-block h3 { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-badge--amber, html[data-sig-theme="dark"] body.sig .cb-badge--wait { background: var(--chip); color: #E8B866; }
+html[data-sig-theme="dark"] body.sig .cb-badge--green, html[data-sig-theme="dark"] body.sig .cb-badge--paid { background: rgba(21,128,61,.18); color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-badge--red { background: rgba(194,52,29,.18); color: #F08A7A; }
+html[data-sig-theme="dark"] body.sig .cb-btabs { border-bottom: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-btab { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-btab.is-on { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-btab.is-on span { background: var(--accent); }
+html[data-sig-theme="dark"] body.sig .cb-brow { border: 1px solid var(--border); background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-brow-main b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-brow-main small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-brow-side b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-brow-side small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-sample { background: var(--field); color: var(--link); }
+html[data-sig-theme="dark"] body.sig .cb-track li { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-track i { border: 2px solid var(--border); background: var(--surface); color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-track .is-done, html[data-sig-theme="dark"] body.sig .cb-track .is-cur, html[data-sig-theme="dark"] body.sig .cb-track .is-end { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-track .is-cur i { background: var(--accent); border-color: var(--accent); }
+html[data-sig-theme="dark"] body.sig .cb-drv { border: 1px solid var(--border); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-drv-av { background: linear-gradient(135deg,#2b3a58,var(--chip)); }
+html[data-sig-theme="dark"] body.sig .cb-drv b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-drv small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-drv small svg { color: #6FCF8F; }
+html[data-sig-theme="dark"] body.sig .cb-plate { background: var(--surface); color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-hist { border-left: 2px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-hist li { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-hist li::before { background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-hist b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-hist small { color: var(--muted); }
+html[data-sig-theme="dark"] body.sig .cb-detail-actions { border-top: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-modal { background: var(--surface); }
+html[data-sig-theme="dark"] body.sig .cb-modal-h { border-bottom: 1px solid var(--border); }
+html[data-sig-theme="dark"] body.sig .cb-modal h2 { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-modal-b { color: var(--text); }
+html[data-sig-theme="dark"] body.sig .cb-modal-f { border-top: 1px solid var(--border); background: var(--field); }
+html[data-sig-theme="dark"] body.sig .cb-x { background: var(--field); color: var(--text); }
+@media (max-width: 960px) {
+  html[data-sig-theme="dark"] body.sig .cb-cab-price { border-top: 1px dashed var(--border); }
 }

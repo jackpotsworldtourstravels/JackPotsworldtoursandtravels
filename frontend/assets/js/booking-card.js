@@ -613,7 +613,7 @@ const BookingCard = (function () {
      this; every other mount keeps TABS above, so the Flights page and the
      Modify editor are unchanged.
 
-     Flights, Hotels and Holiday Packages are the same searchable panels as
+     Flights, Hotels and Tour Packages are the same searchable panels as
      before. Visa opens its existing enquiry panel in place. The other seven
      have no booking backend (their pages are supplier previews or enquiries),
      so their panels are SERVICE_FORMS: the fields that service's own page
@@ -624,7 +624,7 @@ const BookingCard = (function () {
     { id: 'flights',    label: 'Flights',               icon: 'flights' },
     { id: 'hotels',     label: 'Hotels',                icon: 'hotels' },
     { id: 'villas',     label: 'Villas & Homestays',    icon: 'house' },
-    { id: 'packages',   label: 'Holiday Packages',      icon: 'packages' },
+    { id: 'packages',   label: 'Tour Packages',         icon: 'packages' },
     { id: 'trains',     label: 'Trains',                icon: 'trainFront' },
     { id: 'buses',      label: 'Buses',                 icon: 'busFront' },
     { id: 'cabs',       label: 'Cabs',                  icon: 'carFront' },
@@ -1208,9 +1208,18 @@ const BookingCard = (function () {
       grid = root.querySelector('.flight-grid[data-trip-fields]');
     } else if (state.results && state.tab === 'hotels' && state.hotelMode === 'rooms') {
       grid = root.querySelector('.hotel-grid[data-hotel-fields]');
+    } else if (!state.results && state.tab === 'packages') {
+      /* The landing card's Tour Packages row is two short fields, so Search
+         joins them as a third column instead of sitting alone under them
+         (owner, 10 Dec 2026). home-signature.css sizes the three. */
+      grid = root.querySelector('[data-panel="packages"] .search-fields');
     }
     if (grid) {
-      if (slot.parentElement !== grid) grid.appendChild(slot);
+      /* The slot is the row's LAST cell, not merely somewhere in it: other
+         fields move in and out of this grid too (paintTrip's Passengers and
+         Cabin), and anything that lands after the slot shoves the button
+         into the middle of the row. */
+      if (slot.parentElement !== grid || grid.lastElementChild !== slot) grid.appendChild(slot);
       if (go.parentElement !== slot) slot.appendChild(go);
     } else {
       /* Park the empty slot back in the flights grid (hidden while another tab
@@ -1372,8 +1381,13 @@ const BookingCard = (function () {
     const cabinField = $('fCabinField');
     const home = multi ? $('mcParty') : grid;
     if (home && paxField && cabinField && paxField.parentElement !== home) {
-      home.appendChild(paxField);
-      home.appendChild(cabinField);
+      /* Back in the flights row they go where they were rendered: in front of
+         the premium card's Search slot, which stays parked in this row while
+         Multi City is on. Appended after it, they pushed the button into the
+         middle of the row (One Way -> Multi City -> One Way). */
+      const before = multi ? null : home.querySelector(':scope > [data-fg="go"]');
+      home.insertBefore(paxField, before);
+      home.insertBefore(cabinField, before);
     }
 
     /* RETURN IS A ROUND-TRIP FIELD ONLY. One Way does not show it at all: the

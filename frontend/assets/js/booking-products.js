@@ -2161,7 +2161,7 @@ const BookingProducts = (function () {
       const kind = (typeof BookingFlow !== 'undefined' && BookingFlow.context) ? BookingFlow.context.kind : '';
       return hint(kind === 'flight'
         ? 'No saved travellers yet — tick "Save to my profile" to speed up next time.'
-        : 'No saved travellers yet — add them under Saved Travellers in your account.');
+        : 'No saved travelers yet — add them under Saved Travelers in your account.');
     }
     const opts = list.map(t =>
       `<option value="${esc(t.customer_traveller_id)}">${esc(bkfSavedOptionLabel(t))}</option>`).join('');

@@ -137,8 +137,10 @@ body.sig.sig-mkt #mktRoot .mkt-sort select {
   -webkit-appearance: none; appearance: none;
 }
 body.sig.sig-mkt #mktRoot .mkt-layout { grid-template-columns: 290px minmax(0, 1fr); gap: 26px; }
+/* Scrolls inside itself once the filters are taller than the screen: the panel
+   is sticky, so without this its last groups could never be reached (owner, 11 Dec 2026). */
 body.sig.sig-mkt #mktRoot .mkt-filters {
-  top: 96px; padding: 0; overflow: hidden; border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+  top: 96px; padding: 0; overflow-x: hidden; overflow-y: auto; max-height: calc(100vh - 116px); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent; border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
   color: var(--text); box-shadow: none; animation: sgRise .7s var(--sg-ease) .25s both;
 }
 body.sig.sig-mkt #mktRoot .mkt-filter-head { padding: 16px 20px 0; border: 0; }
@@ -249,7 +251,7 @@ body.sig.sig-mkt #mktRoot .mkt-dialog .mkt-btn-primary { align-self: flex-start;
 }
 @media (max-width: 900px) {
   body.sig.sig-mkt #mktRoot .mkt-layout { grid-template-columns: minmax(0, 1fr); }
-  body.sig.sig-mkt #mktRoot .mkt-filters { position: static; }
+  body.sig.sig-mkt #mktRoot .mkt-filters { position: static; max-height: none; overflow-y: visible; }
   body.sig.sig-mkt #mktRoot .mkt-card { grid-template-columns: 170px minmax(0, 1fr); }
   body.sig.sig-mkt #mktRoot .mkt-step-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
 }

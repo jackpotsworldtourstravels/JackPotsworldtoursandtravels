@@ -8,7 +8,7 @@ import { Stars } from '@/components/layout';
 import { Text } from '@/components/Text';
 import type { HotelPhoto } from '@/features/media/hotelPhoto';
 import { attractionPhotoUrl, destinationPhotoUrl, packagePhotoUrl } from '@/features/media/mediaUrl';
-import { colors, fontFamily, radius, shadow, spacing } from '@/theme';
+import { colors, fontFamily, radius, shadow, spacing, themedStyles } from '@/theme';
 import type { Coupon, Destination, DestinationAttraction, PackageSummary } from '@/types/discovery';
 import { formatShortDate } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
@@ -391,7 +391,7 @@ export function OfferCard({ coupon, width }: { coupon: Coupon; width: number }) 
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.md, overflow: 'hidden', ...shadow.sm },
   cardBody: { paddingVertical: spacing.s3, paddingHorizontal: 14, gap: spacing.s2 },
   titleRow: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s2 },
@@ -439,4 +439,4 @@ const styles = StyleSheet.create({
     borderStyle: 'dashed',
     borderColor: colors.gold,
   },
-});
+}));

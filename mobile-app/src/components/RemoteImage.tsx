@@ -3,7 +3,7 @@ import { Image } from 'expo-image';
 import { useState } from 'react';
 import { StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, themedStyles } from '@/theme';
 
 import { Text } from './Text';
 
@@ -79,7 +79,7 @@ export function RemoteImage({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   box: { backgroundColor: colors.navy800, overflow: 'hidden' },
   rounded: { borderRadius: radius.md },
   placeholder: {
@@ -100,4 +100,4 @@ const styles = StyleSheet.create({
     borderRadius: 6,
     backgroundColor: 'rgba(10,17,32,0.8)',
   },
-});
+}));

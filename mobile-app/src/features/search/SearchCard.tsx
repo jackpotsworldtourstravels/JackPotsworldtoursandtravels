@@ -4,19 +4,21 @@ import { StyleSheet, View } from 'react-native';
 
 import { Banner } from '@/components/Banner';
 import { Button } from '@/components/Button';
-import { FieldDivider, SegmentedControl } from '@/components/ui';
+import { SegmentedControl } from '@/components/ui';
 import { TRIP_TYPES } from '@/features/discovery/packages';
 import { spacing } from '@/theme';
 import type { Destination, PackageQuery } from '@/types/discovery';
 
 import { DestinationPicker } from './DestinationPicker';
+import { PostcardHeader } from './Postcard';
 import { StayFields } from './StayFields';
 import { DEFAULT_PARTY, type Party } from './party';
 import { defaultStay, stayProblem } from './stay';
 
 /**
- * The hotel and holiday-package search forms. Each sits in the white card of its search screen (`/search/hotels`,
- * `/search/packages`) and hands a validated search to the results route. The flight form is `FlightSearchForm`.
+ * The hotel and holiday-package search forms, the fields and gold Search of the card their screen draws
+ * (`/search/hotels`: white card over the night skyline; `/search/packages`: the postcard, whose header this form
+ * draws because it reads the chosen place). Each hands a validated search to the results route. The flight form is `FlightSearchForm`.
  * Gaming Tour Packages are disabled, so there is no gaming search anywhere.
  */
 
@@ -53,14 +55,11 @@ export function HotelSearchForm({ initialDestination = null }: { initialDestinat
   };
 
   return (
-    <View>
+    <View style={styles.form}>
       <DestinationPicker value={destination} onChange={setDestination} anyLabel="All destinations" appearance="card" />
-      <FieldDivider inset={false} />
       <StayFields stay={stay} onStayChange={setStay} party={party} onPartyChange={setParty} appearance="card" />
-      <View style={styles.foot}>
-        {attempted && problem ? <Banner tone="error" message={STAY_PROBLEMS[problem]} /> : null}
-        <Button title="Search hotels" caps onPress={search} />
-      </View>
+      {attempted && problem ? <Banner tone="error" message={STAY_PROBLEMS[problem]} /> : null}
+      <Button title="Search hotels" variant="gold" caps onPress={search} style={styles.go} />
     </View>
   );
 }
@@ -83,25 +82,23 @@ export function PackageSearchForm() {
   };
 
   return (
-    <View>
-      <View style={styles.pad}>
-        <SegmentedControl<TripValue>
-          options={TRIP_TYPES.map((t) => ({ value: (t.value ?? 'all') as TripValue, label: t.label }))}
-          value={(tripType ?? 'all') as TripValue}
-          onChange={(v) => setTripType(v === 'all' ? undefined : (v as PackageQuery['trip_type']))}
-          accessibilityLabel="Trip type"
-        />
-      </View>
-      <FieldDivider inset={false} />
-      <DestinationPicker value={destination} onChange={setDestination} anyLabel="Anywhere" appearance="card" />
-      <View style={styles.foot}>
-        <Button title="Search packages" caps onPress={search} />
-      </View>
+    <View style={styles.postcard}>
+      <PostcardHeader place={destination?.name} />
+      <SegmentedControl<TripValue>
+        options={TRIP_TYPES.map((t) => ({ value: (t.value ?? 'all') as TripValue, label: t.label }))}
+        value={(tripType ?? 'all') as TripValue}
+        onChange={(v) => setTripType(v === 'all' ? undefined : (v as PackageQuery['trip_type']))}
+        accessibilityLabel="Trip type"
+        widths="content"
+      />
+      <DestinationPicker value={destination} onChange={setDestination} anyLabel="Anywhere" anyHint="Tap to choose a city or country" appearance="card" />
+      <Button title="Search packages" variant="gold" caps onPress={search} />
     </View>
   );
 }
 
 const styles = StyleSheet.create({
-  pad: { padding: spacing.s3 },
-  foot: { padding: spacing.s3, paddingTop: spacing.s5, gap: spacing.s3 },
+  form: { gap: 10 },
+  go: { marginTop: 2 },
+  postcard: { gap: spacing.s3 },
 });

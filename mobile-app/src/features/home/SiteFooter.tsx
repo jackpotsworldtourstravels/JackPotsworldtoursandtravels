@@ -12,7 +12,7 @@ import { DevStatus } from '@/features/dev/DevStatus';
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@/features/account/support';
 import { COMPANY_LINKS, LEGAL_LINKS, type InfoLink } from '@/features/info/links';
 import { env } from '@/config/env';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 /**
  * THE WEBSITE'S FOOTER, at phone width (`.jw-footer` in index.html and `site-footer.js`): the closing band
@@ -212,7 +212,7 @@ function ContactRow({ icon, label, children, onPress }: { icon: keyof typeof Ion
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   band: {
     paddingHorizontal: spacing.s5,
     paddingTop: spacing.s8,
@@ -309,4 +309,4 @@ const styles = StyleSheet.create({
   },
   badge: { flexDirection: 'row', alignItems: 'center', gap: 7 },
   badgeText: { fontSize: 12.5, color: 'rgba(255,255,255,0.6)' },
-});
+}));

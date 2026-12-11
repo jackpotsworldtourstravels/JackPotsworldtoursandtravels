@@ -81,7 +81,7 @@ function MessageForm({ bookingRef, subject }: { bookingRef: string | null; subje
           <Text variant="eyebrow" color="goldInk">
             About booking
           </Text>
-          <Text variant="title" color="navy800">
+          <Text variant="title" color="navyInk">
             {bookingRef}
           </Text>
         </Card>

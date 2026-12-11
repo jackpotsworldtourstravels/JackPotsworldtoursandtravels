@@ -93,8 +93,10 @@ body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope > .hr-wrap { max-width: 124
 body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-layout { grid-template-columns: 250px minmax(0, 1fr); gap: 22px; }
 /* Below 901px the filters are a drawer (hotel.css), so the results take the one track. */
 @media (max-width: 900px) { body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-layout { grid-template-columns: minmax(0, 1fr); } }
+/* Scrolls inside itself once the filters are taller than the screen: the panel
+   is sticky, so without this its last groups could never be reached (owner, 11 Dec 2026). */
 body.sig.sig-stay.jw-prod[data-sp-service] #hrFilters.ff-scope {
-  margin: 0; padding: 0; border-radius: 18px; overflow: hidden;
+  margin: 0; padding: 0; border-radius: 18px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
   background: var(--surface); border: 1px solid var(--border); box-shadow: none; color: var(--text);
 }
 
@@ -146,6 +148,9 @@ body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer b {
   font: 800 13px var(--sg-sans); letter-spacing: .06em; color: var(--hero-gold);
 }
 body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer span { font: 500 13px var(--sg-sans); color: var(--bandmuted); }
+/* The offer's line wraps rather than running off the strip on a phone. */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer { min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer span { white-space: normal; min-width: 0; }
 
 /* -- the hotel cards (hotel-results.js .hr-card.hc): photo | details | rate -- */
 body.sig.sig-stay.jw-prod[data-sp-service] #hrCards { display: flex; flex-direction: column; gap: 16px; }
@@ -158,6 +163,17 @@ body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc:hover { box-shad
 body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc.is-selected { border-color: var(--accent); }
 body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media { position: relative; min-height: 236px; margin: 0; border-radius: 0; overflow: hidden; }
 body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media > .hp { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 0; }
+/* As the list narrows the card steps down like jw-hotels.css's (photo |
+   details over the rate, then one column). Its rules were weaker than the
+   three-column one above, so a phone kept 210px | 0 | 196px and the details
+   ran one word to a line beside a photo wider than the card (owner, 11 Dec 2026). */
+@container hcards (max-width: 760px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc { grid-template-columns: minmax(200px, 40%) minmax(0, 1fr); }
+}
+@container hcards (max-width: 520px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media { min-height: 0; aspect-ratio: 16 / 10; }
+}
 body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media .wl-btn {
   position: absolute; top: 10px; right: 10px; z-index: 2; display: grid; place-items: center;
   width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); color: #0B1D35; box-shadow: none;
@@ -235,6 +251,20 @@ body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-select {
   font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: border-color .2s, background-color .2s;
 }
 body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-select:hover { border-color: var(--accent); }
+/* Below the photo and details (narrow list), the rate runs as one row: the
+   price, the breakdown, then the buttons; on a phone, stacked again. */
+@container hcards (max-width: 760px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-folio { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; border-left: 0; border-top: 1px dashed var(--border); }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-sum { min-width: 170px; padding: 0; border-top: 0; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-acts { flex-direction: row; margin-top: 0; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-cta { width: auto; padding: 11px 24px; }
+}
+@container hcards (max-width: 520px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-folio { flex-direction: column; align-items: stretch; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-sum { padding-top: 8px; border-top: 1px solid var(--border); }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-acts { flex-direction: column; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-cta { width: 100%; }
+}
 body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-select[aria-pressed="true"] { border-color: var(--accent); background: var(--chip); color: var(--link); }
 
 /* ==========================================================================
@@ -259,7 +289,9 @@ body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar :is(.hr-ab-total, .hr-ab
   font: 500 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
 }
 body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-cta .hr-btn {
-  display: inline-flex; align-items: center; gap: 10px; min-height: 0; height: auto; padding: 16px 26px; line-height: 1.2;
+  display: inline-flex; align-items: center; gap: 10px;
+  /* "Continue" and " to Hotel Details" are two flex items, so the gap doubled the space between them. */
+  column-gap: 0; min-height: 0; height: auto; padding: 16px 26px; line-height: 1.2;
   border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent); box-shadow: none;
   font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: filter .2s, transform .2s;
 }

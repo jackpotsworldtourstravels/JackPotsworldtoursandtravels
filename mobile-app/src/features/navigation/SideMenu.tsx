@@ -11,7 +11,7 @@ import { env } from '@/config/env';
 import { useAuthDetour } from '@/features/auth/useReturnTo';
 import { COMPANY_LINKS, LEGAL_LINKS } from '@/features/info/links';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -45,7 +45,7 @@ const MORE: Item[] = [
 ];
 
 /**
- * The ≡ menu on Home: the logo, who is signed in, everything in the app in one list, the website's information
+ * The ≡ menu (Home and the service screens' top bar): the logo, who is signed in, everything in the app in one list, the website's information
  * pages, and Log out. It slides in from the left over a dimmed Home; tapping outside or the X closes it. A guest sees
  * "Log in or create an account" where an account sees Log out.
  */
@@ -74,6 +74,8 @@ export function SideMenu({ visible, onClose }: { visible: boolean; onClose: () =
   const go = (item: Item) => {
     onClose();
     if (item.url) void WebBrowser.openBrowserAsync(`${env.apiBaseUrl}${item.url}`);
+    // Home is the bottom of the stack: going there from a service unwinds to it instead of stacking a second Home.
+    else if (item.href === '/') router.dismissTo('/');
     else if (item.href) router.push(item.href);
   };
 
@@ -186,7 +188,7 @@ export function SideMenu({ visible, onClose }: { visible: boolean; onClose: () =
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   scrim: { backgroundColor: 'rgba(7, 17, 31, 0.62)' },
   panel: {
@@ -219,4 +221,4 @@ const styles = StyleSheet.create({
   outText: { color: '#F2B8A6' },
   login: { minHeight: 48, borderRadius: 14, backgroundColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
   version: { marginTop: spacing.s3 },
-});
+}));

@@ -112,6 +112,14 @@ SendChangeRequest → poll GetChangeRequestStatus to Processed → refund from
 
 ## E. Certification evidence / log collection plan
 
+> **Update 2026-12-10 — built.** `app/integrations/tbo/capture.py` records full
+> request/response JSON (TokenId/Password masked) only inside an explicit
+> recording, and `backend/scripts/tbo_hotel_certification.py` runs TBO's 8 hotel
+> cases (Search → PreBook → Book → GetBookingDetail, 120 s Pending recheck) into
+> `tbo-certification/<timestamp>/case-NN-<scope>/` with a summary per case and an
+> `INDEX.md`. Dry run (no Book) unless `--execute`. Tested against mocks only
+> (`tests/test_tbo_hotel_certification.py`); not yet run against TBO UAT.
+
 **Available substrate:** every TBO HTTP call emits a structured line + a
 `SupplierApiCall` DB row (migration 0105) via `supplier_log_service.record` —
 supplier, operation, status, duration, **correlation id**, sanitized detail

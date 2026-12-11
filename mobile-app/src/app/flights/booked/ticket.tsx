@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { Redirect } from 'expo-router';
 import { useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import { Button, Screen, Text } from '@/components';
 import { durationLabel } from '@/features/flights/preview/sample';
 import { sampleFlightBooking, type BookedSegment, type BookedTraveller } from '@/features/flights/preview/sampleBooking';
 import { AirlineBadge, LegTabs, PassengerTabs, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import { formatLongDate } from '@/utils/dates';
 
 /** A stand-in barcode: bars of varied width from the PNR, drawn with Views. Decorative; the PNR is printed under it. */
@@ -168,7 +168,7 @@ export default function FlightTicketScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   right: { alignItems: 'flex-end' },
   center: { alignItems: 'center' },
@@ -192,4 +192,4 @@ const styles = StyleSheet.create({
   pnr: { letterSpacing: 4 },
   tips: { gap: spacing.s3, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.divider, padding: spacing.s4 },
   tip: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s3 },
-});
+}));

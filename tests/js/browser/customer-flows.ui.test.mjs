@@ -167,7 +167,7 @@ test('demo checkout: Pay now is reachable; a failing booking call shows a readab
   report(problems, 'demo checkout');
 });
 
-test('signed-in pages: My Bookings, and the Account Center tabs (profile, bookings, payment history, Support Center), at every viewport', { timeout: 900000 }, async (t) => {
+test('signed-in pages: My Bookings, and the Account Center tabs (profile, bookings, saved travelers, Support Center), at every viewport', { timeout: 900000 }, async (t) => {
   if (skipReason) { t.skip(skipReason); return; }
   const problems = [];
   for (const [w, h] of VIEWPORTS) {
@@ -190,7 +190,7 @@ test('signed-in pages: My Bookings, and the Account Center tabs (profile, bookin
       const { page, errors } = await open(chrome, '/', w, h, as('customer'));
       try {
         await sleep(1500);
-        for (const tab of ['profile', 'bookings', 'payments', 'support']) {
+        for (const tab of ['profile', 'bookings', 'travellers', 'support']) {
           await page.eval(`openAccountCenter(${JSON.stringify(tab)})`); await sleep(1400);
           const s = await page.eval(`(() => { const tabs = document.getElementById('acctTabs'); if (!tabs) return null; let m = tabs; while (m && m.parentElement && !/modal|overlay|acct/i.test(m.className + m.id)) m = m.parentElement; const mr = (document.querySelector('.modal-overlay.open, .modal.open, #acctModal') || m).getBoundingClientRect();
             const tr = tabs.getBoundingClientRect(); const live = tab => [...tabs.querySelectorAll('.acct-tab')].some(e => e.dataset.tab === tab && e.classList.contains('active'));

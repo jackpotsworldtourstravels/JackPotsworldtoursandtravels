@@ -1,10 +1,10 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useEffect, useRef, useState, type ComponentRef, type ReactNode } from 'react';
-import { Pressable, ScrollView, StyleSheet, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { Pressable, ScrollView, View, type LayoutChangeEvent, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, shadow, spacing } from '@/theme';
+import { colors, shadow, spacing, themedStyles } from '@/theme';
 
 import { StickyTabs } from './ui';
 
@@ -95,7 +95,7 @@ export function DetailScroll<K extends string>({
           hitSlop={6}
           style={({ pressed }) => [styles.round, pressed && styles.pressed]}
         >
-          <Ionicons name="chevron-back" size={22} color={colors.ink} />
+          <Ionicons name="chevron-back" size={22} color={colors.navy900} />
         </Pressable>
         <View style={styles.actions}>{actions}</View>
       </View>
@@ -107,12 +107,12 @@ export function DetailScroll<K extends string>({
 export function PhotoAction({ icon, label, onPress, active = false }: { icon: keyof typeof Ionicons.glyphMap; label: string; onPress: () => void; active?: boolean }) {
   return (
     <Pressable onPress={onPress} accessibilityRole="button" accessibilityLabel={label} hitSlop={6} style={({ pressed }) => [styles.round, pressed && styles.pressed]}>
-      <Ionicons name={icon} size={20} color={active ? colors.coral : colors.ink} />
+      <Ionicons name={icon} size={20} color={active ? colors.coral : colors.navy900} />
     </Pressable>
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: { flex: 1, backgroundColor: colors.bg },
   content: { paddingBottom: spacing.s6 },
   titleBlock: { backgroundColor: colors.surface, paddingHorizontal: spacing.s4, paddingTop: spacing.s4, paddingBottom: spacing.s3, gap: spacing.s2 },
@@ -121,4 +121,4 @@ const styles = StyleSheet.create({
   actions: { flexDirection: 'row', gap: spacing.s2 },
   round: { width: 40, height: 40, borderRadius: 20, backgroundColor: 'rgba(255,255,255,0.95)', alignItems: 'center', justifyContent: 'center', ...shadow.sm },
   pressed: { opacity: 0.75 },
-});
+}));

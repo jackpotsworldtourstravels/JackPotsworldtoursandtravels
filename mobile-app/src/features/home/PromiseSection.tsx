@@ -5,7 +5,7 @@ import { Animated, Easing, StyleSheet, View, useWindowDimensions } from 'react-n
 
 import { Text } from '@/components';
 import { mapTo, Reveal, slice, useAnimatedValue, useElementTop, useScrollMotion, useScrub } from '@/features/motion/ScrollMotion';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 import { PROMISE } from './copy';
 import { Kicker } from './Kicker';
@@ -271,7 +271,7 @@ export function PromiseSection() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   // `.cine-why-panel`: 8px in from each edge, 22px corners, 96px above and below.
   outer: { paddingHorizontal: spacing.s2, marginTop: spacing.s8 },
   panelFrame: { borderRadius: 22, overflow: 'hidden' },
@@ -344,4 +344,4 @@ const styles = StyleSheet.create({
     letterSpacing: -0.09,
   },
   benefitBody: { fontSize: 14.5, lineHeight: 24 },
-});
+}));

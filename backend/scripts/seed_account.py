@@ -160,6 +160,8 @@ def main() -> int:
         if extra_permissions:
             print(f"  permissions  {', '.join(extra_permissions)}")
         print(f"  merchant_id  {user.merchant_id}")
+        if args.permissions:
+            print(f"  permissions  {', '.join(user.permissions or []) or '(none)'}")
         # Echoed ONLY when this script generated it — a password supplied by the
         # caller is one they already have, and reprinting it just puts it on one
         # more screen.
