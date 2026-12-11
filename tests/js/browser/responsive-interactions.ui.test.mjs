@@ -234,16 +234,15 @@ test('desktop with a mouse is unchanged: the touch-target rules do not apply at 
     const page = await chrome.newPage();
     try {
       await page.viewport({ width: w, height: h, mobile: false });
-      for (const path of ['/about', '/flights', '/', '/register']) {
+      for (const path of ['/about', '/flights', '/']) {   // /register now forwards to the sign-in dialog (8 Dec 2026), so its terms row is gone
         await page.goto(BASE + path); await sleep(1200);
         const r = await page.eval(`(() => { const out = {}; const pick = (k, sel) => { const e = document.querySelector(sel); if (e) { const cs = getComputedStyle(e); out[k] = cs.paddingTop + '/' + cs.marginTop + '/' + cs.display; } };
-          pick('crumb', '.sp-crumb a'); pick('footerLegal', '.bf-links a'); pick('pax', '.pax-trigger'); const tr = document.querySelector('.terms-row'); if (tr) out.terms = getComputedStyle(tr).minHeight; out.coarse = matchMedia('(pointer: coarse)').matches; return out; })()`);
+          pick('crumb', '.sp-crumb a'); pick('footerLegal', '.bf-links a'); pick('pax', '.pax-trigger'); out.coarse = matchMedia('(pointer: coarse)').matches; return out; })()`);
         const at = ` ${path} @${w}x${h}`;
         if (r.coarse) problems.push('the test browser reports a coarse pointer' + at);
         if (r.crumb && r.crumb !== '0px/0px/inline') problems.push('breadcrumb link changed on desktop: ' + r.crumb + at);
         if (r.footerLegal && /^9px/.test(r.footerLegal)) problems.push('footer link padded on desktop: ' + r.footerLegal + at);
         if (r.pax && r.pax.startsWith('9px')) problems.push('passengers button padded on desktop: ' + r.pax + at);
-        if (r.terms && r.terms !== '0px') problems.push('the register terms row has a min-height on desktop (' + r.terms + '); it must keep the compact row' + at);
       }
     } finally { page.close(); }
   }
@@ -278,18 +277,5 @@ test('the floating assistant takes taps only on its visible circles: the closed 
   report(problems, 'floating assistant');
 });
 
-test('register: the terms row is a 32px tap row on every touch viewport', { timeout: 300000 }, async (t) => {
-  if (skipReason) { t.skip(skipReason); return; }
-  const problems = [];
-  for (const [w, h] of VIEWPORTS) {
-    const { page } = await open(chrome, '/register', w, h);
-    try {
-      const r = await page.eval(`(() => { const tr = document.querySelector('.terms-row'); const b = tr.getBoundingClientRect(); return { min: getComputedStyle(tr).minHeight, h: Math.round(b.height), hs: ${HS} }; })()`);
-      const at = ` @${w}x${h}`;
-      if (r.min !== '32px') problems.push(`the terms row min-height is ${r.min}, not 32px` + at);
-      if (r.h < 32) problems.push(`the terms row is ${r.h}px tall` + at);
-      if (r.hs) problems.push('sideways scroll on the register page' + at);
-    } finally { page.close(); }
-  }
-  report(problems, 'register terms row');
-});
+// The register terms-row test was removed on 8 Dec 2026: /register no longer has a form, it forwards to the
+// sign-in dialog on the home page (clean-urls.ui.test.mjs checks that).

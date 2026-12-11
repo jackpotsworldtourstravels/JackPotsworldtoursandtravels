@@ -613,7 +613,7 @@ const BookingCard = (function () {
      this; every other mount keeps TABS above, so the Flights page and the
      Modify editor are unchanged.
 
-     Flights, Hotels and Holiday Packages are the same searchable panels as
+     Flights, Hotels and Tour Packages are the same searchable panels as
      before. Visa opens its existing enquiry panel in place. The other seven
      have no booking backend (their pages are supplier previews or enquiries),
      so their panels are SERVICE_FORMS: the fields that service's own page
@@ -624,7 +624,7 @@ const BookingCard = (function () {
     { id: 'flights',    label: 'Flights',               icon: 'flights' },
     { id: 'hotels',     label: 'Hotels',                icon: 'hotels' },
     { id: 'villas',     label: 'Villas & Homestays',    icon: 'house' },
-    { id: 'packages',   label: 'Holiday Packages',      icon: 'packages' },
+    { id: 'packages',   label: 'Tour Packages',         icon: 'packages' },
     { id: 'trains',     label: 'Trains',                icon: 'trainFront' },
     { id: 'buses',      label: 'Buses',                 icon: 'busFront' },
     { id: 'cabs',       label: 'Cabs',                  icon: 'carFront' },
@@ -1208,6 +1208,11 @@ const BookingCard = (function () {
       grid = root.querySelector('.flight-grid[data-trip-fields]');
     } else if (state.results && state.tab === 'hotels' && state.hotelMode === 'rooms') {
       grid = root.querySelector('.hotel-grid[data-hotel-fields]');
+    } else if (!state.results && state.tab === 'packages') {
+      /* The landing card's Tour Packages row is two short fields, so Search
+         joins them as a third column instead of sitting alone under them
+         (owner, 10 Dec 2026). home-signature.css sizes the three. */
+      grid = root.querySelector('[data-panel="packages"] .search-fields');
     }
     if (grid) {
       if (slot.parentElement !== grid) grid.appendChild(slot);

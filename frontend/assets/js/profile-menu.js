@@ -47,7 +47,6 @@ const ProfileMenu = (function () {
     { tab: 'profile',       label: 'My Profile',      icon: 'userRound' },
     { tab: 'bookings',      label: 'My Bookings',     icon: 'receipt' },
     { tab: 'wishlist',      label: 'Wishlist',        icon: 'heart' },
-    { tab: 'payments',      label: 'Payment History', icon: 'creditCard' },
     { tab: 'notifications', label: 'Notifications',   icon: 'bell' },
     { tab: 'support',       label: 'Support Centre', icon: 'circleHelp' },
     { tab: 'reviews',       label: 'Reviews',         icon: 'star' },
