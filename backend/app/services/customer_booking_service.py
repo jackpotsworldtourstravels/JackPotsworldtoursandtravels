@@ -829,9 +829,7 @@ def start_checkout(
             "A payment needs an idempotency key of at least 8 characters."
         )
 
-    # WHICH ADAPTER COLLECTS FOR THIS BOOKING. Almost always the configured
-    # provider; a booking named in TRUSTBRICK_PILOT_BOOKING_REFS goes through
-    # TrustBrick instead. An empty pilot list makes this exactly get_provider().
+    # WHICH ADAPTER COLLECTS FOR THIS BOOKING: the configured provider.
     provider = payment_providers.get_provider_for_booking(booking.booking_ref)
     # A sandbox gateway on a deployed host opens only for allowlisted customers,
     # decided from the authenticated session. Before the idempotent resume below

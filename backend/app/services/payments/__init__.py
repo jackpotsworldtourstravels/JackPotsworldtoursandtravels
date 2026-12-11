@@ -121,15 +121,12 @@ def _build() -> PaymentProvider:
             secret="mock_secret",
         )
 
-    if name == "trustbrick":
-        return _build_trustbrick()
-
     if name == "hdfc":
         return _build_hdfc()
 
     raise PaymentMisconfigured(
         f"Unknown PAYMENT_PROVIDER {name!r}. "
-        "Use 'hdfc', 'trustbrick', 'mock' or 'none'."
+        "Use 'hdfc', 'mock' or 'none'."
     )
 
 
@@ -183,21 +180,6 @@ def _build_hdfc(collecting: bool = True) -> PaymentProvider:
     )
 
 
-def _build_trustbrick() -> PaymentProvider:
-    """The TrustBrick adapter, from settings. Raises if it cannot run."""
-    settings = app.config.settings
-    from app.services.payments.trustbrick_provider import TrustBrickProvider
-
-    return TrustBrickProvider(
-        base_url=settings.trustbrick_base_url or "",
-        key_id=settings.trustbrick_key_id or "",
-        secret=settings.trustbrick_secret or "",
-        callback_secret=settings.trustbrick_callback_secret or "",
-        timeout_seconds=settings.trustbrick_timeout_seconds,
-        publishable_key=settings.trustbrick_publishable_key or "",
-    )
-
-
 def get_provider() -> PaymentProvider:
     """The configured provider, or raise :class:`PaymentNotConfigured`."""
     global _cached
@@ -210,53 +192,12 @@ def get_provider() -> PaymentProvider:
 
 
 # ---------------------------------------------------------------------------
-# TrustBrick, alongside the configured provider rather than instead of it
-# ---------------------------------------------------------------------------
-# WHY THERE IS A SECOND SLOT AT ALL
-# TrustBrick has to be reachable while PAYMENT_PROVIDER is still ``razorpay``,
-# for two reasons that have nothing to do with each other:
-#
-#   1. a pilot booking is routed to it explicitly (see get_provider_for_booking)
-#      while every other booking keeps the live Razorpay path;
-#   2. its callback arrives at /api/webhooks/payments/trustbrick, and that route
-#      resolves the adapter by NAME — so a delivery for a payment TrustBrick
-#      collected must find the TrustBrick adapter even though it is not the
-#      configured default.
-#
-# Making TrustBrick the global provider would satisfy (2) and break (1). This
-# slot satisfies both without either provider knowing about the other.
-_cached_trustbrick: PaymentProvider | None = None
-
-
-def get_trustbrick_provider() -> PaymentProvider:
-    """The TrustBrick adapter, whatever PAYMENT_PROVIDER says.
-
-    Raises :class:`PaymentNotConfigured` when TrustBrick has no settings, so a
-    deployment that has never configured it behaves exactly as it does today.
-    """
-    global _cached_trustbrick
-    settings = app.config.settings
-    if not (settings.trustbrick_base_url and settings.trustbrick_key_id
-            and settings.trustbrick_secret and settings.trustbrick_callback_secret):
-        raise PaymentNotConfigured(
-            "TrustBrick partner payments are not configured on this deployment."
-        )
-    if _cached_trustbrick is not None:
-        return _cached_trustbrick
-    with _lock:
-        if _cached_trustbrick is None:
-            _cached_trustbrick = _build_trustbrick()
-        return _cached_trustbrick
-
-
-# ---------------------------------------------------------------------------
 # HDFC, resolvable by name whatever PAYMENT_PROVIDER says
 # ---------------------------------------------------------------------------
-# Same reasoning as TrustBrick's slot, reason (2) only: HDFC's webhook, its
-# return URL and the verifier all resolve the adapter BY NAME. If an operator
-# switches PAYMENT_PROVIDER from hdfc back to razorpay while HDFC orders are
-# still in flight, those orders must stay verifiable -- a customer who paid
-# must not be stranded by a configuration change. It never COLLECTS unless
+# HDFC's webhook, its return URL and the verifier all resolve the adapter BY
+# NAME. If an operator switches PAYMENT_PROVIDER away from hdfc while HDFC
+# orders are still in flight, those orders must stay verifiable -- a customer
+# who paid must not be stranded by a configuration change. It never COLLECTS unless
 # PAYMENT_PROVIDER=hdfc; get_provider() is untouched.
 _cached_hdfc: PaymentProvider | None = None
 
@@ -282,14 +223,6 @@ def get_hdfc_provider() -> PaymentProvider:
             # keep working whatever the sandbox guard decides about new ones.
             _cached_hdfc = _build_hdfc(collecting=False)
         return _cached_hdfc
-
-
-def trustbrick_is_available() -> bool:
-    try:
-        get_trustbrick_provider()
-        return True
-    except PaymentProviderError:
-        return False
 
 
 def payment_mode() -> str:
@@ -334,11 +267,7 @@ def available_for_booking(booking_ref: str | None = None) -> PaymentProvider | N
 
     The booking-aware counterpart of :func:`is_available`,
     :func:`provider_name` and :func:`publishable_key`, which answer for the
-    deployment as a whole. That global answer is wrong for a pilot: with
-    PAYMENT_PROVIDER unset, the deployment offers no payment, and yet a booking
-    named in TRUSTBRICK_PILOT_BOOKING_REFS can still be collected for. A
-    checkout screen asking "can this booking be paid?" was getting the answer to
-    "can any booking be paid?" and hiding a Pay Now that would have worked.
+    deployment as a whole.
 
     Returns the provider rather than a response shape: what the API chooses to
     publish is the router's business, and nothing below this line should know
@@ -346,7 +275,7 @@ def available_for_booking(booking_ref: str | None = None) -> PaymentProvider | N
 
     ``None`` for a booking that cannot be paid for, which is the same answer a
     deployment with no provider gives for every booking. That symmetry is
-    deliberate - an unknown or non-pilot reference is indistinguishable from
+    deliberate - an unknown reference is indistinguishable from
     "payments are off", so this cannot be used to test whether a booking exists.
     """
     try:
@@ -379,37 +308,12 @@ def available_for_customer(booking_ref: str | None, customer) -> PaymentProvider
 require_customer_access = sandbox_guard.require_customer_access
 
 
-def _pilot_refs() -> frozenset[str]:
-    raw = getattr(app.config.settings, "trustbrick_pilot_booking_refs", "") or ""
-    return frozenset(part.strip().upper() for part in raw.split(",") if part.strip())
-
-
 def get_provider_for_booking(booking_ref: str) -> PaymentProvider:
-    """Which adapter should collect for THIS booking.
+    """Which adapter should collect for THIS booking: the configured provider.
 
-    FAILS CLOSED, AND SILENTLY CHANGES NOTHING.
-    With ``TRUSTBRICK_PILOT_BOOKING_REFS`` unset — the default — this is
-    ``get_provider()`` and the live Razorpay path is untouched for every
-    booking. A reference named in that setting, and only such a reference, is
-    routed to TrustBrick.
-
-    A pilot reference on a deployment where TrustBrick is NOT configured falls
-    back to the ordinary provider rather than failing: a half-configured pilot
-    must not stop a customer paying.
+    Kept as its own entry point so callers ask a booking-level question and a
+    future per-booking route needs no caller changes.
     """
-    ref = (booking_ref or "").strip().upper()
-    if ref and ref in _pilot_refs():
-        try:
-            provider = get_trustbrick_provider()
-        except PaymentProviderError as exc:
-            logger.warning(
-                "%s is listed as a TrustBrick pilot booking but TrustBrick is "
-                "not usable (%s); falling back to the configured provider.",
-                ref, exc,
-            )
-        else:
-            logger.info("Routing %s through TrustBrick (pilot).", ref)
-            return provider
     return get_provider()
 
 
@@ -423,16 +327,8 @@ def get_provider_named(name: str) -> PaymentProvider:
     """
     wanted = (name or "").strip().lower()
 
-    # TrustBrick is resolvable by name even when it is not the configured
-    # default, because its callback route addresses it by name and a payment it
-    # collected must be verifiable regardless of what PAYMENT_PROVIDER says.
-    # Checked before the default so a deployment that has switched over to
-    # TrustBrick globally still resolves it through one path.
-    if wanted == "trustbrick":
-        return get_trustbrick_provider()
-
-    # HDFC likewise, and for the same reason: its webhook and return URL must
-    # find it even after PAYMENT_PROVIDER has moved on. When it IS the default,
+    # HDFC is resolvable by name even when it is not the configured default:
+    # its webhook and return URL must find it after PAYMENT_PROVIDER has moved on. When it IS the default,
     # the default instance is returned so there is one adapter, not two.
     if wanted == "hdfc":
         try:
@@ -454,8 +350,7 @@ def get_provider_named(name: str) -> PaymentProvider:
 def resume_redirect(provider: PaymentProvider, provider_order_id: str | None) -> str | None:
     """The hosted-page link for an order already opened, or None.
 
-    A drop-in provider (Razorpay, TrustBrick) has no such thing and answers
-    None, which is exactly what a rebuilt session carried before. A hosted-page
+    A provider without hosted pages has no such thing and answers None. A hosted-page
     provider (HDFC) re-reads the link from its own API, so a customer paying an
     order opened on an earlier visit is sent to a link the server just received
     rather than one stored long ago.
@@ -468,10 +363,9 @@ def resume_redirect(provider: PaymentProvider, provider_order_id: str | None) ->
 
 def reset_provider_cache() -> None:
     """Drop the cached providers. For tests that change the configuration."""
-    global _cached, _cached_trustbrick, _cached_hdfc
+    global _cached, _cached_hdfc
     with _lock:
         _cached = None
-        _cached_trustbrick = None
         _cached_hdfc = None
 
 
@@ -520,26 +414,6 @@ def configuration_error() -> str | None:
         return None
 
 
-def _check_trustbrick_key_at_startup() -> None:
-    """Say so at boot if TrustBrick is configured with a Razorpay TEST key on a deployed host.
-
-    Independent of PAYMENT_PROVIDER: a pilot routes bookings to TrustBrick while the
-    default provider is ``none``, and the default-provider checks below return early
-    in that setup. Names the setting, never the value.
-    """
-    s = app.config.settings
-    if not bool(getattr(s, "deployed", False)):
-        return
-    if not (getattr(s, "trustbrick_base_url", None) and getattr(s, "trustbrick_key_id", None)):
-        return
-    if sandbox_guard.is_test_key(getattr(s, "trustbrick_publishable_key", None)):
-        logger.error(
-            "TRUSTBRICK IS CONFIGURED WITH A RAZORPAY TEST KEY (TRUSTBRICK_PUBLISHABLE_KEY "
-            "starts rzp_test_) on a deployed host (DEPLOYED=true): new TrustBrick checkouts "
-            "are refused. Payments already open are still verified."
-        )
-
-
 def check_configuration_at_startup() -> None:
     """Log loudly if payments are selected and broken. Called from main.py.
 
@@ -548,7 +422,6 @@ def check_configuration_at_startup() -> None:
     and paid for second — but it must also never be discovered only because a
     customer mentioned that Pay Now did nothing.
     """
-    _check_trustbrick_key_at_startup()
     fault = configuration_error()
     if fault:
         logger.error(
@@ -606,8 +479,6 @@ __all__ = [
     "get_provider_named",
     "get_provider_for_booking",
     "available_for_booking",
-    "get_trustbrick_provider",
-    "trustbrick_is_available",
     "get_hdfc_provider",
     "resume_redirect",
     "reset_provider_cache",

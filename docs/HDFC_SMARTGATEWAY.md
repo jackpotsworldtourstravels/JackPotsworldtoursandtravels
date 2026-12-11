@@ -1,8 +1,7 @@
 # HDFC SmartGateway (UAT)
 
-HDFC SmartGateway is a payment provider alongside Razorpay, behind the same
-provider abstraction (`backend/app/services/payments/`). It is selected by
-configuration, exactly like Razorpay:
+HDFC SmartGateway is the payment provider, behind the provider abstraction
+(`backend/app/services/payments/`). It is selected by configuration:
 
 ```
 PAYMENT_PROVIDER=hdfc
@@ -24,7 +23,7 @@ the code and at the end of this page.
 ## 1. How it fits the existing architecture
 
 Nothing parallel was built. HDFC is one more adapter implementing
-`PaymentProvider`; every layer above it is the one Razorpay already uses.
+`PaymentProvider`; every layer above it is provider-independent.
 
 ```
 Customer
@@ -132,7 +131,7 @@ From HDFC's "Transaction Status" table. The same function maps the webhook's
 | anything else | `pending` | **unknown is never success**; raw word kept in `provider_status` |
 
 `expired`: HDFC has no expiry status. The booking's own payment window
-(`customer_payment_window.py`) governs expiry, as for Razorpay.
+(`customer_payment_window.py`) governs expiry.
 `cancelled`: HDFC documents no customer-cancel status; a customer who backs
 out is `AUTHENTICATION_FAILED` → `failed`, and can retry on the same order.
 
@@ -367,7 +366,6 @@ SANDBOX_PAYMENT_CUSTOMER_IDS=11,42
   reconcile and the stale-payment sweep resolve HDFC by name and keep verifying.
   Local development, a laptop on a UAT tunnel (`DEPLOYED` unset) and a live host on
   HDFC's production host are not restricted.
-- Not covered here: Razorpay test keys (`rzp_test_…`) on a deployed host.
 
 **Flight supplier guard** (`backend/app/services/supplier_guard.py`, flights only).
 This is a safety net, **not** supplier booking support: nothing here creates a

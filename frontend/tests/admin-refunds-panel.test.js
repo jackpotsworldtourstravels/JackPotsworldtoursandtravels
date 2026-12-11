@@ -73,13 +73,13 @@ const api = sandbox.api || {};
 
 const attempt = (o = {}) => ({
   attempt_id: 1, attempt_number: 1, status: 'processing', status_label: 'Processing', amount: '70.00', currency: 'INR',
-  provider: 'razorpay', provider_refund_id: null, provider_status: null, failure_reason: null, is_manual: false,
+  provider: 'mock', provider_refund_id: null, provider_status: null, failure_reason: null, is_manual: false,
   admin_override: false, manual_reference: null, manual_reason: null, approval_required: true, uncertain: false,
   initiated_by: { id: 1, name: 'Maker One' }, approved_by: null, completed_by: null,
   created_at: '2026-11-10T10:00:00Z', updated_at: '2026-11-10T10:00:00Z', completed_at: null, ...o,
 });
 const overview = (o = {}) => ({
-  cancellation_id: 'CXL-1', provider: 'razorpay', currency: 'INR', manual_only: false,
+  cancellation_id: 'CXL-1', provider: 'mock', currency: 'INR', manual_only: false,
   captured_amount: '100.00', previously_refunded: '0.00', in_progress: '0.00', remaining_refundable: '100.00',
   requested_amount: '100.00', cancellation_remaining: '100.00', approval_required: true, blocker: null,
   payment: {}, attempts: [], ...o,
@@ -116,15 +116,15 @@ if (api.cxlAttemptLabel) {
   const direct = P(overview({ approval_required: false }), 'approved');
   check(direct.includes('>Start refund<'), 'no approver needed -> "Start refund"');
 
-  const manual = P(overview({ manual_only: true, provider: 'trustbrick' }), 'approved');
-  check(manual.includes('Prepare manual refund') && /no refund API/.test(manual), 'TrustBrick is labelled manual');
+  const manual = P(overview({ manual_only: true, provider: 'legacygw' }), 'approved');
+  check(manual.includes('Prepare manual refund') && /no refund API/.test(manual), 'a provider with no refund API is labelled manual');
 
   const pending = P(overview({ attempts: [attempt({ status: 'pending' })] }), 'refund_processing');
   check(pending.includes('id="cxlAuthorizeBtn"') && /Awaiting approval/.test(pending), 'pending attempt offers approval');
   check(/Maker One/.test(pending) && /Not yet approved/.test(pending), 'shows who initiated, and that nobody approved yet');
   check(!pending.includes('cxlStartRefundBtn'), 'cannot start a second refund while one is open');
 
-  const manualDue = P(overview({ manual_only: true, provider: 'trustbrick', attempts: [attempt({ status: 'manual_required', provider: 'trustbrick' })] }), 'refund_processing');
+  const manualDue = P(overview({ manual_only: true, provider: 'legacygw', attempts: [attempt({ status: 'manual_required', provider: 'legacygw' })] }), 'refund_processing');
   check(manualDue.includes('id="cxlManualOverride"') && manualDue.includes('id="cxlManualRef"') && manualDue.includes('id="cxlManualReason"'),
     'manual record needs reference, reason and an explicit override confirmation');
   check(/outside any payment gateway/.test(manualDue), 'override wording says no gateway is involved');
@@ -138,8 +138,8 @@ if (api.cxlAttemptLabel) {
   check(unknown.includes('id="cxlResolveBtn"') && /NOT be retried/.test(unknown) && /timed out/.test(unknown),
     'unknown outcome: no retry, shows reason, operator can close after checking');
 
-  const failed = P(overview({ attempts: [attempt({ status: 'failed', failure_reason: 'Razorpay refused: bad amount' })] }), 'refund_processing');
-  check(/Razorpay refused: bad amount/.test(failed) && /safe to try again/.test(failed) && failed.includes('cxlStartRefundBtn'),
+  const failed = P(overview({ attempts: [attempt({ status: 'failed', failure_reason: 'Gateway refused: bad amount' })] }), 'refund_processing');
+  check(/Gateway refused: bad amount/.test(failed) && /safe to try again/.test(failed) && failed.includes('cxlStartRefundBtn'),
     'failed attempt shows its reason and allows a safe retry');
 
   const done = P(overview({ previously_refunded: '100.00', remaining_refundable: '0.00', cancellation_remaining: '0.00',

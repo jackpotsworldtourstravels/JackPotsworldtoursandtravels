@@ -102,6 +102,6 @@ def test_unknown_provider_is_refused_without_enumerating_providers(client):
     assert r.json()["detail"] == "unknown provider"
     # The refusal must not leak which providers ARE configured.
     body = r.text.lower()
-    for real in ("hdfc", "razorpay", "trustbrick", "mock"):
+    for real in ("hdfc", "mock"):
         assert real not in body
     assert client.recorded == []

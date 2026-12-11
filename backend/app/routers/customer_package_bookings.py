@@ -747,8 +747,7 @@ def reconcile_package_payment(
     # signature that does NOT match is worth an operator's attention even when
     # the payment turns out to be genuine.
     #
-    # The order id compared is OURS, off the payment row. Razorpay's own
-    # guidance is explicit that verifying against the order id returned by the
+    # The order id compared is OURS, off the payment row. Verifying against the order id returned by the
     # checkout proves nothing, because an attacker supplies both halves.
     if payload.signature and payload.provider_payment_id:
         try:

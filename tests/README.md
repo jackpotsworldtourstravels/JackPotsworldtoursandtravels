@@ -35,7 +35,6 @@ they verify cannot be faked by hand:
 | --- | --- | --- |
 | `websockets` | `verify_live_chat`, `verify_voice_calls`, `verify_call_management` | the socket sections skip |
 | `moto` | `verify_storage_s3` | the S3 backend section skips |
-| `httpx2` | `verify_trustbrick_payments` | **one test fails rather than skipping** |
 
 None is in `backend/requirements.txt`, and none should be: that file is what the production
 image installs, and a test client has no business shipping to a customer.

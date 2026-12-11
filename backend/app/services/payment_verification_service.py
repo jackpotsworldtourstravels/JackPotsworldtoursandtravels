@@ -408,14 +408,14 @@ def verify_and_capture(
     _record_remote(payment, remote)
 
     if remote.status == payment_providers.CAPTURED:
-        # RECONCILE, DO NOT CAPTURE AGAIN. Razorpay auto-captures by default and
+        # RECONCILE, DO NOT CAPTURE AGAIN. A provider that auto-captures
         # refuses a second capture with "the order is already paid" — issuing
         # one here would turn a healthy reconciliation into a spurious error.
         return _capture_locally(db, payment, booking, remote, "reconciled")
 
     # AUTHORIZED and every check passed. This is the case that genuinely needs
     # a capture call: an authorised payment that is never captured is
-    # auto-refunded by Razorpay after five days, so a late-authorised payment
+    # auto-refunded by the provider after a few days, so a late-authorised payment
     # would silently give the money back and leave the traveller with nothing.
     try:
         captured = provider.capture(
@@ -893,10 +893,8 @@ def reconcile_stale_pending(
     currency against the booking, forward-only, captured once. This function
     decides nothing about money.
 
-    ONLY NAMED PROVIDERS (default HDFC). Razorpay and TrustBrick have webhooks
-    that are retried for a day and their own reconciliation; extending a live
-    path to a new background caller is a decision for its owner, not a side
-    effect of adding HDFC.
+    ONLY NAMED PROVIDERS (default HDFC). Extending a live path to a new
+    background caller is a decision for its owner, not a side effect.
 
     Provider outages are survivable: a timeout is RETRYABLE, writes nothing, and
     the row is asked about again on the next pass. One bad row cannot stop the

@@ -153,7 +153,7 @@ test('demo checkout: Pay now is reachable; a failing booking call shows a readab
       if (!ok.btn || !ok.btn.inX) problems.push('the success screen has no reachable Continue button' + at);
       if (ok.hs) problems.push('sideways scroll on the success screen' + at);
       const posts = page.log.filter(r => r.method === 'POST').map(r => r.url);
-      if (posts.some(u => /checkout|razorpay|trustbrick|hdfc/i.test(u))) problems.push('a provider checkout request was made in demo mode: ' + posts.join(' ') + at);
+      if (posts.some(u => /checkout|hdfc/i.test(u))) problems.push('a provider checkout request was made in demo mode: ' + posts.join(' ') + at);
       created++;
       errors.forEach(e => problems.push('script error: ' + e + at));
     } finally { page.close(); }

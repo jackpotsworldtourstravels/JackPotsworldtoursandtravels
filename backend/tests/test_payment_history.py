@@ -70,7 +70,7 @@ def _flight_payment(db, customer, *, ref, amount="100.00", currency="INR",
         customer_booking_payment_id=_next_id(),
         customer_booking_id=b.customer_booking_id,
         method=method, amount=decimal.Decimal(amount), currency=currency,
-        status=status, provider="trustbrick", provider_reference=txn,
+        status=status, provider="mock", provider_reference=txn,
         created_at=created_at or dt.datetime.now(UTC),
     )
     db.add(p)
@@ -94,7 +94,7 @@ def _hotel_payment(db, customer, *, ref, amount="200.00", currency="INR",
         customer_hotel_booking_payment_id=_next_id(),
         hotel_booking_id=b.customer_hotel_booking_id,
         method=method, amount=decimal.Decimal(amount), currency=currency,
-        status=status, provider="trustbrick", provider_reference=txn,
+        status=status, provider="mock", provider_reference=txn,
         created_at=created_at or dt.datetime.now(UTC),
     )
     db.add(p)
@@ -117,7 +117,7 @@ def _package_payment(db, customer, *, ref, amount="300.00", currency="INR",
         customer_package_booking_payment_id=_next_id(),
         package_booking_id=b.customer_package_booking_id,
         method=method, amount=decimal.Decimal(amount), currency=currency,
-        status=status, provider="trustbrick", provider_reference=txn,
+        status=status, provider="mock", provider_reference=txn,
         created_at=created_at or dt.datetime.now(UTC),
     )
     db.add(p)

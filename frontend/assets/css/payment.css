@@ -10,8 +10,8 @@
    WHAT THIS SCREEN IS, AND WHAT IT IS NOT
    It shows the amount, names the method, and explains what will happen next.
    It contains no field that could take a UPI ID, a PIN, a CVV or a password,
-   and there is no CSS here for one — the authorisation happens inside
-   Razorpay's own checkout, which draws itself over this page.
+   and there is no CSS here for one — the authorisation happens on the
+   bank's own hosted payment page.
 
    Tokens are the site's --sp-* set, so light and dark both come for free.
    ========================================================================== */

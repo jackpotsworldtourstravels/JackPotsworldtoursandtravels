@@ -17,7 +17,7 @@ WHAT THIS PROTECTS
 3. **The signature is checked before the body is parsed.** Bad signature and
    missing signature are refused 401 and write nothing at all.
 
-4. **A duplicate delivery changes nothing.** Razorpay delivers at least once;
+4. **A duplicate delivery changes nothing.** Providers deliver at least once;
    the unique index on ``(provider, provider_event_id)`` decides, not a
    check-then-act in Python.
 
@@ -264,8 +264,7 @@ st, r = fx.deliver(raw, hdr)
 check("valid signature accepted", st == 200, f"{st}")
 
 raw2, hdr2, _ = fx.signed(order_id=O3, amount=b3["_minor"])
-st, _ = fx.deliver(raw2, {**hdr2, "X-Razorpay-Signature": "0" * 64,
-                          "x-mock-signature": "0" * 64})
+st, _ = fx.deliver(raw2, {**hdr2, "x-mock-signature": "0" * 64})
 check("invalid signature rejected 401", st == 401, f"{st}")
 st, _ = fx.deliver(raw2 + b" ", hdr2)
 check("modified body rejected 401", st == 401, f"{st}")
@@ -289,8 +288,8 @@ bad = b'{"event":"payment.captured",'
 import hashlib as _h, hmac as _hm
 sig = _hm.new(fx.webhook_secret.encode(), bad, _h.sha256).hexdigest()
 st, _ = call(fx.webhook_path, raw=bad, headers={
-    "X-Razorpay-Signature": sig, "x-mock-signature": sig,
-    "X-Razorpay-Event-Id": "evt_aud_bad", "x-mock-event-id": "evt_aud_bad"})
+    "x-mock-signature": sig,
+    "x-mock-event-id": "evt_aud_bad"})
 check("signed but malformed JSON refused", st in (400, 401), f"{st}")
 check("nothing recorded for a refused delivery",
       db.query(PaymentProviderEvent).filter(
@@ -705,8 +704,8 @@ body["payment"]["card"] = {"last4": "4242", "number": "4111111111111111"}
 raw2 = _j.dumps(body, separators=(",", ":")).encode()
 sig = _hm.new(fx.webhook_secret.encode(), raw2, _h.sha256).hexdigest()
 st, _ = call(fx.webhook_path, raw=raw2, headers={
-    "X-Razorpay-Signature": sig, "x-mock-signature": sig,
-    "X-Razorpay-Event-Id": body["event_id"], "x-mock-event-id": body["event_id"]})
+    "x-mock-signature": sig,
+    "x-mock-event-id": body["event_id"]})
 db.expire_all()
 stored = db.query(PaymentProviderEvent).filter(
     PaymentProviderEvent.provider_event_id == body["event_id"]).first()
@@ -735,7 +734,7 @@ check("success is only reachable from the server poll",
       and "opts.pollStatus" in jsrc.split("to(STATE.SUCCESS)")[0][-4000:],
       "more than one path, or not in the server poll!")
 check("the poll asks OUR server, not the provider",
-      "pollStatus" in jsrc and "razorpay.com" not in jsrc.split("pollStatus")[1][:400])
+      "pollStatus" in jsrc and "https://" not in jsrc.split("pollStatus")[1][:400])
 psrc = open(ROOT / "frontend/assets/js/booking-products.js", encoding="utf-8").read()
 check("pollStatus reads the booking endpoint",
       "getPackageBooking(ref)" in psrc)

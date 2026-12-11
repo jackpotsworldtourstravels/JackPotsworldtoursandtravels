@@ -3,7 +3,7 @@
 THE ONLY UNAUTHENTICATED WRITE SURFACE IN THIS APPLICATION
 
 Every other write here is behind a session. This one cannot be: the caller is
-Razorpay's server, which has no account and no token. What stands in for a
+the provider's server, which has no account and no token. What stands in for a
 session is the signature over the raw bytes, and that is why the order of
 operations below is fixed and not a matter of taste:
 
@@ -27,8 +27,8 @@ checked against our own rows — Phase 6. A signature proves who sent a message,
 not that the message is about the right booking for the right amount.
 
 ANSWERING 2xx IS USUALLY THE CORRECT ANSWER, EVEN FOR NOTHING
-Razorpay retries any non-2xx with exponential backoff for 24 hours, and allows
-5 seconds for a response. So an event about a payment we do not have, an event
+Providers retry any non-2xx, typically for hours, and allow only a few
+seconds for a response. So an event about a payment we do not have, an event
 type we do not subscribe to, and a duplicate are all 200 with a short body: they
 would fail identically on every retry, and retrying them costs both sides. Only
 a bad signature and a malformed request are refused, because those must not be
@@ -51,7 +51,7 @@ logger = logging.getLogger(__name__)
 router = APIRouter(prefix="/api/webhooks", tags=["payment-webhooks"])
 
 #: A provider event body is small. Anything larger is not one, and reading it
-#: into memory to find that out is what a naive endpoint does. Razorpay's
+#: into memory to find that out is what a naive endpoint does. Provider
 #: payloads are a few kilobytes; this is generous by two orders of magnitude.
 MAX_BODY_BYTES = 256 * 1024
 
@@ -64,7 +64,7 @@ MAX_BODY_BYTES = 256 * 1024
         "**Called by the payment provider, never by a browser.** No session; "
         "the signature over the raw request body is the authentication.\n\n"
         "The signature is verified *before* the body is parsed. "
-        "`X-Razorpay-Event-Id` is required and stored: Razorpay delivers at "
+        "The provider's event id is required and stored: providers deliver at "
         "least once, and an event with no stable id cannot be de-duplicated.\n\n"
         "Duplicate deliveries are answered `200` and change nothing — the "
         "unique index on `(provider, provider_event_id)` decides, not a "
@@ -160,6 +160,6 @@ async def receive_payment_webhook(
     outcome, note = events.handle(db, adapter.name, event)
 
     # Always 200 from here. Every outcome below is a final answer that would be
-    # identical on a retry, and Razorpay's 5-second budget is best spent on the
+    # identical on a retry, and the provider's short response budget is best spent on the
     # work above rather than on a redelivery that changes nothing.
     return {"status": outcome, "event_id": event.event_id, "detail": note}

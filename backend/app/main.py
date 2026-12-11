@@ -184,22 +184,22 @@ _SECURITY_HEADERS = {
     # script; what it does do is stop script from any origin not listed, plugins
     # (object-src), <base> hijacking, framing, and form posts to other sites.
     # Every origin below is one the frontend really loads: jsDelivr (axios and
-    # Chart.js, pinned with SRI), Google Identity Services, Razorpay Checkout and
+    # Chart.js, pinned with SRI), Google Identity Services and
     # Google Fonts. Tightening script-src to nonces means moving those inline
     # blocks into files first. Images and media allow any https host because
     # catalogue photos come from Wikimedia, Unsplash and others.
     "Content-Security-Policy": "; ".join([
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://checkout.razorpay.com",
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
         "font-src 'self' data: https://fonts.gstatic.com",
         "img-src 'self' data: blob: https:",
         "media-src 'self' blob: https:",
-        "connect-src 'self' ws: wss: https://accounts.google.com https://api.razorpay.com https://lumberjack.razorpay.com"
+        "connect-src 'self' ws: wss: https://accounts.google.com"
         # Local only: the frontend falls back to http://127.0.0.1:8000 for the API
         # when it is not served from the API's own origin.
         + ("" if settings.deployed else " http://127.0.0.1:* http://localhost:*"),
-        "frame-src https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com",
+        "frame-src https://accounts.google.com",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self' https:",

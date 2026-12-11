@@ -259,8 +259,8 @@ const BookingPay = (function () {
     const managed = !o.host;
     const host = o.host || makeOverlay();
 
-    /* Hidden until there is something only we can say. Razorpay covers the page
-       with its own modal, so anything drawn here before that lands is a change
+    /* Hidden until there is something only we can say. The browser is leaving
+       for the payment page, so anything drawn here before that is a change
        to the traveller's screen that buys nothing. */
     const setChrome = (needed) => { host.style.display = needed ? 'block' : 'none'; };
 

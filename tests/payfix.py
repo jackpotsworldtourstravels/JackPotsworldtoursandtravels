@@ -321,8 +321,8 @@ class PaymentFixture:
                   handler: dict | None = None):
         """Ask the server to re-check this booking's payment with the provider.
 
-        ``handler`` carries the three values Razorpay's checkout callback hands
-        the browser. All three are optional at the endpoint, so the default here
+        ``handler`` carries the three values a checkout callback hands the
+        browser. All three are optional at the endpoint, so the default here
         is to send none of them -- which is also the case a reloaded page hits.
         """
         payload = {
@@ -403,8 +403,8 @@ class PaymentFixture:
         sig = hmac.new(self.webhook_secret.encode(), raw, hashlib.sha256).hexdigest()
         self._event_ids.append(eid)
         return raw, {
-            "X-Razorpay-Signature": sig, "x-mock-signature": sig,
-            "X-Razorpay-Event-Id": eid, "x-mock-event-id": eid,
+            "x-mock-signature": sig,
+            "x-mock-event-id": eid,
         }, body
 
     def deliver(self, raw, headers):

@@ -46,13 +46,6 @@ SUITE = [
     # skips politely without one.
     ("verify_fare_seed.py",
      "Fares: the advertised fare and the quoted fare hash the same flight number"),
-    # Also serverless - TrustBrick is replaced by a stub that verifies our
-    # signature the way the real service does, so nothing here opens an order
-    # or moves money. Before the HTTP scripts because a signing or callback
-    # bug is cheaper to read here than as an integration that mysteriously
-    # 401s halfway through a payment suite.
-    ("verify_trustbrick_payments.py",
-     "TrustBrick: canonical signing, nonce reuse, callback verification, provider selection"),
     ("verify_api.py", "Phases 1-3: enquiry, booking, documents, admin verification"),
     # Onboarding, which precedes everything a merchant then does: it creates a
     # company and signs its first user in, so a failure here explains a failure

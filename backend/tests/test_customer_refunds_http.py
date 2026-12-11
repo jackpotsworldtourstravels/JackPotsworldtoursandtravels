@@ -25,7 +25,7 @@ from tests.test_customer_refunds import (  # noqa: F401  (fixtures are re-used)
     captured_payment,
     customer,
     gateway,
-    trustbrick_cancellation,
+    legacy_cancellation,
     _defaults,
     _tables,
 )
@@ -197,8 +197,8 @@ def test_legacy_start_refund_goes_through_the_same_permissioned_workflow(client,
     assert denied.status_code == 403
 
 
-def test_manual_trustbrick_over_http(client, db, customer, monkeypatch, two_person):
-    _, pay, c = trustbrick_cancellation(db, customer, monkeypatch, ref="JPH800001")
+def test_manual_legacy_over_http(client, db, customer, monkeypatch, two_person):
+    _, pay, c = legacy_cancellation(db, customer, monkeypatch, ref="JPH800001")
     base = f"/api/admin/cancellations/{c.cancellation_ref}"
     first = as_(client, "maker", "POST", f"{base}/refund", json={}).json()
     assert first["outcome"] == "manual_required"
@@ -235,7 +235,7 @@ def test_resolve_failed_endpoint(client, db, customer, gateway):
     assert as_(client, "viewer", "POST", f"{base}/refund/attempts/{att['attempt_id']}/resolve-failed",
                json={"reason": "checked"}).status_code == 403
     r = as_(client, "maker", "POST", f"{base}/refund/attempts/{att['attempt_id']}/resolve-failed",
-            json={"reason": "Razorpay dashboard shows no refund"})
+            json={"reason": "Gateway dashboard shows no refund"})
     assert r.status_code == 200 and r.json()["overview"]["attempts"][0]["status"] == "failed"
     wrong = as_(client, "maker", "POST", f"/api/admin/cancellations/CXL-OTHER/refund/attempts/{att['attempt_id']}/resolve-failed",
                 json={"reason": "x"})

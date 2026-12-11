@@ -14,7 +14,7 @@ WHAT THIS MODULE GUARANTEES, AND HOW
 
 2. NEVER TWICE FOR ONE REQUEST. Each attempt has a persisted idempotency key
    (``rfnd-<cancellation>-<payment row>-<attempt no>``) that is sent to the
-   provider (Razorpay ``receipt``, HDFC ``unique_request_id``) and is unique in
+   provider (HDFC ``unique_request_id``) and is unique in
    the database. A repeated request while an attempt is open returns THAT
    attempt. A retry after a CLEAN failure is a new attempt with a new key.
 
@@ -31,8 +31,9 @@ WHAT THIS MODULE GUARANTEES, AND HOW
    refund, says so (``fetch_refund``). A webhook that cannot be matched to
    exactly one attempt is left ``deferred`` for a human.
 
-5. NEVER A GATEWAY REFUND THAT DIDN'T HAPPEN. TrustBrick has no refund API. Its
-   attempts are ``manual_required`` and become ``succeeded`` only through
+5. NEVER A GATEWAY REFUND THAT DIDN'T HAPPEN. A payment taken by a provider this
+   platform has no refund adapter for (for example one that has since been
+   removed) cannot be refunded through a gateway. Its attempts are ``manual_required`` and become ``succeeded`` only through
    ``record_manual_refund``: an explicit ``admin_override``, an operator, a
    reference, a reason, and the same cumulative-balance check.
 
@@ -95,9 +96,15 @@ COMMITTED = (SUCCEEDED, PROCESSING)
 #: An attempt that is still open: a repeat request resolves to it.
 OPEN = (PENDING, PROCESSING, MANUAL_REQUIRED)
 
-#: Providers with no refund API. Their payments are refunded by an operator and
-#: RECORDED here; no gateway call is ever made for them.
-MANUAL_ONLY_PROVIDERS = frozenset({"trustbrick"})
+#: Providers this platform can refund through a gateway API. A payment from any
+#: other provider (including one whose adapter has been removed) is refunded by
+#: an operator and RECORDED here; no gateway call is ever made for it.
+GATEWAY_REFUND_PROVIDERS = frozenset({"hdfc", "mock"})
+
+
+def is_manual_only(provider: str | None) -> bool:
+    """True when this provider's payments can only be refunded manually."""
+    return (provider or "").strip().lower() not in GATEWAY_REFUND_PROVIDERS
 
 #: payment table name -> model, and each model's primary-key attribute.
 _PAYMENT_MODELS = {
@@ -363,7 +370,7 @@ def initiate_refund(
             approval_required=approval_required(amount),
             initiated_by_user_id=getattr(actor, "user_id", None),
         )
-        if ctx.provider in MANUAL_ONLY_PROVIDERS:
+        if is_manual_only(ctx.provider):
             attempt.status = MANUAL_REQUIRED
             attempt.is_manual = True
             attempt.provider_status = "manual_required"
@@ -649,7 +656,7 @@ def _finalise_success(db: Session, attempt: CustomerRefundAttempt) -> None:
 
 
 # ---------------------------------------------------------------------------
-# TrustBrick / manual
+# Manual refunds (providers with no gateway refund)
 # ---------------------------------------------------------------------------
 def record_manual_refund(
     db: Session, cancellation_ref: str, actor: Any, *, amount_minor: int | None,
@@ -990,7 +997,7 @@ def refund_overview(db: Session, cancellation_ref: str) -> dict[str, Any] | None
         out.update(
             payment={"table": ctx.table, "id": ctx.row_id, "status": str(getattr(ctx.row.status, "value", ctx.row.status)),
                      "provider_payment_id": ctx.row.provider_payment_id},
-            provider=ctx.provider, currency=cur, manual_only=ctx.provider in MANUAL_ONLY_PROVIDERS,
+            provider=ctx.provider, currency=cur, manual_only=is_manual_only(ctx.provider),
             captured_amount=from_minor(ctx.captured_minor, cur),
             previously_refunded=from_minor(succeeded, cur),
             in_progress=from_minor(processing, cur),

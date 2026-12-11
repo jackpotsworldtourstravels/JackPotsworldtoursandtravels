@@ -220,7 +220,7 @@ def _seed(env):
     _flight(env, c1, "confirmed", "2500.50", T0, [("2500.50", "captured", "hdfc")])
     f3, (f3_pay,) = _flight(env, c2, "cancelled", "4100.00", T2, [("4100.00", "refunded", "hdfc")])  # refunded in full
     _flight(env, old, "completed", "9999.00", OLD, [("9999.00", "captured", "hdfc")])      # outside window
-    _hotel(env, c1, "confirmed", "900.00", T0, [("900.00", "failed", "razorpay"), ("900.00", "captured", "razorpay")])
+    _hotel(env, c1, "confirmed", "900.00", T0, [("900.00", "failed", "mock"), ("900.00", "captured", "mock")])
     _package(env, g1, "completed", "8000.25", T2, [("8000.25", "captured", "hdfc")])
     _package(env, c2, "pending", "3000.00", T0, [("3000.00", "failed", "hdfc")])
 
@@ -296,7 +296,7 @@ def test_every_figure_matches_a_hand_seeded_data_set(env, viewer):
     assert {s["status"]: (s["count"], s["amount"]) for s in p["by_status"]} == {
         "captured": (3, "11400.75"), "failed": (2, "3900.00"), "refunded": (1, "4100.00")}
     assert {x["provider"]: (x["count"], x["amount"]) for x in p["by_provider"]} == {
-        "hdfc": (3, "14600.75"), "razorpay": (1, "900.00")}
+        "hdfc": (3, "14600.75"), "mock": (1, "900.00")}
 
     f = o["refunds"]
     assert f["requests"] == 3
@@ -393,7 +393,7 @@ def test_payment_started_last_month_and_captured_this_month_is_this_months_money
                                created_at=started),
         # captured last month, refunded in full later: still last month's money (paid_at is never moved)
         CustomerBookingPayment(customer_booking_payment_id=_id(), customer_booking_id=bid, method="gateway",
-                               amount=D("700.00"), currency="INR", status="refunded", provider="razorpay",
+                               amount=D("700.00"), currency="INR", status="refunded", provider="mock",
                                created_at=started - dt.timedelta(hours=2), paid_at=started),
     )
 

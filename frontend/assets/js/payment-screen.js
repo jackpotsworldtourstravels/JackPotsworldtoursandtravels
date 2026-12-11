@@ -3,47 +3,16 @@
 
    WHAT THIS FILE DOES, AND THE ONE THING IT REFUSES TO DO
 
-   It renders our own screen — the amount in rupees, the method, what is about
-   to happen — and then hands the customer to Razorpay's checkout to actually
-   authorise the payment. It never sees a UPI PIN, a card number, a CVV or a
-   bank password, because it never asks for one: there is no input element in
-   this file that could take a credential, and Razorpay's checkout draws itself
-   over the page rather than inside anything we control.
+   It renders our own screen — the amount in rupees and what is about to
+   happen — and then sends the customer to the bank's hosted payment page
+   (HDFC SmartGateway) to actually authorise the payment. It never sees a UPI
+   PIN, a card number, a CVV or a bank password, because it never asks for one:
+   there is no input element in this file that could take a credential.
 
    AND IT NEVER DECIDES THAT A PAYMENT SUCCEEDED.
-   Razorpay's `handler` callback fires in the customer's browser. A browser can
-   be closed at that moment, scripted, or simply lied to. So the callback does
-   exactly one thing here: it switches the screen to "Payment Processing" and
-   starts asking OUR server whether the booking has been confirmed. The answer
-   comes from the webhook path, server-side, or it does not come at all.
-
-   WHY THERE IS NO PHONEPE / GOOGLE PAY / PAYTM BUTTON
-
-   Because a browser cannot know. Razorpay documents that
-   `getSupportedUpiIntentApps` and `getAppsWhichSupportUpi` are Android-native
-   SDK calls — there is no web equivalent — and that its own checkout shows the
-   top PSP apps "irrespective of the installation status". Rendering three
-   branded tiles here would therefore be a guess dressed as a fact, and tapping
-   one that is not installed is a dead end the customer would blame on us.
-
-   What this screen CAN say truthfully is what Razorpay documents about the
-   device it is running on:
-
-       desktop  -> "UPI Intent is not supported. A QR code is displayed."
-       mobile   -> UPI Intent; Razorpay shows the app tray.
-
-   That is the only device-dependent claim made below, and it comes from the
-   same rule Razorpay implements. The actual list of apps is drawn by Razorpay,
-   inside Razorpay, from what the device actually has.
-
-   THE CUSTOMER COPY BELOW NAMES NO PROVIDER, ON PURPOSE.
-
-   Every sentence a payer reads says "the secure checkout", never a vendor.
-   Who clears the money is our arrangement, not theirs, and it has already
-   changed once beneath this file without a word of this copy needing to move.
-   The comments here still name Razorpay, because a developer needs to know
-   whose API this is; the strings must not. If you are about to put the name
-   back into a customer-visible string, that is the line you are crossing.
+   When the customer comes back, this screen switches to "Payment Processing"
+   and asks OUR server whether the booking has been confirmed. The answer comes
+   from the server's own check with the gateway, or it does not come at all.
 
    UPI COLLECT IS NOT IMPLEMENTED AND CANNOT BE.
    NPCI withdrew it for merchant payments on 28 February 2026. There is no
@@ -53,28 +22,6 @@
 
 const JPay = (function () {
   'use strict';
-
-  const CHECKOUT_SRC = 'https://checkout.razorpay.com/v1/checkout.js';
-
-  /* OUR BRAND, INSIDE THE PROVIDER'S MODAL.
-
-     The checkout draws itself over this page, so without these two values the
-     last thing a customer sees before authorising a payment is an unbranded
-     window — at the one moment a payment screen can least afford to look like
-     it belongs to somebody else.
-
-     THE LOGO is the same file every page's header already serves, so the mark
-     in the modal is the mark they have been looking at all session.
-
-     THE COLOUR is --jpay-cta from payment.css, not the brighter --sp-accent.
-     The provider paints this value behind white type in its own header, and
-     that is the same problem payment.css already solved and measured: white on
-     #FF4D4D is 3.27:1 and fails AA, white on #D62839 is 4.97:1 and passes. So
-     the modal opens in the exact red of the button that opened it, at the
-     weight that stays readable. Neither value is a new brand — both are
-     already on the screen behind the modal. */
-  const BRAND_LOGO_PATH = 'assets/images/jackpots-logo-full.png';
-  const BRAND_COLOR = '#D62839';
 
   /* The seven states the screen can be in. Named rather than boolean-flagged so
      an impossible combination (processing AND failed) cannot be represented. */
@@ -90,11 +37,9 @@ const JPay = (function () {
 
   /* How long we keep asking our own server before telling the customer it is
      taking longer than usual. Not a timeout on the PAYMENT — the payment is
-     Razorpay's business and may still land; this is a timeout on the spinner. */
+     the gateway's business and may still land; this is a timeout on the spinner. */
   const POLL_EVERY_MS = 2500;
   const POLL_FOR_MS = 90000;
-
-  let scriptPromise = null;
 
   /* ---------------------------------------------------------------------
      Utilities
@@ -126,27 +71,11 @@ const JPay = (function () {
     }
   }
 
-  /** Is this a device Razorpay will offer UPI Intent on?
+  /** The hosted payment page this checkout sends the customer to, or ''.
    *
-   *  Razorpay's rule, quoted: "On Desktop Web, UPI Intent is not supported, a
-   *  QR code is automatically displayed instead." So the question is only
-   *  whether this is a phone, and the answer decides which sentence we show —
-   *  never which apps, which we cannot know. */
-  function isMobileDevice() {
-    try {
-      if (navigator.userAgentData && typeof navigator.userAgentData.mobile === 'boolean') {
-        return navigator.userAgentData.mobile;
-      }
-    } catch { /* fall through */ }
-    return /android|iphone|ipad|ipod|windows phone/i.test(navigator.userAgent || '');
-  }
-
-  /** Does this checkout send the customer to a hosted payment page?
-   *
-   *  HDFC SmartGateway does: the server hands back `redirect_url`, HDFC's own
+   *  HDFC SmartGateway: the server hands back `redirect_url`, HDFC's own
    *  `payment_links.web`, and the customer pays on HDFC's page ("Iframe
-   *  Integration is not supported", per HDFC). Razorpay does not: the field is
-   *  null and its drop-in opens over this page as it always has. */
+   *  Integration is not supported", per HDFC). */
   function hostedUrl(checkout) {
     const url = String((checkout && checkout.redirect_url) || '');
     /* The server already checked this is HDFC's https domain. Checked again
@@ -157,44 +86,7 @@ const JPay = (function () {
 
   /** Who is processing the payment, for the one line that names them. */
   function processorName(checkout) {
-    return (checkout && checkout.provider === 'hdfc') ? 'HDFC Bank SmartGateway' : 'Razorpay';
-  }
-
-  /** The logo as the provider needs it: absolute, or not at all.
-   *
-   *  The modal is drawn from the provider's origin, so a page-relative path
-   *  would not resolve there. Resolved against this document rather than
-   *  assembled from a guessed origin, and returning null rather than a guess
-   *  if that fails — a broken image in a payment modal reads worse than no
-   *  image, and branding is never worth failing a checkout over. */
-  function brandLogoUrl() {
-    try {
-      return new URL(BRAND_LOGO_PATH, document.baseURI).href;
-    } catch {
-      return null;
-    }
-  }
-
-  /** Load Razorpay's checkout script once, on demand.
-   *
-   *  Loaded here rather than in every page's <head> so a page that never
-   *  reaches payment never fetches a third-party script — and so a customer
-   *  who never pays is never announced to Razorpay. */
-  function loadCheckout() {
-    if (window.Razorpay) return Promise.resolve(true);
-    if (scriptPromise) return scriptPromise;
-    scriptPromise = new Promise((resolve, reject) => {
-      const el = document.createElement('script');
-      el.src = CHECKOUT_SRC;
-      el.async = true;
-      el.onload = () => resolve(true);
-      el.onerror = () => {
-        scriptPromise = null;
-        reject(new Error('Could not load the payment checkout.'));
-      };
-      document.head.appendChild(el);
-    });
-    return scriptPromise;
+    return (checkout && checkout.provider === 'hdfc') ? 'HDFC Bank SmartGateway' : 'our payment partner';
   }
 
   /* ---------------------------------------------------------------------
@@ -207,21 +99,6 @@ const JPay = (function () {
     (typeof JPIcon !== 'undefined') ? JPIcon.html(name, { className: cls || '' }) : '';
 
   function iconLock() { return ic('lock', 'jpay-ic-sm'); }
-
-  /* UPI. Smartphone, per the spec -- UPI is a phone-first rail. */
-  function iconPhone() { return ic('smartphone', 'jpi-field'); }
-
-  /* A QR code is a THING, not a UI action, and Lucide's QrCode is the only
-     honest drawing of one -- so this stays a custom mark rather than being
-     forced onto a library icon that means something else. Redrawn on the same
-     24-grid at the system's stroke weight so it sits with the rest. */
-  function iconQr() {
-    return `<span class="jpi jpi-field"><svg viewBox="0 0 24 24" fill="none"
-      stroke="currentColor" stroke-width="2" stroke-linecap="round"
-      stroke-linejoin="round" aria-hidden="true">
-      <rect x="3" y="3" width="7" height="7" rx="1.5"/><rect x="14" y="3" width="7" height="7" rx="1.5"/>
-      <rect x="3" y="14" width="7" height="7" rx="1.5"/><path d="M14 14h3v3h-3zM20 14v3M17 20h4"/></svg></span>`;
-  }
 
   /* Payment failure, per the spec: TriangleAlert, so a bare cross is not left
      to carry the whole outcome of a transaction on two strokes with no shape
@@ -302,27 +179,9 @@ const JPay = (function () {
       </div>`;
   }
 
-  /** The one device-dependent sentence, and its source. */
-  function howToBlock() {
-    const mobile = isMobileDevice();
-    return `
-      <div class="jpay-howto">
-        <span class="jpay-howto-icon">${mobile ? iconPhone() : iconQr()}</span>
-        <div>
-          <b>${mobile ? 'You will choose your UPI app' : 'You will scan a QR code'}</b>
-          <p>${mobile
-            ? 'The secure checkout opens your installed UPI apps so you can approve the payment there. '
-              + 'We never see your UPI PIN.'
-            : 'The secure checkout shows a QR code to scan with any UPI app on your phone. '
-              + 'Approve it in the app — we never see your UPI PIN.'}</p>
-        </div>
-      </div>`;
-  }
-
-  /** The ready screen for a hosted page. Says only what is true of it: the
-   *  customer is about to leave for the bank's page and choose a method there.
-   *  No UPI Intent / QR claim — that sentence is about Razorpay's checkout. */
-  function hostedReadyView(s) {
+  /** The ready screen. Says only what is true of it: the customer is about to
+   *  leave for the bank's page and choose a method there. */
+  function readyView(s) {
     return `
       <div class="jpay">
         ${amountCard(s)}
@@ -337,43 +196,6 @@ const JPay = (function () {
           </button>
         </div>
         <div class="jpay-secure">${iconLock()} Payments are processed securely by ${esc(processorName(s.checkout))}</div>
-      </div>`;
-  }
-
-  function readyView(s) {
-    if (hostedUrl(s.checkout)) return hostedReadyView(s);
-    return `
-      <div class="jpay">
-        ${amountCard(s)}
-        <h2 class="jpay-title">Complete your UPI payment</h2>
-        <p class="jpay-sub">Choose how you would like to pay. You will approve the payment
-           inside your bank or UPI app — never on this page.</p>
-        ${s.error ? `<div class="jpay-error" role="alert">${esc(s.error)}</div>` : ''}
-        <div class="jpay-methods" role="radiogroup" aria-label="Payment method">
-          <label class="jpay-method is-on">
-            <input type="radio" name="jpayMethod" value="upi" checked>
-            <span class="jpay-method-body">
-              <b>UPI</b>
-              <span>Pay from any UPI app — the secure checkout shows the ones available on your device.</span>
-            </span>
-            <span class="jpay-method-tag">Recommended</span>
-          </label>
-          <label class="jpay-method">
-            <input type="radio" name="jpayMethod" value="other">
-            <span class="jpay-method-body">
-              <b>Other payment methods</b>
-              <span>Cards, net banking and wallets, if enabled on this account.
-                    The secure checkout shows exactly what is available.</span>
-            </span>
-          </label>
-        </div>
-        ${howToBlock()}
-        <div class="jpay-actions">
-          <button type="button" class="jpay-cta" data-jpay-pay>
-            Pay ${esc(rupees(s.amountMinor))}
-          </button>
-        </div>
-        <div class="jpay-secure">${iconLock()} Payments are processed securely</div>
       </div>`;
   }
 
@@ -558,15 +380,15 @@ const JPay = (function () {
     let pollTimer = null;
     let pollStartedAt = 0;
 
-    /* Razorpay's handler payload, when the browser still has it. */
+    /* The checkout callback payload, when the browser has one (it does not
+       for a hosted page; kept so the server contract is unchanged). */
     let lastHandler = null;
 
     function render() {
       /* WHILE THE PROVIDER IS COMING UP, SHOW NOTHING.
 
          With autoOpen there is no ready screen and nothing useful to draw
-         while Razorpay loads and opens -- it covers the page with its own
-         modal anyway. Drawing our panel underneath would replace the
+         while the browser leaves for the payment page. Drawing our panel underneath would replace the
          traveller's page at precisely the moment they are deciding whether to
          trust it. The host is revealed again for what the provider cannot
          show: confirming, cancelled, failed, pending, success. */
@@ -597,13 +419,6 @@ const JPay = (function () {
     }
 
     function bind() {
-      root.querySelectorAll('.jpay-method input').forEach(input => {
-        input.addEventListener('change', () => {
-          root.querySelectorAll('.jpay-method').forEach(l => {
-            l.classList.toggle('is-on', l.contains(input) && input.checked);
-          });
-        });
-      });
       const pay = root.querySelector('[data-jpay-pay]');
       if (pay) pay.addEventListener('click', () => { pay.disabled = true; openCheckout(); });
       const retry = root.querySelector('[data-jpay-retry]');
@@ -632,79 +447,16 @@ const JPay = (function () {
       /* A HOSTED PAGE: LEAVE FOR IT. Nothing is decided on the way back
          either -- HDFC returns the browser to our server, which asks HDFC for
          the order's status and only then lands the customer on My Trips, where
-         this screen polls reconcile exactly as it does after Razorpay. */
+         this screen polls reconcile. */
       const hosted = hostedUrl(s.checkout);
       if (hosted) {
         window.location.assign(hosted);
         return;
       }
-
-      let Razorpay;
-      try {
-        await loadCheckout();
-        Razorpay = window.Razorpay;
-        if (!Razorpay) throw new Error('The payment checkout did not load.');
-      } catch (err) {
-        to(STATE.FAILED, 'We could not load the secure checkout. Check your connection and try again.');
-        return;
-      }
-
-      const c = s.checkout || {};
-
-      /* BRANDING ONLY, AND DELIBERATELY FIRST — these are DEFAULTS, so a
-         session that ever carries its own image or theme still wins. Nothing
-         here is authority: these values change what the modal looks like,
-         never what it charges. */
-      const branded = { theme: { color: BRAND_COLOR } };
-      const logo = brandLogoUrl();
-      if (logo) branded.image = logo;
-
-      const options = Object.assign(branded, c.options || {}, {
-        /* PUBLISHABLE KEY ONLY. The key secret and the webhook secret live on
-           the server and are never sent to a browser — there is no field in
-           the checkout response that could carry one. */
-        key: c.key_id,
-        /* Both come from the server, which read them off the booking row. The
-           browser is echoing them back to Razorpay, not choosing them: the
-           order was already created for this exact figure, and Razorpay
-           charges the order, not this number. */
-        amount: c.amount,
-        currency: c.currency || 'INR',
-        order_id: c.order_id,
-
-        /* NOT AUTHORITATIVE. See the file header.
-           The response IS passed on now, but only as corroboration: the server
-           checks its signature against the order id IT stored and then asks the
-           provider anyway. Nothing here decides that a payment succeeded. */
-        handler: function (response) {
-          beginConfirming(response);
-        },
-        modal: {
-          ondismiss: function () {
-            /* Closing the window is not a failure — nothing was charged, and
-               the booking is still held. Said plainly so the customer does not
-               think they have lost their place. */
-            to(STATE.CANCELLED);
-          },
-        },
-      });
-
-      try {
-        const rzp = new Razorpay(options);
-        /* Razorpay's own failure event. Carries a description written for
-           developers, so it is not shown verbatim. */
-        if (typeof rzp.on === 'function') {
-          rzp.on('payment.failed', function () {
-            to(STATE.FAILED, 'The payment did not go through. Nothing has been charged.');
-          });
-        }
-        rzp.open();
-      } catch (err) {
-        to(STATE.FAILED, 'We could not open the secure checkout. Please try again.');
-      }
+      to(STATE.FAILED, 'We could not open the secure payment page. Please try again.');
     }
 
-    /** Razorpay says it is done. We do not believe it yet — we ask our server.
+    /** The customer says it is done. We do not believe it yet — we ask our server.
      *
      *  This is the whole point of the design: the browser's word starts a
      *  question, it does not provide an answer. The answer arrives when the
@@ -805,7 +557,7 @@ const JPay = (function () {
     };
   }
 
-  return { mount, demoComplete, STATE, rupees, isMobileDevice, loadCheckout };
+  return { mount, demoComplete, STATE, rupees };
 })();
 
 if (typeof window !== 'undefined') window.JPay = JPay;

@@ -14,7 +14,7 @@ endpoints below, each behind its own permission:
   refund.authorize  POST .../{id}/refund/attempts/{a}/authorize (the checker;
                     granted per user, held by no role)
   refund.authorize  POST .../{id}/refund/manual                (record a manual
-                    refund - TrustBrick has no refund API)
+                    refund - for a provider with no gateway refund)
   refund.reconcile  POST .../refunds/reconcile, .../resolve-failed
 
 The permission is enforced HERE, on the server, and again inside
@@ -267,7 +267,7 @@ def authorize_refund(
 @router.post(
     "/{cancellation_id}/refund/manual",
     response_model=RefundActionResult,
-    summary="Record a manual refund (TrustBrick and other providers with no refund API)",
+    summary="Record a manual refund (providers with no gateway refund)",
     dependencies=[Depends(require_audit_ready)],
     description=(
         "Requires `refund.authorize` when a second approver is required (the default), otherwise "
@@ -384,7 +384,7 @@ def decide_cancellation(
         raise HTTPException(
             status.HTTP_400_BAD_REQUEST,
             "complete_refund no longer marks a refund as done. A gateway refund completes when the "
-            "provider confirms it; a TrustBrick refund is recorded with POST .../refund/manual.",
+            "provider confirms it; a manual refund is recorded with POST .../refund/manual.",
         )
 
     # Phase 13 (owner decision C7): approving or rejecting a request is a

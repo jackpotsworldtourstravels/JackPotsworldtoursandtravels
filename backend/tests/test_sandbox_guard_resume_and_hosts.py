@@ -148,7 +148,7 @@ def _another_provider_is_configured(monkeypatch):
     """PAYMENT_PROVIDER moved to a different provider while HDFC's settings and
     its old orders remain: the configured provider and the one holding the order
     now differ."""
-    other = SimpleNamespace(name="razorpay", publishable_key="rzp_not_a_real_key")
+    other = SimpleNamespace(name="othergw", publishable_key="pk_not_a_real_key")
     monkeypatch.setattr(P, "get_provider_for_booking", lambda ref: other)
 
 

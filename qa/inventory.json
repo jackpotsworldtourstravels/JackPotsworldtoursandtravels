@@ -6191,9 +6191,7 @@
    "covering_unit_tests": [
     "test_payment_webhook_router.py"
    ],
-   "covering_e2e_tests": [
-    "verify_trustbrick_payments.py"
-   ],
+   "covering_e2e_tests": [],
    "coverage_status": "PARTIAL/COVERED"
   },
   {

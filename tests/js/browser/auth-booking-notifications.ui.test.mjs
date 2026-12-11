@@ -419,7 +419,7 @@ test('flight Review: Traveller Details and Contact Details are ONE card with two
       pay.names.forEach(n => { if (n.w > 600 || n.w < 500) problems.push(`payment name "${n.t}" has weight ${n.w}, expected 500-600` + at); if (!n.icon) problems.push(`payment "${n.t}" lost its icon` + at); });
       if (pay.selected !== 1) problems.push(`exactly one payment method should be selected, found ${pay.selected}` + at);
       if (pay.hs) problems.push('sideways scroll on the payment step' + at);
-      if (page.requests(u => /checkout|razorpay|trustbrick|hdfc|payments/i.test(u.url) && u.method === 'POST').length) problems.push('a payment provider request was made while only reaching the payment step' + at);
+      if (page.requests(u => /checkout|hdfc|payments/i.test(u.url) && u.method === 'POST').length) problems.push('a payment provider request was made while only reaching the payment step' + at);
       errors.forEach(e => problems.push('script error: ' + e + at));
     } finally { page.close(); }
   }

@@ -214,7 +214,7 @@ def _open_pending_payment(http, booking_ref, *, pay_id="pay_ok", order="order_TE
         pay = m.CustomerBookingPayment(
             customer_booking_id=booking.customer_booking_id, method="card",
             status=m.CustomerPaymentStatus.PENDING.value, amount=booking.total_amount,
-            currency=booking.currency, provider="trustbrick",
+            currency=booking.currency, provider="mock",
             provider_order_id=order, provider_payment_id=pay_id,
         )
         s.add(pay)

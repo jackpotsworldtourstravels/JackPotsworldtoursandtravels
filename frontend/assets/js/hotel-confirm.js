@@ -77,7 +77,7 @@ const HotelConfirm = (function () {
 
      A provider collects now, and the switch started describing money that had
      not moved. JPH000007 was shown "Payment Received" and "Hotel Booking
-     Confirmed" while Razorpay held zero payment attempts against its order and
+     Confirmed" while the gateway held zero payment attempts against its order and
      the booking sat pending -- the screen and the ledger disagreed, and the
      screen was the one the customer believed.
 

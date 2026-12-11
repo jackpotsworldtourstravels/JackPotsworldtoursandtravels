@@ -131,8 +131,8 @@ def test_the_return_route_passes_with_its_query_and_the_303_is_not_followed(tunn
     ("GET", WEBHOOK),                                   # wrong method
     ("PUT", WEBHOOK), ("DELETE", WEBHOOK),
     ("POST", WEBHOOK + "?x=1"),                         # the webhook takes no query string
-    ("POST", "/api/webhooks/payments/razorpay"),        # another provider is not HDFC's door
-    ("GET", "/api/payments/razorpay/return"),
+    ("POST", "/api/webhooks/payments/othergw"),        # another provider is not HDFC's door
+    ("GET", "/api/payments/othergw/return"),
     ("GET", RETURN + "/extra"), ("GET", "/API/PAYMENTS/HDFC/RETURN"),
 ])
 def test_everything_else_is_refused_before_it_reaches_the_app(tunnel, method, path):
