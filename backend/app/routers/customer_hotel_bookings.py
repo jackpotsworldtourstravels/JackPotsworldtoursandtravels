@@ -68,13 +68,56 @@ logger = logging.getLogger(__name__)
     response_model=list[HotelSearchResult],
     summary="Hotel Results",
     description=(
-        "Public. Every active property, with its lowest nightly rate. Destination and price-band "
-        "filtering stay client-side — the same arrangement flights use for their own sample-sized "
-        "catalogue — so this returns the whole list and the browser narrows it."
+        "Public. Active properties with their lowest nightly rate and H3 geography "
+        "(coordinates, city, nearest sold airport). With no parameters it returns the whole "
+        "active list in id order — exactly as before — so the existing results page is "
+        "unchanged; the optional parameters below are the server-side Smart Search, map "
+        "viewport filter and pagination layered on top."
     ),
+    responses={422: {"description": "A malformed search parameter (e.g. a bbox that is not four numbers)."}},
 )
-def list_hotels(db: Session = Depends(get_db)):
-    return catalog.list_hotels(db)
+def list_hotels(
+    q: str | None = Query(None, max_length=120, description="Free text: hotel, area or city."),
+    destination_id: int | None = Query(None, ge=1, description="Filter to one destination (migration 0072)."),
+    bbox: str | None = Query(
+        None,
+        description="Map viewport as 'min_lng,min_lat,max_lng,max_lat'. Excludes hotels without coordinates.",
+    ),
+    sort: str | None = Query(None, description="price_asc | price_desc | stars | rating. Anything else keeps id order."),
+    limit: int | None = Query(None, ge=1, le=200, description="Page size. Omit for the whole (narrowed) list."),
+    offset: int = Query(0, ge=0, description="Rows to skip; used with limit."),
+    db: Session = Depends(get_db),
+):
+    parsed_bbox = _parse_bbox(bbox)
+    return catalog.search_hotels(
+        db, q=q, destination_id=destination_id, bbox=parsed_bbox,
+        sort=sort, limit=limit, offset=offset,
+    )
+
+
+def _parse_bbox(raw: str | None) -> tuple[float, float, float, float] | None:
+    """Validate and parse a 'min_lng,min_lat,max_lng,max_lat' viewport string.
+
+    Rejected with 422 — never silently ignored — when it is not four numbers, when a
+    coordinate is out of range, or when min >= max on either axis. A viewport the
+    server cannot trust must fail loudly, not quietly return the wrong set of hotels.
+    """
+    if raw is None or raw.strip() == "":
+        return None
+    parts = raw.split(",")
+    if len(parts) != 4:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "bbox must be four comma-separated numbers.")
+    try:
+        min_lng, min_lat, max_lng, max_lat = (float(p) for p in parts)
+    except ValueError:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "bbox values must be numbers.")
+    if not (-180 <= min_lng <= 180 and -180 <= max_lng <= 180):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "bbox longitude out of range.")
+    if not (-90 <= min_lat <= 90 and -90 <= max_lat <= 90):
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "bbox latitude out of range.")
+    if min_lng >= max_lng or min_lat >= max_lat:
+        raise HTTPException(status.HTTP_422_UNPROCESSABLE_ENTITY, "bbox min must be below max on both axes.")
+    return (min_lng, min_lat, max_lng, max_lat)
 
 
 @router.get(

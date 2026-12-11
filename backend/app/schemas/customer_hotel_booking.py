@@ -99,6 +99,21 @@ class RoomOption(BaseModel):
     left: int = Field(validation_alias="total_inventory")
 
 
+class NearestAirport(BaseModel):
+    """The closest sold airport to a hotel, for the H3 "distance from the airport"
+    line. Computed from verified coordinates (``airport_coordinates``), never from a
+    city name, so it is absent — not guessed — when the hotel has no coordinates or
+    no sold airport is near. ``distanceKm`` is the great-circle distance, rounded to
+    one decimal, and is explicitly approximate because the hotel point is an area
+    centroid."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    code: str
+    city: str
+    distanceKm: float
+
+
 class HotelSearchResult(BaseModel):
     """A row on the Hotel Results grid — the shape ``normaliseHotel()`` reads."""
 
@@ -121,6 +136,12 @@ class HotelSearchResult(BaseModel):
     #: every property's rooms to find out.
     meal_plans: list[str] = []
     free_cancellation: bool = False
+    # -- Geography for Smart Search & Maps (H3) ------------------------------
+    latitude: float | None = None
+    longitude: float | None = None
+    city: str | None = None
+    destination_id: int | None = None
+    nearest_airport: NearestAirport | None = None
     # -- Provider identity + imagery (0072 fields; dormant until a sync runs) --
     #: 'seed' | 'hotelbeds'. The frontend trusts provider imagery only when this
     #: (or ``hotelbeds_code``) proves the row has a real supplier identity.
