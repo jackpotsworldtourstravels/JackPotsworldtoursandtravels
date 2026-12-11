@@ -878,7 +878,6 @@
         <div class="acct-tab" data-tab="wishlist"><i data-jp-icon="heart" class="dd-icon"></i>Wishlist<span class="acct-tab-count" data-wishlist-count hidden aria-hidden="true"></span></div>
         <div class="acct-tab" data-tab="recently"><i data-jp-icon="clock" class="dd-icon"></i>Recently Viewed</div>
         <div class="acct-tab" data-tab="travellers"><i data-jp-icon="usersRound" class="dd-icon"></i>Saved Travellers</div>
-        <div class="acct-tab" data-tab="payments"><i data-jp-icon="creditCard" class="dd-icon"></i>Payment History</div>
         <div class="acct-tab" data-tab="notifications"><i data-jp-icon="bell" class="dd-icon"></i>Notifications</div>
         <div class="acct-tab" data-tab="support"><i data-jp-icon="circleHelp" class="dd-icon"></i>Support Center</div>
         <div class="acct-tab" data-tab="reviews"><i data-jp-icon="star" class="dd-icon"></i>Reviews</div>
@@ -966,12 +965,23 @@
 
         <div class="acct-panel" id="acctPanel-travellers">
           <div class="acct-section-head">
-            <h2>Saved Travellers</h2>
-            <button type="button" class="btn btn-navy btn-sm" id="acctTravellerAddBtn">Add traveller</button>
+            <h2>Saved Travelers</h2>
+            <button type="button" class="btn btn-navy btn-sm" id="acctTravellerAddBtn"><i data-jp-icon="userPlus" class="btn-ic"></i>Add Traveler</button>
           </div>
-          <p class="acct-sub-note">Saved travellers let you fill a booking without re-entering passport details. Only you can see them.</p>
-          <form id="acctTravellerForm" hidden novalidate>
+          <p class="acct-sub-note">Saved travelers let you fill a booking without re-entering passport details. Only you can see them.</p>
+          <form id="acctTravellerForm" class="acct-traveller-form" hidden novalidate>
             <input type="hidden" id="acctTravellerId">
+            <input type="hidden" id="acctTravellerType">
+            <fieldset class="acct-ttype">
+              <legend>Who is this traveler?</legend>
+              <div class="acct-ttype-opts">
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="adult"><span class="tt-ico"><i data-jp-icon="userRound"></i></span><span class="tt-txt"><b>Adult</b><small>12 years and above</small></span></label>
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="child"><span class="tt-ico"><i data-jp-icon="usersRound"></i></span><span class="tt-txt"><b>Child</b><small>2–11 years</small></span></label>
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="infant"><span class="tt-ico"><i data-jp-icon="baby"></i></span><span class="tt-txt"><b>Infant</b><small>Under 2 years</small></span></label>
+              </div>
+              <p class="acct-ttype-hint" id="acctTravellerTypeHint" aria-live="polite"><i data-jp-icon="info"></i><span class="tt-hint-text">Choose Adult, Child or Infant to fill in the details.</span></p>
+            </fieldset>
+            <fieldset class="acct-tfields" id="acctTravellerFields" disabled>
             <div class="acct-form-grid">
               <div class="acct-form-field af-float af-req"><input id="acctTravellerFirst" type="text" placeholder=" " maxlength="100" required><label for="acctTravellerFirst">First name</label></div>
               <div class="acct-form-field af-float"><input id="acctTravellerMiddle" type="text" placeholder=" " maxlength="100"><label for="acctTravellerMiddle">Middle name (optional)</label></div>
@@ -980,26 +990,21 @@
                 <select id="acctTravellerGender"><option value="">Not specified</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select>
                 <label for="acctTravellerGender">Gender</label>
               </div>
-              <div class="acct-form-field af-float af-filled"><input id="acctTravellerDob" type="date" placeholder=" "><label for="acctTravellerDob">Date of birth</label></div>
+              <div class="acct-form-field af-float af-filled" id="acctTravellerDobField"><input id="acctTravellerDob" type="date" placeholder=" " aria-describedby="acctTravellerDobErr"><label for="acctTravellerDob">Date of birth</label><small class="af-err" id="acctTravellerDobErr" hidden></small></div>
               <div class="acct-form-field af-float"><input id="acctTravellerNationality" type="text" placeholder=" " maxlength="100"><label for="acctTravellerNationality">Nationality</label></div>
               <div class="acct-form-field af-float"><input id="acctTravellerPassport" type="text" placeholder=" " maxlength="40" autocomplete="off"><label for="acctTravellerPassport">Passport number</label></div>
               <div class="acct-form-field af-float af-filled"><input id="acctTravellerPassportExpiry" type="date" placeholder=" "><label for="acctTravellerPassportExpiry">Passport expiry</label></div>
-              <div class="acct-form-field af-float"><input id="acctTravellerMobile" type="tel" inputmode="tel" placeholder=" " maxlength="20" autocomplete="off"><label for="acctTravellerMobile">Traveller phone (optional)</label></div>
-              <div class="acct-form-field af-float"><input id="acctTravellerEmail" type="email" placeholder=" " maxlength="255" autocomplete="off"><label for="acctTravellerEmail">Traveller email (optional)</label></div>
+              <div class="acct-form-field af-float"><input id="acctTravellerMobile" type="tel" inputmode="tel" placeholder=" " maxlength="20" autocomplete="off"><label for="acctTravellerMobile">Traveler phone (optional)</label></div>
+              <div class="acct-form-field af-float"><input id="acctTravellerEmail" type="email" placeholder=" " maxlength="255" autocomplete="off"><label for="acctTravellerEmail">Traveler email (optional)</label></div>
             </div>
-            <div class="ar-note-actions" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.35rem;">
-              <button type="submit" class="btn btn-primary btn-sm" id="acctTravellerSaveBtn">Save traveller</button>
+            </fieldset>
+            <div class="acct-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm" id="acctTravellerSaveBtn" disabled>Save Traveler</button>
               <button type="button" class="btn btn-sm" id="acctTravellerCancelBtn">Cancel</button>
             </div>
             <div class="acct-msg" id="acctTravellerMsg" role="status" aria-live="polite"></div>
           </form>
           <div id="acctTravellersList"><div class="acct-empty">Loading…</div></div>
-        </div>
-
-        <div class="acct-panel" id="acctPanel-payments">
-          <h2>Payment History</h2>
-          <div class="acct-table-wrap"><table class="acct-table" id="acctPaymentsTable"><thead><tr><th>Service</th><th>Date</th><th>Amount</th><th>Method</th><th>Status</th><th>Transaction Ref</th></tr></thead><tbody></tbody></table></div>
-          <div class="acct-pager" id="acctPaymentsPager" hidden></div>
         </div>
 
         <div class="acct-panel" id="acctPanel-notifications">
