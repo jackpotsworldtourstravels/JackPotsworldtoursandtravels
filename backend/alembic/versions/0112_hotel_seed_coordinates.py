@@ -48,7 +48,7 @@ import sqlalchemy as sa
 
 
 revision: str = "0112_hotel_seed_coordinates"
-down_revision: Union[str, None] = "0111_recover_super_admin_email"
+down_revision = ("0111_recover_super_admin_email", "0111_flight_tbo_fields")
 branch_labels = None
 depends_on = None
 
