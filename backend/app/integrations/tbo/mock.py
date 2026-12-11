@@ -57,6 +57,15 @@ def _hhmm(base: dt.datetime, minutes: int) -> str:
     return (base + dt.timedelta(minutes=minutes)).strftime("%Y-%m-%dT%H:%M:%S")
 
 
+def _result_seed(result_index: str | None) -> int:
+    """A stable non-negative int from an offer's ResultIndex (e.g. "MOCK-3"),
+    so the same offer always re-prices and lays out the same cabin."""
+    digits = "".join(ch for ch in str(result_index or "") if ch.isdigit())
+    if digits:
+        return int(digits)
+    return int(hashlib.sha256(str(result_index or "x").encode()).hexdigest()[:6], 16)
+
+
 def _seed(route: str, date: str) -> int:
     """A stable per-route/date seed so the same search always yields the same
     board (tests and the UI both depend on that determinism)."""
@@ -64,12 +73,12 @@ def _seed(route: str, date: str) -> int:
     return int(digest[:8], 16)
 
 
-def _airport(code: str | None, when: str) -> dict:
+def _airport(code: str | None, when: str, terminal: str | None = None) -> dict:
     return {
         "Airport": {
             "AirportCode": (code or "").upper() or None,
             "AirportName": None,
-            "Terminal": None,
+            "Terminal": terminal,
             "CityCode": (code or "").upper() or None,
             "CityName": _city(code),
         },
@@ -86,6 +95,7 @@ def _result(
 ) -> dict:
     code, name, is_lcc, cabin_bag, checkin_bag = carrier
     dep_at = dep + dt.timedelta(minutes=dep_offset)
+    seats_avail = 3 + (idx % 8)          # a plausible "seats left", varies per row
     segments: list[dict] = []
     if stops == 0:
         segments.append({
@@ -94,8 +104,9 @@ def _result(
             "Baggage": checkin_bag,
             "CabinBaggage": cabin_bag,
             "Duration": duration,
-            "Origin": _airport(origin, _hhmm(dep_at, 0)),
-            "Destination": _airport(destination, _hhmm(dep_at, duration)),
+            "NoOfSeatAvailable": seats_avail,
+            "Origin": _airport(origin, _hhmm(dep_at, 0), terminal="T1"),
+            "Destination": _airport(destination, _hhmm(dep_at, duration), terminal="T2"),
         })
     else:
         # One stop at a plausible hub; split the duration with a layover.
@@ -106,14 +117,17 @@ def _result(
         segments.append({
             "Airline": {"AirlineCode": code, "AirlineName": name, "FlightNumber": f"{100 + idx * 7}"},
             "CabinClass": 2, "Baggage": checkin_bag, "CabinBaggage": cabin_bag, "Duration": leg1,
-            "Origin": _airport(origin, _hhmm(dep_at, 0)),
-            "Destination": _airport(hub, _hhmm(dep_at, leg1)),
+            "NoOfSeatAvailable": seats_avail,
+            "Origin": _airport(origin, _hhmm(dep_at, 0), terminal="T1"),
+            "Destination": _airport(hub, _hhmm(dep_at, leg1), terminal="T2"),
         })
         segments.append({
-            "Airline": {"AirlineCode": code, "AirlineName": name, "FlightNumber": f"{200 + idx * 7}"},
+            "Airline": {"AirlineCode": code, "AirlineName": name, "FlightNumber": f"{200 + idx * 7}",
+                        "OperatingCarrier": code},
             "CabinClass": 2, "Baggage": checkin_bag, "CabinBaggage": cabin_bag, "Duration": leg2,
-            "Origin": _airport(hub, _hhmm(dep_at, leg1 + layover)),
-            "Destination": _airport(destination, _hhmm(dep_at, duration)),
+            "NoOfSeatAvailable": seats_avail + 2,
+            "Origin": _airport(hub, _hhmm(dep_at, leg1 + layover), terminal="T2"),
+            "Destination": _airport(destination, _hhmm(dep_at, duration), terminal="T1"),
         })
     published = round(base + tax + (base * 0.08), 2)  # a gross before the net
     offered = round(base + tax, 2)
@@ -123,6 +137,7 @@ def _result(
         "IsLCC": is_lcc,
         "IsRefundable": refundable,
         "ResultFareType": "RefundableFare" if refundable else "NonRefundableFare",
+        "FareClassification": {"Type": "Value" if refundable else "Saver"},
         "LastTicketDate": _hhmm(dep_at, -720),
         "Fare": {
             "Currency": "INR",
@@ -195,3 +210,117 @@ class MockTBOFlightClient:
             detail=f"{origin}->{destination} {date} ({len(rows)} results)",
         )
         return schemas.parse_search(payload)
+
+    # --------------------------------------------------------------------- #
+    # Booking-path stand-ins (FareRule / FareQuote / SSR). Credential-free and
+    # deterministic from the offer handle, in TBO's own wire shape, so the whole
+    # SELECTION flow — revalidation, fare rules, seat/meal/baggage — runs end to
+    # end under FLIGHT_SUPPLIER=mock with no TBO account. Clearly mock: Source is
+    # the reserved 99 and prices are synthetic. Takes no money, holds no seat.
+    # --------------------------------------------------------------------- #
+
+    def fare_quote(self, trace_id, result_index):
+        """``/FareQuote`` stand-in — the re-priced, bookable fare and its flags.
+
+        The fare is derived from the handle so a revalidation of the same offer
+        is stable. Flags are varied across offers so the UI exercises the PAN /
+        GST / passport branches, but never flips a price (IsPriceChanged False),
+        so the price-change step is driven by the dedicated test below, not by
+        normal navigation."""
+        seed = _result_seed(result_index)
+        base = float(3200 + (seed % 40) * 100)
+        tax = round(base * 0.12 + 350, 2)
+        offered = round(base + tax, 2)
+        published = round(offered + base * 0.08, 2)
+        inner = {
+            "TraceId": trace_id,
+            "IsPriceChanged": False,
+            "Results": {
+                "ResultIndex": result_index,
+                "Source": 99,
+                "IsLCC": (seed % 2 == 0),
+                "IsRefundable": (seed % 3 != 0),
+                "IsPanRequiredAtBook": (seed % 4 == 0),
+                "IsPassportRequiredAtBook": False,
+                "IsPassportRequiredAtTicket": False,
+                "IsGSTMandatory": (seed % 5 == 0),
+                # Present in the real UAT FareQuote; held constant in the mock.
+                "IsPanRequiredAtTicket": False,
+                "IsPassportFullDetailRequiredAtBook": False,
+                "GSTAllowed": True,
+                "LastTicketDate": None,
+                "Fare": {"Currency": "INR", "BaseFare": base, "Tax": tax,
+                         "PublishedFare": published, "OfferedFare": offered},
+                "FareBreakdown": [{"Currency": "INR", "PassengerType": 1,
+                                   "PassengerCount": 1, "BaseFare": base, "Tax": tax}],
+            },
+        }
+        supplier_log_service.record(
+            supplier="mock", operation="/FareQuote", status="200", duration_ms=0,
+            correlation_id=trace_id, detail=f"{result_index} offered={offered}",
+        )
+        return schemas.parse_fare_quote(inner)
+
+    def fare_rule(self, trace_id, result_index):
+        """``/FareRule`` stand-in — the airline rules panel (free text)."""
+        return {
+            "FareRules": [{
+                "Origin": "HYD", "Destination": "DEL", "Airline": "6E",
+                "FareBasisCode": "MOCKFARE",
+                "FareRuleDetail": (
+                    "SAMPLE SUPPLIER FARE RULES (mock). Cancellation up to 4 hours "
+                    "before departure carries a fee; no changes within 24 hours of "
+                    "departure. Not real airline rules — mock inventory."
+                ),
+                "FareRestriction": "Non-endorsable. Sample data.",
+            }],
+        }
+
+    def ssr(self, trace_id, result_index):
+        """``/SSR`` stand-in, mirroring the REAL UAT capture field for field
+        (``tbo_cert_logs/sample/*_SSR_response.json``):
+
+          * every group starts with TBO's placeholder (``NoSeat`` at ``RowNo
+            "0"``, ``NoMeal``, ``NoBaggage``) - not a purchasable item;
+          * ``Description`` is an integer enum (2), never text; a meal's label is
+            ``AirlineDescription``, a bag's is its ``Weight``;
+          * prices are ``Price``; ``AvailablityType`` 1 = open, 3 = taken;
+          * ``RowSeats`` holds ONE row each; ``RowNo`` is a string.
+
+        One segment, 12 rows x A-F. Deterministic per offer. Synthetic prices."""
+        seed = _result_seed(result_index)
+        base = {"AirlineCode": "6E", "FlightNumber": "101", "Origin": None,
+                "Destination": None, "Currency": "INR"}
+        rows = [{"Seats": [dict(base, CraftType="MOCK", AvailablityType=0, Description=2,
+                                Code="NoSeat", RowNo="0", SeatNo=None, SeatType=0,
+                                SeatWayType=2, Compartment=0, Deck=0, Price=0)]}]
+        for row in range(1, 13):
+            seats = []
+            for col, letter in enumerate(("A", "B", "C", "D", "E", "F")):
+                taken = ((seed + row * 7 + col * 3) % 10) < 4          # ~40% taken
+                price = 350 if letter in ("A", "F") else 300 if letter in ("C", "D") else 150
+                if row <= 3:
+                    price += 200
+                seats.append(dict(base, CraftType="MOCK", AvailablityType=3 if taken else 1,
+                                  Description=2, Code=f"{row}{letter}", RowNo=str(row),
+                                  SeatNo=letter, SeatType=1, SeatWayType=2, Compartment=0,
+                                  Deck=1, Price=price))
+            rows.append({"Seats": seats})
+        meal = lambda code, text, price: dict(base, WayType=2, Code=code, Description=2,
+                                             AirlineDescription=text, Quantity=0 if code == "NoMeal" else 1,
+                                             Price=price)
+        bag = lambda code, weight, price: dict(base, WayType=2, Code=code, Description=2,
+                                              Weight=weight, Price=price)
+        return {
+            "SeatDynamic": [{"SegmentSeat": [{"RowSeats": rows}]}],
+            "MealDynamic": [[
+                meal("NoMeal", "", 0),
+                meal("VGSW", '"Cucumber, tomato & cheese sandwich"', 290.0),
+                meal("NVML", "Chicken meal (mock)", 550.0),
+            ]],
+            "Baggage": [[
+                bag("NoBaggage", 0, 0),
+                bag("EB05", 5, 2250.0),
+                bag("EB15", 15, 4500.0),
+            ]],
+        }

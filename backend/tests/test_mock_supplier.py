@@ -34,6 +34,28 @@ from app.services import supplier_log_service
 # Flights
 # --------------------------------------------------------------------------- #
 
+def test_mock_selection_flow_round_trips_search_to_ssr(monkeypatch):
+    """End to end under the mock: a search result's offer handle re-prices
+    (FareQuote) and returns seats/meals/baggage (SSR) through the same services
+    the live TBO path uses — no credentials, no network."""
+    monkeypatch.setattr(app.config.settings, "flight_supplier", "mock")
+    env = fss.search_flights({"from": "HYD", "to": "DEL", "date": "2026-12-20", "adults": 1})
+    assert env["provider"] == "mock" and env["results"]
+    handle = env["results"][0]["flight_key"]
+    assert "|" in handle                                    # a real offer handle
+
+    quote = fss.revalidate_offer(handle)                    # FareQuote via the mock
+    assert quote.fare.offered_fare is not None and quote.fare.currency == "INR"
+
+    ssr = fss.seat_map(handle)                              # SSR via the mock
+    assert ssr["seats"] and ssr["meals"] and ssr["baggage"]
+    seats = ssr["seats"][0]["SegmentSeat"][0]["RowSeats"][0]["Seats"]
+    assert seats and seats[0]["Code"]
+
+    rules = fss.fare_rules(handle)
+    assert rules["FareRules"][0]["FareRuleDetail"]
+
+
 def test_flight_active_provider_recognises_mock(monkeypatch):
     monkeypatch.setattr(app.config.settings, "flight_supplier", "mock")
     assert fss.active_provider() == "mock"

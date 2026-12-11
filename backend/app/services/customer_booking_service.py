@@ -21,6 +21,7 @@ gateway result would promote it.
 from __future__ import annotations
 
 import datetime as dt
+import logging
 from decimal import Decimal
 
 from sqlalchemy import select, text
@@ -44,7 +45,126 @@ from app.services import payments as payment_providers
 from app.services import customer_payment_window as payment_window
 from app.services import supplier_guard
 
+logger = logging.getLogger(__name__)
+
 REF_SEQ = "seq_customer_booking_ref"
+
+
+def _persist_supplier_offer(
+    db: Session, booking: CustomerBooking, flight: dict, quote=None,
+) -> None:
+    """Record the TBO supplier handle (and its own price) on a fresh booking.
+
+    THE RECORD FIX from the audit: ``create_booking`` never stored ``supplier``,
+    ``supplier_offer_id`` or ``supplier_total_amount``, so the checkout guard
+    refused a TBO flight (``supplier_offer_missing``) and nothing could ticket
+    it. This fills those in for a booking made while ``FLIGHT_SUPPLIER=tbo``.
+
+    It does NOT change ``total_amount`` - the price the customer is charged
+    stays the existing (demo-formula) figure. Pricing TBO bookings from the
+    FareQuote (bug B5) and the OfferedFare-vs-PublishedFare selling basis (B8)
+    are a deliberate business/TBO decision and are HELD, so this only stores
+    the supplier's own number for the revalidation guard, never to bill.
+
+    ``quote`` is the FareQuote :func:`_supplier_quote` already read for this
+    booking (so the requirement check and this record use ONE re-price). With
+    none given it re-reads, and if that fails the price is left NULL and the
+    checkout guard refuses rather than selling blind - fail closed.
+    """
+    from app.integrations.tbo.exceptions import TBOError
+    from app.services import flight_supplier_service as fss
+
+    if fss.active_provider() != fss.TBO:
+        return  # demo / mock bookings carry no supplier handle
+
+    booking.supplier = "tbo"
+    booking.supplier_offer_id = flight.get("flight_key")
+    if quote is None and fss.tbo_available():
+        try:
+            quote = fss.revalidate_offer(flight.get("flight_key"))
+        except (TBOError, ValueError):
+            logger.warning(
+                "Could not revalidate TBO offer at booking for %s; supplier price "
+                "left unset (checkout will fail closed).", booking.booking_ref,
+            )
+    fare = getattr(quote, "fare", None) if quote is not None else None
+    offered = getattr(fare, "offered_fare", None) if fare is not None else None
+    if offered is not None:
+        booking.supplier_total_amount = offered
+        booking.supplier_currency = getattr(fare, "currency", None)
+    db.flush()
+
+
+def _supplier_quote(flight: dict):
+    """The live FareQuote for a supplier (TBO/mock) offer, or ``None`` for a
+    demo flight. Read BEFORE the booking is written, because its requirement
+    flags decide whether the booking may be written at all. A failed read
+    refuses the booking: the flags cannot be checked, so it is not taken."""
+    from app.integrations.tbo.exceptions import TBOError
+    from app.services import flight_supplier_service as fss
+
+    key = flight.get("flight_key")
+    if not fss.is_supplier_offer(key):
+        return None
+    try:
+        return fss.revalidate_offer(key)
+    except (TBOError, ValueError) as exc:
+        logger.warning("Supplier FareQuote failed before booking: %s", type(exc).__name__)
+        raise BookingError(
+            "We could not confirm this fare with the airline just now. Please try again."
+        ) from exc
+
+
+def _enforce_supplier_requirements(passengers: list[dict], payload: dict, quote) -> None:
+    """Refuse a supplier booking that lacks what the live FareQuote says the
+    airline needs. Every rule here is one of TBO's own flags, read from the
+    re-price of THIS offer; nothing is required that the fare did not ask for,
+    except the address block, which TBO's Book contract makes mandatory.
+
+      * PAN - ``IsPanRequiredAtBook`` or ``IsPanRequiredAtTicket``: every
+        passenger except infants (whether infants also need one is an open TBO
+        question; they are not refused for lacking it).
+      * Passport number + expiry - ``IsPassportRequiredAtBook``/``AtTicket``:
+        every passenger.
+      * Passport issue date - ``IsPassportFullDetailRequiredAtBook``.
+      * GST invoice details - ``IsGSTMandatory``.
+      * Address (line 1, city, country code) - on the lead passenger; the TBO
+        request gives other passengers the lead's (see mapper).
+    """
+    def kind(p):
+        return str(p.get("traveller_type") or "adult").lower()
+
+    def who(i, p):
+        name = " ".join(x for x in (p.get("first_name"), p.get("last_name")) if x).strip()
+        return name or f"Traveller {i + 1}"
+
+    pan = bool(getattr(quote, "is_pan_required_at_book", None)
+               or getattr(quote, "is_pan_required_at_ticket", None))
+    passport = bool(getattr(quote, "is_passport_required_at_book", None)
+                    or getattr(quote, "is_passport_required_at_ticket", None))
+    full = bool(getattr(quote, "is_passport_full_detail_required_at_book", None))
+
+    for i, p in enumerate(passengers):
+        if pan and kind(p) != "infant" and not (p.get("pan") or "").strip():
+            raise BookingError(f"{who(i, p)}: the airline requires a PAN for this fare.")
+        if passport and not (p.get("passport_number") and p.get("passport_expiry")):
+            raise BookingError(
+                f"{who(i, p)}: the airline requires passport number and expiry for this fare.")
+        if full and not p.get("passport_issue_date"):
+            raise BookingError(
+                f"{who(i, p)}: the airline requires the passport issue date for this fare.")
+
+    if getattr(quote, "is_gst_mandatory", None) and not payload.get("gst"):
+        raise BookingError("The airline requires GST invoice details for this fare.")
+
+    lead = next((p for p in passengers if p.get("is_contact")), passengers[0] if passengers else {})
+    missing = [label for key, label in (("address_line1", "address"), ("city", "city"),
+                                        ("country_code", "country code"))
+               if not (lead.get(key) or "").strip()]
+    if missing:
+        raise BookingError(
+            "The airline needs the lead passenger's " + ", ".join(missing) + " to issue the ticket.")
+
 
 #: Methods the portal will offer. There is no gateway wired up yet, so this is
 #: the list of what a future integration must support, not a list of things
@@ -233,6 +353,12 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerBo
         passengers, is_international=is_international, travel_date=travel_date
     )
 
+    # A live-supplier offer: re-price it once with the airline and refuse the
+    # booking now if its own requirement flags are not met.
+    supplier_quote = _supplier_quote(flight)
+    if supplier_quote is not None:
+        _enforce_supplier_requirements(passengers, payload, supplier_quote)
+
     passenger_types = [p.get("traveller_type", "adult") for p in passengers]
 
     try:
@@ -336,6 +462,14 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerBo
             is_contact=bool(p.get("is_contact")),
             mobile=p.get("mobile"),
             email=p.get("email"),
+            # TBO compliance/address fields (NULL for demo). Stored verbatim;
+            # for a supplier offer, presence was checked above against the
+            # offer's FareQuote flags (_enforce_supplier_requirements).
+            pan=(p.get("pan") or None),
+            passport_issue_date=p.get("passport_issue_date"),
+            address_line1=(p.get("address_line1") or None),
+            city=(p.get("city") or None),
+            country_code=(p.get("country_code") or None),
         ))
 
     for row in priced["addon_rows"]:
@@ -358,6 +492,7 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerBo
         travellers.save_many(db, customer, passengers)
 
     db.flush()
+    _persist_supplier_offer(db, booking, flight, quote=supplier_quote)
     return booking
 
 
@@ -401,6 +536,12 @@ def create_multi_segment_booking(
     _validate_passengers(
         passengers, is_international=any_international, travel_date=first_date
     )
+    # The booking-level supplier offer is the first leg's (multi-leg TBO is a
+    # documented gap); its FareQuote flags govern the passenger requirements.
+    supplier_quote = _supplier_quote(segments_in[0]["flight"])
+    if supplier_quote is not None:
+        _enforce_supplier_requirements(passengers, payload, supplier_quote)
+
     passenger_types = [p.get("traveller_type", "adult") for p in passengers]
 
     priced_segments: list[tuple[dict, dict]] = []
@@ -516,6 +657,14 @@ def create_multi_segment_booking(
             is_contact=bool(p.get("is_contact")),
             mobile=p.get("mobile"),
             email=p.get("email"),
+            # TBO compliance/address fields (NULL for demo). Stored verbatim;
+            # for a supplier offer, presence was checked above against the
+            # offer's FareQuote flags (_enforce_supplier_requirements).
+            pan=(p.get("pan") or None),
+            passport_issue_date=p.get("passport_issue_date"),
+            address_line1=(p.get("address_line1") or None),
+            city=(p.get("city") or None),
+            country_code=(p.get("country_code") or None),
         ))
 
     # Add-ons bought on the journey, written at the envelope so the booking's
@@ -542,6 +691,10 @@ def create_multi_segment_booking(
         travellers.save_many(db, customer, passengers)
 
     db.flush()
+    # The booking-level supplier handle is the FIRST leg's. A true multi-leg TBO
+    # journey (JourneyType 2/3) needs a per-leg handle and is a documented gap
+    # (search return/multi-city wiring); for a single-leg journey this is exact.
+    _persist_supplier_offer(db, booking, first_flight, quote=supplier_quote)
     return booking
 
 

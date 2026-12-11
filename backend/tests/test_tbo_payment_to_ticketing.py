@@ -21,7 +21,7 @@ import pytest
 
 import app.config
 from app.models_customer import (
-    CustomerBooking, CustomerBookingPassenger, CustomerBookingStatus, CustomerPaymentStatus,
+    CustomerBooking, CustomerBookingAddon, CustomerBookingPassenger, CustomerBookingStatus, CustomerPaymentStatus,
 )
 from app.services import flight_supplier_service as flight_supplier
 from app.services import payments as P
@@ -46,6 +46,9 @@ def _defaults(monkeypatch):
 
 def _tbo_booking(pdb, monkeypatch, provider, *, ref, journey_type="one_way"):
     CustomerBookingPassenger.__table__.create(pdb.get_bind(), checkfirst=True)
+    # The resolver now reads booking.addons (the chosen SSR codes), so the
+    # add-on table is created here the same way as the passenger table.
+    CustomerBookingAddon.__table__.create(pdb.get_bind(), checkfirst=True)
     c, b, pay, oid = _flight(pdb, supplier="tbo", offer_id="TRACE123|RESULT7",
                              supplier_total=decimal.Decimal("56.00"), ref=ref)
     if journey_type != "one_way":
