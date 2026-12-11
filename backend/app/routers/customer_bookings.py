@@ -52,6 +52,7 @@ from app.services import service_registry_service as registry
 from app.integrations.tbo.exceptions import (
     TBOAPIError,
     TBONotConfigured,
+    TBOPriceChanged,
     TBOTimeout,
     TBOTransportError,
 )
@@ -130,6 +131,113 @@ def get_seat_map(
     rows: int = Query(catalog.DEFAULT_ROWS, ge=10, le=60),
 ):
     return catalog.seat_map(flight_key, rows)
+
+
+def _require_tbo_offers():
+    """Fare rules / revalidation / SSR are live-supplier features. Under the demo
+    provider there is no offer to ask about, so refuse clearly (404) rather than
+    pretend. Returns nothing; raises on the demo/unknown provider."""
+    if flight_supplier.active_provider() == flight_supplier.DEMO:
+        raise HTTPException(
+            status.HTTP_404_NOT_FOUND,
+            "Fare rules, revalidation and seat/meal/baggage come from the live "
+            "supplier; the demo provider serves none.",
+        )
+
+
+def _map_tbo_http(exc: Exception) -> HTTPException:
+    if isinstance(exc, TBOPriceChanged):
+        # 409: the offer is still valid but the price moved; the client re-quotes.
+        return HTTPException(status.HTTP_409_CONFLICT, "The supplier price has changed.")
+    if isinstance(exc, TBONotConfigured):
+        return HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+    if isinstance(exc, TBOTimeout):
+        return HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, str(exc))
+    if isinstance(exc, (TBOAPIError, TBOTransportError)):
+        return HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
+    if isinstance(exc, ValueError):
+        return HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+    raise exc
+
+
+@router.get(
+    "/flights/fare-rules",
+    dependencies=[Depends(registry.require_service_available("flights"))],
+    summary="Airline fare rules for a selected offer (TBO FareRule)",
+    description=(
+        "Public. Returns the supplier's fare-rule text VERBATIM for a selected offer "
+        "handle (``offer_id`` = ``\"<TraceId>|<ResultIndex>\"`` from search). These are "
+        "the airline's own rules, never this platform's promise. Live supplier only — the "
+        "demo provider returns 404."
+    ),
+)
+def get_fare_rules(offer_id: str = Query(..., description="The offer handle from search.")):
+    _require_tbo_offers()
+    try:
+        return flight_supplier.fare_rules(offer_id)
+    except (TBONotConfigured, TBOTimeout, TBOAPIError, TBOTransportError, ValueError) as exc:
+        raise _map_tbo_http(exc)
+
+
+@router.get(
+    "/flights/revalidate",
+    dependencies=[Depends(registry.require_service_available("flights"))],
+    summary="Re-price a selected offer before booking (TBO FareQuote)",
+    description=(
+        "Public. Re-prices a selected offer against live inventory and returns the bookable "
+        "fare and its requirement flags (LCC, refundable, PAN/passport/GST). If "
+        "``shown_amount`` is given and the price has moved, returns 409 so the client re-quotes "
+        "— a booking is never taken at a price the customer did not see. Live supplier only.\n\n"
+        "**Note:** the figures here are the SUPPLIER's own (OfferedFare). What the customer is "
+        "charged is still priced separately — the FareQuote-based pricing (B5) and the selling "
+        "basis (B8) are a pending TBO/finance decision."
+    ),
+)
+def revalidate_offer(
+    offer_id: str = Query(..., description="The offer handle from search."),
+    shown_amount: str | None = Query(None, description="The amount last shown, to detect a change."),
+):
+    _require_tbo_offers()
+    from app.services import tbo_flight_booking_service as tbo
+    try:
+        opt = tbo.fare_quote(offer_id, shown_amount=shown_amount)
+    except (TBOPriceChanged, TBONotConfigured, TBOTimeout, TBOAPIError, TBOTransportError, ValueError) as exc:
+        raise _map_tbo_http(exc)
+    return {
+        "offer_id": opt.offer_handle,
+        "currency": opt.currency,
+        "base_fare": opt.base_fare,
+        "taxes": opt.taxes,
+        "total": opt.total,
+        "is_lcc": opt.is_lcc,
+        "is_refundable": opt.is_refundable,
+        "is_price_changed": opt.is_price_changed,
+        "pan_required_at_book": opt.pan_required_at_book,
+        "passport_required_at_book": opt.passport_required_at_book,
+        "passport_required_at_ticket": opt.passport_required_at_ticket,
+        "gst_mandatory": opt.gst_mandatory,
+        "last_ticket_date": opt.last_ticket_date,
+    }
+
+
+@router.get(
+    "/flights/ancillaries",
+    dependencies=[Depends(registry.require_service_available("flights"))],
+    summary="Seats, meals and baggage for a selected offer (TBO SSR)",
+    description=(
+        "Public. Returns ``{seats, meals, baggage, unsupported}`` for a selected offer handle. "
+        "A group TBO does not return comes back EMPTY and is named in ``unsupported`` so the UI "
+        "can say 'not offered on this flight' rather than invent choices. The chosen seats/meals/"
+        "baggage are sent at ticketing, not here. Live supplier only; the demo seat map stays at "
+        "``GET /flights/seatmap``."
+    ),
+)
+def get_ancillaries(offer_id: str = Query(..., description="The offer handle from search.")):
+    _require_tbo_offers()
+    try:
+        return flight_supplier.seat_map(offer_id)
+    except (TBONotConfigured, TBOTimeout, TBOAPIError, TBOTransportError, ValueError) as exc:
+        raise _map_tbo_http(exc)
 
 
 @router.get(

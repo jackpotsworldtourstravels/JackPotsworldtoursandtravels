@@ -19,7 +19,7 @@ import pytest
 
 import app.config
 from app.integrations.tbo.exceptions import TBOError
-from app.models_customer import CustomerBooking, CustomerBookingPassenger, CustomerBookingStatus
+from app.models_customer import CustomerBooking, CustomerBookingAddon, CustomerBookingPassenger, CustomerBookingStatus
 from app.services import flight_supplier_service as flight_supplier
 from app.services import payments as P
 from app.services import tbo_reservation_service as resolver
@@ -45,6 +45,9 @@ def _held_tbo_booking(pdb, monkeypatch, provider, *, ref):
     # The shared pdb fixture omits the passenger table; the resolver reads
     # booking.passengers, so create just that one table on this engine.
     CustomerBookingPassenger.__table__.create(pdb.get_bind(), checkfirst=True)
+    # The resolver now reads booking.addons (the chosen SSR codes), so the
+    # add-on table is created here the same way as the passenger table.
+    CustomerBookingAddon.__table__.create(pdb.get_bind(), checkfirst=True)
     c, b, pay, oid = _flight(pdb, supplier="tbo", offer_id="TRACE123|RESULT7",
                              supplier_total=decimal.Decimal("56.00"), ref=ref)
     # Passenger mapping is unit-tested separately (test_passenger_dicts_maps_rows);
@@ -130,6 +133,63 @@ def test_demo_booking_is_not_a_tbo_reservation(pdb, monkeypatch, provider):
     monkeypatch.setattr(flight_supplier, "tbo_available", lambda: True)
     _, b, _, _ = _flight(pdb, ref="JPF000915")   # no supplier → demo
     assert resolver.resolve_reservation(pdb, b, client=FakeTBOClient()) == "not_live_supplier"
+
+
+def test_store_ticket_record_persists_numbers_ids_invoice():
+    from app.integrations.tbo.schemas import TBOTicketInfo
+    from app.services.tbo_flight_booking_service import TBOReservation
+
+    booking = SimpleNamespace(
+        booking_ref="JPF000940", supplier_invoice_no=None,
+        passengers=[
+            SimpleNamespace(passenger_index=0, supplier_ticket_number=None, supplier_ticket_id=None),
+            SimpleNamespace(passenger_index=1, supplier_ticket_number=None, supplier_ticket_id=None),
+        ],
+    )
+    res = TBOReservation(
+        order_id="98765", pnr="ABCDEF", ticket_numbers=("A1", "A2"),
+        supplier_status="Successful", ticketed=True, is_lcc=True, raw_status=1,
+        passenger_tickets=(
+            TBOTicketInfo(pax_id=1, ticket_id=11, ticket_number="A1", status="Ticketed"),
+            TBOTicketInfo(pax_id=2, ticket_id=12, ticket_number="A2", status="Ticketed"),
+        ),
+        ticket_ids=(11, 12), invoice_no="INV1",
+    )
+    resolver._store_ticket_record(booking, res)
+    assert booking.supplier_invoice_no == "INV1"
+    assert [p.supplier_ticket_number for p in booking.passengers] == ["A1", "A2"]
+    assert [p.supplier_ticket_id for p in booking.passengers] == ["11", "12"]
+
+
+def test_resolve_held_tbo_bookings_sweep_confirms(pdb, monkeypatch, provider):
+    # The automatic post-capture trigger: the sweep selects held TBO bookings and
+    # reserves+tickets each. reserve() is mocked so no client/network is needed.
+    from app.services.tbo_flight_booking_service import TBOReservation
+
+    monkeypatch.setattr(flight_supplier, "tbo_available", lambda: True)
+    b = _held_tbo_booking(pdb, monkeypatch, provider, ref="JPF000941")
+
+    monkeypatch.setattr(
+        resolver.tbo, "reserve",
+        lambda **kw: TBOReservation(
+            order_id="98765", pnr="ABCDEF", ticket_numbers=("A1",),
+            supplier_status="Successful", ticketed=True, is_lcc=True, raw_status=1,
+            passenger_tickets=(), ticket_ids=(11,), invoice_no="INV1",
+        ),
+    )
+    tally = resolver.resolve_held_tbo_bookings(pdb, limit=10)
+    assert tally["seen"] >= 1 and tally["confirmed"] >= 1
+    pdb.expire_all()
+    b = pdb.get(CustomerBooking, b.customer_booking_id)
+    assert b.status == CustomerBookingStatus.CONFIRMED.value
+    assert b.supplier_order_id == "98765"
+
+
+def test_resolve_held_tbo_bookings_is_noop_when_tbo_unconfigured(pdb, monkeypatch, provider):
+    monkeypatch.setattr(flight_supplier, "tbo_available", lambda: False)
+    _held_tbo_booking(pdb, monkeypatch, provider, ref="JPF000942")
+    tally = resolver.resolve_held_tbo_bookings(pdb, limit=10)
+    assert tally == {"seen": 0, "confirmed": 0, "held": 0, "errors": 0}
 
 
 def test_passenger_dicts_maps_rows():

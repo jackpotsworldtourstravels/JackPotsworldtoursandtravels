@@ -1,11 +1,11 @@
+import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { Pressable, StyleSheet, View } from 'react-native';
 
 import { CalendarScreen } from '@/components/CalendarScreen';
 import { Text } from '@/components/Text';
-import { DatePickerField, FieldRow, GuestsField, dayMonth, weekdayYear } from '@/components/pickers';
-import { FieldCard, FieldDivider, FieldSplit } from '@/components/ui';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { DatePickerField, FieldRow, GuestsField } from '@/components/pickers';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import { addDays, formatShortDate, nightsBetween, todayISO } from '@/utils/dates';
 
 import type { Party } from './party';
@@ -17,8 +17,8 @@ import { maxDate, setCheckIn, setCheckOut, type StayDates } from './stay';
  * the rules (check-out stays after check-in, nothing in the past, a year ahead
  * at most, party limits the booking call accepts).
  *
- * `card` (the search form) shows the two dates side by side as field cards with the nights between them; both
- * open one range calendar. `tile` is the compact version for forms inside a page.
+ * `card` (the hotel search) shows the two dates as one date-picker field with the nights on its edge; each half
+ * opens the same range calendar. `tile` is the compact version for forms inside a page.
  */
 export function StayFields({
   stay,
@@ -41,18 +41,47 @@ export function StayFields({
   if (appearance === 'card') {
     return (
       <>
-        <View>
-          <FieldSplit>
-            <FieldCard label="Check-in" value={dayMonth(stay.checkIn)} sub={weekdayYear(stay.checkIn)} accessibilityLabel={`Check-in: ${formatShortDate(stay.checkIn)}`} onPress={() => setCalendar('start')} />
-            <FieldCard label="Check-out" value={dayMonth(stay.checkOut)} sub={weekdayYear(stay.checkOut)} accessibilityLabel={`Check-out: ${formatShortDate(stay.checkOut)}`} onPress={() => setCalendar('end')} />
-          </FieldSplit>
-          <View style={styles.nights} pointerEvents="none">
-            <Text variant="caption" color="white" chrome style={styles.nightsText}>
-              {nights} Night{nights === 1 ? '' : 's'}
+        {/* One date-picker field: each half opens the same range calendar at its own end; the nights ride the top edge. */}
+        <View style={styles.range}>
+          <Ionicons name="calendar-outline" size={19} color={colors.goldDeep} />
+          <Pressable
+            onPress={() => setCalendar('start')}
+            accessibilityRole="button"
+            accessibilityLabel={`Check-in: ${formatShortDate(stay.checkIn)}`}
+            accessibilityHint="Opens the calendar"
+            style={({ pressed }) => [styles.half, pressed && styles.dim]}
+          >
+            <Text variant="label" color="textSecondary" chrome numberOfLines={1}>
+              Check-in
             </Text>
+            <Text variant="h3" color="ink" numberOfLines={1} style={styles.rangeValue}>
+              {formatShortDate(stay.checkIn)}
+            </Text>
+          </Pressable>
+          <View style={styles.rangeRule} />
+          <Pressable
+            onPress={() => setCalendar('end')}
+            accessibilityRole="button"
+            accessibilityLabel={`Check-out: ${formatShortDate(stay.checkOut)}`}
+            accessibilityHint="Opens the calendar"
+            style={({ pressed }) => [styles.half, pressed && styles.dim]}
+          >
+            <Text variant="label" color="textSecondary" chrome numberOfLines={1}>
+              Check-out
+            </Text>
+            <Text variant="h3" color="ink" numberOfLines={1} style={styles.rangeValue}>
+              {formatShortDate(stay.checkOut)}
+            </Text>
+          </Pressable>
+          <View style={styles.nightsRow} pointerEvents="none">
+            <View style={styles.nightsPill}>
+              <Ionicons name="moon" size={11} color={colors.goldInk} />
+              <Text variant="caption" color="goldInk" chrome numberOfLines={1} style={styles.nightsPillText}>
+                {nights} night{nights === 1 ? '' : 's'}
+              </Text>
+            </View>
           </View>
         </View>
-        <FieldDivider inset={false} />
         <GuestsField value={party} onChange={onPartyChange} appearance="card" />
         <CalendarScreen
           mode="range"
@@ -97,9 +126,39 @@ export function StayFields({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   nightsLine: { marginVertical: -4 },
-  // The nights count rides the bottom edge of the date pair, centred on the divider between them.
-  nights: { position: 'absolute', bottom: -11, left: 0, right: 0, alignItems: 'center', zIndex: 2 },
-  nightsText: { backgroundColor: colors.navy900, overflow: 'hidden', paddingHorizontal: spacing.s3, paddingVertical: 3, borderRadius: radius.pill, fontFamily: fontFamily.sansBold },
-});
+  range: {
+    minHeight: 62,
+    marginTop: spacing.s2,
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: spacing.s3,
+    paddingTop: 10,
+    paddingBottom: spacing.s2,
+    paddingHorizontal: spacing.s3,
+    borderRadius: 14,
+    borderWidth: 1,
+    borderColor: colors.line,
+    backgroundColor: colors.surface,
+  },
+  half: { flex: 1, minWidth: 0, minHeight: 44, justifyContent: 'center' },
+  dim: { opacity: 0.6 },
+  rangeValue: { fontFamily: fontFamily.sansExtraBold, fontSize: 15, lineHeight: 19, marginTop: 2 },
+  rangeRule: { width: StyleSheet.hairlineWidth, alignSelf: 'stretch', marginVertical: 4, backgroundColor: colors.line },
+  // The nights count rides the top edge, centred on the rule between the two dates: a full-width row (Android sizes
+  // an absolute pill by its row, not its text), nudged right by half the calendar icon and its gap.
+  nightsRow: { position: 'absolute', top: -11, left: 0, right: 0, paddingLeft: 31, alignItems: 'center' },
+  nightsPill: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 4,
+    paddingHorizontal: 9,
+    paddingVertical: 2,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: colors.surface,
+    backgroundColor: colors.warningSoft,
+  },
+  nightsPillText: { fontFamily: fontFamily.sansExtraBold, fontSize: 11, lineHeight: 14, flexShrink: 0 },
+}));

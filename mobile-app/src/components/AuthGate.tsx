@@ -22,7 +22,7 @@ export function SignInPrompt({ title, message }: { title: string; message: strin
       {sessionExpired ? <Banner tone="warning" message="Your session ended. Please sign in again." /> : null}
       <Card style={styles.card}>
         <Ionicons name="person-circle-outline" size={44} color={colors.goldInk} />
-        <Text variant="h3" color="navy800" align="center" accessibilityRole="header">
+        <Text variant="h3" color="navyInk" align="center" accessibilityRole="header">
           {title}
         </Text>
         <Text variant="body" color="muted" align="center">

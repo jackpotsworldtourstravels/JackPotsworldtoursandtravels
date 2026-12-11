@@ -1,0 +1,12 @@
+{
+  "Response": {
+    "B2B2BStatus": false,
+    "Error": {
+      "ErrorCode": 23,
+      "ErrorMessage": "Unable to book from supplier side."
+    },
+    "ResponseStatus": 2,
+    "TraceId": "d22e0c3e-3e07-4bc3-a7e4-491344411c6e",
+    "Response": null
+  }
+}

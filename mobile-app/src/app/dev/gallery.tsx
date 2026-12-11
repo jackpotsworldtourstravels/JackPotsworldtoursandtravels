@@ -1,6 +1,6 @@
 import { Redirect, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { StyleSheet, View } from 'react-native';
+import { View } from 'react-native';
 
 import {
   Accordion,
@@ -34,12 +34,24 @@ import {
   UnavailableState,
 } from '@/components';
 import { Chip, SectionHeader, Tag } from '@/components/layout';
-import { colors, spacing } from '@/theme';
+import { SearchLoader, type SearchLoaderId } from '@/components/loaders/SearchLoader';
+import { colors, spacing, themedStyles } from '@/theme';
 
 /**
  * DEVELOPMENT ONLY: every UI component and variant on one page, for visual QA of the design system.
  * Release builds redirect home; nothing links here.
  */
+const SEARCH_LOADERS: readonly (readonly [SearchLoaderId, string])[] = [
+  ['takeoff', 'Flights · take-off'],
+  ['lights', 'Hotels · lights on'],
+  ['keycard', 'Hotels · key card & door'],
+  ['bell', 'Hotels · reception bell'],
+  ['mountain', 'Holidays · mountain sunrise'],
+  ['sailboat', 'Holidays · island & sailboat'],
+  ['balloon', 'Holidays · hot-air balloon'],
+  ['route', 'Holidays · route & pins'],
+];
+
 export default function ComponentGallery() {
   const router = useRouter();
   const [searching, setSearching] = useState(false);
@@ -84,6 +96,20 @@ export default function ComponentGallery() {
         </Text>
         <ListSkeleton count={2} label="Finding stays…" />
         <SearchingScreen visible={searching} title="Finding the best stays in Hyderabad" subtitle="25 Nov – 26 Nov · 1 Room · 2 Guests" onCancel={() => setSearching(false)} />
+      </Section>
+
+      <Section title="Search loaders">
+        <Text variant="small" color="textSecondary">
+          The full-screen searching animation for each kind of search. Hotels and holidays rotate once per visit.
+        </Text>
+        {SEARCH_LOADERS.map(([id, name]) => (
+          <View key={id} style={[styles.navyStage, styles.searchStage]}>
+            <SearchLoader id={id} width={280} label={name} />
+            <Text variant="small" color="onDark2" align="center">
+              {name}
+            </Text>
+          </View>
+        ))}
       </Section>
 
       <Section title="Flight previews (sample data)">
@@ -215,9 +241,11 @@ export default function ComponentGallery() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   row: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: spacing.s2 },
   navyStage: { backgroundColor: colors.navy900, borderRadius: 18, padding: spacing.s4, alignItems: 'center', gap: spacing.s2 },
+  // The searching screen draws its animation on the lighter navy glow, so show them on that.
+  searchStage: { backgroundColor: colors.navy800 },
   circles: { flexDirection: 'row', alignItems: 'center', gap: spacing.s4 },
   navyDot: { backgroundColor: colors.navy900, borderRadius: 12, padding: spacing.s2 },
-});
+}));

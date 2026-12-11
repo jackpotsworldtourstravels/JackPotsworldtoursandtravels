@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { isApiError } from '@/api/errors';
 import { AuthGate, Banner, Button, Card, EmptyState, ErrorState, ListSkeleton, Screen, Text } from '@/components';
 import { useDeleteTraveller, useTravellers } from '@/features/account/hooks';
 import { passportHint, travellerName } from '@/features/account/travellerForm';
 import { useOnce } from '@/hooks/useOnce';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import type { SavedTraveller } from '@/types/account';
 import { addDays, formatLongDate, isISODate, todayISO } from '@/utils/dates';
 
@@ -45,7 +45,7 @@ function TravellerCard({ traveller }: { traveller: SavedTraveller }) {
     <Card style={styles.card}>
       <View style={styles.head}>
         <View style={styles.avatar} accessibilityElementsHidden importantForAccessibility="no-hide-descendants">
-          <Text variant="bodyStrong" chrome color="navy900">
+          <Text variant="bodyStrong" chrome color="ink">
             {initials}
           </Text>
         </View>
@@ -144,7 +144,7 @@ export default function TravellersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
   list: { gap: spacing.s3 },
@@ -154,7 +154,7 @@ const styles = StyleSheet.create({
     borderWidth: 1.5,
     borderStyle: 'dashed',
     borderColor: colors.gold,
-    backgroundColor: '#FFFCF4',
+    backgroundColor: colors.goldTintSoft,
     flexDirection: 'row',
     alignItems: 'center',
     justifyContent: 'center',
@@ -170,4 +170,4 @@ const styles = StyleSheet.create({
   statusText: { flex: 1, fontFamily: fontFamily.sansBold },
   confirm: { gap: spacing.s2 },
   note: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s2, paddingHorizontal: spacing.s1 },
-});
+}));

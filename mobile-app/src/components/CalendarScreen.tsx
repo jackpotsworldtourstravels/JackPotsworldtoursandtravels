@@ -4,7 +4,7 @@ import { FlatList, Modal, Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { buildMonthGrid, shiftMonth } from '@/features/search/calendar';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import { WEEKDAY_LABELS, formatMonthYear, formatShortDate, nightsBetween, parseISODate, toISODate, type ISODate } from '@/utils/dates';
 
 import { Button } from './Button';
@@ -246,7 +246,7 @@ function MonthGrid({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: { flex: 1, backgroundColor: colors.surface },
   flex: { flex: 1 },
   top: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, minHeight: 52, paddingHorizontal: spacing.s4 },
@@ -277,4 +277,4 @@ const styles = StyleSheet.create({
     borderTopWidth: StyleSheet.hairlineWidth,
     borderTopColor: colors.line,
   },
-});
+}));

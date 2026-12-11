@@ -151,7 +151,7 @@ function GuestNeedsAccount() {
   const detour = useAuthDetour();
   return (
     <Card>
-      <Text variant="h3" color="navy800" accessibilityRole="header">
+      <Text variant="h3" color="navyInk" accessibilityRole="header">
         Create an account to add your details
       </Text>
       <Text variant="body" color="ink2">

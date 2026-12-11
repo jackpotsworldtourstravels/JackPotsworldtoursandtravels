@@ -9,7 +9,7 @@ import { Tag } from '@/components/layout';
 import { Text } from '@/components/Text';
 import { TextField } from '@/components/TextField';
 import { useCoupons } from '@/features/discovery/hooks';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import type { Quote } from '@/types/booking';
 import { formatMoney } from '@/utils/money';
 
@@ -71,10 +71,10 @@ export function QuoteSummary({
       ))}
       <View style={styles.rule} />
       <View style={styles.row}>
-        <Text variant="title" color="navy800" style={styles.label}>
+        <Text variant="title" color="navyInk" style={styles.label}>
           Total to pay
         </Text>
-        <Text variant="h3" color="navy800">
+        <Text variant="h3" color="navyInk">
           {formatMoney(quote.total_amount, { currency: quote.currency })}
         </Text>
       </View>
@@ -208,7 +208,7 @@ export function CouponField({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   card: { gap: spacing.s3 },
   stale: { opacity: 0.6 },
   head: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s3 },
@@ -240,4 +240,4 @@ const styles = StyleSheet.create({
   couponChips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
   couponChip: { minHeight: 34, borderRadius: 10, borderWidth: 1.5, borderStyle: 'dashed', borderColor: colors.gold, backgroundColor: '#FFFCF4', paddingHorizontal: spacing.s3, justifyContent: 'center' },
   couponChipText: { fontFamily: fontFamily.sansExtraBold, letterSpacing: 0.6 },
-});
+}));

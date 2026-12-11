@@ -3,7 +3,7 @@ import { LinearGradient } from 'expo-linear-gradient';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 import { RemoteImage } from './RemoteImage';
 import { CONTENT_MAX_WIDTH } from './Screen';
@@ -101,10 +101,10 @@ export function DetailHero({ photoUri, photoAlt, kicker, place, title, lede, chi
               accessibilityLabel={action.label}
               style={({ pressed }) => [styles.button, pressed && styles.pressed]}
             >
-              <Text variant="caption" color="navy800" chrome style={styles.buttonText}>
+              <Text variant="caption" color="navyInk" chrome style={styles.buttonText}>
                 {action.label.toUpperCase()}
               </Text>
-              <Ionicons name="arrow-forward" size={16} color={colors.navy800} />
+              <Ionicons name="arrow-forward" size={16} color={colors.navyInk} />
             </Pressable>
           ) : null}
           {note ? (
@@ -118,7 +118,7 @@ export function DetailHero({ photoUri, photoAlt, kicker, place, title, lede, chi
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   hero: { backgroundColor: colors.night, overflow: 'hidden' },
   inner: { paddingTop: spacing.s7, paddingBottom: spacing.s7 },
   column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', gap: spacing.s3 },
@@ -148,10 +148,10 @@ const styles = StyleSheet.create({
     gap: 12,
     minHeight: 56,
     borderRadius: 999,
-    backgroundColor: '#F8F4EC',
+    backgroundColor: colors.warmPaper,
     marginTop: spacing.s2,
   },
   buttonText: { fontFamily: fontFamily.sansBold, fontSize: 13, letterSpacing: 1.5 },
   note: { fontSize: 14, lineHeight: 21 },
   pressed: { opacity: 0.88 },
-});
+}));

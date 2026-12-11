@@ -1,19 +1,20 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Banner } from '@/components/Banner';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
+import { CalendarScreen } from '@/components/CalendarScreen';
 import { SearchListScreen } from '@/components/SearchListScreen';
 import { Text } from '@/components/Text';
 import { Chip } from '@/components/layout';
-import { OptionalDatePickerField, Stepper } from '@/components/pickers';
-import { FieldCard, FieldDivider, FieldSplit, LocationPairField, SegmentedControl } from '@/components/ui';
-import { colors, fontFamily, radius, spacing } from '@/theme';
-import { addDays, todayISO, type ISODate } from '@/utils/dates';
+import { Stepper } from '@/components/pickers';
+import { colors, spacing, themedStyles } from '@/theme';
+import { addDays, formatShortDate, todayISO, type ISODate } from '@/utils/dates';
 
 import { airportByCode, airportLabel, matchAirports } from './airports';
+import { BoardAction, BoardChip, BoardField, BoardLabel, BoardPanel, BoardTabs, FlapCode } from './board';
 import {
   CABINS,
   FARES,
@@ -33,8 +34,25 @@ import {
   type TripType,
 } from './flightForm';
 
-/** An airport, chosen from the website's list on a full-screen search page. */
-function AirportField({ label, shortLabel, value, onChange }: { label: string; shortLabel: string; value: string | null; onChange: (code: string) => void }) {
+/**
+ * An airport on the board: its code on split-flap tiles and the city under it, chosen from the website's list on a
+ * full-screen search page.
+ */
+function AirportField({
+  label,
+  shortLabel,
+  value,
+  onChange,
+  align = 'left',
+  size = 'lg',
+}: {
+  label: string;
+  shortLabel: string;
+  value: string | null;
+  onChange: (code: string) => void;
+  align?: 'left' | 'right';
+  size?: 'lg' | 'md';
+}) {
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState('');
   const results = useMemo(() => matchAirports(query), [query]);
@@ -43,18 +61,21 @@ function AirportField({ label, shortLabel, value, onChange }: { label: string; s
     setQuery('');
   };
   const airport = airportByCode(value);
-  const sub = airport ? [airport.city, airport.airportName ?? airport.country].filter(Boolean).join(' · ') : undefined;
   return (
     <>
-      <FieldCard
-        label={shortLabel}
-        value={value ?? undefined}
-        sub={sub}
-        placeholder="Select"
-        size="lg"
-        accessibilityLabel={`${label}: ${value ? airportLabel(value) : 'not set'}`}
+      <Pressable
         onPress={() => setOpen(true)}
-      />
+        accessibilityRole="button"
+        accessibilityLabel={`${label}: ${value ? airportLabel(value) : 'not set'}`}
+        accessibilityHint="Opens a list of airports"
+        style={({ pressed }) => [styles.airport, align === 'right' && styles.airportRight, pressed && styles.pressed]}
+      >
+        <BoardLabel>{shortLabel}</BoardLabel>
+        <FlapCode code={value} size={size} />
+        <Text variant="small" color={airport ? 'boardText2' : 'boardAccent'} numberOfLines={1} style={styles.city}>
+          {airport?.city ?? 'Select'}
+        </Text>
+      </Pressable>
       <SearchListScreen
         visible={open}
         title={shortLabel}
@@ -90,21 +111,21 @@ function AirportField({ label, shortLabel, value, onChange }: { label: string; s
   );
 }
 
-/** A special-fare chip. */
-function FarePill({ label, icon, selected, onPress }: { label: string; icon: keyof typeof Ionicons.glyphMap; selected: boolean; onPress: () => void }) {
+/** A date on the board, picked from the full-screen calendar. */
+function BoardDate({ label, value, min, max, onChange }: { label: string; value: ISODate | null; min: ISODate; max: ISODate; onChange: (date: ISODate) => void }) {
+  const [open, setOpen] = useState(false);
   return (
-    <Pressable
-      onPress={onPress}
-      accessibilityRole="button"
-      accessibilityLabel={label}
-      accessibilityState={{ selected }}
-      style={({ pressed }) => [styles.fare, selected && styles.fareSelected, pressed && styles.pressed]}
-    >
-      <Ionicons name={icon} size={15} color={selected ? colors.white : colors.ink2} />
-      <Text variant="small" color={selected ? 'white' : 'ink2'} chrome numberOfLines={1} style={styles.fareLabel}>
-        {label}
-      </Text>
-    </Pressable>
+    <>
+      <BoardField
+        icon="calendar-outline"
+        label={label}
+        value={value ? formatShortDate(value) : undefined}
+        placeholder="Choose a date"
+        accessibilityLabel={`${label}: ${value ? formatShortDate(value) : 'Choose a date'}`}
+        onPress={() => setOpen(true)}
+      />
+      <CalendarScreen mode="single" visible={open} title={label} value={value} min={min} max={max} onSelect={onChange} onClose={() => setOpen(false)} />
+    </>
   );
 }
 
@@ -133,7 +154,14 @@ function TravellersField({
   const seatsLeft = PAX.MAX_SEATED - party.adults - party.children;
   return (
     <>
-      <FieldCard label="Travellers & Class" value={partySummary(party)} sub={cabin} accessibilityLabel={`Travellers & Class: ${partySummary(party)}, ${cabin}`} onPress={() => setOpen(true)} />
+      <BoardField
+        icon="people-outline"
+        label="Travellers & Class"
+        value={`${partySummary(party)} · ${cabin}`}
+        accessibilityLabel={`Travellers & Class: ${partySummary(party)}, ${cabin}`}
+        onPress={() => setOpen(true)}
+        chevron
+      />
       <BottomSheet visible={open} title="Travellers & Class" onClose={() => setOpen(false)} footer={<Button title="Done" caps onPress={() => setOpen(false)} />}>
         <Stepper label="Adults" value={party.adults} min={1} max={PAX.MAX_ADULTS} hint="12 years and over" onChange={(adults) => update({ adults })} />
         <Stepper
@@ -159,16 +187,18 @@ function TravellersField({
 }
 
 /**
- * The flight search form (the website's rules, a native layout): trip type, From and To as big airport codes with
- * a swap button, dates, travellers and class, and "Search Flights". A multi-city trip is two to five flights. The
- * form refuses what the site refuses, in the site's words. It searches nothing here: `onSearch` hands over a valid
- * search.
+ * The flight search form (the website's rules), drawn as a departure board: trip type, From and To as airport codes
+ * on split-flap tiles with a swap button, the dates from a calendar, travellers and class, special fares, and "Search
+ * Flights". A multi-city trip is two to five flights. The form refuses what the site refuses, in the site's words. It
+ * searches nothing here: `onSearch` hands over a valid search.
  */
 export function FlightSearchForm({ initial, onSearch }: { initial?: FlightSearch; onSearch: (search: FlightSearch) => void }) {
   const today = todayISO();
   const max = addDays(today, 365);
   const [search, setSearch] = useState<FlightSearch>(() => initial ?? defaultFlightSearch(today));
   const [attempted, setAttempted] = useState(false);
+  // "+ Add" under Return turns the trip into a round trip and opens the calendar for the return at once.
+  const [returnOpen, setReturnOpen] = useState(false);
   const problem = flightProblem(search);
   const patch = (p: Partial<FlightSearch>) => setSearch((s) => ({ ...s, ...p }));
 
@@ -183,17 +213,15 @@ export function FlightSearchForm({ initial, onSearch }: { initial?: FlightSearch
   const fare = FARES.find((f) => f.id === search.fare) ?? FARES[0];
 
   return (
-    <View style={styles.form}>
-      <View style={styles.pad}>
-        <SegmentedControl options={TRIP_TYPES.map((t) => ({ value: t.id as TripType, label: t.label }))} value={search.trip} onChange={(trip) => patch({ trip })} accessibilityLabel="Trip type" />
-      </View>
+    <BoardPanel>
+      <BoardTabs options={TRIP_TYPES.map((t) => ({ value: t.id as TripType, label: t.label }))} value={search.trip} onChange={(trip) => patch({ trip })} accessibilityLabel="Trip type" />
 
       {search.trip === 'multi' ? (
         <View style={styles.legs}>
           {search.legs.map((leg, i) => (
-            <View key={i} style={styles.leg}>
+            <View key={i} style={[styles.leg, i > 0 && styles.legRule]}>
               <View style={styles.legHead}>
-                <Text variant="label" color="textSecondary">
+                <Text variant="bodyStrong" chrome color="boardAccent">
                   Flight {i + 1}
                 </Text>
                 {search.legs.length > MIN_LEGS ? (
@@ -203,18 +231,18 @@ export function FlightSearchForm({ initial, onSearch }: { initial?: FlightSearch
                     accessibilityLabel={`Remove flight ${i + 1}`}
                     hitSlop={8}
                   >
-                    <Text variant="bodyStrong" color="link" chrome>
+                    <Text variant="bodyStrong" color="boardMuted" chrome>
                       Remove
                     </Text>
                   </Pressable>
                 ) : null}
               </View>
-              <FieldSplit>
-                <AirportField label="From Airport" shortLabel="From" value={leg.from} onChange={(from) => setLeg(i, { from })} />
-                <AirportField label="To Airport" shortLabel="To" value={leg.to} onChange={(to) => setLeg(i, { to })} />
-              </FieldSplit>
-              <FieldDivider />
-              <OptionalDatePickerField
+              <View style={styles.route}>
+                <AirportField label="From Airport" shortLabel="From" value={leg.from} size="md" onChange={(from) => setLeg(i, { from })} />
+                <Ionicons name="airplane" size={18} color={colors.gold} style={styles.legPlane} />
+                <AirportField label="To Airport" shortLabel="To" value={leg.to} size="md" align="right" onChange={(to) => setLeg(i, { to })} />
+              </View>
+              <BoardDate
                 label="Departure"
                 value={leg.date}
                 min={i > 0 && search.legs[i - 1].date ? (search.legs[i - 1].date as ISODate) : today}
@@ -223,87 +251,107 @@ export function FlightSearchForm({ initial, onSearch }: { initial?: FlightSearch
               />
             </View>
           ))}
-          <View style={styles.pad}>
-            <Button
-              title="Add another flight"
-              variant="outline"
-              icon="add"
-              disabled={search.legs.length >= MAX_LEGS}
-              onPress={() =>
-                setSearch((s) => {
-                  const last = s.legs[s.legs.length - 1];
-                  return { ...s, legs: [...s.legs, { from: last.to, to: null, date: last.date }] };
-                })
-              }
-            />
-            {search.legs.length >= MAX_LEGS ? (
-              <Text variant="small" color="textSecondary">
-                Up to {MAX_LEGS} flights in one itinerary.
-              </Text>
-            ) : null}
-          </View>
+          <BoardAction
+            label="Add another flight"
+            icon="add"
+            disabled={search.legs.length >= MAX_LEGS}
+            onPress={() =>
+              setSearch((s) => {
+                const last = s.legs[s.legs.length - 1];
+                return { ...s, legs: [...s.legs, { from: last.to, to: null, date: last.date }] };
+              })
+            }
+          />
+          {search.legs.length >= MAX_LEGS ? (
+            <Text variant="small" color="boardMuted">
+              Up to {MAX_LEGS} flights in one itinerary.
+            </Text>
+          ) : null}
         </View>
       ) : (
-        <View>
-          <FieldDivider inset={false} />
-          <LocationPairField
-            from={<AirportField label="From Airport" shortLabel="From" value={search.from} onChange={(from) => patch({ from })} />}
-            to={<AirportField label="To Airport" shortLabel="To" value={search.to} onChange={(to) => patch({ to })} />}
-            onSwap={() => patch({ from: search.to, to: search.from })}
+        <>
+          <View style={styles.route}>
+            <AirportField label="From Airport" shortLabel="From" value={search.from} onChange={(from) => patch({ from })} />
+            <Pressable
+              onPress={() => patch({ from: search.to, to: search.from })}
+              accessibilityRole="button"
+              accessibilityLabel="Swap origin and destination"
+              hitSlop={4}
+              style={({ pressed }) => [styles.swap, pressed && styles.pressed]}
+            >
+              <Ionicons name="swap-horizontal" size={20} color={colors.gold} />
+            </Pressable>
+            <AirportField label="To Airport" shortLabel="To" value={search.to} align="right" onChange={(to) => patch({ to })} />
+          </View>
+          <View style={styles.dates}>
+            <View style={styles.half}>
+              <BoardDate label="Departure" value={search.depart} min={today} max={max} onChange={(depart) => patch({ depart, ret: search.ret && search.ret < depart ? depart : search.ret })} />
+            </View>
+            <View style={styles.half}>
+              {search.trip === 'round' ? (
+                <BoardDate label="Return" value={search.ret} min={search.depart ?? today} max={max} onChange={(ret) => patch({ ret })} />
+              ) : (
+                <BoardField
+                  icon="calendar-outline"
+                  label="Return"
+                  placeholder="+ Add"
+                  accessibilityLabel="Add a return flight"
+                  onPress={() => {
+                    patch({ trip: 'round' });
+                    setReturnOpen(true);
+                  }}
+                />
+              )}
+            </View>
+          </View>
+          <CalendarScreen
+            mode="single"
+            visible={returnOpen}
+            title="Return"
+            value={search.ret}
+            min={search.depart ?? today}
+            max={max}
+            onSelect={(ret) => patch({ ret })}
+            onClose={() => setReturnOpen(false)}
           />
-          <FieldDivider inset={false} />
-          <FieldSplit>
-            <OptionalDatePickerField
-              label="Departure"
-              value={search.depart}
-              min={today}
-              max={max}
-              appearance="card"
-              onChange={(depart) => patch({ depart, ret: search.ret && search.ret < depart ? depart : search.ret })}
-            />
-            {search.trip === 'round' ? (
-              <OptionalDatePickerField label="Return" value={search.ret} min={search.depart ?? today} max={max} appearance="card" onChange={(ret) => patch({ ret })} />
-            ) : (
-              <FieldCard label="Return" placeholder="+ Add" sub="Save on round trips" accessibilityLabel="Add a return flight" onPress={() => patch({ trip: 'round' })} />
-            )}
-          </FieldSplit>
-        </View>
+        </>
       )}
 
-      <FieldDivider inset={false} />
       <TravellersField party={search.party} cabin={search.cabin} onParty={(party) => patch({ party })} onCabin={(cabin) => patch({ cabin })} />
 
-      <View style={[styles.pad, styles.foot]}>
-        {attempted && problem ? <Banner tone="error" message={problem} /> : null}
-        <Button title="Search Flights" caps onPress={go} />
-        <Text variant="label" color="textSecondary" style={styles.fareHead}>
-          Special fares
-        </Text>
+      <View style={styles.fares}>
+        <BoardLabel>Special fares</BoardLabel>
         <View style={styles.chips}>
           {FARES.map((f) => (
-            <FarePill key={f.id} label={f.label} icon={FARE_ICONS[f.id] ?? 'pricetag-outline'} selected={search.fare === f.id} onPress={() => patch({ fare: f.id })} />
+            <BoardChip key={f.id} label={f.label} icon={FARE_ICONS[f.id] ?? 'pricetag-outline'} selected={search.fare === f.id} onPress={() => patch({ fare: f.id })} />
           ))}
         </View>
-        <Text variant="caption" color="textSecondary">
+        <Text variant="caption" color="boardMuted">
           {fare.note}
         </Text>
       </View>
-    </View>
+
+      {attempted && problem ? <Banner tone="error" message={problem} /> : null}
+      <Button title="Search Flights" variant="gold" caps onPress={go} />
+    </BoardPanel>
   );
 }
 
-const styles = StyleSheet.create({
-  form: { paddingBottom: spacing.s1 },
-  pad: { padding: spacing.s3, gap: spacing.s2 },
-  foot: { paddingTop: spacing.s3, gap: spacing.s3 },
-  legs: { gap: spacing.s2 },
-  leg: { borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
-  legHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', paddingHorizontal: spacing.s4, paddingTop: spacing.s3 },
+const styles = themedStyles(() => ({
+  route: { flexDirection: 'row', alignItems: 'flex-end', justifyContent: 'space-between', gap: spacing.s2 },
+  airport: { gap: 6, alignItems: 'flex-start', flexShrink: 1, minWidth: 0 },
+  airportRight: { alignItems: 'flex-end' },
+  city: { maxWidth: 120 },
+  swap: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center', marginBottom: 22 },
+  dates: { flexDirection: 'row', gap: spacing.s2 },
+  half: { flex: 1, minWidth: 0 },
+  legs: { gap: spacing.s3 },
+  leg: { gap: spacing.s3 },
+  legRule: { borderTopWidth: 1, borderTopColor: colors.boardEdge, paddingTop: spacing.s3 },
+  legHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
+  legPlane: { marginBottom: 30 },
+  fares: { gap: spacing.s2 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  fareHead: { marginTop: spacing.s1 },
-  fare: { flexDirection: 'row', alignItems: 'center', gap: 6, minHeight: 36, paddingHorizontal: 12, borderRadius: radius.pill, borderWidth: 1, borderColor: colors.line, backgroundColor: colors.surface },
-  fareSelected: { backgroundColor: colors.navy900, borderColor: colors.navy900 },
-  fareLabel: { fontFamily: fontFamily.sansSemiBold },
   sheetLabel: { marginTop: spacing.s3 },
-  pressed: { opacity: 0.8 },
-});
+  pressed: { opacity: 0.75 },
+}));

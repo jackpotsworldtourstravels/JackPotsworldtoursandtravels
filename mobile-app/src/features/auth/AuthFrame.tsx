@@ -1,13 +1,13 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import type { ReactNode } from 'react';
-import { KeyboardAvoidingView, Platform, Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { KeyboardAvoidingView, Platform, Pressable, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Logo, Text } from '@/components';
 import { CONTENT_MAX_WIDTH } from '@/components/Screen';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 /**
  * The shared frame of the sign-in, sign-up and verify screens: the company logo large on the deep navy ground, and
@@ -73,7 +73,7 @@ export function AuthLede({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: { flex: 1, backgroundColor: colors.navy900 },
   fill: { flex: 1 },
   scroll: { flexGrow: 1 },
@@ -89,8 +89,8 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   pressed: { opacity: 0.7 },
-  sheet: { flexGrow: 1, backgroundColor: colors.white, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: spacing.s7 },
+  sheet: { flexGrow: 1, backgroundColor: colors.surface, borderTopLeftRadius: 28, borderTopRightRadius: 28, paddingTop: spacing.s7 },
   body: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', gap: spacing.s4 },
   title: { fontFamily: fontFamily.sansExtraBold, fontSize: 26, lineHeight: 32, letterSpacing: -0.3 },
   lede: { fontSize: 14, lineHeight: 21, marginTop: -spacing.s2 },
-});
+}));

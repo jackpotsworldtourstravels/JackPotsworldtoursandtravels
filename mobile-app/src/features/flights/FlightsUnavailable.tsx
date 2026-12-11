@@ -1,6 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useState } from 'react';
-import { Linking, StyleSheet, View } from 'react-native';
+import { Linking, View } from 'react-native';
 import { z } from 'zod';
 
 import { engagementApi } from '@/api/endpoints/engagement';
@@ -9,7 +9,7 @@ import { Banner, Button, Card, Text, TextField } from '@/components';
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@/features/account/support';
 import { useSingleFlight } from '@/hooks/useSingleFlight';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, spacing } from '@/theme';
+import { colors, spacing, themedStyles } from '@/theme';
 
 import { FARES, partySummary, type FlightSearch } from './flightForm';
 import { buildFlightQuoteRequest, describeTrip } from './flightQuote';
@@ -133,10 +133,10 @@ export function FlightsUnavailable({ search }: { search: FlightSearch }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   stack: { gap: spacing.s3 },
   card: { gap: spacing.s3 },
   head: { alignItems: 'center', gap: spacing.s2, paddingVertical: spacing.s2 },
   badge: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.sand, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.s1 },
   searchBox: { gap: 2, padding: spacing.s3, borderRadius: 10, backgroundColor: colors.bg },
-});
+}));

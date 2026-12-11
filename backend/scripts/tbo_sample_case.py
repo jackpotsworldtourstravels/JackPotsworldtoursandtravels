@@ -49,7 +49,10 @@ def main() -> int:
     flat = list(res.results)
     legs = []
     for prefix in ("OB", "IB"):
-        pick = next((r for r in flat if (r.result_index or "").startswith(prefix)), None)
+        # Prefer a low-cost (LCC) option: TBO's LCC flow is Ticket directly,
+        # with no Book or Passport step, which keeps the sample simple.
+        leg_opts = [r for r in flat if (r.result_index or "").startswith(prefix)]
+        pick = next((r for r in leg_opts if r.is_lcc), leg_opts[0] if leg_opts else None)
         if pick is None:
             print(f"no {prefix} result"); return 1
         legs.append(pick)
@@ -68,16 +71,40 @@ def main() -> int:
         print(f"done (no booking). Logs in {a.out}"); return 0
 
     pax = json.loads(Path(__file__).with_name("tbo_sample_passengers.json").read_text("utf-8"))
+    from app.services.tbo_flight_booking_service import issue_ticket
+
+    summary = []
     for ri, fq in quotes:
+        # Per-passenger fare (per-type total / PassengerCount) and TBO titles
+        # (Mstr/Miss for child and infant) are applied by the mapper.
         body = mapper.passengers_to_book(pax, fq.fare_breakdown or [])
         if fq.is_lcc:
-            it = c.ticket_lcc(trace_id=trace, result_index=ri, passengers=body)
+            # LCC: no Book call. Ticket books and issues; a price change is
+            # accepted once (UAT certification run, no customer price to protect).
+            it = issue_ticket(
+                lambda accept: c.ticket_lcc(trace_id=trace, result_index=ri, passengers=body,
+                                            price_change_accepted=accept),
+                label=ri[:3],
+            )
         else:
             it = c.book(trace_id=trace, result_index=ri, passengers=body)
-            if a.ticket:
-                it = c.ticket_non_lcc(trace_id=trace, pnr=it.pnr, booking_id=it.booking_id)
-        c.get_booking_details(booking_id=it.booking_id, pnr=it.pnr)
+            if a.ticket and it.booking_id is not None:
+                held = it
+                it = issue_ticket(
+                    lambda accept: c.ticket_non_lcc(trace_id=trace, pnr=held.pnr or "",
+                                                    booking_id=held.booking_id,
+                                                    price_change_accepted=accept),
+                    label=ri[:3],
+                )
+        if it.booking_id is not None:
+            it = c.get_booking_details(booking_id=int(it.booking_id))
+        tickets = [t.ticket_number for t in it.tickets if t.ticket_number]
+        summary.append((ri[:3], it.pnr, it.booking_id, it.status, tickets))
+        print(f"  {ri[:3]}: PNR {it.pnr} BookingId {it.booking_id} status {it.status} tickets {tickets}")
     print(f"done. Logs in {a.out}")
+    print("Send TBO: the request/response files in that folder, in order, plus:")
+    for leg, pnr, bid, st, tks in summary:
+        print(f"  {leg} leg - PNR {pnr}, BookingId {bid}, tickets {', '.join(tks) or 'none'}")
     return 0
 
 

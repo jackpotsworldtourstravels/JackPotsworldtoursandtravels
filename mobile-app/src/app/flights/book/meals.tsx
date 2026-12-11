@@ -1,14 +1,14 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, ScrollView, StyleSheet, View } from 'react-native';
+import { Pressable, ScrollView, View } from 'react-native';
 
 import { PriceTag, Screen, StickyFooter, Text } from '@/components';
 import { Chip } from '@/components/layout';
 import { passengerName, seated, tripDraft, useTripDraft } from '@/features/flights/preview/draft';
 import { MEALS, rupees, tripTotals, type Diet, type Meal } from '@/features/flights/preview/extras';
 import { NoTrip, PassengerTabs, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 type Filter = 'all' | Diet | 'drinks';
 const FILTERS: { value: Filter; label: string }[] = [
@@ -120,14 +120,14 @@ export default function FlightMealsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   pressed: { opacity: 0.8 },
   filters: { gap: spacing.s2 },
   card: { flexDirection: 'row', gap: spacing.s3, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.divider, padding: spacing.s3 },
-  cardOn: { borderWidth: 2, borderColor: colors.gold, backgroundColor: '#FFFCF4' },
-  tile: { width: 60, height: 60, borderRadius: 14, backgroundColor: '#FBF3DF', alignItems: 'center', justifyContent: 'center' },
+  cardOn: { borderWidth: 2, borderColor: colors.gold, backgroundColor: colors.goldTintSoft },
+  tile: { width: 60, height: 60, borderRadius: 14, backgroundColor: colors.goldTint, alignItems: 'center', justifyContent: 'center' },
   tagRow: { flexDirection: 'row', alignItems: 'center', gap: 6, marginBottom: 2 },
   mark: { width: 14, height: 14, borderWidth: 1.5, borderRadius: 3, alignItems: 'center', justifyContent: 'center' },
   markDot: { width: 6, height: 6, borderRadius: 3 },
@@ -136,4 +136,4 @@ const styles = StyleSheet.create({
   btn: { minHeight: 36, minWidth: 82, borderRadius: 12, paddingHorizontal: spacing.s3, alignItems: 'center', justifyContent: 'center' },
   btnOn: { backgroundColor: colors.primary },
   btnOff: { borderWidth: 1.5, borderColor: colors.primary },
-});
+}));

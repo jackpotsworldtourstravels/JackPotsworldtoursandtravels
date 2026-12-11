@@ -42,7 +42,7 @@ function RemoveButton({ item, label }: { item: WishlistItem; label: string }) {
 function Unavailable({ item, kind, missing }: { item: WishlistItem; kind: 'hotel' | 'tour package'; missing: boolean }) {
   return (
     <Card style={styles.card}>
-      <Text variant="bodyStrong" color="navy800">
+      <Text variant="bodyStrong" color="navyInk">
         {missing ? `This ${kind} is no longer listed` : `We couldn’t load this ${kind} right now`}
       </Text>
       <Text variant="small" color="muted">
@@ -94,7 +94,7 @@ export function HotelWishlistRow({ item }: { item: WishlistItem }) {
         <Text variant="caption" color="goldInk" chrome>
           HOTEL
         </Text>
-        <Text variant="title" color="navy800">
+        <Text variant="title" color="navyInk">
           {hotel.name}
         </Text>
         <Text variant="small" color="muted">
@@ -142,7 +142,7 @@ export function PackageWishlistRow({ item }: { item: WishlistItem }) {
         <Text variant="caption" color="goldInk" chrome>
           TOUR PACKAGE
         </Text>
-        <Text variant="title" color="navy800">
+        <Text variant="title" color="navyInk">
           {pkg.name}
         </Text>
         <Text variant="small" color="muted">

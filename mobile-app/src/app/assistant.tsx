@@ -10,7 +10,7 @@ import { isApiError } from '@/api/errors';
 import { CircleLoader, Text } from '@/components';
 import { actionLink, type ActionLink } from '@/features/assistant/actions';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 
 interface Turn {
   id: number;
@@ -188,7 +188,7 @@ export default function AssistantScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: { flex: 1, backgroundColor: colors.bg },
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
@@ -215,10 +215,10 @@ const styles = StyleSheet.create({
     gap: spacing.s3,
     minHeight: 56,
   },
-  actionIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: '#FBF3DF', alignItems: 'center', justifyContent: 'center' },
+  actionIcon: { width: 40, height: 40, borderRadius: 12, backgroundColor: colors.goldTint, alignItems: 'center', justifyContent: 'center' },
   typing: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, backgroundColor: colors.surface, borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  chip: { minHeight: 36, borderRadius: 18, borderWidth: 1, borderColor: '#E3C98C', backgroundColor: '#FFFCF4', paddingHorizontal: spacing.s3, justifyContent: 'center' },
+  chip: { minHeight: 36, borderRadius: 18, borderWidth: 1, borderColor: '#E3C98C', backgroundColor: colors.goldTintSoft, paddingHorizontal: spacing.s3, justifyContent: 'center' },
   chipText: { fontFamily: fontFamily.sansBold },
   composer: { backgroundColor: colors.surface, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider, paddingTop: spacing.s3, gap: spacing.s2 },
   inputRow: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2 },
@@ -235,4 +235,4 @@ const styles = StyleSheet.create({
   },
   send: { width: 50, height: 50, borderRadius: 25, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   sendOff: { opacity: 0.4 },
-});
+}));

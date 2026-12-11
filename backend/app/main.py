@@ -654,6 +654,21 @@ def _run_payment_sweep() -> None:
             except Exception:                              # noqa: BLE001
                 db.rollback()
                 logger.exception("Refund reconciliation sweep failed; will retry next tick.")
+        # Held TBO flight bookings: captured-but-not-ticketed. Reserve+ticket
+        # each with the supplier and confirm it. Isolated and fail-closed — a
+        # no-op unless FLIGHT_SUPPLIER=tbo with credentials, so nothing changes
+        # for a demo/HDFC-UAT host. A supplier fault never costs the recovery above.
+        try:
+            from app.services import tbo_reservation_service
+
+            held = tbo_reservation_service.resolve_held_tbo_bookings(
+                db, limit=settings.payment_sweep_batch_size,
+            )
+            if held.get("seen"):
+                logger.info("Held TBO booking resolution sweep: %s", held)
+        except Exception:                                  # noqa: BLE001
+            db.rollback()
+            logger.exception("Held TBO resolution sweep failed; will retry next tick.")
     finally:
         db.close()
         activity_service.bind_request(None)
@@ -697,6 +712,24 @@ def _run_confirmation_outbox() -> None:
     finally:
         db.close()
         activity_service.bind_request(None)
+
+
+@app.on_event("startup")
+def log_b2c_audit_readiness() -> None:
+    """Announce whether the B2C admin audit store is usable (Stage 3 M0).
+
+    Log-only — does NOT block startup. When not ready, the audited B2C admin
+    operations fail closed with 503 (readiness gate) until migration 0095 is
+    applied; unaudited reads and all B2B functionality are unaffected."""
+    from app.database.session import engine
+    from app.services import b2c_admin_readiness
+    if b2c_admin_readiness.is_ready(engine):
+        logger.info("B2C admin audit store ready (customer_admin_audit_logs present and compatible).")
+    else:
+        logger.warning(
+            "B2C admin audit store NOT ready: %s — audited B2C admin operations will return 503 "
+            "until migration 0095 is applied.", b2c_admin_readiness.reason(engine),
+        )
 
 
 @app.on_event("startup")

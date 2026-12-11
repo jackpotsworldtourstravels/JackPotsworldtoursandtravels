@@ -1,8 +1,8 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { FlatList, Pressable, StyleSheet, View, type ListRenderItem } from 'react-native';
+import { FlatList, Pressable, View, type ListRenderItem } from 'react-native';
 
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 
 import { Text } from './Text';
 
@@ -66,6 +66,8 @@ export function Chip({
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ selected }}
+      // The pill is 36px tall; vertical hitSlop lifts the touch target to the 48dp minimum.
+      hitSlop={{ top: 6, bottom: 6 }}
       style={({ pressed }) => [styles.chip, selected && styles.chipSelected, pressed && styles.pressed]}
     >
       {icon ? <Ionicons name={icon} size={15} color={selected ? colors.white : colors.ink2} /> : null}
@@ -148,12 +150,12 @@ export function Stars({ count }: { count: number }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   sectionHeader: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', gap: spacing.s3 },
   sectionTitle: { flex: 1, gap: 2 },
   action: { flexDirection: 'row', alignItems: 'center', gap: 2, minHeight: 44, justifyContent: 'center' },
   pressed: { opacity: 0.7 },
-  // 34px pill; the row of chips sits in a 44px band, so the touch target holds.
+  // 36px pill; vertical hitSlop on the Pressable lifts the touch target to 48dp.
   chip: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -182,4 +184,4 @@ const styles = StyleSheet.create({
   bleedContent: { paddingHorizontal: spacing.s4 },
   shelf: { gap: spacing.s3 },
   stars: { flexDirection: 'row', gap: 1 },
-});
+}));

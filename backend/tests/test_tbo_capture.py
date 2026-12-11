@@ -14,9 +14,10 @@ def test_capture_masks_and_writes(tmp_path, monkeypatch):
         status=200, duration_ms=5, correlation_id="c1",
     )
     line = json.loads((tmp_path / "tbo_calls.jsonl").read_text("utf-8").splitlines()[0])
-    assert line["request"]["Password"] == "***" and line["request"]["TokenId"] == "***"
-    assert line["request"]["Nested"][0]["TokenId"] == "***"
-    assert line["response"]["Response"]["TokenId"] == "***"
+    # Password hidden; TokenId kept so TBO can check one token ran throughout.
+    assert line["request"]["Password"] == "***" and line["request"]["TokenId"] == "tok"
+    assert line["request"]["Nested"][0]["TokenId"] == "t2"
+    assert line["response"]["Response"]["TokenId"] == "t3"
     assert line["request"]["AdultCount"] == "2"
     assert len(list(tmp_path.glob("*_Search_request.json"))) == 1
 

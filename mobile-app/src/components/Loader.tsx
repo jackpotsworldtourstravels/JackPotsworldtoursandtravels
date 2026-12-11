@@ -1,5 +1,5 @@
 import { useEffect, useState } from 'react';
-import { AccessibilityInfo, Animated, Easing, StyleSheet, View } from 'react-native';
+import { AccessibilityInfo, Animated, Easing, Platform, StyleSheet, View } from 'react-native';
 
 import { colors } from '@/theme';
 
@@ -17,9 +17,11 @@ import { colors } from '@/theme';
 
 type Tone = 'onLight' | 'onDark';
 
-const ANIMATE = process.env.NODE_ENV !== 'test';
+export const ANIMATE = process.env.NODE_ENV !== 'test';
+// The web preview has no native animation driver; asking for one there makes a loop play once and stop.
+export const NATIVE_DRIVER = Platform.OS !== 'web';
 
-function useReduceMotion(): boolean {
+export function useReduceMotion(): boolean {
   const [reduce, setReduce] = useState(false);
   useEffect(() => {
     let alive = true;
@@ -35,16 +37,22 @@ function useReduceMotion(): boolean {
   return reduce;
 }
 
-/** A 0→1 value that repeats forever (unless motion is reduced). */
-export function useLoop(duration: number, easing: (t: number) => number = Easing.linear) {
+/**
+ * A 0→1 value that repeats forever. With motion reduced (and in tests) it holds at `still` instead: the frame of the
+ * loop that best shows what the animation is about without moving.
+ */
+export function useLoop(duration: number, easing: (t: number) => number = Easing.linear, still = 0) {
   const [value] = useState(() => new Animated.Value(0));
   const reduce = useReduceMotion();
   useEffect(() => {
-    if (!ANIMATE || reduce) return;
-    const loop = Animated.loop(Animated.timing(value, { toValue: 1, duration, easing, useNativeDriver: true }));
+    if (!ANIMATE || reduce) {
+      value.setValue(still);
+      return;
+    }
+    const loop = Animated.loop(Animated.timing(value, { toValue: 1, duration, easing, useNativeDriver: NATIVE_DRIVER }));
     loop.start();
     return () => loop.stop();
-  }, [duration, easing, reduce, value]);
+  }, [duration, easing, reduce, still, value]);
   return value;
 }
 
@@ -113,7 +121,8 @@ function RunwayLight({ t, phase, left, top, size, color }: { t: Animated.Value; 
 /**
  * The take-off, drawn from the mockup's own shapes: a side-view airliner (tail fin, tailplane, body, swept wing,
  * engine, cockpit window, cabin windows, wheels) on a runway whose centre line streams past. One 2.6 s loop: fade in
- * and roll (0–50%), lift the nose (50–62%), climb away and fade (62–100%), with the mockup's easing on every leg. The
+ * and roll (0–22%), lift the nose (22–34%), climb away and fade (34–100%), with the mockup's easing on every leg. The
+ * roll is short so the lift-off lands at ~0.6 s: the searching screen is often up for little more than a second. The
  * shadow stays on the ground and shrinks as the plane leaves it; on navy the runway's edge lights pulse in turn.
  *
  * Geometry is in the mockup's 200 × 100 units (its SVG viewBox "0 10 200 100") scaled by `width`.
@@ -130,15 +139,15 @@ export function TakeoffLoader({ width = 220, tone = 'onLight', label = 'Loading'
   // The mockup's y runs from 10 to 110; shift everything up by 10 units.
   const Y = (v: number) => (v - 10) * s;
 
-  const x = t.interpolate(keyframes([[0, -80 * s], [0.5, -5 * s], [0.62, 22 * s], [0.85, 70 * s], [1, 100 * s]]));
-  const y = t.interpolate(keyframes([[0, 0], [0.5, 0], [0.62, -4 * s], [0.85, -38 * s], [1, -60 * s]]));
-  const turn = keyframes([[0, 0], [0.5, 0], [0.62, -10], [0.85, -16], [1, -16]]);
+  const x = t.interpolate(keyframes([[0, -40 * s], [0.22, -5 * s], [0.34, 22 * s], [0.7, 70 * s], [1, 100 * s]]));
+  const y = t.interpolate(keyframes([[0, 0], [0.22, 0], [0.34, -4 * s], [0.7, -38 * s], [1, -60 * s]]));
+  const turn = keyframes([[0, 0], [0.22, 0], [0.34, -10], [0.7, -16], [1, -16]]);
   const rotate = t.interpolate({ inputRange: turn.inputRange, outputRange: turn.outputRange.map((d) => `${d}deg`) });
-  const opacity = t.interpolate(keyframes([[0, 0], [0.08, 1], [0.85, 1], [1, 0]]));
-  const shadowX = t.interpolate(keyframes([[0, -80 * s], [0.5, -5 * s], [0.62, 22 * s], [0.85, 55 * s], [1, 55 * s]]));
-  const shadowScale = t.interpolate(keyframes([[0, 1], [0.5, 1], [0.62, 0.75], [0.85, 0.3], [1, 0.3]]));
+  const opacity = t.interpolate(keyframes([[0, 0], [0.05, 1], [0.8, 1], [1, 0]]));
+  const shadowX = t.interpolate(keyframes([[0, -40 * s], [0.22, -5 * s], [0.34, 22 * s], [0.7, 55 * s], [1, 55 * s]]));
+  const shadowScale = t.interpolate(keyframes([[0, 1], [0.22, 1], [0.34, 0.75], [0.7, 0.3], [1, 0.3]]));
   const so = c.shadowOpacity;
-  const shadowOpacity = t.interpolate(keyframes([[0, 0], [0.08, so], [0.5, so], [0.62, so * 0.6], [0.85, 0], [1, 0]]));
+  const shadowOpacity = t.interpolate(keyframes([[0, 0], [0.05, so], [0.22, so], [0.34, so * 0.6], [0.7, 0], [1, 0]]));
   // stroke-dashoffset 0 → 36 every 0.5 s: two 18-unit dash periods, so the loop is seamless.
   const dashX = dash.interpolate({ inputRange: [0, 1], outputRange: [0, -36 * s] });
   const dashes = Array.from({ length: Math.ceil(172 / 18) + 3 }, (_, i) => i);

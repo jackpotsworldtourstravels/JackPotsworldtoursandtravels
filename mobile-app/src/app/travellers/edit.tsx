@@ -3,7 +3,7 @@ import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Controller, useForm, useWatch } from 'react-hook-form';
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { isApiError } from '@/api/errors';
 import { AuthGate, Banner, Button, Card, EmptyState, ErrorState, LoadingState, Screen, Text, TextField } from '@/components';
@@ -20,7 +20,7 @@ import {
 } from '@/features/account/travellerForm';
 import { parseId } from '@/features/booking/refs';
 import { useSingleFlight } from '@/hooks/useSingleFlight';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import type { SavedTraveller } from '@/types/account';
 
 function TravellerForm({ existing }: { existing: SavedTraveller | null }) {
@@ -237,7 +237,7 @@ export default function EditTravellerScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
   stack: { gap: spacing.s3 },
@@ -247,7 +247,7 @@ const styles = StyleSheet.create({
   kinds: { flexDirection: 'row', gap: spacing.s2 },
   kind: {
     flex: 1,
-    minHeight: 56,
+    minHeight: 52,
     borderRadius: 14,
     borderWidth: 1,
     borderColor: colors.line,
@@ -257,9 +257,10 @@ const styles = StyleSheet.create({
     gap: 1,
   },
   kindOn: { borderWidth: 2, borderColor: colors.primary },
-  titles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  title: { minWidth: 56, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.s3 },
-  titleOn: { borderWidth: 2, borderColor: colors.primary, backgroundColor: '#F1F4F9' },
+  // Narrow enough that Mr · Ms · Mrs · Miss · Dr sit on one row on a 360dp phone.
+  titles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  title: { minWidth: 52, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  titleOn: { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.navyTint },
   titleText: { fontFamily: fontFamily.sansBold },
   titleTextOn: { fontFamily: fontFamily.sansExtraBold },
   addFlyer: {
@@ -271,4 +272,4 @@ const styles = StyleSheet.create({
     alignItems: 'center',
     gap: spacing.s2,
   },
-});
+}));

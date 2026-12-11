@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import type { ReactNode } from 'react';
-import { Animated, StyleSheet, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
+import { Animated, View, type DimensionValue, type StyleProp, type ViewStyle } from 'react-native';
 
 import { isApiError } from '@/api/errors';
-import { colors, fontFamily, radius, shadow, spacing } from '@/theme';
+import { colors, fontFamily, radius, shadow, spacing, themedStyles } from '@/theme';
 
 import { Button } from './Button';
 import { CircleLoader, TakeoffLoader, useLoop } from './Loader';
@@ -172,7 +172,7 @@ export function ListSkeleton({ count = 3, photo, label }: { count?: number; phot
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   center: { alignItems: 'center', justifyContent: 'center', gap: spacing.s3, paddingVertical: spacing.s8, paddingHorizontal: spacing.s5 },
   badge: { width: 76, height: 76, borderRadius: 38, backgroundColor: colors.sand, alignItems: 'center', justifyContent: 'center', marginBottom: spacing.s1 },
   badgeError: { backgroundColor: colors.dangerSoft },
@@ -184,4 +184,4 @@ const styles = StyleSheet.create({
   skList: { gap: spacing.s3 },
   pill: { alignSelf: 'flex-start', flexDirection: 'row', alignItems: 'center', gap: spacing.s2, height: 32, borderRadius: 16, backgroundColor: colors.primary, paddingLeft: 7, paddingRight: spacing.s3 },
   pillText: { fontFamily: fontFamily.sansBold },
-});
+}));
