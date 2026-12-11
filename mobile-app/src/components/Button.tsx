@@ -1,12 +1,12 @@
 import { Ionicons } from '@expo/vector-icons';
-import { Pressable, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import { Pressable, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, minTouchTarget, spacing } from '@/theme';
+import { colors, minTouchTarget, spacing, themedStyles } from '@/theme';
 
 import { CircleLoader } from './Loader';
 import { Text } from './Text';
 
-export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'coral';
+export type ButtonVariant = 'primary' | 'secondary' | 'outline' | 'ghost' | 'danger' | 'coral' | 'gold';
 
 export interface ButtonProps {
   title: string;
@@ -31,6 +31,7 @@ const LABEL_COLOR = {
   primary: 'white',
   coral: 'white',
   secondary: 'white',
+  gold: 'navy900',
   outline: 'link',
   ghost: 'link',
   danger: 'white',
@@ -41,6 +42,7 @@ const LABEL_COLOR = {
  *   primary          solid brand navy, white label: THE primary action of a screen (Search, Continue, Pay)
  *   coral            solid coral, for the few website-style forms that keep the coral submit
  *   secondary        solid navy
+ *   gold             solid gold, navy label: the primary action on a navy screen (the flight board's Search)
  *   outline          supporting-navy edge and label
  *   ghost            text only, supporting navy ("Change search", "View All")
  *   danger           solid dark red (never coral, so it can't be mistaken for the primary action)
@@ -80,6 +82,7 @@ export function Button({
         variant === 'primary' && styles.primary,
         variant === 'coral' && styles.coral,
         variant === 'secondary' && styles.secondary,
+        variant === 'gold' && styles.gold,
         variant === 'outline' && styles.outline,
         variant === 'ghost' && styles.ghost,
         variant === 'danger' && styles.danger,
@@ -105,7 +108,7 @@ export function Button({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   base: {
     minHeight: minTouchTarget + 4,
     borderRadius: 14,
@@ -136,10 +139,18 @@ const styles = StyleSheet.create({
     elevation: 2,
   },
   secondary: { backgroundColor: colors.navy900 },
+  gold: {
+    backgroundColor: colors.gold,
+    shadowColor: colors.goldDeep,
+    shadowOffset: { width: 0, height: 6 },
+    shadowOpacity: 0.35,
+    shadowRadius: 12,
+    elevation: 3,
+  },
   outline: { borderWidth: 1.5, borderColor: colors.link, backgroundColor: colors.surface },
   ghost: { backgroundColor: 'transparent', paddingHorizontal: spacing.s3 },
   danger: { backgroundColor: colors.danger },
   inactive: { opacity: 0.5 },
   pressed: { opacity: 0.88, transform: [{ scale: 0.98 }] },
   row: { flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: spacing.s2 },
-});
+}));

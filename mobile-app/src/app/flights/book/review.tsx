@@ -10,7 +10,7 @@ import { rupees, tripTotals } from '@/features/flights/preview/extras';
 import { FLIGHT_STEPS } from '@/features/flights/preview/flow';
 import { durationLabel, legsOf } from '@/features/flights/preview/sample';
 import { AirlineBadge, NoTrip, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import { formatShortDate } from '@/utils/dates';
 
 /**
@@ -160,7 +160,7 @@ export default function FlightReviewScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   trip: { backgroundColor: colors.surface, borderRadius: 20, overflow: 'hidden' },
@@ -183,4 +183,4 @@ const styles = StyleSheet.create({
   fact: { flexDirection: 'row', alignItems: 'center', gap: 5 },
   prices: { gap: spacing.s2 },
   line: { flexDirection: 'row', alignItems: 'flex-start', gap: spacing.s3 },
-});
+}));

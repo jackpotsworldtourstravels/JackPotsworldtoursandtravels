@@ -1,10 +1,11 @@
 import { StatusBar } from 'expo-status-bar';
-import type { ReactNode } from 'react';
-import { Animated, KeyboardAvoidingView, Platform, RefreshControlProps, ScrollView, StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
+import type { ReactNode, Ref } from 'react';
+import { Animated, KeyboardAvoidingView, Platform, RefreshControlProps, ScrollView, View, type ScrollViewInstance, type StyleProp, type ViewStyle } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { ScrollMotionProvider, useScrollMotionState } from '@/features/motion/ScrollMotion';
-import { colors, spacing } from '@/theme';
+import { colors, spacing, themedStyles } from '@/theme';
+import { appliedScheme } from '@/theme/scheme';
 
 import { BrandHeader, type BrandHeaderProps } from './BrandHeader';
 
@@ -41,6 +42,8 @@ export interface ScreenProps {
   footer?: ReactNode;
   /** Status bar content when there is no header: `light` over a navy band, `dark` over ivory. */
   statusBar?: 'light' | 'dark';
+  /** The page's ScrollView, for a screen that scrolls itself (Flights brings its results into view). Needs `scroll`. */
+  scrollRef?: Ref<ScrollViewInstance>;
 }
 
 /** Content is held to a readable column on tablets and in landscape. */
@@ -63,6 +66,7 @@ export function Screen({
   scrollMotion = false,
   footer,
   statusBar,
+  scrollRef,
 }: ScreenProps) {
   const insets = useSafeAreaInsets();
   const motion = useScrollMotionState();
@@ -83,6 +87,7 @@ export function Screen({
   const Scroller = scrollMotion ? Animated.ScrollView : ScrollView;
   const body = scroll ? (
     <Scroller
+      ref={scrollRef}
       {...(scrollMotion ? motion.scrollProps : null)}
       refreshControl={refreshControl}
       keyboardShouldPersistTaps="handled"
@@ -99,7 +104,9 @@ export function Screen({
   );
 
   const headerProps: BrandHeaderProps = typeof header === 'object' ? header : {};
-  const barStyle = header ? (headerProps.tone === 'light' ? 'dark' : 'light') : (statusBar ?? 'dark');
+  const lightPage = header ? headerProps.tone === 'light' : (statusBar ?? 'dark') === 'dark';
+  // Dark status-bar text belongs on a light page; in the dark theme those pages are dark too.
+  const barStyle = lightPage && appliedScheme() === 'light' ? 'dark' : 'light';
 
   const main = (
     <>
@@ -124,7 +131,7 @@ export function Screen({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: { flex: 1, backgroundColor: colors.bg },
   fill: { flex: 1 },
   scrollContent: { flexGrow: 1, paddingTop: spacing.s4 },
@@ -132,4 +139,4 @@ const styles = StyleSheet.create({
   column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', gap: spacing.s4 },
   // `undefined` would not reliably override the column's cap on every platform; 100% does.
   columnFlush: { maxWidth: '100%', alignSelf: 'stretch', gap: 0 },
-});
+}));

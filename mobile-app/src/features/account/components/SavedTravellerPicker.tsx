@@ -4,7 +4,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { BottomSheet } from '@/components/BottomSheet';
 import { Button } from '@/components/Button';
 import { Text } from '@/components/Text';
-import { colors, minTouchTarget, spacing } from '@/theme';
+import { colors, minTouchTarget, spacing, themedStyles } from '@/theme';
 import type { SavedTraveller } from '@/types/account';
 
 import { passportHint, travellerName } from '../travellerForm';
@@ -35,7 +35,7 @@ export function SavedTravellerPicker({ travellers, onPick }: { travellers: reado
                 accessibilityLabel={`${travellerName(t)}${hint ? `, ${hint}` : ''}`}
                 style={({ pressed }) => [styles.row, pressed && styles.pressed]}
               >
-                <Text variant="bodyStrong" color="navy800">
+                <Text variant="bodyStrong" color="navyInk">
                   {travellerName(t)}
                 </Text>
                 <Text variant="small" color="muted">
@@ -50,7 +50,7 @@ export function SavedTravellerPicker({ travellers, onPick }: { travellers: reado
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   list: { gap: 0 },
   row: {
     minHeight: minTouchTarget + 8,
@@ -61,4 +61,4 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.line,
   },
   pressed: { opacity: 0.85 },
-});
+}));

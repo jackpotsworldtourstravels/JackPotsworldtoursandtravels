@@ -8,7 +8,7 @@ import { Chip } from '@/components/layout';
 import { rupees } from '@/features/flights/preview/extras';
 import { sampleFlightBooking } from '@/features/flights/preview/sampleBooking';
 import { CardTitle, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, spacing } from '@/theme';
+import { colors, spacing, themedStyles } from '@/theme';
 import { formatShortDate } from '@/utils/dates';
 
 /** Sample airline rules: a fixed fee per traveller per flight; taxes and airport fees come back; seats and meals don't. */
@@ -181,7 +181,7 @@ function Row({ label, value, tone }: { label: string; value: string; tone?: 'dan
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   card: { gap: spacing.s3 },
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
@@ -191,4 +191,4 @@ const styles = StyleSheet.create({
   sheetButtons: { gap: spacing.s2 },
   doneCard: { alignItems: 'center', gap: spacing.s3, backgroundColor: colors.surface, borderRadius: 20, padding: spacing.s5 },
   doneIcon: { width: 64, height: 64, borderRadius: 32, backgroundColor: colors.success, alignItems: 'center', justifyContent: 'center' },
-});
+}));

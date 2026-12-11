@@ -7,7 +7,7 @@ import { rupees } from '@/features/flights/preview/extras';
 import { durationLabel } from '@/features/flights/preview/sample';
 import { daysUntil, sampleFlightBooking, type BookedSegment } from '@/features/flights/preview/sampleBooking';
 import { AirlineBadge, CardTitle, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import { formatLongDate, formatShortDate } from '@/utils/dates';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -51,7 +51,7 @@ function SegmentCard({ segment, index, count }: { segment: BookedSegment; index:
           </Text>
           <View style={styles.track}>
             <View style={styles.dash} />
-            <Ionicons name="airplane" size={14} color={colors.primary} />
+            <Ionicons name="airplane" size={14} color={colors.link} />
             <View style={styles.dash} />
           </View>
           <Text variant="caption" color="success">
@@ -184,7 +184,7 @@ export default function BookedFlightScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   pressed: { opacity: 0.8 },
@@ -206,5 +206,5 @@ const styles = StyleSheet.create({
   divided: { paddingTop: spacing.s3, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.divider },
   avatar: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.primary, alignItems: 'center', justifyContent: 'center' },
   payRow: { flexDirection: 'row', alignItems: 'center' },
-  help: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, backgroundColor: '#FFFCF4', borderWidth: 1, borderColor: '#F1D9A6', borderRadius: 14, padding: spacing.s3 },
-});
+  help: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, backgroundColor: colors.goldTintSoft, borderWidth: 1, borderColor: '#F1D9A6', borderRadius: 14, padding: spacing.s3 },
+}));

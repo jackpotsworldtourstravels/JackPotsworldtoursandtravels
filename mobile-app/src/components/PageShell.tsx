@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react';
 import { StyleSheet, View, type StyleProp, type ViewStyle } from 'react-native';
 
-import { colors, radius, shadow, spacing } from '@/theme';
+import { colors, radius, shadow, spacing, themedStyles } from '@/theme';
 
 import { Screen, type ScreenProps } from './Screen';
 import { Text } from './Text';
@@ -61,9 +61,9 @@ export function FormSection({ title, sub, children, first = false }: { title: st
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   card: { backgroundColor: colors.surface, borderRadius: radius.md, padding: spacing.s4, gap: spacing.s4, ...shadow.sm },
   section: { gap: spacing.s3 },
   sectionDivider: { paddingTop: spacing.s4, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.line },
   sectionHead: { gap: 2 },
-});
+}));

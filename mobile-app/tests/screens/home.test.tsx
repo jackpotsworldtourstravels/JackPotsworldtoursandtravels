@@ -91,27 +91,33 @@ describe('Home: the header', () => {
   });
 });
 
-describe('Home: search comes first', () => {
-  it('opens on hotels, and switches to holidays and flights in place; Gaming Tour Packages are nowhere', async () => {
+describe('Home: the services grid', () => {
+  it('offers Flights, Hotels and Tour packages to book now, each opening its own search', async () => {
     await renderWithClient(<HomeScreen />);
-    expect(screen.getByRole('tab', { name: 'Hotels' })).toBeSelected();
-    expect(screen.getByRole('button', { name: 'Search hotels' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Book now' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Flights' }));
+    expect(router.push).toHaveBeenLastCalledWith('/flights');
+    await fireEvent.press(screen.getByRole('button', { name: 'Hotels' }));
+    expect(router.push).toHaveBeenLastCalledWith('/search/hotels');
+    await fireEvent.press(screen.getByRole('button', { name: 'Tour packages' }));
+    expect(router.push).toHaveBeenLastCalledWith('/search/packages');
+  });
 
-    await fireEvent.press(screen.getByRole('tab', { name: 'Holidays' }));
-    expect(screen.getByRole('button', { name: 'Search packages' })).toBeOnTheScreen();
-
-    await fireEvent.press(screen.getByRole('tab', { name: 'Flights' }));
-    expect(screen.getByRole('button', { name: 'Search Flights' })).toBeOnTheScreen();
+  it('lists the services that are coming soon, each opening its own page; Gaming Tour Packages are nowhere', async () => {
+    await renderWithClient(<HomeScreen />);
+    expect(screen.getByRole('header', { name: 'More services' })).toBeOnTheScreen();
+    expect(screen.getByText('Coming soon')).toBeOnTheScreen();
+    for (const [label, id] of [['Cabs', 'cabs'], ['Buses', 'buses'], ['Cruises', 'cruises'], ['Trains', 'trains'], ['Visa', 'visa'], ['Insurance', 'insurance']]) {
+      await fireEvent.press(screen.getByRole('button', { name: `${label}, coming soon` }));
+      expect(router.push).toHaveBeenLastCalledWith({ pathname: '/services/[id]', params: { id } });
+    }
     expect(screen.queryByText(/Gaming/)).toBeNull();
   });
 
-  it('hands a flight search to the flights screen', async () => {
+  it('no longer puts a search form on Home', async () => {
     await renderWithClient(<HomeScreen />);
-    await fireEvent.press(screen.getByRole('tab', { name: 'Flights' }));
-    await fireEvent.press(screen.getByRole('button', { name: 'Search Flights' }));
-    const call = router.push.mock.calls.at(-1)?.[0];
-    expect(call.pathname).toBe('/flights');
-    expect(JSON.parse(call.params.search)).toMatchObject({ trip: 'oneway', from: 'HYD', to: 'DEL' });
+    expect(screen.queryByRole('button', { name: 'Search hotels' })).toBeNull();
+    expect(screen.queryByRole('tab', { name: 'Hotels' })).toBeNull();
   });
 });
 
@@ -169,7 +175,7 @@ describe('Home: the catalogue', () => {
     discovery.destinations.mockRejectedValueOnce(new ApiError('network'));
     await renderWithClient(<HomeScreen />);
     expect(await screen.findByText('Couldn’t load popular destinations.')).toBeOnTheScreen();
-    expect(screen.getByRole('button', { name: 'Search hotels' })).toBeOnTheScreen();
+    expect(screen.getByRole('button', { name: 'Hotels' })).toBeOnTheScreen();
     await waitFor(() => expect(screen.getByText('Taj Palace')).toBeOnTheScreen());
     await fireEvent.press(screen.getByRole('button', { name: 'Retry' }));
     expect(await screen.findByRole('button', { name: 'Explore Goa, India' })).toBeOnTheScreen();

@@ -10,7 +10,7 @@ import { Button } from '@/components/Button';
 import { Card } from '@/components/Card';
 import { TakeoffLoader } from '@/components/Loader';
 import { Text } from '@/components/Text';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import type { AnyBooking } from '@/types/booking';
 import { formatMoney } from '@/utils/money';
 
@@ -264,7 +264,7 @@ export function PaymentPanel({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   panel: { gap: spacing.s3 },
   grow: { flex: 1, minWidth: 0 },
   confirm: { gap: spacing.s2 },
@@ -302,4 +302,4 @@ const styles = StyleSheet.create({
   refPill: { backgroundColor: colors.gold, borderRadius: 9, paddingHorizontal: 8, paddingVertical: 4 },
   refText: { fontFamily: fontFamily.sansExtraBold },
   secure: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, paddingTop: spacing.s3, borderTopWidth: StyleSheet.hairlineWidth, borderTopColor: colors.navy600 },
-});
+}));

@@ -2,35 +2,27 @@ import { Ionicons } from '@expo/vector-icons';
 import { useQueryClient } from '@tanstack/react-query';
 import { useRouter } from 'expo-router';
 import { useCallback, useState, type ReactNode } from 'react';
-import { FlatList, Pressable, RefreshControl, ScrollView, StyleSheet, View } from 'react-native';
+import { FlatList, Pressable, RefreshControl, ScrollView, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { Button, Screen, Skeleton, Text } from '@/components';
 import { SectionHeader } from '@/components/layout';
-import { useUnreadCount } from '@/features/account/hooks';
 import { bookingTitle, bookingWhen } from '@/features/booking/components/status';
 import { groupBookings } from '@/features/booking/groups';
 import { useMyBookings } from '@/features/booking/hooks';
 import { DestinationCard, HotelCard, PackageCard } from '@/features/discovery/cards';
 import { discoveryKeys, useCoupons, useDestinations, useHotels, usePackages } from '@/features/discovery/hooks';
 import { fromListItem, photoForListItem, sortHotels } from '@/features/discovery/hotels';
-import { FlightSearchForm } from '@/features/flights/FlightSearchForm';
-import { SideMenu } from '@/features/navigation/SideMenu';
+import { TopBar } from '@/features/navigation/TopBar';
 import { OFFER_PRODUCT, VoucherCard, type OfferProduct } from '@/features/offers/VoucherCard';
-import { HotelSearchForm, PackageSearchForm } from '@/features/search/SearchCard';
+import { LIVE_SERVICES, SOON_SERVICES } from '@/features/services/catalog';
+import { ServiceRows, ServiceTile } from '@/features/services/ServiceTile';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 
 const DEST_WIDTH = 132;
 const CARD_WIDTH = 252;
 const RAIL_SIZE = 8;
-
-type Service = 'flights' | 'hotels' | 'holidays';
-const SERVICES: { value: Service; label: string; icon: keyof typeof Ionicons.glyphMap }[] = [
-  { value: 'flights', label: 'Flights', icon: 'airplane-outline' },
-  { value: 'hotels', label: 'Hotels', icon: 'bed-outline' },
-  { value: 'holidays', label: 'Holidays', icon: 'map-outline' },
-];
 
 function greeting(): string {
   const h = new Date().getHours();
@@ -38,10 +30,12 @@ function greeting(): string {
 }
 
 /**
- * HOME. The navy band: ≡ menu at the left, notifications and the profile at the right, then a greeting. A white card
- * overlaps the band with the search itself (Flights · Hotels · Holidays), so the first thing a customer can do is
- * search. Below: the trip that needs them next (unpaid first), offers, then destinations, featured stays and
- * packages from the real catalogue. Each section loads and fails on its own.
+ * HOME: THE SERVICES GRID. Signed-in customers and guests land here after the splash (signed-out visitors are sent
+ * to sign in first). The navy band: ≡ menu at the left, notifications and the profile at the right, then a greeting.
+ * Then every service as a tile: "Book now" (Flights, Hotels, Tour packages) opens each one's search; "More services"
+ * are coming soon, and each opens a page to send the team a request. Below: the trip that needs the customer next
+ * (unpaid first), offers, then destinations, featured stays and packages from the real catalogue. Each section loads
+ * and fails on its own.
  */
 export default function HomeScreen() {
   const router = useRouter();
@@ -49,13 +43,10 @@ export default function HomeScreen() {
   const queryClient = useQueryClient();
   const { status, customer } = useAuth();
   const [refreshing, setRefreshing] = useState(false);
-  const [menuOpen, setMenuOpen] = useState(false);
-  const [service, setService] = useState<Service>('hotels');
 
   const destinations = useDestinations();
   const hotels = useHotels();
   const packages = usePackages({});
-  const unread = useUnreadCount();
   const bookings = useMyBookings();
   const hotelOffers = useCoupons('hotel');
   const flightOffers = useCoupons('flight');
@@ -72,14 +63,6 @@ export default function HomeScreen() {
 
   const isCustomer = status === 'customer' && customer;
   const first = isCustomer ? customer.full_name.trim().split(/\s+/)[0] : null;
-  const initials = isCustomer
-    ? customer.full_name
-        .split(/\s+/)
-        .filter(Boolean)
-        .slice(0, 2)
-        .map((w) => w[0]?.toUpperCase())
-        .join('')
-    : null;
   const side = { paddingLeft: spacing.s4 + insets.left, paddingRight: spacing.s4 + insets.right };
 
   // The trip that needs the customer next: one waiting for payment first, otherwise the next upcoming one.
@@ -109,72 +92,45 @@ export default function HomeScreen() {
   return (
     <Screen scroll flush bottomInset={false} statusBar="light" refreshControl={<RefreshControl refreshing={refreshing} onRefresh={onRefresh} tintColor={colors.white} />}>
       <View style={[styles.band, side, { paddingTop: insets.top + spacing.s3 }]}>
-        <View style={styles.topRow}>
-          <Pressable onPress={() => setMenuOpen(true)} accessibilityRole="button" accessibilityLabel="Open menu" style={({ pressed }) => [styles.menuBtn, pressed && styles.dim]}>
-            <Ionicons name="menu" size={24} color={colors.white} />
-          </Pressable>
-          <View style={styles.topRight}>
-            <Pressable
-              onPress={() => router.push('/notifications')}
-              accessibilityRole="button"
-              accessibilityLabel={unread.data ? `Notifications, ${unread.data} unread` : 'Notifications'}
-              style={({ pressed }) => [styles.round, pressed && styles.dim]}
-            >
-              <Ionicons name="notifications-outline" size={21} color={colors.white} />
-              {unread.data ? <View style={styles.unreadDot} /> : null}
-            </Pressable>
-            <Pressable onPress={() => router.push('/profile')} accessibilityRole="button" accessibilityLabel="Your profile" style={({ pressed }) => [styles.avatar, pressed && styles.dim]}>
-              {initials ? (
-                <Text variant="bodyStrong" chrome color="goldLight">
-                  {initials}
-                </Text>
-              ) : (
-                <Ionicons name="person-outline" size={20} color={colors.goldLight} />
-              )}
-            </Pressable>
-          </View>
-        </View>
+        <TopBar />
         <View style={styles.greeting}>
           <Text variant="hero" color="white" accessibilityRole="header" numberOfLines={1} style={styles.hello}>
             {first ? `${greeting()}, ${first}` : 'Welcome'}
           </Text>
           <Text variant="body" color="onDark2">
-            Where would you like to go next?
+            What would you like to book today?
           </Text>
         </View>
       </View>
 
-      <View style={[styles.overlap, side]}>
-        <View style={styles.card}>
-          <View style={styles.tabs} accessibilityRole="tablist">
-            {SERVICES.map((s) => {
-              const on = service === s.value;
-              return (
-                <Pressable
-                  key={s.value}
-                  onPress={() => setService(s.value)}
-                  accessibilityRole="tab"
-                  accessibilityState={{ selected: on }}
-                  style={[styles.tab, on && styles.tabOn]}
-                >
-                  <Ionicons name={s.icon} size={18} color={on ? colors.primary : colors.textSecondary} />
-                  <Text variant="small" chrome color={on ? 'ink' : 'textSecondary'} style={on ? styles.tabTextOn : styles.tabText}>
-                    {s.label}
-                  </Text>
-                </Pressable>
-              );
-            })}
+      <View style={[styles.services, side]}>
+        <SectionHeader title="Book now" />
+        <ServiceRows>
+          {LIVE_SERVICES.map((s) => (
+            <ServiceTile key={s.id} label={s.label} icon={s.icon} onPress={() => router.push(s.href)} />
+          ))}
+        </ServiceRows>
+        <View style={styles.moreHead}>
+          <Text variant="h3" color="ink" accessibilityRole="header">
+            More services
+          </Text>
+          <View style={styles.soonTag}>
+            <Text variant="caption" chrome style={styles.soonTagText}>
+              Coming soon
+            </Text>
           </View>
-          {service === 'hotels' ? (
-            <HotelSearchForm />
-          ) : service === 'holidays' ? (
-            <PackageSearchForm />
-          ) : (
-            <View style={styles.flightForm}>
-              <FlightSearchForm onSearch={(search) => router.push({ pathname: '/flights', params: { search: JSON.stringify(search) } })} />
-            </View>
-          )}
         </View>
+        <ServiceRows>
+          {SOON_SERVICES.map((s) => (
+            <ServiceTile
+              key={s.id}
+              label={s.label}
+              icon={s.icon}
+              accessibilityLabel={`${s.label}, coming soon`}
+              onPress={() => router.push({ pathname: '/services/[id]', params: { id: s.id } })}
+            />
+          ))}
+        </ServiceRows>
 
         {next ? (
           <Pressable
@@ -253,7 +209,6 @@ export default function HomeScreen() {
       />
       <View style={styles.end} />
 
-      <SideMenu visible={menuOpen} onClose={() => setMenuOpen(false)} />
     </Screen>
   );
 }
@@ -315,35 +270,16 @@ function Rail<T>({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   dim: { opacity: 0.7 },
-  band: { backgroundColor: colors.navy900, paddingBottom: 92, gap: spacing.s5 },
-  topRow: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between' },
-  topRight: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
-  menuBtn: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.navy700, alignItems: 'center', justifyContent: 'center' },
-  round: { width: 44, height: 44, borderRadius: 22, backgroundColor: colors.navy700, alignItems: 'center', justifyContent: 'center' },
-  unreadDot: { position: 'absolute', top: 10, right: 11, width: 10, height: 10, borderRadius: 5, backgroundColor: colors.gold, borderWidth: 2, borderColor: colors.navy700 },
-  avatar: { width: 44, height: 44, borderRadius: 22, borderWidth: 1.5, borderColor: colors.gold, alignItems: 'center', justifyContent: 'center' },
+  band: { backgroundColor: colors.navy900, paddingBottom: spacing.s5, gap: spacing.s4 },
   greeting: { gap: 4, paddingHorizontal: spacing.s1 },
-  hello: { fontSize: 25, lineHeight: 31, letterSpacing: -0.3 },
-  overlap: { marginTop: -76, gap: spacing.s3 },
-  card: {
-    backgroundColor: colors.surface,
-    borderRadius: 22,
-    overflow: 'hidden',
-    shadowColor: colors.navy900,
-    shadowOffset: { width: 0, height: 12 },
-    shadowOpacity: 0.14,
-    shadowRadius: 24,
-    elevation: 6,
-  },
-  tabs: { flexDirection: 'row', borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
-  tab: { flex: 1, height: 54, flexDirection: 'row', alignItems: 'center', justifyContent: 'center', gap: 7, borderBottomWidth: 3, borderBottomColor: 'transparent' },
-  tabOn: { borderBottomColor: colors.gold },
-  tabText: { fontFamily: fontFamily.sansSemiBold, fontSize: 14 },
-  tabTextOn: { fontFamily: fontFamily.sansExtraBold, fontSize: 14 },
-  flightForm: { padding: spacing.s3 },
+  hello: { fontSize: 22, lineHeight: 28, letterSpacing: -0.3 },
+  services: { marginTop: spacing.s4, gap: spacing.s3 },
+  moreHead: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginTop: spacing.s2 },
+  soonTag: { backgroundColor: colors.warningSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 4 },
+  soonTagText: { color: colors.goldInk, fontFamily: fontFamily.sansExtraBold, fontSize: 11 },
   trip: {
     backgroundColor: colors.surface,
     borderRadius: 18,
@@ -355,9 +291,9 @@ const styles = StyleSheet.create({
     borderColor: colors.divider,
   },
   tripDue: { borderColor: '#F1D9A6' },
-  tripIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: '#FDF6E7', alignItems: 'center', justifyContent: 'center' },
+  tripIcon: { width: 44, height: 44, borderRadius: 14, backgroundColor: colors.goldTint, alignItems: 'center', justifyContent: 'center' },
   pill: { borderRadius: 10, paddingHorizontal: 9, paddingVertical: 6 },
-  pillDue: { backgroundColor: '#FEF0E0' },
+  pillDue: { backgroundColor: colors.goldTint },
   pillUp: { backgroundColor: colors.successSoft },
   pillDueText: { color: '#9A4A06', fontFamily: fontFamily.sansExtraBold },
   pillUpText: { color: colors.success, fontFamily: fontFamily.sansExtraBold },
@@ -367,4 +303,4 @@ const styles = StyleSheet.create({
   skRow: { flexDirection: 'row', gap: spacing.s3, overflow: 'hidden' },
   railError: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3 },
   end: { height: spacing.s8 },
-});
+}));

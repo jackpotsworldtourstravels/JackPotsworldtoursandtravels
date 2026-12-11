@@ -1,11 +1,11 @@
 import { useState } from 'react';
-import { Pressable, StyleSheet, TextInput, View } from 'react-native';
+import { Pressable, TextInput, View } from 'react-native';
 import { z } from 'zod';
 
 import { engagementApi } from '@/api/endpoints/engagement';
 import { Banner, Text } from '@/components';
 import { useSingleFlight } from '@/hooks/useSingleFlight';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 
 import { FINALE } from './copy';
 
@@ -95,7 +95,7 @@ export function NewsletterForm() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: { gap: spacing.s3 },
   pill: {
     flexDirection: 'row',
@@ -125,4 +125,4 @@ const styles = StyleSheet.create({
   },
   subscribeText: { fontFamily: fontFamily.sansBold, fontSize: 15 },
   pressed: { backgroundColor: colors.goldLight },
-});
+}));

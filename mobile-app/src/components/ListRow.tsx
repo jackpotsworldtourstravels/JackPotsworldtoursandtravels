@@ -2,7 +2,7 @@ import { Ionicons } from '@expo/vector-icons';
 import type { ComponentProps } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
-import { colors, minTouchTarget, spacing } from '@/theme';
+import { colors, minTouchTarget, spacing, themedStyles } from '@/theme';
 
 import { Text } from './Text';
 
@@ -56,9 +56,9 @@ export function ListRow({
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3, minHeight: minTouchTarget + 4, paddingVertical: spacing.s2 },
   divider: { borderBottomWidth: StyleSheet.hairlineWidth, borderBottomColor: colors.divider },
   pressed: { opacity: 0.7 },
   text: { flex: 1, gap: 2 },
-});
+}));
