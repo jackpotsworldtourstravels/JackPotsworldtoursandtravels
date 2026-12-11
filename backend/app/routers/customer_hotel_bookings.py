@@ -18,6 +18,7 @@ normal. Everything that touches a booking requires a session.
 from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
 
+import datetime as dt
 import logging
 
 from app.auth.customer_deps import get_current_customer
@@ -38,12 +39,21 @@ from app.schemas.customer_hotel_booking import (
     HotelQuoteResponse,
     HotelSearchResult,
 )
+from app.schemas.hotel_experience import HotelExperiencesResponse
+from app.schemas.hotel_video import HotelVideosResponse
+from app.schemas.hotel_curated import CuratedCollection, CuratedResponse
+from app.schemas.hotel_travel_tip import HotelTravelTipsResponse, TravelTipOut
 from app.services import activity_service, customer_audit_service
 from app.services import customer_account_service as acct
 from app.services import customer_hotel_booking_service as bookings
+from app.services import customer_hotel_inventory_service as inventory
 from app.services import payment_verification_hotel_service as verify_hotel
 from app.services import payments as payment_providers
 from app.services import customer_hotel_catalog_service as catalog
+from app.services import customer_hotel_experience_service as experiences
+from app.services import customer_hotel_video_service as videos
+from app.services import customer_hotel_curated_service as curated
+from app.services import customer_hotel_travel_tips_service as travel_tips
 from app.services import customer_hotel_pricing_service as pricing
 from app.services import service_registry_service as registry
 from app.services import hotel_supplier_service as hotel_supplier
@@ -121,6 +131,34 @@ def _parse_bbox(raw: str | None) -> tuple[float, float, float, float] | None:
 
 
 @router.get(
+    "/hotels/curated",
+    response_model=CuratedResponse,
+    summary="Curated For You — themed demo collections",
+    description=(
+        "Public. Themed collections (beachfront, luxury, family-friendly, weekend, budget, "
+        "popular destinations) built from the ACTUAL hotel catalogue by transparent DEMO "
+        "recommendation logic — each collection returns the rule it used in `logic`. Nothing "
+        "here books or prices; the cards reuse the results-grid shape and link to the same "
+        "detail page. Declared before `/hotels/{hotel_id}` so 'curated' is not read as an id."
+    ),
+)
+def get_curated_hotels(db: Session = Depends(get_db)):
+    collections = curated.build(db)
+    return CuratedResponse(
+        is_demo=True,
+        count=len(collections),
+        collections=[
+            CuratedCollection(
+                key=c["key"], label=c["label"], description=c["description"],
+                logic=c["logic"], count=len(c["hotels"]),
+                hotels=[HotelSearchResult.model_validate(h) for h in c["hotels"]],
+            )
+            for c in collections
+        ],
+    )
+
+
+@router.get(
     "/hotels/search",
     dependencies=[Depends(registry.require_service_available("hotels"))],
     summary="Search hotels with the active supplier",
@@ -180,10 +218,19 @@ def get_hotel_addons():
     ),
     responses={404: {"description": "No such hotel."}},
 )
-def get_hotel_rooms(hotel: int = Query(..., description="The hotel's id."), db: Session = Depends(get_db)):
+def get_hotel_rooms(
+    hotel: int = Query(..., description="The hotel's id."),
+    check_in: dt.date | None = Query(None, description="Stay start (YYYY-MM-DD) for real availability."),
+    check_out: dt.date | None = Query(None, description="Stay end, exclusive (YYYY-MM-DD)."),
+    db: Session = Depends(get_db),
+):
     property_ = catalog.get_hotel(db, hotel)
     if property_ is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    # When the stay dates are given, ``left`` is the REAL date-based availability
+    # for the whole stay (H2 Phase 1); without them it falls back to the room's
+    # static stock, exactly as before — so every existing caller is unchanged.
+    dated = bool(check_in and check_out and check_out > check_in)
     return [
         {
             "id": str(r.customer_hotel_room_id),
@@ -193,39 +240,146 @@ def get_hotel_rooms(hotel: int = Query(..., description="The hotel's id."), db: 
             "price": float(r.base_price_per_night),
             "maxGuests": r.max_guests,
             "perks": list(r.perks or []),
-            "left": r.total_inventory,
+            "left": (inventory.available_for_stay(db, r, check_in, check_out)
+                     if dated else r.total_inventory),
             "mealPlan": r.meal_plan,
             "cancellationPolicy": r.cancellation_policy,
             "description": r.description,
+            # Structured room attributes (0105): the Room Selection step shows
+            # the view and room-level amenities. Empty/None on rooms that
+            # predate them, which the renderer treats as "not shown".
+            "view": r.room_view,
+            "roomAmenities": list(r.room_amenities or []),
         }
         for r in property_.rooms
     ]
 
 
 @router.get(
-    "/hotels/{hotel_id}",
-    summary="Hotel Details",
+    "/hotels/availability",
+    summary="Date-based room availability for a stay",
     description=(
-        "Public. Images, description, amenities, policies and every room option. "
-        "Accepts a numeric catalogue ID or a supplier ID (e.g. ``mock:AMOCK-12345-1``)."
+        "Public. How many of each room type can be booked for the WHOLE stay "
+        "(the minimum across its nights; check-out is exclusive). This is the "
+        "authoritative read the Room Selection step uses to show scarcity and to "
+        "stop a sold-out room being chosen; the booking call re-checks it under a "
+        "lock, so a room can still turn out to be gone at the moment of booking."
+    ),
+    responses={
+        404: {"description": "No such hotel."},
+        400: {"description": "Check-out is not after check-in."},
+    },
+)
+def get_hotel_availability(
+    hotel: int = Query(..., description="The hotel's id."),
+    check_in: dt.date = Query(..., description="Stay start (YYYY-MM-DD)."),
+    check_out: dt.date = Query(..., description="Stay end, exclusive (YYYY-MM-DD)."),
+    db: Session = Depends(get_db),
+):
+    property_ = catalog.get_hotel(db, hotel)
+    if property_ is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    if check_out <= check_in:
+        raise HTTPException(
+            status_code=status.HTTP_400_BAD_REQUEST,
+            detail="Check-out must be at least one night after check-in.",
+        )
+    out = []
+    for r in property_.rooms:
+        if not r.is_active:
+            continue
+        avail = inventory.available_for_stay(db, r, check_in, check_out)
+        out.append({
+            "room_id": r.customer_hotel_room_id,
+            "available": avail,
+            "sold_out": avail <= 0,
+        })
+    return out
+
+
+@router.get(
+    "/hotels/{hotel_id}",
+    response_model=HotelDetail,
+    summary="Hotel Details",
+    description="Public. Images, description, amenities, policies and every room option.",
+    responses={404: {"description": "No such hotel."}},
+)
+def get_hotel(hotel_id: int, db: Session = Depends(get_db)):
+    hotel = catalog.get_hotel(db, hotel_id)
+    if hotel is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    return hotel
+
+
+@router.get(
+    "/hotels/{hotel_id}/experiences",
+    response_model=HotelExperiencesResponse,
+    summary="Activities & Experiences near this stay (DEMO)",
+    description=(
+        "Public. Destination-level demo activities (sightseeing, city, adventure, spa, "
+        "attractions, family) for the hotel's city, grouped by category. Every item is "
+        "demo content with an indicative price — never a bookable quote. A known hotel "
+        "with no seeded content returns an empty, well-formed block."
     ),
     responses={404: {"description": "No such hotel."}},
 )
-def get_hotel(hotel_id: str, request: Request, db: Session = Depends(get_db)):
-    if hotel_supplier.active_provider() != hotel_supplier.CATALOGUE:
-        params = dict(request.query_params)
-        detail = hotel_supplier.get_hotel_detail(hotel_id, params)
-        if detail is not None:
-            return detail
-
-    try:
-        cat_id = int(hotel_id)
-    except (ValueError, TypeError):
-        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
-    hotel = catalog.get_hotel(db, cat_id)
+def get_hotel_experiences(hotel_id: int, db: Session = Depends(get_db)):
+    hotel, rows = experiences.list_for_hotel(db, hotel_id)
     if hotel is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
-    return HotelDetail.model_validate(hotel).model_dump()
+    return HotelExperiencesResponse(
+        city=hotel.city,
+        is_demo=any(r.is_demo for r in rows) if rows else True,
+        count=len(rows),
+        groups=experiences.group(rows),
+    )
+
+
+@router.get(
+    "/hotels/{hotel_id}/videos",
+    response_model=HotelVideosResponse,
+    summary="Gallery videos for this stay (DEMO)",
+    description=(
+        "Public. Clearly-marked demo gallery clips for the hotel's destination — "
+        "locally stored sample footage, never presented as the property's own video. "
+        "A known hotel with no clips returns an empty, well-formed block."
+    ),
+    responses={404: {"description": "No such hotel."}},
+)
+def get_hotel_videos(hotel_id: int, db: Session = Depends(get_db)):
+    hotel, rows = videos.list_for_hotel(db, hotel_id)
+    if hotel is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    return HotelVideosResponse(
+        city=hotel.city,
+        is_demo=any(r.is_demo for r in rows) if rows else True,
+        count=len(rows),
+        videos=rows,
+    )
+
+
+@router.get(
+    "/hotels/{hotel_id}/travel-tips",
+    response_model=HotelTravelTipsResponse,
+    summary="Travel tips for this stay's destination (DEMO)",
+    description=(
+        "Public. Destination-level demo travel guidance for the hotel's city — overview, "
+        "when to visit, getting around, nearby places and practical pointers. Structured "
+        "demo editorial content to verify before travelling, never a booking, price or "
+        "guarantee. A known hotel whose destination has no tips returns a well-formed empty block."
+    ),
+    responses={404: {"description": "No such hotel."}},
+)
+def get_hotel_travel_tips(hotel_id: int, db: Session = Depends(get_db)):
+    hotel, tip = travel_tips.get_for_hotel(db, hotel_id)
+    if hotel is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    return HotelTravelTipsResponse(
+        city=hotel.city,
+        is_demo=tip.is_demo if tip is not None else True,
+        has_tips=tip is not None,
+        tips=TravelTipOut.model_validate(tip) if tip is not None else None,
+    )
 
 
 # ---------------------------------------------------------------------------

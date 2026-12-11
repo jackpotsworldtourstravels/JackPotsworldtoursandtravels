@@ -588,6 +588,19 @@ body.jw-prod .hr-roomcard-per, body.jw-prod .hr-roomcard-tax { font-size: 11.5px
 body.jw-prod .hr-roomcard-stay { font-size: 12.5px; font-weight: 700; color: var(--ds-ink-2); }
 body.jw-prod .hr-roomcard-why { color: var(--ds-muted); }
 
+/* Rate plans (H2 Phase 2): a room sold under several bookable plans lists them
+   as rows below the room's details, each its own perforated folio + CTA. */
+body.jw-prod .hr-roomcard-plans { grid-template-columns: 1fr; }
+body.jw-prod .hr-rateplans { border-top: 1px solid var(--ds-line); }
+body.jw-prod .hr-rateplans-title { padding: 14px 22px 2px; font-size: 11px; letter-spacing: .14em; text-transform: uppercase; color: var(--ds-muted); }
+body.jw-prod .hr-rateplan { display: grid; grid-template-columns: minmax(0, 1fr) clamp(200px, 30%, 240px); gap: 0; align-items: stretch; border-top: 1px dashed rgba(21, 27, 39, .12); }
+body.jw-prod .hr-rateplans .hr-rateplan:first-of-type { border-top: 0; }
+body.jw-prod .hr-rateplan.is-selected { background: rgba(217, 178, 111, .09); }
+body.jw-prod .hr-rateplan-info { display: flex; flex-direction: column; gap: 8px; padding: 16px 22px; }
+body.jw-prod .hr-rateplan-name { font-family: var(--ds-display); font-weight: 500; font-size: 18px; letter-spacing: -.01em; }
+body.jw-prod .hr-rateplan-notes { font-size: 13px; }
+body.jw-prod .hr-rateplan-desc { margin: 0; font-size: 13px; line-height: 1.6; color: var(--ds-ink-2); }
+
 /* ==========================================================================
    10  GUEST DETAILS
    ========================================================================== */
@@ -678,6 +691,7 @@ body.jw-prod .hr-cf-cancel { border-radius: var(--ds-r-md); border: 0; backgroun
   body.jw-prod .hr-tabs { width: 100%; }
   body.jw-prod .hr-roomcard { grid-template-columns: 1fr; }
   body.jw-prod .hr-roomcard-side { border-left: 0; border-top: 2px dashed rgba(21, 27, 39, .12); align-items: stretch; text-align: left; }
+  body.jw-prod .hr-rateplan { grid-template-columns: 1fr; }
   body.jw-prod .hr-rv-hotel { grid-template-columns: 1fr; }
   body.jw-prod .hr-rv-thumb { max-width: 180px; }
   body.jw-prod .hr-cf-ref { border-left: 0; border-top: 2px dashed rgba(255, 255, 255, .18); padding-left: 0; }

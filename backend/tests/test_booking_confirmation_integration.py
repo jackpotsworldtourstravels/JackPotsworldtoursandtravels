@@ -23,6 +23,8 @@ from app.models_customer import (
     CustomerBookingStatus,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
+    CustomerHotelBookingReservation,
+    CustomerHotelRoomInventory,
     CustomerNotification,
     CustomerPaymentStatus,
 )
@@ -44,6 +46,9 @@ def db():
         Customer.__table__, CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
         CustomerNotification.__table__, CustomerAuditLog.__table__,
         CustomerBookingNotification.__table__,
+        # H2 Phase 1: confirm_booking promotes the booking's held reservations (an
+        # UPDATE on this table), so it must exist here.
+        CustomerHotelBookingReservation.__table__, CustomerHotelRoomInventory.__table__,
     ])
     session = sessionmaker(bind=engine, expire_on_commit=False)()
     try:

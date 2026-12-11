@@ -1283,6 +1283,21 @@ const HotelResults = (function () {
   function render(allRows, sharedState) {
     rows = Array.isArray(allRows) ? allRows.slice() : [];
     shell = sharedState || {};
+
+    /* HOTEL-NAME AUTOCOMPLETE. Fold the live catalogue into the destination
+       picker the hero card reads, so typing "Taj" offers the property, not just
+       the 14 seeded cities/regions. ``allRows`` is the full catalogue
+       travel-explore fetched with no query (renderHotels always hands over
+       ``allHotels``), so this is the complete property list, never a narrowed
+       page; merge() replaces its catalogue rows wholesale, so repainting with
+       the same set is idempotent. Done here — not with a new request — because
+       this is the one fetch the page already makes, and the box reads
+       JPDestinations live on every open, so a merge after mount is picked up by
+       the next dropdown. Guarded so a page without destinations.js is untouched. */
+    if (typeof JPDestinations !== 'undefined' && Array.isArray(allRows)) {
+      JPDestinations.merge(allRows);
+    }
+
     /* Before anything reads the dates — the searchbar, the summary, and the
        quote every downstream screen depends on. */
     ensureStayDates(shell);

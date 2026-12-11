@@ -148,10 +148,14 @@ def search_hotels(
 
 
 def get_hotel(db: Session, hotel_id: int) -> CustomerHotel | None:
-    """One property with its rooms — the Hotel Details step."""
+    """One property with its rooms and their rate plans — the Hotel Details step.
+
+    Rate plans (H2 Phase 2) are eager-loaded so ``RoomOption.rate_plans`` (read
+    from the ``active_rate_plans`` property) serialises without an N+1 or a
+    lazy-load after the session closes."""
     return db.execute(
         select(CustomerHotel)
-        .options(selectinload(CustomerHotel.rooms))
+        .options(selectinload(CustomerHotel.rooms).selectinload(CustomerHotelRoom.rate_plans))
         .where(CustomerHotel.customer_hotel_id == hotel_id, CustomerHotel.is_active.is_(True))
     ).scalar_one_or_none()
 

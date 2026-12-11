@@ -40,6 +40,8 @@ from app.models_customer import (
     CustomerPackageBookingPayment,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
+    CustomerHotelBookingReservation,
+    CustomerHotelRoomInventory,
     CustomerNotification,
     CustomerPaymentStatus,
     PaymentProviderEvent,
@@ -106,6 +108,9 @@ def hdb():
         CustomerPackageBookingPayment.__table__,
         # Cabs (0110): find_payment looks in every product's table.
         CustomerCabBookingPayment.__table__, CustomerBookingPayment.__table__,
+        # H2 Phase 1: confirming/cancelling a hotel booking finalises/releases its
+        # reservations (an UPDATE on this table), so it must exist here.
+        CustomerHotelBookingReservation.__table__, CustomerHotelRoomInventory.__table__,
     ])
     with engine.begin() as conn:
         # The event log's Postgres-only '{}'::jsonb default is why this table

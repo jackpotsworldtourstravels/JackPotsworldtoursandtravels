@@ -105,7 +105,7 @@
 <script src="assets/js/rooms-selector.js?v=993822a02a"></script>
 <script src="assets/js/pax-selector.js?v=17e45f0e62"></script>
 <script src="assets/js/search-persist.js?v=89fe7a56d0"></script>
-<script src="assets/js/booking-card.js?v=3bc2026535"></script>
+<script src="assets/js/booking-card.js?v=12e5c206a6"></script>
 <!-- The header's scroll fade, hamburger and hero parallax. Shared with the
      Flights page, which mounts its whole nav from this file — see its header
      comment. This page keeps its static markup and only borrows the behaviour. -->
@@ -132,6 +132,8 @@
      this page's own hero and sections (scoped to body.home-sig). -->
 <link rel="stylesheet" href="assets/css/signature-base.css?v=5abd9e2b15">
 <link rel="stylesheet" href="assets/css/home-signature.css?v=339ab08874">
+<link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
+<link rel="stylesheet" href="assets/css/ad-banner.css?v=61bf915970">
 </head>
 <!-- data-jw-home-search: THIS is the page with the booking card in it, so the
      footer's Travel links scroll to that card and open the matching tab instead
@@ -149,7 +151,7 @@
      CHANGE jw-header.js, REGENERATE THIS. hero-shell.js binds its behaviour
      (initBehaviour -> JWHeader.bind) exactly as it does on the built pages. -->
 <header id="siteHeader" class="jw-hdr">
-  <div class="jw-hdr__bar"><a class="jw-hdr__logo" href="/" aria-label="JackPots World Tours &amp; Travels, home"><img class="jw-hdr__mark" src="assets/images/jackpots-logo-full.png" alt="JackPots World Tours &amp; Travels" width="152" height="150"></a><nav class="jw-hdr__nav navlinks" aria-label="Primary"><a href="/flights"><span>Flights</span></a><a href="/hotels"><span>Hotels</span></a><a href="/packages"><span>Tour Packages</span></a><a href="/#jwFContact"><span>Contact</span></a><span class="jw-hdr__ind" aria-hidden="true"></span></nav><div class="jw-hdr__actions"><button type="button" class="jw-hdr__icon jw-hdr__acct" data-nav-acct="notifications" aria-label="Notifications" data-ds-tip="Notifications"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button><a class="jw-hdr__partner" href="partner-login.html"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 17l2 2a1 1 0 1 0 3-3"/><path d="M14 14l2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.8l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="M21 3l1 11h-2M3 3L2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/></svg><span>My Partner</span></a><div class="sg-theme" role="group" aria-label="Colour theme"><button type="button" class="sg-theme__btn" data-sig-theme-set="light" aria-pressed="true" title="Light mode" aria-label="Light mode"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Light</span></button><button type="button" class="sg-theme__btn" data-sig-theme-set="dark" aria-pressed="false" title="Dark mode" aria-label="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark</span></button></div><div class="pm-slot" id="shellAuth" data-profile-menu></div><button type="button" class="jw-hdr__burger" aria-label="Open menu" aria-expanded="false" aria-controls="jwDrawer"><span></span><span></span></button></div></div>
+  <div class="jw-hdr__bar"><a class="jw-hdr__logo" href="/" aria-label="JackPots World Tours &amp; Travels, home"><img class="jw-hdr__mark" src="assets/images/jackpots-logo-full.png" alt="JackPots World Tours &amp; Travels" width="152" height="150"></a><nav class="jw-hdr__nav navlinks" aria-label="Primary"><a href="/flights"><span>Flights</span></a><a href="/hotels"><span>Hotels</span></a><a href="/packages"><span>Tour Packages</span></a><a href="/#jwFContact"><span>Contact</span></a><span class="jw-hdr__ind" aria-hidden="true"></span></nav><div class="jw-hdr__actions"><button type="button" class="jw-hdr__icon jw-hdr__acct" data-nav-acct="notifications" aria-label="Notifications" data-ds-tip="Notifications"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.9 1.9 0 0 0 3.4 0"/></svg></button><a class="jw-hdr__partner" href="partner-login.html"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M11 17l2 2a1 1 0 1 0 3-3"/><path d="M14 14l2.5 2.5a1 1 0 1 0 3-3l-3.9-3.9a3 3 0 0 0-4.2 0l-.9.9a1 1 0 1 1-3-3l2.8-2.8a5.8 5.8 0 0 1 7.1-.8l.5.3a2 2 0 0 0 1.4.3L21 4"/><path d="M21 3l1 11h-2M3 3L2 14l6.5 6.5a1 1 0 1 0 3-3M3 4h8"/></svg><span>My Partner</span></a><a class="sg-hdr-phone" href="tel:+919177847799" aria-label="Call us 24 by 7 on +91 91778 47799"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M22 16.9v3a2 2 0 0 1-2.2 2 19.8 19.8 0 0 1-8.6-3.1 19.5 19.5 0 0 1-6-6A19.8 19.8 0 0 1 2.1 4.2 2 2 0 0 1 4.1 2h3a2 2 0 0 1 2 1.7c.1.9.4 1.8.7 2.7a2 2 0 0 1-.5 2.1L8 9.8a16 16 0 0 0 6 6l1.3-1.3a2 2 0 0 1 2.1-.4c.9.3 1.8.6 2.7.7a2 2 0 0 1 1.7 2z"/></svg><span>24&times;7 &middot; +91 91778 47799</span></a><div class="sg-theme" role="group" aria-label="Colour theme"><button type="button" class="sg-theme__btn" data-sig-theme-set="light" aria-pressed="true" title="Light mode"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><circle cx="12" cy="12" r="4"/><path d="M12 2v2M12 20v2M4.9 4.9l1.4 1.4M17.7 17.7l1.4 1.4M2 12h2M20 12h2M4.9 19.1l1.4-1.4M17.7 6.3l1.4-1.4"/></svg><span>Light</span></button><button type="button" class="sg-theme__btn" data-sig-theme-set="dark" aria-pressed="false" title="Dark mode"><svg viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M21 12.8A9 9 0 1 1 11.2 3a7 7 0 0 0 9.8 9.8z"/></svg><span>Dark</span></button></div><div class="pm-slot" id="shellAuth" data-profile-menu></div><button type="button" class="jw-hdr__burger" aria-label="Open menu" aria-expanded="false" aria-controls="jwDrawer"><span></span><span></span></button></div></div>
   <div class="jw-drawer" id="jwDrawer" role="dialog" aria-modal="true" aria-label="Menu" hidden><div class="jw-drawer__top"><a class="jw-hdr__logo" href="/" aria-label="JackPots World Tours &amp; Travels, home"><img class="jw-hdr__mark" src="assets/images/jackpots-logo-full.png" alt="" width="152" height="150"></a><button type="button" class="jw-drawer__close" aria-label="Close menu"><svg class="jw-hdr__svg" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M6 6l12 12M18 6L6 18"/></svg></button></div><nav class="jw-drawer__nav" aria-label="Menu"><a class="jw-drawer__big" href="/flights"><i>01</i><span>Flights</span><svg class="jw-drawer__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="jw-drawer__big" href="/hotels"><i>02</i><span>Hotels</span><svg class="jw-drawer__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="jw-drawer__big" href="/packages"><i>03</i><span>Tour Packages</span><svg class="jw-drawer__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a><a class="jw-drawer__big" href="/#jwFContact"><i>04</i><span>Contact</span><svg class="jw-drawer__arrow" viewBox="0 0 24 24" aria-hidden="true" focusable="false"><path d="M5 12h14M13 6l6 6-6 6"/></svg></a></nav><div class="jw-drawer__more"><a href="/villas">Villas &amp; Homestays</a><a href="/trains">Trains</a><a href="/buses">Buses</a><a href="/cabs">Cabs</a><a href="/activities">Tours &amp; Attractions</a><a href="/visa">Visa</a><a href="/forex">Forex Card &amp; Currency</a><a href="/insurance">Travel Insurance</a><a class="jw-hdr__partner-link" href="partner-login.html">Partner sign in</a></div><div class="jw-drawer__foot"><a href="tel:+919177847799">+91 91778 47799</a><a href="mailto:support@jackpotsworldtours.com">support@jackpotsworldtours.com</a></div></div>
 </header>
 
@@ -177,7 +179,7 @@
     <div class="sg-hero__fade"></div>
   </div>
   <div class="wrap sg-hero__copy">
-    <p class="sg-hero__eyebrow sg-rise">24&times;7 travel desk</p>
+    <p class="sg-hero__eyebrow sg-rise">Hyderabad's 24&times;7 travel desk</p>
     <h1 class="sg-hero__title sg-rise">The world, <em>arranged</em> for you.</h1>
   </div>
 </section>
@@ -403,7 +405,7 @@
      to a page that exists.
      ========================================================================= -->
 <footer class="jw-footer" role="contentinfo">
-<div class="jw-f-band"><div class="jw-f-wrap jw-f-band-row"><svg class="jw-f-route" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M-10 130 C 220 120, 300 30, 560 50 S 900 150, 1210 26"/></svg><div class="jw-f-band-copy"><p class="jw-f-kicker">JackPots World &middot; Tours &amp; Travels</p><p class="jw-f-statement">The world <em>awaits.</em></p></div><div class="jw-f-band-cta"><a class="jw-f-cta jw-f-cta--solid" href="/contact-us">Plan your journey</a><a class="jw-f-cta" href="/destinations">Explore destinations</a></div></div></div><div class="jw-f-wrap"><div class="jw-f-grid"><div class="jw-f-brand"><a class="jw-f-logo" href="/"><img src="assets/images/jackpots-logo-full.png" width="320" height="96" alt="JackpotsWorld Tours &amp; Travels" loading="lazy" decoding="async"></a><p class="jw-f-about">Book flights, hotels and tour packages with confidence. Your trusted travel partner for memorable journeys.</p></div><nav class="jw-f-col" aria-labelledby="jwFCompany"><h3 id="jwFCompany">Company</h3><ul><li><a class="jw-f-link" href="/about">About Us</a></li><li><a class="jw-f-link" href="/contact-us">Contact Us</a></li><li><a class="jw-f-link" href="/customer-support">Customer Support</a></li><li><a class="jw-f-link" href="/faqs">FAQs</a></li></ul></nav><nav class="jw-f-col" aria-labelledby="jwFTravel"><h3 id="jwFTravel">Travel</h3><ul><li><a class="jw-f-link" href="/flights">Flights</a></li><li><a class="jw-f-link" href="/hotels">Hotels</a></li><li><a class="jw-f-link" href="/villas">Villas &amp; Homestays</a></li><li><a class="jw-f-link" href="/packages">Tour Packages</a></li><li><a class="jw-f-link" href="/trains">Trains</a></li><li><a class="jw-f-link" href="/buses">Buses</a></li><li><a class="jw-f-link" href="/cabs">Cabs</a></li><li><a class="jw-f-link" href="/activities">Tours &amp; Attractions</a></li><li><a class="jw-f-link" href="/visa">Visa</a></li><li><a class="jw-f-link" href="/forex">Forex Card &amp; Currency</a></li><li><a class="jw-f-link" href="/insurance">Travel Insurance</a></li><li><a class="jw-f-link" href="/destinations">Destinations</a></li><li><a class="jw-f-link" href="/offers">Offers &amp; Coupons</a></li></ul></nav><nav class="jw-f-col" aria-labelledby="jwFLegal"><h3 id="jwFLegal">Legal</h3><ul><li><a class="jw-f-link" href="/privacy-policy">Privacy Policy</a></li><li><a class="jw-f-link" href="/terms-and-conditions">Website Terms &amp; Conditions</a></li><li><a class="jw-f-link" href="/cancellation-refund-policy">Cancellation &amp; Refund Policy</a></li><li><a class="jw-f-link" href="/cookie-policy">Cookie Policy</a></li><li><a class="jw-f-link" href="/payment-security">Payment Security</a></li><li><a class="jw-f-link" href="/disclaimer">Disclaimer</a></li></ul></nav><div class="jw-f-col"><h3 id="jwFContact">Contact</h3><ul class="jw-f-contact" aria-labelledby="jwFContact"><li><i data-jp-icon="phone" class="jpi-meta"></i><span><span class="jw-f-ct-label">Phone</span><a class="jw-f-link jw-f-ct-value" href="tel:+919177847799">+91 9177847799</a></span></li><li><i data-jp-icon="mail" class="jpi-meta"></i><span><span class="jw-f-ct-label">Email</span><a class="jw-f-link jw-f-ct-value" href="mailto:support@jackpotsworldtours.com">support@jackpotsworldtours.com</a></span></li><li><i data-jp-icon="mapPin" class="jpi-meta"></i><span><span class="jw-f-ct-label">Address</span><address class="jw-f-ct-value">Hyderabad,<br>Telangana,<br>India</address></span></li><li><i data-jp-icon="clock3" class="jpi-meta"></i><span><span class="jw-f-ct-label">Business hours</span><span class="jw-f-ct-value">24/7 Support</span></span></li></ul></div></div></div><div class="jw-f-bottom"><div class="jw-f-wrap jw-f-bottom-row"><span>&copy; 2026 JackpotsWorld Tours &amp; Travels. All Rights Reserved.</span><span class="jw-f-tagline">Designed for every journey.</span><span class="jw-f-badges"><span class="jw-f-badge"><i data-jp-icon="lock" class="jpi-meta"></i>SSL Secured</span><span class="jw-f-badge"><i data-jp-icon="shieldCheck" class="jpi-meta"></i>Privacy Protected</span><span class="jw-f-badge"><i data-jp-icon="creditCard" class="jpi-meta"></i>Secure Payments</span></span></div></div>
+<div class="jw-f-band"><div class="jw-f-wrap jw-f-band-row"><svg class="jw-f-route" viewBox="0 0 1200 160" preserveAspectRatio="none" aria-hidden="true" focusable="false"><path d="M-10 130 C 220 120, 300 30, 560 50 S 900 150, 1210 26"/></svg><div class="jw-f-band-copy"><p class="jw-f-kicker">JackPots World &middot; Tours &amp; Travels</p><p class="jw-f-statement">The world <em>awaits.</em></p></div><div class="jw-f-band-cta"><a class="jw-f-cta jw-f-cta--solid" href="/contact-us">Plan your journey</a><a class="jw-f-cta" href="/destinations">Explore destinations</a></div></div></div><div class="jw-f-wrap"><div class="jw-f-grid"><div class="jw-f-brand"><a class="jw-f-logo" href="/"><img src="assets/images/jackpots-logo-full.png" width="320" height="96" alt="JackpotsWorld Tours &amp; Travels" loading="lazy" decoding="async"></a><p class="jw-f-about">Book flights, hotels and tour packages with confidence. Your trusted travel partner for memorable journeys.</p></div><nav class="jw-f-col" aria-labelledby="jwFCompany"><h3 id="jwFCompany">Company</h3><ul><li><a class="jw-f-link" href="/about">About Us</a></li><li><a class="jw-f-link" href="/contact-us">Contact Us</a></li><li><a class="jw-f-link" href="/customer-support">Customer Support</a></li><li><a class="jw-f-link" href="/faqs">FAQs</a></li></ul></nav><nav class="jw-f-col" aria-labelledby="jwFTravel"><h3 id="jwFTravel">Travel</h3><ul><li><a class="jw-f-link" href="/flights">Flights</a></li><li><a class="jw-f-link" href="/hotels">Hotels</a></li><li><a class="jw-f-link" href="/villas">Villas &amp; Homestays</a></li><li><a class="jw-f-link" href="/packages">Holiday Packages</a></li><li><a class="jw-f-link" href="/trains">Trains</a></li><li><a class="jw-f-link" href="/buses">Buses</a></li><li><a class="jw-f-link" href="/cabs">Cabs</a></li><li><a class="jw-f-link" href="/activities">Tours &amp; Attractions</a></li><li><a class="jw-f-link" href="/visa">Visa</a></li><li><a class="jw-f-link" href="/forex">Forex Card &amp; Currency</a></li><li><a class="jw-f-link" href="/insurance">Travel Insurance</a></li><li><a class="jw-f-link" href="/destinations">Destinations</a></li><li><a class="jw-f-link" href="/offers">Offers &amp; Coupons</a></li></ul></nav><nav class="jw-f-col" aria-labelledby="jwFLegal"><h3 id="jwFLegal">Legal</h3><ul><li><a class="jw-f-link" href="/privacy-policy">Privacy Policy</a></li><li><a class="jw-f-link" href="/terms-and-conditions">Website Terms &amp; Conditions</a></li><li><a class="jw-f-link" href="/cancellation-refund-policy">Cancellation &amp; Refund Policy</a></li><li><a class="jw-f-link" href="/cookie-policy">Cookie Policy</a></li><li><a class="jw-f-link" href="/payment-security">Payment Security</a></li><li><a class="jw-f-link" href="/disclaimer">Disclaimer</a></li></ul></nav><div class="jw-f-col"><h3 id="jwFContact">Contact</h3><ul class="jw-f-contact" aria-labelledby="jwFContact"><li><i data-jp-icon="phone" class="jpi-meta"></i><span><span class="jw-f-ct-label">Phone</span><a class="jw-f-link jw-f-ct-value" href="tel:+919177847799">+91 9177847799</a></span></li><li><i data-jp-icon="mail" class="jpi-meta"></i><span><span class="jw-f-ct-label">Email</span><a class="jw-f-link jw-f-ct-value" href="mailto:support@jackpotsworldtours.com">support@jackpotsworldtours.com</a></span></li><li><i data-jp-icon="mapPin" class="jpi-meta"></i><span><span class="jw-f-ct-label">Address</span><address class="jw-f-ct-value">Hyderabad,<br>Telangana,<br>India</address></span></li><li><i data-jp-icon="clock3" class="jpi-meta"></i><span><span class="jw-f-ct-label">Business hours</span><span class="jw-f-ct-value">24/7 Support</span></span></li></ul></div></div></div><div class="jw-f-bottom"><div class="jw-f-wrap jw-f-bottom-row"><span>&copy; 2026 JackpotsWorld Tours &amp; Travels. All Rights Reserved.</span><span class="jw-f-tagline">Designed for every journey.</span><span class="jw-f-badges"><span class="jw-f-badge"><i data-jp-icon="lock" class="jpi-meta"></i>SSL Secured</span><span class="jw-f-badge"><i data-jp-icon="shieldCheck" class="jpi-meta"></i>Privacy Protected</span><span class="jw-f-badge"><i data-jp-icon="creditCard" class="jpi-meta"></i>Secure Payments</span></span></div></div>
 </footer>
 
 <div class="fab-menu" id="fabMenu">
@@ -592,21 +594,20 @@
       <img class="jw-auth-photo ds-dev" src="assets/images/hero-dubai-960.webp"
            srcset="assets/images/hero-dubai-960.webp 960w, assets/images/hero-dubai-1600.webp 1600w"
            sizes="(max-width: 900px) 100vw, 560px" alt="" decoding="async">
-      <!-- AU1-AU4 (owner, 9 Dec 2026): the logo, the kicker and the headline at
-           the top, the photograph starting under them, and the gold route
-           crossing the skyline below the words. The sentence and the four
-           service names are gone; nothing else goes in their place. -->
       <svg class="jw-auth-route" viewBox="0 0 400 640" preserveAspectRatio="none" focusable="false">
-        <path class="g" d="M-10 610 C 80 585, 130 500, 230 485 S 360 420, 420 350"/>
-        <path class="d" pathLength="1" d="M-10 610 C 80 585, 130 500, 230 485 S 360 420, 420 350"/>
-        <circle cx="230" cy="485" r="5"/>
-        <circle class="h" cx="230" cy="485" r="12"/>
+        <path class="g" d="M-10 560 C 90 520, 120 380, 220 360 S 360 250, 420 120"/>
+        <path class="d" pathLength="1" d="M-10 560 C 90 520, 120 380, 220 360 S 360 250, 420 120"/>
+        <circle cx="220" cy="360" r="4"/>
       </svg>
       <div class="jw-auth-copy">
         <img class="jw-auth-logo" src="assets/images/jackpots-logo-full.png" alt="" width="152" height="150" decoding="async">
         <p class="jw-auth-kicker">JackPots World &middot; Your account</p>
         <p class="jw-auth-title">Every journey, <em>in one place.</em></p>
+        <p class="jw-auth-sub">Your bookings and tickets, saved trips, payments and messages &mdash; one sign-in, on every device.</p>
       </div>
+      <ul class="jw-auth-products">
+        <li>Flights</li><li>Hotels</li><li>Tours</li><li>Destinations</li>
+      </ul>
     </aside>
 
     <div class="auth-panel">
@@ -614,7 +615,7 @@
 
     <!-- STEP 1 — email -------------------------------------------------------->
     <div class="auth-view" id="authStepEmail">
-      <h2 id="authTitle">Welcome <em>Back</em></h2>
+      <h2 id="authTitle">Welcome Back</h2>
       <p class="modal-sub">Sign in to continue your journey with JackPots World.</p>
       <form id="authEmailForm" novalidate>
         <!-- EMAIL ONLY. The "Mobile Number" option was removed from the UI;
@@ -666,8 +667,7 @@
          a name but not a mobile, which the customer model requires, so we ask
          for the one missing field and then create the account. -->
     <div class="auth-view" id="authStepGoogleMobile" hidden>
-      <span class="sg-auth-badge" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2M12 11a4 4 0 1 0 0-8 4 4 0 0 0 0 8z"/></svg></span>
-      <h2 id="authGoogleTitle">One last <em>thing</em></h2>
+      <h2 id="authGoogleTitle">One last thing</h2>
       <p class="modal-sub" id="googleFinishSub">Confirm your details to finish creating your account.</p>
       <form id="googleFinishForm" novalidate>
         <!-- We already have the verified email and name from Google, so we do
@@ -699,7 +699,7 @@
          (CustomerSignupRequest), and the emailed code on the next step is what
          proves the account and starts the first session. -->
     <div class="auth-view" id="authStepSignup" hidden>
-      <h2 id="authSuTitle">Create your <em>account</em></h2>
+      <h2 id="authSuTitle">Create your account</h2>
       <p class="modal-sub">A few details and you are done — we will send a code to confirm it is you.</p>
       <form id="signupForm" novalidate>
         <div class="modal-field">
@@ -750,8 +750,7 @@
 
     <!-- STEP 3 — the code, reached from sign-in AND signup ------------------>
     <div class="auth-view" id="loginStepOtp" hidden>
-      <span class="sg-auth-badge" aria-hidden="true"><svg viewBox="0 0 24 24" focusable="false"><path d="M4 4h16a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H4a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2zM22 6l-10 7L2 6"/></svg></span>
-      <h2 id="authOtpTitle">Verify Your <em>Account</em></h2>
+      <h2 id="authOtpTitle">Verify Your Account</h2>
       <!-- THE DESTINATION IS MASKED AND NAMED HONESTLY. Every customer code is
            EMAILED to the address on the account — there is no SMS sender — so
            a mobile sign-in says the code went to the email registered with
@@ -877,11 +876,12 @@
         <div class="acct-tab" data-tab="profile"><i data-jp-icon="userRound" class="dd-icon"></i>My Profile</div>
         <div class="acct-tab" data-tab="bookings"><i data-jp-icon="receipt" class="dd-icon"></i>My Bookings</div>
         <div class="acct-tab" data-tab="wishlist"><i data-jp-icon="heart" class="dd-icon"></i>Wishlist<span class="acct-tab-count" data-wishlist-count hidden aria-hidden="true"></span></div>
-        <div class="acct-tab" data-tab="recently"><i data-jp-icon="clock3" class="dd-icon"></i>Recently Viewed</div>
-        <div class="acct-tab" data-tab="travellers"><i data-jp-icon="usersRound" class="dd-icon"></i>Saved Travelers</div>
+        <div class="acct-tab" data-tab="recently"><i data-jp-icon="clock" class="dd-icon"></i>Recently Viewed</div>
+        <div class="acct-tab" data-tab="travellers"><i data-jp-icon="usersRound" class="dd-icon"></i>Saved Travellers</div>
         <div class="acct-tab" data-tab="notifications"><i data-jp-icon="bell" class="dd-icon"></i>Notifications</div>
         <div class="acct-tab" data-tab="support"><i data-jp-icon="circleHelp" class="dd-icon"></i>Support Center</div>
         <div class="acct-tab" data-tab="reviews"><i data-jp-icon="star" class="dd-icon"></i>Reviews</div>
+        <div class="acct-tab" data-tab="rewards"><i data-jp-icon="crown" class="dd-icon"></i>Rewards</div>
         <div class="acct-tab" data-tab="settings"><i data-jp-icon="settings" class="dd-icon"></i>Settings</div>
       </nav>
       <div class="acct-panels">
@@ -972,8 +972,6 @@
           <form id="acctTravellerForm" class="acct-traveller-form" hidden novalidate>
             <input type="hidden" id="acctTravellerId">
             <input type="hidden" id="acctTravellerType">
-            <!-- Step 1: the type comes first. The details below stay disabled until
-                 one is picked, because the type decides which birth dates are valid. -->
             <fieldset class="acct-ttype">
               <legend>Who is this traveler?</legend>
               <div class="acct-ttype-opts">
@@ -1048,6 +1046,11 @@
           <div id="acctReviewsList"><div class="acct-empty">Loading…</div></div>
         </div>
 
+        <div class="acct-panel" id="acctPanel-rewards">
+          <h2>Rewards <span class="acct-demo-badge">Demo</span></h2>
+          <div id="acctRewardsBody" class="acct-rewards"><div class="acct-empty">Loading…</div></div>
+        </div>
+
         <div class="acct-panel" id="acctPanel-settings">
           <h2>Change password</h2>
           <form id="acctPasswordForm" style="margin-bottom:10px;">
@@ -1089,6 +1092,7 @@
      Before app.js, which fills the select during start-up. -->
 <script src="assets/js/country-codes.js?v=0da0d4e363"></script>
 <script src="assets/js/api.js?v=852b235569"></script>
+<script src="assets/js/hotel-ad-banner.js?v=7fff47daf1"></script>
 <!-- The icon family. Loaded before app.js so JPIcon exists when the
      Account Center renders its empty states. -->
 <!-- jp-icons.js is in <head>, ahead of the search card that needs it. -->
@@ -1106,7 +1110,7 @@
      account-center.js because Support and My Bookings hand off to both. -->
 <script src="assets/js/assistant-results.js?v=206b51809c"></script>
 <script src="assets/js/travel-assistant.js?v=17619a44ed"></script>
-<script src="assets/js/account-center.js?v=8d4c9555e0"></script>
+<script src="assets/js/account-center.js?v=e66e417d3c"></script>
 <!-- Where a Group Deals hotel enquiry goes. Before app.js, whose search
      handler is what calls it. -->
 <script src="assets/js/group-enquiry.js?v=8c3d2bb1c6"></script>
@@ -1140,5 +1144,6 @@
 <script src="assets/js/jpw-pricing.js?v=28ffaaaff6"></script>
 <script src="assets/js/signature-base.js?v=0843f09c18"></script>
 <script src="assets/js/home-signature.js?v=ae873b7732"></script>
+<script src="assets/js/service-directory.js?v=44d46ce4af"></script>
 </body>
 </html>

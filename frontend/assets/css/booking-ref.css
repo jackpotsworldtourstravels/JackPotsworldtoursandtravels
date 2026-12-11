@@ -779,6 +779,13 @@ body.bk-inpage { overflow-x: clip; overflow-y: visible; }
 .bkf-rvcard.is-shut .bkf-chev svg { transform: rotate(180deg); }
 .bkf-rvcard.is-shut .bkf-card-body { display: none; }
 
+/* GST details card on the flight Review screen. */
+.bkf-gstrv { display: grid; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); gap: 12px 18px; }
+.bkf-gstrv-field { display: flex; flex-direction: column; gap: 2px; min-width: 0; }
+.bkf-gstrv-field > span { font-size: 10.5px; letter-spacing: .05em; text-transform: uppercase; color: var(--bkf-muted); }
+.bkf-gstrv-field > b { font-size: 14px; color: var(--bkf-ink); overflow-wrap: anywhere; }
+.bkf-gstrv-note { margin: 12px 0 0; font-size: 12px; color: var(--bkf-muted); }
+
 .bkf-rvpax { display: flex; align-items: flex-start; gap: 13px; }
 .bkf-avatar {
   display: grid; place-items: center; width: 40px; height: 40px; flex: none;

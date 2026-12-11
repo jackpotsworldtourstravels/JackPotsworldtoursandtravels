@@ -158,7 +158,10 @@ def booking_payment_rows(db: Session, booking_ref: str):
 def _find_cab(db: Session, booking_ref: str):
     from app.services import customer_cab_admin_service as cab_desk  # noqa: PLC0415 - import cycle
 
-    return cab_desk.booking_by_ref(db, booking_ref)
+    try:
+        return cab_desk.booking_by_ref(db, booking_ref)
+    except Exception:
+        return None
 
 
 def _latest_payment(db: Session, pay_model, fk_col, booking_pk_value):

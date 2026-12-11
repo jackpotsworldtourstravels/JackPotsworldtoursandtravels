@@ -30,8 +30,10 @@ GROUPS: dict[str, str] = {
     "token_refresh": "30/minute",   # the refresh token is the credential; no reason to hammer it
     "coupon_check": "20/minute",    # guessing codes
     "flight_search": "30/minute",   # each call can spend supplier quota
+    "flight_fare_calendar": "10/minute",  # fans out to one supplier search PER date
     "price_quote": "60/minute",     # re-read on every seat / add-on change
     "catalogue": "180/minute",      # cheap reads: destinations, hotels, packages, reference data
+    "ad_tracking": "120/minute",    # banner impression/click beacons — one per page view, aggregate-only
 }
 
 _SEG = r"[^/]+"
@@ -44,6 +46,7 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("POST", r"/api/customer/auth/refresh", "token_refresh"),
         ("POST", r"/api/customer/coupons/validate", "coupon_check"),
         ("GET", r"/api/customer/flights/search", "flight_search"),
+        ("GET", r"/api/customer/flights/fare-calendar", "flight_fare_calendar"),
         ("GET", r"/api/customer/flights/seatmap", "flight_search"),
         # Selected-offer live-supplier calls (FareRule / FareQuote / SSR) each
         # spend supplier quota like a search, so they share the stricter bucket.
@@ -66,6 +69,7 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("GET", r"/api/customer/payments/config", "catalogue"),
         ("GET", r"/api/customer/reference", "catalogue"),
         ("GET", r"/api/customer/reviews", "catalogue"),
+        ("GET", r"/api/customer/reviews/summary", "catalogue"),
         ("GET", r"/api/customer/travellers/passport/availability", "catalogue"),
         ("GET", r"/api/customer/destinations", "catalogue"),
         ("GET", rf"/api/customer/destinations/{_SEG}/(attractions|hotels|locations)", "catalogue"),
@@ -74,7 +78,12 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("GET", rf"/api/customer/locations/{_SEG}/hotels", "catalogue"),
         ("GET", r"/api/customer/hotels", "catalogue"),
         ("GET", r"/api/customer/hotels/(addons|rooms)", "catalogue"),
+        # Demo Enhancement Pack per-hotel demo reads (experiences / videos / travel tips).
+        ("GET", rf"/api/customer/hotels/{_SEG}/(experiences|videos|travel-tips)", "catalogue"),
         ("GET", rf"/api/customer/hotels/{_SEG}", "catalogue"),
+        # Advertisement Banners (Feature 6): public live feed + aggregate tracking.
+        ("GET", r"/api/customer/ad-banners", "catalogue"),
+        ("POST", rf"/api/customer/ad-banners/{_SEG}/(impression|click)", "ad_tracking"),
         ("GET", r"/api/customer/packages", "catalogue"),
         ("GET", r"/api/customer/packages/(addons|departures|facets|trip-types)", "catalogue"),
         ("GET", rf"/api/customer/packages/{_SEG}", "catalogue"),
@@ -84,6 +93,9 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("GET", rf"/api/visa/destinations/{_SEG}/photo", "catalogue"),
         # Travel Insurance: the plans the website lists.
         ("GET", r"/api/insurance/plans", "catalogue"),
+        # Flight products: price-drop protection public quote/terms.
+        ("GET", r"/api/customer/price-drop-protections/quote", "price_quote"),
+        ("GET", r"/api/customer/price-drop-protections/terms", "catalogue"),
     ]
 ]
 

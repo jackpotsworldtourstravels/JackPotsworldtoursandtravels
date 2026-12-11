@@ -58,8 +58,8 @@
      live here and service-page.css reads them. -->
 <link rel="stylesheet" href="assets/css/booking-shell.css?v=8fd75ece43">
 <link rel="stylesheet" href="assets/css/booking-card.css?v=c79c3e00cc">
-<link rel="stylesheet" href="assets/css/account-center.css?v=637c834af5">
-<link rel="stylesheet" href="assets/css/booking.css?v=a48fa3276d">
+<link rel="stylesheet" href="assets/css/account-center.css?v=11bed25f57">
+<link rel="stylesheet" href="assets/css/booking.css?v=b7955a0019">
 <link rel="stylesheet" href="assets/css/payment.css?v=b3a38396fc">
 <link rel="stylesheet" href="assets/css/travel-explore.css?v=bf6c77c5cb">
 <!-- The OLD results-page SearchStrip (search-strip.css/js) is no longer loaded
@@ -78,7 +78,7 @@
 <link rel="stylesheet" href="assets/css/results-card-premium.css?v=07be02c56b">
 <!-- The Hotel Results screen. Everything inside is `hr-` scoped, so it cannot
      reach Flights, the Explore band or the shared booking engine. -->
-<link rel="stylesheet" href="assets/css/hotel.css?v=38346e21f2">
+<link rel="stylesheet" href="assets/css/hotel.css?v=0d60523e66">
 <link rel="stylesheet" href="assets/css/hotel-photo.css?v=70468af40c">
 <!-- H3.2 Map view. Leaflet's own CSS is vendored and loaded lazily by hotel-map.js
      the first time the map is opened; this is only the toggle/pin/layout skin. -->
@@ -105,7 +105,7 @@
 <script src="assets/js/rooms-selector.js?v=993822a02a"></script>
 <script src="assets/js/pax-selector.js?v=17e45f0e62"></script>
 <script src="assets/js/search-persist.js?v=89fe7a56d0"></script>
-<script src="assets/js/booking-card.js?v=3bc2026535"></script>
+<script src="assets/js/booking-card.js?v=12e5c206a6"></script>
 <!-- The shared header, hero and footer. In <head> because all three are
      mounted inline, during parse — the same arrangement index.html and
      flights.html use, so nothing on this page renders a frame later than it
@@ -123,7 +123,7 @@
 <!-- The hotel journey: the stay hero, the three-zone card, the rails and
      every booking screen, recomposed in the design system. After
      jw-products.css, which is the product-page shell it builds on. -->
-<link rel="stylesheet" href="assets/css/jw-hotels.css?v=eef02dd20b">
+<link rel="stylesheet" href="assets/css/jw-hotels.css?v=9fd0c57f25">
 <script src="assets/js/jw-products.js?v=e71e592e1f" defer></script>
 
 <link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
@@ -138,6 +138,7 @@
 <link rel="stylesheet" href="assets/css/signature-base.css?v=5abd9e2b15">
 <link rel="stylesheet" href="assets/css/flow-signature.css?v=cee8b0ede3">
 <link rel="stylesheet" href="assets/css/stay-signature.css?v=e4187c10df">
+<link rel="stylesheet" href="assets/css/ad-banner.css?v=61bf915970">
 </head>
 <body class="sp-continuation jw-prod sig sig-flow sig-stay" data-sp-service="hotels" data-card-open>
 <a href="#spMain" class="skip-link">Skip to content</a>
@@ -153,7 +154,7 @@
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
 <script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
 <script src="assets/js/live-chat.js?v=5c1fc26dee"></script>
-<script src="assets/js/account-center.js?v=8d4c9555e0"></script>
+<script src="assets/js/account-center.js?v=e66e417d3c"></script>
 
 <!-- The landing page's navigation bar, from hero-shell.js. See that file's
      header for why the markup lives there and index.html keeps its own copy. -->
@@ -212,6 +213,11 @@
     <div class="hr-wrap">
       <div id="hrSearchbar"></div>
       <div id="hrStepper"></div>
+
+      <!-- Advertisement banner (Demo Enhancement Pack, Feature 6) — hotels-listing
+           placement. Rendered by hotel-ad-banner.js; [hidden] until a live banner
+           loads, and only visible once the results screen itself is shown. -->
+      <div class="ad-banner-slot" data-ad-placement="hotels_listing" hidden></div>
 
       <div class="hr-layout">
         <aside class="hr-rail hr-rail-filters" id="hrFilters" aria-label="Filter hotels"></aside>
@@ -392,17 +398,17 @@
 <script src="assets/js/hotel-image-map.js?v=7f2a787199"></script>
 <!-- airports.js, which travel-data.js reads, is loaded in <head> for the hero
      search card — so it already precedes this. -->
-<script src="assets/js/travel-data.js?v=ec2bb1988b"></script>
+<script src="assets/js/travel-data.js?v=ea161c4cc6"></script>
 <!-- Booking layer. travel-data/booking-data are the read seams, booking-store
      the write seam; booking-flow is the engine and booking-flows the five
      product configurations. travel-explore only says WHICH item was chosen. -->
-<script src="assets/js/booking-api.js?v=db644ab1be"></script>
+<script src="assets/js/booking-api.js?v=1af4e9f329"></script>
 <script src="assets/js/booking-data.js?v=7dd51b26fa"></script>
-<script src="assets/js/booking-store.js?v=93a4f90cf6"></script>
+<script src="assets/js/booking-store.js?v=3637a5f83a"></script>
 <script src="assets/js/booking-flow.js?v=da9b9f0df3"></script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/booking-products.js?v=0963fc64d3"></script>
+<script src="assets/js/booking-products.js?v=7ed67099bc"></script>
 <script src="assets/js/booking-ticket.js?v=6bb119c66f"></script>
 <script src="assets/js/booking-flows.js?v=e08bf7715f"></script>
 <!-- search-widgets.js is in <head> with the hero card, above. -->
@@ -420,24 +426,30 @@
 <script src="assets/js/hotel-filters.js?v=f2d3b5f79c"></script>
 <!-- search-strip.js removed: the obsolete SearchStrip results row is no longer
      mounted here (the premium BookingCard is the one results search card now). -->
-<script src="assets/js/hotel-details.js?v=b378cfe4b7"></script>
+<script src="assets/js/hotel-ad-banner.js?v=7fff47daf1"></script>
+<script src="assets/js/hotel-details.js?v=b018c0b944"></script>
 <script src="assets/js/jw-interest.js?v=1074f0a2c0"></script>
-<script src="assets/js/hotel-rooms.js?v=31fa3679ee"></script>
-<script src="assets/js/hotel-guests.js?v=ba3693cc4d"></script>
-<script src="assets/js/hotel-review.js?v=81289dd5a0"></script>
-<script src="assets/js/hotel-payment.js?v=20b446d20c"></script>
-<script src="assets/js/hotel-confirm.js?v=39ebdd0551"></script>
+<script src="assets/js/hotel-rooms.js?v=6c0bde9129"></script>
+<script src="assets/js/hotel-guests.js?v=255cd13e96"></script>
+<script src="assets/js/hotel-review.js?v=f45f091e56"></script>
+<script src="assets/js/hotel-payment.js?v=b6243b6985"></script>
+<script src="assets/js/hotel-confirm.js?v=dd96fc9fcc"></script>
 <!-- Supplier markup + festival discount on the listing cards (display only;
      the booking flow prices server-side). Before hotel-results.js. -->
 <script src="assets/js/jpw-pricing.js?v=28ffaaaff6"></script>
+<!-- H3.2 Map view (window.HotelMap). Pure marker/coordinate helpers plus a thin
+     Leaflet controller; Leaflet itself is vendored and loaded lazily. Must come
+     before hotel-results.js, which drives it from the List/Map toggle. -->
 <script src="assets/js/hotel-map.js?v=2cfac0f682"></script>
+<!-- H3 server-side search async hygiene (window.HotelSearchRunner): debounce,
+     stale-response protection and dedupe. Before hotel-results.js, which uses it. -->
 <script src="assets/js/hotel-search-runner.js?v=04501e4425"></script>
-<script src="assets/js/hotel-results.js?v=9e3a47b7e7"></script>
+<script src="assets/js/hotel-results.js?v=048a2fbd0a"></script>
 <!-- The hero card renders the Hotels panel in full, Group Deals included, so
      this page needs the enquiry seam its search handler defers to. Before
      travel-explore.js, which is what calls it. -->
 <script src="assets/js/group-enquiry.js?v=8c3d2bb1c6"></script>
-<script src="assets/js/travel-explore.js?v=e826192eda"></script>
+<script src="assets/js/travel-explore.js?v=0ce344f765"></script>
 <!-- hero-shell.js is in <head>; the header, hero and footer are mounted
      where they sit in the document. service-shell.js is gone with
      service-page.css — it built the navy shell this page no longer wears. -->

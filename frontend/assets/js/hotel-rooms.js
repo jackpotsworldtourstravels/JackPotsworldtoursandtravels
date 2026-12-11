@@ -97,6 +97,29 @@ const HotelRooms = (function () {
   }
   function isInclusion(meal) { return !/^\s*room only\s*$/i.test(String(meal || '')); }
 
+  /* Rate plans (H2 Phase 2). A room may be sold under several plans (Room Only,
+     Breakfast, Flexible), each with its own meal, cancellation terms and price.
+     A room with none sells through its own room-level fields exactly as before. */
+  function roomPlans(r) { return Array.isArray(r && r.ratePlans) ? r.ratePlans : []; }
+  /** The nightly rate actually charged for a pick — the chosen plan's, or the
+      room's own base when no plan was chosen (the implicit default). */
+  function effPrice(p) {
+    if (!p) return 0;
+    return Number(p.ratePlan ? p.ratePlan.price : p.price) || 0;
+  }
+  /** A human cancellation line for a plan. Refundable with an hour window reads
+      "Free cancellation until N h before check-in"; otherwise the plan's own
+      policy text, falling back to a plain refundable/non-refundable statement. */
+  function cancelLine(plan) {
+    if (plan.is_refundable) {
+      if (plan.free_cancellation_until_hours != null) {
+        return `Free cancellation until ${plan.free_cancellation_until_hours}h before check-in`;
+      }
+      return plan.cancellation_policy || 'Free cancellation';
+    }
+    return plan.cancellation_policy || 'Non-refundable';
+  }
+
   const allChosen = () => picks.length === roomCount() && picks.every(Boolean);
 
   /** How many of a room type are already taken by OTHER room slots. Used to
@@ -114,7 +137,7 @@ const HotelRooms = (function () {
   /** The running room subtotal from what has been chosen so far — real rates,
    *  never presented as the final price. */
   function chosenSubtotal() {
-    return picks.reduce((n, p) => n + (p ? Number(p.price) * nights() : 0), 0);
+    return picks.reduce((n, p) => n + (p ? effPrice(p) * nights() : 0), 0);
   }
 
   /* ---------------------------------------------------------------------
@@ -126,6 +149,16 @@ const HotelRooms = (function () {
       hotel_id: Number(detail.id),
       room_id: Number(picks[0].id),
       room_ids: picks.map(p => Number(p.id)),
+      /* EXPLICIT room→rate-plan mapping (H2 Phase 2), sent only when a rate plan
+         was actually chosen for some room. Backend treats it as authoritative
+         and a null rate_plan_id as the room's implicit default, so a stay with
+         no plans omits it entirely and behaves byte-for-byte as before. */
+      ...(picks.some(p => p && p.ratePlan)
+        ? { room_selections: picks.map(p => ({
+            room_id: Number(p.id),
+            rate_plan_id: p.ratePlan ? Number(p.ratePlan.id) : null,
+          })) }
+        : {}),
       check_in: shell.checkIn,
       check_out: shell.checkOut,
       rooms_count: roomCount(),
@@ -164,6 +197,26 @@ const HotelRooms = (function () {
   }
   let lastToken = '';
 
+  /* Replace each room's static ``left`` with REAL date-based availability for the
+     chosen stay (H2 Phase 1). Best-effort: on any failure the static stock is
+     kept, and the booking call re-checks availability under a row lock regardless,
+     so this only ever makes the UI more accurate, never authoritative. */
+  async function applyAvailability() {
+    if (!detail || !Array.isArray(detail.rooms) || !detail.rooms.length) return;
+    if (!shell || !shell.checkIn || !shell.checkOut) return;
+    if (typeof BookingApi === 'undefined' || !BookingApi.isLive('hotel')
+        || typeof BookingApi.getHotelAvailability !== 'function') return;
+    try {
+      const rows = await BookingApi.getHotelAvailability(detail.id, shell.checkIn, shell.checkOut);
+      const byId = {};
+      (rows || []).forEach(r => { byId[String(r.room_id)] = r; });
+      detail.rooms.forEach(room => {
+        const a = byId[String(room.id)];
+        if (a && Number.isFinite(Number(a.available))) room.left = Number(a.available);
+      });
+    } catch (_e) { /* keep the static stock; the booking still re-checks */ }
+  }
+
   /* ---------------------------------------------------------------------
      Render — room tabs
      --------------------------------------------------------------------- */
@@ -195,56 +248,107 @@ const HotelRooms = (function () {
   /* ---------------------------------------------------------------------
      Render — one room card
      --------------------------------------------------------------------- */
-  function roomCardHtml(r) {
+  /* The priced right-hand column for a room with no rate plans, or for one
+     rate plan row. ``price`` is the nightly rate; ``pick`` is the data-pick
+     markup (room id, and optionally a data-plan). */
+  function priceSideHtml(price, pickBtn) {
     const n = nights();
+    const stayTotal = Math.round(Number(price) * n);
+    /* The same 12% the pricing service charges — the Results cards already
+       preview it this way. The server still has the last word on the total. */
+    const tax = Math.round(stayTotal * TAX_RATE);
+    return `
+      <span class="hr-roomcard-rate">${esc(rupees(price))}</span>
+      <span class="hr-roomcard-per">per night</span>
+      <span class="hr-roomcard-tax">+ ${esc(rupees(tax))} taxes &amp; fees</span>
+      <span class="hr-roomcard-stay">${esc(rupees(stayTotal))} for ${n} night${n > 1 ? 's' : ''}</span>
+      ${pickBtn}`;
+  }
+
+  /** One selectable rate plan within a room card (H2 Phase 2). */
+  function ratePlanHtml(r, plan, available) {
+    const chosen = picks[active] && String(picks[active].id) === String(r.id)
+      && picks[active].ratePlan && String(picks[active].ratePlan.id) === String(plan.id);
+    const btn = available
+      ? `<button type="button" class="hr-btn ${chosen ? 'hr-btn-ghost' : 'hr-btn-primary'}"
+                 data-pick="${esc(r.id)}" data-plan="${esc(plan.id)}">
+           ${chosen ? 'Selected' : 'Select'}
+         </button>`
+      : `<button type="button" class="hr-btn hr-btn-primary" disabled>Unavailable</button>`;
+    return `
+      <div class="hr-rateplan ${chosen ? 'is-selected' : ''}" data-rateplan="${esc(plan.id)}">
+        <div class="hr-rateplan-info">
+          <div class="hr-rateplan-name">${esc(plan.name)}</div>
+          <div class="hr-notes hr-rateplan-notes">
+            ${plan.meal_plan ? (isInclusion(plan.meal_plan)
+              ? `<span class="hr-note-ok">${icon('check')} ${esc(plan.meal_plan)}</span>`
+              : `<span class="hr-note-plain">${esc(plan.meal_plan)}</span>`) : ''}
+            <span class="${plan.is_refundable ? 'hr-note-ok' : 'hr-note-plain'}">${esc(cancelLine(plan))}</span>
+          </div>
+          ${plan.description ? `<p class="hr-rateplan-desc">${esc(plan.description)}</p>` : ''}
+        </div>
+        <div class="hr-roomcard-side hr-rateplan-side">${priceSideHtml(plan.price, btn)}</div>
+      </div>`;
+  }
+
+  function roomCardHtml(r) {
     const chosen = picks[active] && picks[active].id === r.id;
     const available = isAvailable(r, active);
-    const stayTotal = Math.round(Number(r.price) * n);
-    /* The same 12% the pricing service charges — the Results cards already
-       preview it this way, and a card that said "calculated at checkout"
-       while the card on the previous screen showed a figure read as two
-       different rules. The server still has the last word on the total. */
-    const roomTax = Math.round(stayTotal * TAX_RATE);
     const perks = r.perks || [];
+    const plans = roomPlans(r);
 
+    const head = `
+      <div class="hr-roomcard-main">
+        <div class="hr-roomcard-head">
+          <h3 class="hr-roomcard-name">${esc(r.name)}</h3>
+          ${chosen ? `<span class="hr-chip-selected">${icon('check')} Selected for Room ${active + 1}</span>` : ''}
+        </div>
+        ${r.description ? `<p class="hr-roomcard-desc">${esc(r.description)}</p>` : ''}
+        <div class="hr-roomcard-meta">
+          ${r.beds ? `<span>${icon('bed')} ${esc(r.beds)}</span>` : ''}
+          ${r.maxGuests ? `<span>${icon('person')} Up to ${esc(r.maxGuests)} guests</span>` : ''}
+          ${r.size ? `<span>${esc(r.size)}</span>` : ''}
+        </div>
+        ${perks.length ? `<div class="hr-roomcard-perks">${
+          perks.map(p => `<i>${esc(p)}</i>`).join('')}</div>` : ''}
+        ${plans.length ? '' : `
+        <div class="hr-notes">
+          ${r.mealPlan ? (isInclusion(r.mealPlan)
+            ? `<span class="hr-note-ok">${icon('check')} ${esc(r.mealPlan)}</span>`
+            : `<span class="hr-note-plain">${esc(r.mealPlan)}</span>`) : ''}
+          ${r.cancellationPolicy
+            ? `<span class="hr-note-plain">${esc(r.cancellationPolicy)}</span>` : ''}
+        </div>`}
+      </div>`;
+
+    /* A room with rate plans lists them, one selectable row each, and a plan
+       MUST be chosen to book the room (there is no plan-less "Select Room" when
+       plans exist). A room with none keeps the single-rate side exactly. */
+    if (plans.length) {
+      return `
+        <article class="hr-roomcard hr-roomcard-plans ${chosen ? 'is-selected' : ''} ${available ? '' : 'is-unavailable'}"
+                 data-room="${esc(r.id)}" aria-disabled="${available ? 'false' : 'true'}">
+          ${head}
+          <div class="hr-rateplans">
+            <div class="hr-rateplans-title">Choose a rate</div>
+            ${plans.map(p => ratePlanHtml(r, p, available)).join('')}
+            ${available ? '' : `<span class="hr-roomcard-why">All ${esc(r.left)} of this room type are already in your booking.</span>`}
+          </div>
+        </article>`;
+    }
+
+    const btn = available
+      ? `<button type="button" class="hr-btn ${chosen ? 'hr-btn-ghost' : 'hr-btn-primary'}"
+                 data-pick="${esc(r.id)}">
+           ${chosen ? 'Selected' : 'Select Room'}
+         </button>`
+      : `<button type="button" class="hr-btn hr-btn-primary" disabled>Unavailable</button>
+         <span class="hr-roomcard-why">All ${esc(r.left)} of this room type are already in your booking.</span>`;
     return `
       <article class="hr-roomcard ${chosen ? 'is-selected' : ''} ${available ? '' : 'is-unavailable'}"
                data-room="${esc(r.id)}" aria-disabled="${available ? 'false' : 'true'}">
-        <div class="hr-roomcard-main">
-          <div class="hr-roomcard-head">
-            <h3 class="hr-roomcard-name">${esc(r.name)}</h3>
-            ${chosen ? `<span class="hr-chip-selected">${icon('check')} Selected for Room ${active + 1}</span>` : ''}
-          </div>
-          ${r.description ? `<p class="hr-roomcard-desc">${esc(r.description)}</p>` : ''}
-          <div class="hr-roomcard-meta">
-            ${r.beds ? `<span>${icon('bed')} ${esc(r.beds)}</span>` : ''}
-            ${r.maxGuests ? `<span>${icon('person')} Up to ${esc(r.maxGuests)} guests</span>` : ''}
-            ${r.size ? `<span>${esc(r.size)}</span>` : ''}
-          </div>
-          ${perks.length ? `<div class="hr-roomcard-perks">${
-            perks.map(p => `<i>${esc(p)}</i>`).join('')}</div>` : ''}
-          <div class="hr-notes">
-            ${r.mealPlan ? (isInclusion(r.mealPlan)
-              ? `<span class="hr-note-ok">${icon('check')} ${esc(r.mealPlan)}</span>`
-              : `<span class="hr-note-plain">${esc(r.mealPlan)}</span>`) : ''}
-            ${r.cancellationPolicy
-              ? `<span class="hr-note-plain">${esc(r.cancellationPolicy)}</span>` : ''}
-          </div>
-        </div>
-
-        <div class="hr-roomcard-side">
-          <span class="hr-roomcard-rate">${esc(rupees(r.price))}</span>
-          <span class="hr-roomcard-per">per night</span>
-          <span class="hr-roomcard-tax">+ ${esc(rupees(roomTax))} taxes &amp; fees</span>
-          <span class="hr-roomcard-stay">${esc(rupees(stayTotal))} for ${n} night${n > 1 ? 's' : ''}</span>
-          ${available
-            ? `<button type="button" class="hr-btn ${chosen ? 'hr-btn-ghost' : 'hr-btn-primary'}"
-                       data-pick="${esc(r.id)}">
-                 ${chosen ? 'Selected' : 'Select Room'}
-               </button>`
-            : `<button type="button" class="hr-btn hr-btn-primary" disabled>Unavailable</button>
-               <span class="hr-roomcard-why">All ${esc(r.left)} of this room type are already in your booking.</span>`}
-        </div>
+        ${head}
+        <div class="hr-roomcard-side">${priceSideHtml(r.price, btn)}</div>
       </article>`;
   }
 
@@ -254,6 +358,7 @@ const HotelRooms = (function () {
       beds: r.bed_type, size: r.size_label, maxGuests: r.max_guests,
       price: Number(r.price), mealPlan: r.meal_plan,
       cancellationPolicy: r.cancellation_policy, perks: r.perks || [], left: r.left,
+      ratePlans: r.rate_plans || [],
     }));
 
     if (!rooms.length) {
@@ -278,8 +383,8 @@ const HotelRooms = (function () {
 
     const roomLines = picks.map((p, i) => `
       <div class="hr-sum-line">
-        <span>Room ${i + 1}${p ? ` · ${esc(p.name)}` : ''}</span>
-        <b>${p ? esc(rupees(Number(p.price) * n)) : '<i class="hr-sum-pending">Not selected</i>'}</b>
+        <span>Room ${i + 1}${p ? ` · ${esc(p.name)}${p.ratePlan ? ` — ${esc(p.ratePlan.name)}` : ''}` : ''}</span>
+        <b>${p ? esc(rupees(effPrice(p) * n)) : '<i class="hr-sum-pending">Not selected</i>'}</b>
       </div>`).join('');
 
     let priceBlock;
@@ -442,11 +547,18 @@ const HotelRooms = (function () {
         const id = pick.getAttribute('data-pick');
         const room = (detail.rooms || []).find(r => String(r.id) === id);
         if (!room) return;
+        /* The chosen rate plan, when this room is sold under plans (H2 Phase 2).
+           A plan-less room has no data-plan and books the implicit default. */
+        const planId = pick.getAttribute('data-plan');
+        const ratePlan = planId
+          ? (room.rate_plans || []).find(p => String(p.id) === String(planId)) || null
+          : null;
         const shaped = {
           id: String(room.id), name: room.name, price: Number(room.price),
           mealPlan: room.meal_plan, beds: room.bed_type, size: room.size_label,
           maxGuests: room.max_guests, perks: room.perks || [],
           cancellationPolicy: room.cancellation_policy,
+          ratePlans: room.rate_plans || [], ratePlan,
         };
         if (!isAvailable(shaped, active)) return;
 
@@ -556,6 +668,7 @@ const HotelRooms = (function () {
       }
     }
 
+    await applyAvailability();   // real date-based `left` per room (H2 Phase 1)
     paint();
     if (allChosen()) refreshQuote();
     window.scrollTo({ top: 0, behavior: 'auto' });

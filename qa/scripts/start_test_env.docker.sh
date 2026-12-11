@@ -39,6 +39,13 @@ done
 # 3. Migrate + seed
 ( cd backend && alembic upgrade head )
 
+# 3b. Provision the Playwright suite's expected staff/merchant test accounts
+#     (idempotent, QA DB only). 'alembic upgrade head' seeds ONLY the Super Admin
+#     plus two merchant admins; the suite (tests/config.py) ALSO signs in as an
+#     Admin, a second Admin, a Manager and a demo Merchant. Without these a fresh
+#     QA database 401s every staff-authentication spec. Safe to re-run.
+python qa/scripts/seed_qa_accounts.py
+
 # 4. Boot app (background)
 ( cd backend && python -m uvicorn app.main:app --host 127.0.0.1 --port ${PORT_APP} --no-access-log \
     > ../qa/scripts/server.out.log 2> ../qa/scripts/server.err.log & echo $! > ../qa/scripts/server.pid )

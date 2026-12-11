@@ -23,6 +23,7 @@ from app.models_customer import (
     Customer,
     CustomerAuditLog,
     CustomerBooking,
+    CustomerBookingPassenger,
     CustomerBookingPayment,
     CustomerCabBookingPayment,
     CustomerBookingStatus,
@@ -53,6 +54,7 @@ def pdb():
                            connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine, tables=[
         Customer.__table__, CustomerBooking.__table__, CustomerBookingPayment.__table__,
+        CustomerBookingPassenger.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
         # Cabs (0110): find_payment looks in every product's table.
         CustomerCabBookingPayment.__table__,

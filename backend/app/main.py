@@ -26,8 +26,13 @@ from app.routers import (
     booking_ops,
     change_requests,
     customer_account,
+    customer_loyalty,
     admin_cancellations,
     admin_b2c_dashboard,
+    admin_price_drop_claims,
+    admin_price_drop_notifications,
+    admin_price_drop_protections,
+    admin_zero_cancellation_claims,
     admin_b2c_reports,
     admin_cab,
     admin_catalogue,
@@ -37,14 +42,23 @@ from app.routers import (
     admin_communication,
     admin_coupons,
     admin_customer_bookings,
+    admin_fare_alerts,
+    admin_flight_products,
     admin_pricing,
     admin_reconciliation,
+    admin_reschedules,
     admin_reviews,
     admin_services,
     admin_user_activity,
+    admin_ad_banners,
     b2c_audit,
     customer_admin,
     customer_cancellations,
+    customer_price_drop_claims,
+    customer_price_drop_protections,
+    customer_special_fares,
+    customer_fare_alerts,
+    customer_reschedules,
     customer_assistant,
     customer_auth,
     customer_bookings,
@@ -53,6 +67,7 @@ from app.routers import (
     customer_chat,
     customer_destinations,
     customer_hotel_bookings,
+    customer_ad_banners,
     customer_package_bookings,
     customer_profile,
     customer_recommendations,
@@ -422,7 +437,15 @@ app.include_router(customer_payment_admin.router)
 app.include_router(customer_admin.router)
 app.include_router(admin_customer_bookings.router)
 app.include_router(admin_cancellations.router)
+app.include_router(admin_price_drop_claims.router)
+app.include_router(admin_price_drop_notifications.router)
+app.include_router(admin_price_drop_protections.router)
+app.include_router(admin_zero_cancellation_claims.router)
 app.include_router(customer_cancellations.router)
+app.include_router(admin_reschedules.router)
+app.include_router(admin_flight_products.router)
+app.include_router(admin_fare_alerts.router)
+app.include_router(customer_reschedules.router)
 app.include_router(admin_reconciliation.router)
 # B2C Reviews & Ratings (Phase 6): moderation, admin reply, rating analytics.
 app.include_router(admin_reviews.router)
@@ -434,6 +457,12 @@ app.include_router(admin_cab.router)
 # B2C Service Management (Phase 1): the customer-facing service registry —
 # enable/disable, nav + home visibility, order, maintenance, provider status.
 app.include_router(admin_services.router)
+# Advertisement Banners (Demo Enhancement Pack, Feature 6): admin-managed
+# storefront promotions + the public live feed and aggregate click/impression
+# tracking. Admin writes are gated on b2c.advertisements.manage; the public feed
+# and tracking are unauthenticated and store no per-viewer data.
+app.include_router(admin_ad_banners.router)
+app.include_router(customer_ad_banners.router)
 # B2C Communication + User Activity (Phase 7): read-only records over the
 # customer notification, ticket, chat, audit-log and session tables.
 app.include_router(admin_communication.router)
@@ -483,6 +512,7 @@ app.include_router(eticket.public_router)
 # tickets. Same customer scope; `GET /reviews` (by item) is the one public
 # route in it, for the same reason the catalogue above is public.
 app.include_router(customer_account.router)
+app.include_router(customer_loyalty.router)
 # Live chat (CR-9). Customer side only in slice 2; the admin queue and the
 # WebSocket gateway land in slices 3-4.
 app.include_router(customer_chat.router)
@@ -508,6 +538,10 @@ app.include_router(customer_hotel_bookings.router)
 # the catalogue routes (`/packages`, `/packages/{id}`, `/packages/departures`,
 # `/packages/addons`) are public for the same reason the hotel ones are.
 app.include_router(customer_package_bookings.router)
+app.include_router(customer_price_drop_claims.router)
+app.include_router(customer_price_drop_protections.router)
+app.include_router(customer_special_fares.router)
+app.include_router(customer_fare_alerts.router)
 # Cab bookings (Stage 2): its own tables and reference series (JPC######) —
 # see migration 0110. Search/quote are public; bookings need a customer session.
 app.include_router(customer_cab_bookings.router)

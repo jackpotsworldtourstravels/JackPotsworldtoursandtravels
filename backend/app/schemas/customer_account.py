@@ -143,6 +143,20 @@ class ReviewResponse(BaseModel):
     admin_reply: str | None = None
 
 
+class ReviewSummaryResponse(BaseModel):
+    """Public aggregate for one catalogue item, from APPROVED reviews only.
+
+    ``average`` is None when there are no approved reviews, so a client renders
+    an honest empty state rather than borrowing a seeded catalogue rating."""
+
+    item_type: str
+    item_id: int
+    count: int
+    average: float | None = None
+    #: Count per star rating 1..5 (serialised as string keys in JSON).
+    distribution: dict[int, int]
+
+
 # ---------------------------------------------------------------------------
 # Support tickets
 # ---------------------------------------------------------------------------

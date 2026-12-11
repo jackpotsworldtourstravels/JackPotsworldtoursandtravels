@@ -34,6 +34,8 @@ from app.models_customer import (
 )
 from app.person_names import compose_given_name
 from app.services import customer_hotel_catalog_service as catalog
+from app.services import customer_hotel_inventory_service as inventory
+from app.services import customer_hotel_rate_plan_service as rate_plans
 from app.services import customer_hotel_pricing_service as pricing
 from app.services import customer_pricing_service as coupon_pricing
 from app.services import payments as payment_providers
@@ -102,8 +104,46 @@ def _resolve_rooms(db: Session, stay: dict) -> list:
     return rooms
 
 
-def _price_stay(db: Session, stay: dict, addons: list[dict], coupon_code: str | None) -> dict:
-    rooms = _resolve_rooms(db, stay)
+def _resolve_selections(db: Session, stay: dict) -> list[tuple]:
+    """The booked rooms paired with the chosen rate-plan id, in order (H2 Phase 2).
+
+    EXPLICIT form: ``room_selections`` is a list of ``{room_id, rate_plan_id}``
+    objects, one per physical room — no fragile parallel arrays. LEGACY form:
+    without it, the stay is the old ``room_ids`` / ``room_id`` × ``rooms_count``
+    with no plan (rate_plan_id None → the room's implicit default), so every
+    pre-Phase-2 client is unchanged. Returns ``[(room, rate_plan_id|None), ...]``.
+    """
+    hotel_id = stay["hotel_id"]
+    selections = stay.get("room_selections") or []
+    if selections:
+        out = []
+        for sel in selections:
+            room = catalog.get_room(db, hotel_id, sel["room_id"])
+            if room is None:
+                raise HotelBookingError("That room is not available at this property.")
+            out.append((room, sel.get("rate_plan_id")))
+        return out
+    return [(r, None) for r in _resolve_rooms(db, stay)]
+
+
+def _guest_counts(guests: list[dict], n_rooms: int) -> list[int]:
+    """How many guests sit in each booked room, by ``room_index`` (a guest with
+    none falls to the first room). Used to check a plan's occupancy limits."""
+    counts = [0] * max(1, n_rooms)
+    for g in guests:
+        idx = g.get("room_index")
+        idx = 0 if idx is None else int(idx)
+        if 0 <= idx < len(counts):
+            counts[idx] += 1
+    return counts
+
+
+def _price_stay(
+    db: Session, stay: dict, addons: list[dict], coupon_code: str | None,
+    *, guests: list[dict] | None = None,
+) -> dict:
+    selections = _resolve_selections(db, stay)
+    rooms = [r for r, _ in selections]
     room = rooms[0]
 
     check_in, check_out = stay["check_in"], stay["check_out"]
@@ -115,7 +155,8 @@ def _price_stay(db: Session, stay: dict, addons: list[dict], coupon_code: str | 
     # Inventory is per room TYPE, so the check counts how many of each type
     # this stay asks for rather than comparing the whole party to one room's
     # stock — two Deluxe plus one Premium must not fail because three exceeds
-    # the Premium's inventory of two.
+    # the Premium's inventory of two. Rate plans do NOT change this: all plans on
+    # a room share that room's stock (H2 Phase 1 reservations key on room_id).
     wanted: dict[int, int] = {}
     for r in rooms:
         wanted[r.customer_hotel_room_id] = wanted.get(r.customer_hotel_room_id, 0) + 1
@@ -126,16 +167,32 @@ def _price_stay(db: Session, stay: dict, addons: list[dict], coupon_code: str | 
                 f"Only {r.total_inventory} {r.name} can be booked at once."
             )
 
+    # Resolve + validate the chosen rate plan for each room (H2 Phase 2): belongs
+    # to the room, active, within validity for these dates, and occupancy allowed.
+    # Occupancy is only checked when guests are known (the real booking), not the
+    # anonymous quote. The resolved plan carries the authoritative nightly price.
+    counts = _guest_counts(guests or [], rooms_count) if guests else [None] * rooms_count
+    plans: list[dict] = []
+    for i, (r, rate_plan_id) in enumerate(selections):
+        try:
+            plans.append(rate_plans.resolve(
+                db, r, rate_plan_id, check_in=check_in, check_out=check_out,
+                guests_in_room=counts[i],
+            ))
+        except rate_plans.RatePlanError as exc:
+            raise HotelBookingError(str(exc)) from exc
+
     try:
         priced = pricing.quote(
             db, room=room, nights=nights, rooms_count=rooms_count, rooms=rooms,
-            addon_selections=addons, coupon_code=coupon_code,
+            plans=plans, addon_selections=addons, coupon_code=coupon_code,
         )
     except pricing.HotelPricingError as exc:
         raise HotelBookingError(str(exc)) from exc
 
     priced["room"] = room
     priced["rooms"] = rooms
+    priced["plans"] = plans
     priced["nights"] = nights
     priced["rooms_count"] = rooms_count
     return priced
@@ -203,11 +260,17 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
 
     _validate_guests(guests)
 
-    priced = _price_stay(db, stay, payload.get("addons") or [], payload.get("coupon_code"))
+    priced = _price_stay(db, stay, payload.get("addons") or [], payload.get("coupon_code"), guests=guests)
     if priced["coupon_error"]:
         raise HotelBookingError(priced["coupon_error"])
     room = priced["room"]
     hotel = room.hotel
+
+    # Optional GST business-invoice details (P2/HB-04). The GSTIN was already
+    # validated and upper-cased by the GstInput schema; the upper()/strip() here
+    # is defensive and mirrors the flight path. Absent GST leaves every column
+    # NULL — a personal booking is unchanged — and GST never touches the price.
+    gst = payload.get("gst") or {}
 
     booking = CustomerHotelBooking(
         booking_ref=next_booking_ref(db),
@@ -218,7 +281,7 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
         hotel_location=hotel.location,
         room_id=room.customer_hotel_room_id,
         room_name=room.name,
-        meal_plan=room.meal_plan,
+        meal_plan=priced["plans"][0]["meal_plan"],
         check_in_date=stay["check_in"],
         check_out_date=stay["check_out"],
         nights=priced["nights"],
@@ -236,6 +299,11 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
         currency=priced["currency"],
         coupon_code=priced["coupon_code"],
         idempotency_key=key,
+        gst_number=(gst.get("gst_number") or "").strip().upper() or None,
+        gst_company_name=(gst.get("company_name") or "").strip() or None,
+        gst_company_address=(gst.get("company_address") or "").strip() or None,
+        gst_company_email=(gst.get("company_email") or "").strip() or None,
+        gst_company_contact=(gst.get("company_contact") or "").strip() or None,
     )
     db.add(booking)
     try:
@@ -259,17 +327,58 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> CustomerHo
         except coupon_pricing.PricingError as exc:
             raise HotelBookingError(str(exc)) from exc
 
-    # One row per room booked, in the order they were configured, with the
-    # rate snapshotted — see migration 0058. The parent's own room_id/
-    # room_name above stay the first room and the summary.
+    # ATOMIC INVENTORY HOLD (H2 Phase 1). Every room-night this stay needs is
+    # held now, under a FOR UPDATE lock on each night's supply row, so two
+    # bookings racing for the last room cannot both succeed. A shortfall on ANY
+    # night raises and the whole booking (its other held nights included) rolls
+    # back with it. The hold lapses if the booking is never paid; payment
+    # confirmation turns it permanent — see
+    # payment_verification_hotel_service.confirm_booking.
+    try:
+        inventory.reserve_rooms(
+            db,
+            hotel_booking_id=booking.customer_hotel_booking_id,
+            rooms=priced["rooms"],
+            check_in=stay["check_in"],
+            check_out=stay["check_out"],
+        )
+    except inventory.HotelInventoryUnavailable as exc:
+        raise HotelBookingError(str(exc)) from exc
+
+    # One row per room booked, in the order they were configured — see migration
+    # 0058. Each carries an IMMUTABLE rate-plan snapshot (H2 Phase 2, migration
+    # 0119): the plan id (a historical reference only — not required to stay
+    # active), its code/name, meal, refundability, the ABSOLUTE free-cancellation
+    # deadline, the policy text, the nightly price, currency and the full price
+    # breakdown. A later edit or deactivation of the plan never rewrites these.
+    supplier_sub = Decimal(str(priced["supplier_subtotal"]))
+    selling_sub = Decimal(str(priced["original_base"]))
+    factor = (selling_sub / supplier_sub) if supplier_sub > 0 else Decimal("1")
     for i, r in enumerate(priced["rooms"]):
+        plan = priced["plans"][i]
+        base_nightly = Decimal(str(plan["price_per_night"]))
+        selling_nightly = (base_nightly * factor).quantize(Decimal("0.01"))
+        snapshot = rate_plans.booked_snapshot(
+            plan, base_price_per_night=base_nightly, selling_price_per_night=selling_nightly,
+            markup=priced["markup_detail"], tax_rate="0.12", nights=priced["nights"],
+        )
         db.add(CustomerHotelBookingRoom(
             hotel_booking_id=booking.customer_hotel_booking_id,
             room_index=i,
             room_id=r.customer_hotel_room_id,
             room_name=r.name,
-            meal_plan=r.meal_plan,
-            price_per_night=r.base_price_per_night,
+            meal_plan=plan["meal_plan"],
+            price_per_night=base_nightly,
+            rate_plan_id=plan["rate_plan_id"],
+            rate_plan_code=plan["code"],
+            rate_plan_name=plan["name"],
+            rate_meal_plan=plan["meal_plan"],
+            rate_is_refundable=plan["is_refundable"],
+            rate_free_cancellation_deadline=plan["free_cancellation_deadline"],
+            rate_cancellation_policy=plan["cancellation_policy"],
+            rate_price_per_night=base_nightly,
+            rate_currency=plan["currency"],
+            rate_snapshot=snapshot,
         ))
 
     for i, g in enumerate(guests):
@@ -347,50 +456,119 @@ def cancel(db: Session, booking: CustomerHotelBooking) -> CustomerHotelBooking:
     paid = captured_payment(db, booking)
     booking.status = CustomerBookingStatus.CANCELLED.value
     booking.cancelled_at = dt.datetime.now(dt.timezone.utc)
+    # Give the room-nights back (H2 Phase 1). EXACTLY ONCE: release flips only
+    # still-active reservations, so a second cancellation frees nothing twice.
+    inventory.release_reservations(db, booking.customer_hotel_booking_id)
     if paid is not None:
-        _flag_refund_owed(db, booking, paid)
+        _open_refund_request(db, booking, paid)
     db.flush()
     return booking
 
 
-def _flag_refund_owed(
+def _open_refund_request(
     db: Session, booking: CustomerHotelBooking, payment: CustomerHotelBookingPayment,
-) -> None:
-    """Record that a cancelled hotel booking is holding the customer's money.
+    *, reason: str | None = None,
+) -> str:
+    """A cancelled hotel booking holding a captured payment opens a refund
+    request on the existing B2C cancellations/refund desk (HP-05 / HA-14).
 
-    THIS ISSUES NO REFUND AND DECIDES NO AMOUNT beyond stating what was
-    captured. Same contract and the same record as
-    ``customer_package_booking_service._flag_refund_owed``: an ERROR log line
-    and a FAILED entry on the customer's audit trail carrying the captured
-    amount and currency, so the Cancellations desk can find it. Refund
-    processing itself is a separate, excluded workflow. ``commit=False``: the
-    flag belongs to the cancellation's own transaction.
+    THIS STILL ISSUES NO REFUND AND DECIDES NO AMOUNT. It replaces the earlier
+    "flag refund owed and stop" (an ERROR log + a FAILED audit line) with a
+    tracked ``CustomerCancellationRequest`` (``product='hotel'``,
+    ``status='requested'``) — the SAME polymorphic request a customer or admin
+    raises for a flight or package (migration 0089). From there the money moves
+    only through controls this function does not touch:
+
+      * the Cancellations desk reviews the request and, on approval, sets the
+        refund amount from the booking and payment it can see — never a figure
+        from the browser (``customer_cancellation_admin_service.decide``);
+      * the refund itself is released by the maker-checker refund workflow
+        (``customer_refund_service.initiate_refund`` →
+        ``authorize_refund``), which resolves THIS hotel payment through
+        ``customer_booking_admin_service.booking_payment_rows`` and records a
+        ``CustomerRefundAttempt`` with ``source_type='cancellation'`` — the
+        existing path, unchanged, so the per-payment balance guard, the
+        "nobody approves their own refund" rule and reconciliation all apply.
+
+    IDEMPOTENT. One open request per booking: a retried cancellation, an admin
+    who already opened the request, or a race all resolve to the request that
+    already exists rather than a second one. ``commit=False`` semantics: the row
+    and its audit belong to the cancellation's own transaction (the router
+    commits), so a rollback of the cancellation rolls back the request too.
+
+    The booking is ALREADY cancelled by the time this runs (self-service), so
+    approving the request later does not re-cancel it — ``decide`` skips the
+    product cancel for a booking already ``cancelled`` and only records the
+    refund decision. Returns the cancellation reference for the audit line.
     """
     import logging  # noqa: PLC0415 - this module has no logger of its own
 
-    from app.models_customer import CustomerAuditStatus  # noqa: PLC0415
+    from app.models_customer import (  # noqa: PLC0415
+        CustomerAuditStatus,
+        CustomerCancellationRequest,
+    )
     from app.services import customer_audit_service  # noqa: PLC0415
+    from app.services import (  # noqa: PLC0415
+        customer_cancellation_admin_service as cancellations,
+    )
 
-    logging.getLogger(__name__).error(
-        "REFUND OWED: hotel %s was cancelled holding a captured payment "
+    # Duplicate guard: an open request (requested/approved/refund_processing)
+    # for this booking already covers the refund. Resolve to it.
+    existing = db.execute(
+        select(CustomerCancellationRequest).where(
+            CustomerCancellationRequest.booking_ref == booking.booking_ref,
+            CustomerCancellationRequest.status.in_(
+                ("requested", "approved", "refund_processing")
+            ),
+        )
+    ).scalars().first()
+
+    if existing is not None:
+        ref = existing.cancellation_ref
+        created = False
+    else:
+        request = CustomerCancellationRequest(
+            cancellation_ref=cancellations.next_reference(db),
+            customer_id=booking.customer_id,
+            product="hotel",
+            booking_ref=booking.booking_ref,
+            reason=reason or (
+                "Hotel booking cancelled while a payment was captured. The "
+                "refund amount is set by the Cancellations desk and released "
+                "through the maker-checker refund workflow; nothing is "
+                "refunded automatically."
+            ),
+            status="requested",
+        )
+        db.add(request)
+        db.flush()
+        ref = request.cancellation_ref
+        created = True
+
+    logging.getLogger(__name__).info(
+        "REFUND REQUEST %s %s for hotel %s holding a captured payment "
         "(payment_id=%s provider_payment_id=%s amount=%s %s). "
-        "No refund is issued automatically — needs manual review.",
+        "Routed to the Cancellations desk; no refund is issued automatically.",
+        ref, "opened" if created else "already open",
         booking.booking_ref, payment.customer_hotel_booking_payment_id,
         payment.provider_payment_id, payment.amount, payment.currency,
     )
     customer_audit_service.log(
         db, db.get(Customer, booking.customer_id),
-        "Cancelled with a captured payment — refund owed",
+        "Refund request opened for a cancelled hotel booking",
         module="Payments",
         description=(
             f"{booking.booking_ref} was cancelled while payment "
             f"{payment.provider_payment_id or payment.customer_hotel_booking_payment_id} "
             f"was captured for {payment.amount} {payment.currency}. "
-            f"No refund has been issued."
+            f"Refund request {ref} is on the Cancellations desk; the refund "
+            f"amount is set and released there under maker-checker. "
+            f"No refund has been issued automatically."
         )[:1000],
-        status=CustomerAuditStatus.FAILED,
+        status=CustomerAuditStatus.SUCCESS,
         commit=False,
     )
+    return ref
 
 
 def record_payment(

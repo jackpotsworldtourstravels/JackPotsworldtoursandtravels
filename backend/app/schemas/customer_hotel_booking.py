@@ -21,6 +21,9 @@ from pydantic import (
 
 from app.services.stored_hotel_photos import image_url
 from app.person_names import GIVEN_NAME_MAX, compose_given_name
+# GST business-invoice input/output is identical to flights (same 15-char GSTIN
+# rule, same fields), so reuse the flight schemas rather than re-deriving them.
+from app.schemas.customer_booking import GstInput, GstResponse
 
 GUEST_TYPES = ("adult", "child")
 
@@ -80,6 +83,29 @@ def _provider_images(
     return out
 
 
+class RatePlanOption(BaseModel):
+    """One bookable rate plan on a room type, as Room Selection lists it (H2
+    Phase 2). ``free_cancellation_until_hours`` is shown as "free cancellation
+    until N h before check-in"; the absolute deadline is computed and frozen at
+    booking time, not here."""
+
+    model_config = ConfigDict(from_attributes=True)
+
+    id: int = Field(validation_alias="customer_hotel_rate_plan_id")
+    code: str
+    name: str
+    description: str | None
+    meal_plan: str
+    is_refundable: bool
+    free_cancellation_until_hours: int | None
+    cancellation_policy: str | None
+    min_guests: int | None
+    max_guests: int | None
+    price: Decimal = Field(validation_alias="price_per_night")
+    valid_from: dt.date | None
+    valid_to: dt.date | None
+
+
 class RoomOption(BaseModel):
     """One room type at a property, as the Room Selection step lists it."""
 
@@ -97,6 +123,17 @@ class RoomOption(BaseModel):
     cancellation_policy: str | None
     perks: list[str]
     left: int = Field(validation_alias="total_inventory")
+    #: Structured room attributes (0105). ``room_view`` is one of
+    #: ``hotel_attributes.ROOM_VIEWS`` or null; ``room_amenities`` a subset of
+    #: ``hotel_attributes.ROOM_AMENITIES``. Both default empty so a room that
+    #: predates them serialises unchanged.
+    room_view: str | None = None
+    room_amenities: list[str] = []
+    #: Bookable rate plans on this room (H2 Phase 2), active ones only. EMPTY for
+    #: a room that has none — the client then books the implicit default using the
+    #: room-level ``price``/``meal_plan``/``cancellation_policy`` above, exactly as
+    #: before. When non-empty, one plan must be chosen.
+    rate_plans: list[RatePlanOption] = Field(default_factory=list, validation_alias="active_rate_plans")
 
 
 class NearestAirport(BaseModel):
@@ -137,11 +174,40 @@ class HotelSearchResult(BaseModel):
     meal_plans: list[str] = []
     free_cancellation: bool = False
     # -- Geography for Smart Search & Maps (H3) ------------------------------
+    # Coordinates are floats (not the Numeric money fields' Decimal) so they reach
+    # the browser as plain JSON numbers the map can use without parsing. Both are
+    # null on a property whose location is unknown — the H3 map keeps such a hotel
+    # in the LIST and simply omits it from the markers, never placing it at 0,0.
     latitude: float | None = None
     longitude: float | None = None
+    #: City the property sits in (from the catalogue, filled for seeded rows by
+    #: migration 0120). Lets Smart Search match a city query server-side.
     city: str | None = None
+    #: The destination this property is filed under (migration 0072), so a map or
+    #: a destination chip can group by it without re-parsing ``location``.
     destination_id: int | None = None
+    #: Distance to the nearest sold airport, or null when not computable — set on
+    #: the row by the catalogue service, computed from ``latitude``/``longitude``.
     nearest_airport: NearestAirport | None = None
+    # -- Structured attributes (0105, Phase 2.1) -----------------------------
+    # Sent on the results row so the advanced filter rail (hotel-filters.js)
+    # can offer these facets without fetching every property's rooms. Scalars
+    # are null and arrays empty when not recorded — the filter engine treats
+    # those rows as "cannot answer this filter" and never counts them.
+    #: One of hotel_attributes.PROPERTY_TYPES, or null.
+    property_type: str | None = None
+    house_rules: list[str] = []
+    booking_preferences: list[str] = []
+    #: Derived from the property's active rooms — see the CustomerHotel
+    #: properties of the same names.
+    room_views: list[str] = []
+    room_amenities: list[str] = []
+    #: Also derived from the active rooms (existing columns, no migration):
+    #: ``room_types`` are the room display names, ``bed_types`` the recorded
+    #: bed types. Both power a search facet (hotel-filters.js) without the
+    #: browser fetching every property's rooms.
+    room_types: list[str] = []
+    bed_types: list[str] = []
     # -- Provider identity + imagery (0072 fields; dormant until a sync runs) --
     #: 'seed' | 'hotelbeds'. The frontend trusts provider imagery only when this
     #: (or ``hotelbeds_code``) proves the row has a real supplier identity.
@@ -179,6 +245,12 @@ class HotelDetail(BaseModel):
     amenities: list[str]
     cancellation_policy: str | None
     rooms: list[RoomOption]
+    # -- Structured attributes (0105, Phase 2.1). ``highlights`` is editorial
+    #    copy for the details page, kept separate from ``description``. --------
+    property_type: str | None = None
+    house_rules: list[str] = []
+    booking_preferences: list[str] = []
+    highlights: list[str] = []
     # -- Provider identity + imagery: see HotelSearchResult above. ``images``
     #    (raw paths) is deliberately no longer serialised; the gallery reads
     #    ``provider_images`` (complete URLs) and the curated tier on the client.
@@ -253,6 +325,19 @@ class HotelAddonSelection(BaseModel):
     code: str = Field(min_length=1, max_length=40)
 
 
+class RoomSelection(BaseModel):
+    """One booked physical room and the rate plan chosen for it (H2 Phase 2).
+
+    This is the EXPLICIT room→plan mapping — one object per room, so there are no
+    fragile parallel arrays to keep aligned. ``rate_plan_id`` is optional: null
+    means the room's implicit default plan (its own meal/policy/price), which is
+    exactly how a pre-Phase-2 booking behaves.
+    """
+
+    room_id: int = Field(gt=0)
+    rate_plan_id: int | None = Field(default=None, gt=0)
+
+
 class StayInput(BaseModel):
     """The stay being booked — what a hotel_id/room_id pair, dates and party
     size fully describe. No price is carried; the server re-reads the room."""
@@ -270,6 +355,11 @@ class StayInput(BaseModel):
     #: and empty by default, so every caller that predates it keeps describing
     #: "``rooms_count`` of ``room_id``" and behaves exactly as before.
     room_ids: list[int] = Field(default_factory=list, max_length=4)
+    #: EXPLICIT room→rate-plan mapping (H2 Phase 2), one object per booked room.
+    #: When present it is authoritative and supersedes ``room_ids``; its length
+    #: must equal ``rooms_count``. Empty by default, so pre-Phase-2 callers (and
+    #: rooms with no rate plans) are unchanged.
+    room_selections: list[RoomSelection] = Field(default_factory=list, max_length=4)
 
     @field_validator("room_ids")
     @classmethod
@@ -299,6 +389,10 @@ class StayInput(BaseModel):
         if self.room_ids and len(self.room_ids) != self.rooms_count:
             raise ValueError(
                 f"{len(self.room_ids)} rooms were chosen but {self.rooms_count} were asked for."
+            )
+        if self.room_selections and len(self.room_selections) != self.rooms_count:
+            raise ValueError(
+                f"{len(self.room_selections)} rooms were selected but {self.rooms_count} were asked for."
             )
         return self
 
@@ -347,6 +441,9 @@ class HotelBookingCreate(BaseModel):
     special_requests: list[str] = Field(default_factory=list)
     notes: str | None = Field(default=None, max_length=500)
     coupon_code: str | None = Field(default=None, max_length=40)
+    #: Optional GST business-invoice details (null for a personal booking). It
+    #: records who the tax invoice is billed to and does NOT change the price.
+    gst: GstInput | None = None
 
 
 class HotelBookingRoomResponse(BaseModel):
@@ -361,6 +458,16 @@ class HotelBookingRoomResponse(BaseModel):
     room_name: str
     meal_plan: str | None
     price_per_night: Decimal
+    #: Rate-plan snapshot frozen at booking (H2 Phase 2). NULL on rooms booked
+    #: under the implicit default or before this existed.
+    rate_plan_id: int | None = None
+    rate_plan_code: str | None = None
+    rate_plan_name: str | None = None
+    rate_is_refundable: bool | None = None
+    rate_free_cancellation_deadline: dt.datetime | None = None
+    rate_cancellation_policy: str | None = None
+    rate_price_per_night: Decimal | None = None
+    rate_currency: str | None = None
 
 
 class HotelBookingGuestResponse(BaseModel):
@@ -436,6 +543,11 @@ class HotelBookingResponse(BaseModel):
 
     cancelled_at: dt.datetime | None
     created_at: dt.datetime
+
+    #: Business-invoice (GST) details, present only when the customer supplied
+    #: them; null for a personal booking. Read from the booking's ``gst`` model
+    #: property so the confirmation / My-Trips view can show the invoice party.
+    gst: GstResponse | None = None
 
     rooms: list[HotelBookingRoomResponse] = []
     guests: list[HotelBookingGuestResponse] = []

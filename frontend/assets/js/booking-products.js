@@ -919,6 +919,10 @@ const BookingProducts = (function () {
       },
 
       mount(root, ctx) {
+        /* Product D: load customer-facing Special Fares availability once and
+           repaint so the capability-aware per-passenger selector appears for the
+           enabled categories only. Fail-safe: never blocks an ordinary booking. */
+        bkfLoadSpecialFares(ctx);
         /* --- disclosure open/close, and the + / − it shows --- */
         /* (absent on the reference layout, where nothing is collapsed) */
         root.querySelectorAll('.bk-disclose-btn').forEach(btn => {
@@ -1268,6 +1272,8 @@ const BookingProducts = (function () {
         countryCode: i === 0 ? pick('ccode', prev.countryCode) : null,
         mobile: i === 0 ? pick('mobile', prev.mobile) : null,
         email: i === 0 ? pick('email', prev.email) : null,
+        // Product D: the optional per-passenger special-fare category ('' = Regular).
+        specialFareCategory: pick('sfcat', prev.specialFareCategory),
         kind: (ctx.paxKinds && ctx.paxKinds[i]) || 'Adult',
       };
     });
@@ -1902,6 +1908,75 @@ const BookingProducts = (function () {
   }
 
   /* ---- one traveller card ---------------------------------------------- */
+  /* Product D — per-passenger Special Fares selector (flight, v1). Offers ONLY
+     Student and Senior (no Armed Forces / Marine / Corporate). Sends ONLY the
+     chosen category name to the booking API; eligibility, availability and price
+     are decided server-side. Demonstration-only: the illustrative discount is
+     NOT applied to the payable amount and no supplier confirms a discounted fare,
+     so no discounted amount is shown here. */
+  /* CAPABILITY-AWARE VISIBILITY. The selector is shown ONLY for categories the
+     backend reports available in the current mode (``ctx.specialFares``, an array
+     of category ids filled by bkfLoadSpecialFares). When the product is disabled,
+     nothing is available, the capability has not loaded yet, or the fetch failed,
+     ``ctx.specialFares`` is empty/undefined and NO selector renders — so an
+     ordinary booking always works. The backend stays authoritative: this only
+     decides visibility, never eligibility or price, and v1 only ever considers
+     Student/Senior (corporate / armed-forces / marine / unverified-live are never
+     offered). */
+  const _SF_LABELS = { student: 'Student (demo)', senior: 'Senior citizen (demo)' };
+
+  function bkfSpecialFareField(i, ctx) {
+    const avail = (Array.isArray(ctx.specialFares) ? ctx.specialFares : [])
+      .filter(c => c === 'student' || c === 'senior');
+    if (!avail.length) return '';                 // disabled / unavailable / not loaded → no selector
+    const p = `p${i}_`;
+    const prev = (ctx.passengers && ctx.passengers[i]) || {};
+    const cur = prev.specialFareCategory || '';
+    const opt = (v, label) => `<option value="${esc(v)}"${cur === v ? ' selected' : ''}>${esc(label)}</option>`;
+    const options = [opt('', 'Regular fare')]
+      .concat(avail.map(v => opt(v, _SF_LABELS[v] || v))).join('');
+    return `<div class="bkf-sf" data-sfcat="${i}">
+      <label class="bkf-sf-label" for="${p}sfcat">Special fare
+        <span class="bkf-sf-tag">Demonstration only</span></label>
+      <select id="${p}sfcat" name="${p}sfcat" class="bkf-sf-select">${options}</select>
+      <p class="bkf-sf-note">Eligibility is checked from this passenger's date of birth. Special fares are a
+        demonstration — any illustrative discount is <b>not</b> applied to the amount you pay, and no
+        supplier has confirmed a discounted fare. Leave on <b>Regular fare</b> for an ordinary booking.</p>
+    </div>`;
+  }
+
+  /* Fetch the customer-facing Special Fares availability ONCE per flow and repaint
+     the Traveller step so the (capability-aware) selector appears. Fail-safe: any
+     error or missing API leaves ctx.specialFares = [] so ordinary booking is never
+     blocked. Only Student/Senior are ever kept. */
+  let _sfPending = false;
+  function bkfLoadSpecialFares(ctx) {
+    if (!ctx || ctx.specialFares !== undefined || _sfPending) return;
+    if (typeof BookingApi === 'undefined' || typeof BookingApi.specialFareCategories !== 'function') {
+      ctx.specialFares = []; return;
+    }
+    _sfPending = true;
+    BookingApi.specialFareCategories().then(data => {
+      _sfPending = false;
+      const cats = (data && Array.isArray(data.categories)) ? data.categories : [];
+      ctx.specialFares = cats
+        .filter(c => c && c.available && (c.category === 'student' || c.category === 'senior'))
+        .map(c => c.category);
+      if (ctx.specialFares.length) bkfSpecialFaresRepaint();
+    }).catch(() => { _sfPending = false; ctx.specialFares = []; });
+  }
+
+  function bkfSpecialFaresRepaint() {
+    const ctx = (typeof BookingFlow !== 'undefined') ? BookingFlow.context : null;
+    const root = document.getElementById('bkMain');
+    if (!ctx || !root || !root.querySelector('.bkf-pax') || typeof BookingFlow === 'undefined') return;
+    let focus = null;
+    try { focus = bkfCaptureFocus(root); } catch { /* focus is a nicety */ }
+    try { readInto(ctx, root); } catch { /* keep the repaint resilient */ }
+    BookingFlow.repaint();
+    if (focus) { try { bkfRestoreFocus(document.getElementById('bkMain'), focus); } catch { /* ditto */ } }
+  }
+
   function bkfPaxCard(i, ctx, o) {
     const p = `p${i}_`;
     const kind = String((ctx.paxKinds || [])[i] || 'Adult');
@@ -1969,6 +2044,7 @@ const BookingProducts = (function () {
         <div class="bkf-pax-body">
           ${bkfSavedPickerHtml(i)}
           <div class="bkf-grid">${fields}</div>
+          ${bkfSpecialFareField(i, ctx)}
           ${passport}
         </div>
       </div>`;
@@ -2646,8 +2722,36 @@ const BookingProducts = (function () {
       ${bkfRvTravellerHtml(ctx, edit)}
       ${bkfRvSeatsHtml(ctx, segs, edit, fold)}
       ${bkfRvAddonsHtml(ctx, segs, edit, fold)}
+      ${bkfRvGstHtml(ctx, edit)}
       ${bkfRvInfoHtml(ctx)}
     </div>`;
+  }
+
+  /** The GST business-invoice party on the Review screen. Shown only when the
+   *  traveller supplied a GSTIN on Traveller Details (captured into ctx.gst);
+   *  a personal booking has no ctx.gst and this draws nothing. The GSTIN and
+   *  company name are what print on the tax invoice, so a business traveller
+   *  can confirm them here before paying rather than only on the e-ticket. */
+  function bkfRvGstHtml(ctx, edit) {
+    const g = ctx.gst;
+    if (!g || !g.gst_number) return '';
+    const field = (k, v) => v
+      ? `<div class="bkf-gstrv-field"><span>${esc(k)}</span><b>${esc(v)}</b></div>` : '';
+    return `
+      <section class="bkf-card bkf-rvcard">
+        <div class="bkf-card-head">
+          <h3 class="bkf-rvtitle">${bkfIc('tag')}<span>GST details</span></h3>
+          ${edit('travellers', 'GST details')}
+        </div>
+        <div class="bkf-card-body">
+          <div class="bkf-gstrv">
+            ${field('GSTIN', g.gst_number)}${field('Company', g.company_name)}
+            ${field('Address', g.company_address)}${field('Email', g.company_email)}
+            ${field('Contact', g.company_contact)}
+          </div>
+          <p class="bkf-gstrv-note">This GSTIN and company name will appear on your tax invoice.</p>
+        </div>
+      </section>`;
   }
 
   function bkfRvTravellerHtml(ctx, edit) {
@@ -3305,6 +3409,9 @@ const BookingProducts = (function () {
       issuing_country: p.issuingCountry || null,
       frequent_flyer_airline: p.frequentFlyerAirline || null,
       frequent_flyer_number: p.frequentFlyer || null,
+      /* Product D: only the chosen category name is sent; never a client price,
+         discount, eligibility decision or supplier reference. '' → null (regular). */
+      special_fare_category: p.specialFareCategory || null,
       /* Live-supplier (TBO) fields — null for a demo booking. The server stores
          them and, for a supplier offer, refuses the booking when the offer's
          FareQuote flags require one that is missing (plus the lead's address). */
