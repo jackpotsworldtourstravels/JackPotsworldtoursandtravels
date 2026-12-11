@@ -65,10 +65,30 @@
      event rather than through requestAnimationFrame: the card flips on the
      same frame the slot crosses the line, and a page whose frames are
      throttled (a background tab) still ends up in the right state. */
+  /* THE SIGNATURE FLOW (<body data-card-open>) shows the card OPEN in the
+     hero as "Modify search". It pins only once the page has scrolled past ALL
+     of it, folding to the same one-line bar as it does, and opens again in
+     place when the page comes back up to it. Edit on the pinned bar releases
+     it and brings the page to the open card (the click handler below);
+     `editing` keeps it from re-pinning while that scroll is under way. */
+  const keepOpen = () => document.body.hasAttribute('data-card-open');
+  const fold = on => { if (typeof BookingCard !== 'undefined' && BookingCard.setCollapsed) BookingCard.setCollapsed(on); };
+  let editing = false;
+  function paintOpen(c, hidden, booking) {
+    if (!c || hidden || booking) { if (stuck) { release(); fold(false); } return; }
+    const past = dock.getBoundingClientRect().bottom <= pinLine();
+    if (!past) { editing = false; if (stuck) { release(); fold(false); } return; }
+    if (editing) return;
+    if (!stuck) { pin(); fold(true); }
+    else if (!c.classList.contains('is-collapsed')) { editing = true; release(); return; }
+    measure();
+  }
+
   function paint() {
     const c = card();
     const hidden = dock.offsetParent === null && !stuck;   // hero not displayed
     const booking = document.body.classList.contains('bk-inpage');
+    if (keepOpen()) { paintOpen(c, hidden, booking); return; }
     const open = !!c && !c.classList.contains('is-collapsed');
     if (!c || hidden || booking || open) { release(); return; }
     if (dock.getBoundingClientRect().top <= pinLine()) pin(); else release();
@@ -88,7 +108,8 @@
   /* Edit while pinned: BookingCard has already opened the editor in place.
      Bring the page to it, so the editor is reachable at any card height. */
   dock.addEventListener('click', (e) => {
-    if (!stuck || !e.target.closest('[data-search-strip]')) return;
+    if (!e.target.closest('[data-search-strip]')) return;
+    if (!stuck && !(keepOpen() && editing)) return;
     setTimeout(() => {
       const c = card();
       if (!c || c.classList.contains('is-collapsed')) return;

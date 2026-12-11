@@ -20,14 +20,17 @@ from sqlalchemy.orm import Session
 import logging
 
 from app.auth.customer_deps import get_current_customer
+from app.auth.rate_limit import limiter
 from app.database.session import get_db
-from app.models_customer import Customer
+from app.models_customer import Customer, CustomerBookingStatus
+from app.services import booking_confirmation_service
 from app.schemas.customer_booking import (
     FlightCheckoutRequest,
     FlightCheckoutResponse,
     FlightReconcileRequest,
     FlightReconcileResponse,
     BookingCreate,
+    MultiSegmentBookingCreate,
     CouponOffer,
     BookingResponse,
     CouponValidateRequest,
@@ -43,13 +46,16 @@ from app.services import payment_verification_flight_service as verify_flight
 from app.services import payments as payment_providers
 from app.services import customer_catalog_service as catalog
 from app.services import customer_pricing_service as pricing
+from app.services import customer_markup_service as markup
 from app.services import flight_supplier_service as flight_supplier
-from app.integrations.duffel.exceptions import (
-    DuffelAPIError,
-    DuffelNotConfigured,
-    DuffelTimeout,
-    DuffelTransportError,
+from app.services import service_registry_service as registry
+from app.integrations.tbo.exceptions import (
+    TBOAPIError,
+    TBONotConfigured,
+    TBOTimeout,
+    TBOTransportError,
 )
+from app.services import hotel_supplier_service
 
 router = APIRouter(prefix="/api/customer", tags=["customer-bookings"])
 
@@ -61,13 +67,14 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 @router.get(
     "/flights/search",
+    dependencies=[Depends(registry.require_service_available("flights"))],
     summary="Search flights with the active supplier",
     description=(
         "Public. Returns ``{provider, currency, results}`` where ``results`` are internal "
         "flight objects.\n\n"
         "With ``FLIGHT_SUPPLIER=demo`` (the default) flights are served client-side from the "
-        "sample set and this route returns an empty envelope. With ``FLIGHT_SUPPLIER=duffel`` it "
-        "searches Duffel TEST MODE and normalises the offers. ``currency`` is the supplier's own "
+        "sample set and this route returns an empty envelope. With ``FLIGHT_SUPPLIER=tbo`` it "
+        "searches TBO and normalises the offers. ``currency`` is the supplier's own "
         "currency, surfaced without any assumption of INR."
     ),
 )
@@ -81,14 +88,32 @@ def search_flights(request: Request):
     params = dict(request.query_params)
     try:
         return flight_supplier.search_flights(params)
-    except DuffelNotConfigured as exc:
+    except TBONotConfigured as exc:
         raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
     except ValueError as exc:
         raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
-    except DuffelTimeout as exc:
+    except TBOTimeout as exc:
         raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, str(exc))
-    except (DuffelAPIError, DuffelTransportError) as exc:
+    except (TBOAPIError, TBOTransportError) as exc:
         raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
+
+
+@router.get(
+    "/suppliers",
+    summary="Which supplier is serving flights and hotels",
+    description=(
+        "Public. Returns ``{flights, hotels}`` naming the ACTIVE provider for each product "
+        "(``demo``/``tbo``/``mock`` for flights; ``catalogue``/``tbo``/``mock`` for "
+        "hotels). The frontend reads this once to decide whether to call a live supplier search "
+        "or fall back to its sample/catalogue path. Only the provider NAME is exposed — never a "
+        "credential, token or host — so it is safe for an unauthenticated page."
+    ),
+)
+def get_active_suppliers():
+    return {
+        "flights": flight_supplier.active_provider(),
+        "hotels": hotel_supplier_service.active_provider(),
+    }
 
 
 @router.get(
@@ -199,6 +224,19 @@ def list_coupons(product_type: str = Query("flight"), db: Session = Depends(get_
     return pricing.available_coupons(db, product_type=product_type)
 
 
+@router.get(
+    "/pricing/config",
+    summary="Live markup + festival pricing config",
+    description=(
+        "Public. The active per-service supplier markup and any running festival discount, so "
+        "the site can price a listing card the SAME way the server prices its quote — a card and "
+        "its checkout never disagree. Empty config means no markup and no discount."
+    ),
+)
+def pricing_config(db: Session = Depends(get_db)):
+    return markup.config_snapshot(db)
+
+
 @router.post(
     "/coupons/validate",
     response_model=CouponValidateResponse,
@@ -215,12 +253,16 @@ def validate_coupon(payload: CouponValidateRequest, db: Session = Depends(get_db
     )
     mult = pricing.cabin_multiplier(payload.flight.cabin_class)
     paying = max(1, len([t for t in payload.passenger_types if t != "infant"]))
-    amount = pricing._money(base_fare * mult * paying)
+    supplier_base = pricing._money(base_fare * mult * paying)
+    # The coupon is checked against the fare the customer actually pays — after
+    # the supplier markup and any festival discount — exactly as quote() does.
+    amount = markup.apply(db, service="flight", base=supplier_base)["final"]
 
     try:
         discount, coupon = pricing.validate_coupon(
             db, payload.code, product_type="flight",
             is_international=payload.flight.is_international, amount=amount,
+            airline=pricing.flight_carrier(payload.flight.flight_number),
         )
     except pricing.PricingError as exc:
         return CouponValidateResponse(
@@ -239,6 +281,7 @@ def validate_coupon(payload: CouponValidateRequest, db: Session = Depends(get_db
 # ---------------------------------------------------------------------------
 @router.post(
     "/bookings",
+    dependencies=[Depends(registry.require_service_available("flights"))],
     response_model=BookingResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a booking",
@@ -277,6 +320,61 @@ def create_booking(
         title="Booking confirmed",
         message=f"Your {booking.airline} {booking.flight_number} booking "
                 f"({booking.booking_ref}) has been recorded.",
+        related_ref=booking.booking_ref,
+    )
+    db.commit()
+    db.refresh(booking)
+    return booking
+
+
+@router.post(
+    "/bookings/multi-segment",
+    dependencies=[Depends(registry.require_service_available("flights"))],
+    response_model=BookingResponse,
+    status_code=status.HTTP_201_CREATED,
+    summary="Create a round-trip or multi-city booking",
+    description=(
+        "Requires a customer session. Creates ONE booking that owns one or more "
+        "flight segments — a round trip is two segments, a multi-city journey is "
+        "three or more. A single segment is accepted and behaves exactly like the "
+        "one-way `POST /bookings`.\n\n"
+        "**No prices are read from the request.** Every segment is repriced on the "
+        "server from its `flight_key` / `flight_number`, and the booking's "
+        "`total_amount` is the SUM of the per-segment totals. Payment later confirms "
+        "the booking only when the captured amount equals that total across ALL "
+        "segments, through the same verifier the one-way flow uses.\n\n"
+        "The response carries the booking id, its `journey_type`, and the full "
+        "ordered `segments` list."
+    ),
+    responses={400: {"description": "A validation, pricing or availability problem, named."}},
+)
+def create_multi_segment_booking(
+    request: Request,
+    payload: MultiSegmentBookingCreate,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+):
+    try:
+        booking = bookings.create_multi_segment_booking(db, customer, payload.model_dump())
+    except bookings.BookingError as exc:
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc)) from exc
+
+    customer_audit_service.log(
+        db, customer, "Booking created", module="Bookings",
+        description=(
+            f"{booking.booking_ref} — {booking.journey_type} "
+            f"{booking.origin_code}→{booking.destination_code} "
+            f"({len(booking.segments)} segment(s))"
+        ),
+        meta=activity_service.request_context(request),
+    )
+    acct.notify(
+        db, customer.customer_id, "booking_created",
+        title="Booking confirmed",
+        message=(
+            f"Your {booking.journey_type.replace('_', '-')} booking "
+            f"({booking.booking_ref}) with {len(booking.segments)} flight(s) has been recorded."
+        ),
         related_ref=booking.booking_ref,
     )
     db.commit()
@@ -615,3 +713,41 @@ def reconcile_flight_payment(
             else None
         ),
     )
+
+
+@router.post(
+    "/bookings/{booking_ref}/resend-confirmation",
+    summary="Resend my flight booking confirmation (email/SMS)",
+    description=(
+        "Requires a customer session. Re-queues the confirmation for a flight booking the caller "
+        "OWNS and that is confirmed; the existing best-effort sweep delivers it, recomposed from "
+        "the booking's current state and the customer's current contact details. Rate-limited. "
+        "404 for a reference that is not this customer's; 409 if the booking is not confirmed yet."
+    ),
+    responses={404: {"description": "Booking not found."},
+               409: {"description": "Booking is not confirmed."}},
+)
+@limiter.limit("5/hour")
+def resend_flight_confirmation(
+    request: Request,
+    booking_ref: str,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+):
+    booking = bookings.get_owned(db, customer, booking_ref)
+    if booking is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found.")
+    if booking.status not in (CustomerBookingStatus.CONFIRMED.value, CustomerBookingStatus.COMPLETED.value):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This booking is not confirmed yet, so there is no confirmation to resend.",
+        )
+    rows = booking_confirmation_service.resend(db, booking, "flight")
+    customer_audit_service.log(
+        db, customer, "Booking confirmation resend requested", module="Bookings",
+        description=f"{booking.booking_ref} confirmation re-queued ({len(rows)} channel(s))",
+        meta=activity_service.request_context(request),
+    )
+    db.commit()
+    return {"booking_ref": booking.booking_ref, "queued": len(rows),
+            "channels": sorted({r.channel for r in rows})}

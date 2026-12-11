@@ -205,7 +205,7 @@ check(CODES !== '' && SPLIT !== '', 'COUNTRY_CODES and bkfSplitProfilePhone exis
   check(/if \(o\.savedTravellers\) checkSavedTravellers\(\);/.test(BP), 'the saved list is fetched only for opted-in steps');
   check(/\.bk-pax-body \.bkf-saved select/.test(CSS), 'the picker has styling on pages that do not load booking-ref.css');
   check(!/tick "Save to my profile"[^\n]*\n[^\n]*\n[^\n]*package/.test(BP) &&
-        /add them under Saved Travellers in your account/.test(BP), 'the package empty state does not promise a checkbox it lacks');
+        /add them under Saved Travelers in your account/.test(BP), 'the package empty state does not promise a checkbox it lacks');
 
   /* Picking fills ONLY the chosen passenger, names separately, on the legacy card's own ids. */
   const NAT = (/const BKF_NATIONALITY_ADJ = \{[\s\S]*?\n  \};/.exec(BP) || [''])[0];
@@ -247,8 +247,12 @@ check(CODES !== '' && SPLIT !== '', 'COUNTRY_CODES and bkfSplitProfilePhone exis
   check(dom.els.p1_middle.value === '' && dom.els.p1_first.value === 'Ravi', 'package pick: a traveller with no middle name clears the previous one');
   check(dom.els.p1_ppno.value === '', 'domestic package pick writes no passport fields');
 
-  /* Draft round-trip: readInto reads the Middle box, and restore writes it back. */
+  /* Draft round-trip: readInto reads the Middle box, and restore writes it back.
+     readInto also calls readGstInto (the optional GST block capture), so that
+     helper is extracted alongside it — exactly as both are defined together in
+     the source. It no-ops here because this root has no #bkGstToggle. */
   const READ = extractFn(BP, 'function readInto(');
+  const READGST = extractFn(BP, 'function readGstInto(');
   {
     const els = {};
     for (const i of [0, 1]) for (const s of ['title', 'first', 'middle', 'last', 'gender', 'dob', 'nat', 'ppno', 'ppexp', 'ppiss', 'ffair', 'ff', 'ccode', 'mobile', 'email'])
@@ -257,7 +261,7 @@ check(CODES !== '' && SPLIT !== '', 'COUNTRY_CODES and bkfSplitProfilePhone exis
     els.p1_first.value = 'Ravi'; els.p1_middle.value = ''; els.p1_last.value = 'Rao';
     const root = { querySelector: sel => (sel === '#bkSaveTravellers' ? null : els[sel.slice(1)] || null) };
     const ctx = { paxKinds: ['Adult', 'Adult'] };
-    const sbx = sandbox(`${READ}\nglobalThis.read = readInto;`); sbx.read(ctx, root);
+    const sbx = sandbox(`${READ}\n${READGST}\nglobalThis.read = readInto;`); sbx.read(ctx, root);
     check(ctx.passengers[0].first === 'Asha' && ctx.passengers[0].middle === 'Kumari' && ctx.passengers[0].last === 'Rao',
       'the draft holds first, middle and last separately');
     check(ctx.passengers[1].middle === '' && ctx.passengers[1].first === 'Ravi', 'each passenger keeps their own middle name');
@@ -338,6 +342,8 @@ check(CODES !== '' && SPLIT !== '', 'COUNTRY_CODES and bkfSplitProfilePhone exis
   const READ = extractFn(AC, 'function readTravellerForm(');
   const OPEN = extractFn(AC, 'function openTravellerForm(');
   const ROW = extractFn(AC, 'function travellerRowHtml(');
+  const SYNC = extractFn(AC, 'function syncTravellerTypeUi(');
+  const DOBERR = extractFn(AC, 'function showTravellerDobError(');
   const fields = {};
   const doc = {
     getElementById: id => ({
@@ -348,16 +354,18 @@ check(CODES !== '' && SPLIT !== '', 'COUNTRY_CODES and bkfSplitProfilePhone exis
   };
   const sb = { document: doc, escapeHtml: s => String(s), maskPassport: s => s, JPIcon: undefined };
   vm.createContext(sb);
-  vm.runInContext(`${READ}\n${OPEN}\n${ROW}\nglobalThis.read=readTravellerForm;globalThis.open=openTravellerForm;globalThis.row=travellerRowHtml;`, sb);
+  vm.runInContext(`${READ}\n${OPEN}\n${ROW}\n${SYNC}\n${DOBERR}\nglobalThis.read=readTravellerForm;globalThis.open=openTravellerForm;globalThis.row=travellerRowHtml;`, sb);
 
-  sb.open({ customer_traveller_id: 7, first_name: 'Asha', middle_name: 'Kumari', last_name: 'Rao',
+  sb.open({ customer_traveller_id: 7, traveller_type: 'child', first_name: 'Asha', middle_name: 'Kumari', last_name: 'Rao',
             mobile: '+919000000001', email: 'own@example.com' });
+  check(fields.acctTravellerType === 'child', 'editing keeps the saved traveler type');
   check(fields.acctTravellerFirst === 'Asha' && fields.acctTravellerMiddle === 'Kumari' && fields.acctTravellerLast === 'Rao',
     'editing populates first, middle and last into their own boxes');
   check(fields.acctTravellerMobile === '+919000000001' && fields.acctTravellerEmail === 'own@example.com', 'editing populates the traveller phone and email');
   const payload = sb.read();
   check(payload.first_name === 'Asha' && payload.middle_name === 'Kumari' && payload.last_name === 'Rao', 'the form posts the three names apart');
   check(payload.mobile === '+919000000001' && payload.email === 'own@example.com', 'the form posts the traveller phone and email');
+  check(payload.traveller_type === 'child', 'the form posts the traveler type');
   fields.acctTravellerMiddle = ''; fields.acctTravellerMobile = ''; fields.acctTravellerEmail = '';
   const cleared = sb.read();
   check(cleared.middle_name === null && cleared.mobile === null && cleared.email === null, 'an emptied box is sent as an explicit null (clear)');

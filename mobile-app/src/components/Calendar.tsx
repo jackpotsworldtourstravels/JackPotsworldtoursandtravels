@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useMemo, useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { buildMonthGrid, shiftMonth } from '@/features/search/calendar';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, themedStyles } from '@/theme';
 import {
   WEEKDAY_LABELS,
   formatMonthYear,
@@ -55,9 +55,9 @@ export function Calendar({ value, min, max, onSelect, today = toISODate(new Date
           accessibilityState={{ disabled: !canGoBack }}
           style={[styles.arrow, !canGoBack && styles.arrowOff]}
         >
-          <Ionicons name="chevron-back" size={22} color={colors.navy800} />
+          <Ionicons name="chevron-back" size={22} color={colors.navyInk} />
         </Pressable>
-        <Text variant="title" color="navy800" accessibilityRole="header" accessibilityLiveRegion="polite">
+        <Text variant="title" color="navyInk" accessibilityRole="header" accessibilityLiveRegion="polite">
           {formatMonthYear(view.year, view.month)}
         </Text>
         <Pressable
@@ -68,7 +68,7 @@ export function Calendar({ value, min, max, onSelect, today = toISODate(new Date
           accessibilityState={{ disabled: !canGoForward }}
           style={[styles.arrow, !canGoForward && styles.arrowOff]}
         >
-          <Ionicons name="chevron-forward" size={22} color={colors.navy800} />
+          <Ionicons name="chevron-forward" size={22} color={colors.navyInk} />
         </Pressable>
       </View>
 
@@ -126,7 +126,7 @@ export function Calendar({ value, min, max, onSelect, today = toISODate(new Date
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: { gap: spacing.s1 },
   nav: { flexDirection: 'row', alignItems: 'center', justifyContent: 'space-between', marginBottom: spacing.s2 },
   arrow: { width: 44, height: 44, alignItems: 'center', justifyContent: 'center', borderRadius: radius.pill },
@@ -134,7 +134,7 @@ const styles = StyleSheet.create({
   row: { flexDirection: 'row' },
   cell: { flex: 1, alignItems: 'center', justifyContent: 'center', minHeight: 44 },
   day: { width: 40, height: 40, borderRadius: radius.pill, alignItems: 'center', justifyContent: 'center' },
-  daySelected: { backgroundColor: colors.navy800 },
+  daySelected: { backgroundColor: colors.navyInk },
   dayToday: { borderWidth: 1.5, borderColor: colors.goldInk },
   dayDisabled: { opacity: 0.35 },
-});
+}));

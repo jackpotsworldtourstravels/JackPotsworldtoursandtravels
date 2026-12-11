@@ -21,7 +21,89 @@ const MyBookings = (function () {
   }
 
   let rows = [];
+  let serverRows = [];   // the last list the server returned (bookings + insurance)
+  let signedInNow = false;
   let filter = 'all';
+
+  /* CAB BOOKINGS come from the cab API (/api/customer/cab-bookings), not
+     BookingStore: cabs have their own tables, checkout and cancellation. They
+     are listed here beside the other bookings so a traveller finds every trip
+     in one place. Details, the driver, cancellation and the refund live on the
+     cab page itself, which every card links to. Payment goes through
+     BookingPay (kind 'cab') on that page, so the server decides what is paid. */
+  const CAB_DONE = ['completed', 'no_show'];
+  const CAB_STATUS = { pending: 'Pending', confirmed: 'Confirmed', driver_assigned: 'Driver assigned',
+    on_trip: 'On trip', completed: 'Completed', cancelled: 'Cancelled', no_show: 'No show' };
+  const CAB_TRIP = { oneway: 'One way', round: 'Round trip', rental: 'Local rental', airport: 'Airport transfer' };
+  const CAB_PAY = { captured: 'Paid', refunded: 'Refunded', failed: 'Payment failed', expired: 'Payment expired',
+    cancelled: 'Payment cancelled', processing: 'Payment processing', authorized: 'Payment processing' };
+  let cabServerRows = [];
+  async function cabBookings() {
+    if (typeof BookingApi === 'undefined' || !BookingApi.listCabBookings) return [];
+    const list = await BookingApi.listCabBookings();
+    return (Array.isArray(list) ? list : []).map(b => {
+      const from = (b.pickup && b.pickup.name) || '—';
+      const to = b.trip_type === 'rental' ? 'Local rental' : ((b.drop && b.drop.name) || '—');
+      const pay = b.payment ? (CAB_PAY[b.payment.status] || '') : '';
+      return {
+        id: 'cab:' + b.booking_ref, kind: 'cab', kindLabel: 'Cab', icon: 'cabs', demo: false,
+        ref: b.booking_ref, cabStatus: b.status,
+        title: from + ' → ' + to,
+        subtitle: [CAB_TRIP[b.trip_type] || b.trip_type, b.car && b.car.model_name, pay].filter(Boolean).join(' · '),
+        travelDate: String(b.pickup_at || '').slice(0, 10),
+        passengers: Array.from({ length: +b.passengers || 1 }, () => ({})),
+        bookedAt: b.created_at,
+        status: CAB_STATUS[b.status] || b.status,
+        total: (b.fare && b.fare.total) || 0,
+        href: '/cabs#/bookings/' + encodeURIComponent(b.booking_ref),
+        payHref: '/cabs#/pay/' + encodeURIComponent(b.booking_ref),
+      };
+    });
+  }
+  function mergeRows() {
+    rows = (signedInNow ? serverRows.concat(cabServerRows) : [])
+      .sort((x, y) => String(y.bookedAt || '').localeCompare(String(x.bookedAt || '')));
+  }
+
+  /* TRAVEL INSURANCE lives in its own API (backend/app/routers/insurance.py),
+     not in BookingStore, so its policies are fetched here and shown as cards
+     of kind 'insurance'. They have no ticket, payment or cancel flow on this
+     page: the card offers the policy PDF, and changes go through support. */
+  const INS_API_BASE = (['localhost', '127.0.0.1'].includes(location.hostname)
+                     && ['5500', '5501', '8420', '8425'].includes(location.port)) ? 'http://127.0.0.1:8000' : '';
+  const INS_STATUS = { ISSUED: 'Confirmed', PAID: 'Processing', QUOTED: 'Pending', NEW: 'Pending', CANCELLED: 'Cancelled' };
+  function customerHeaders() {
+    try {
+      const a = typeof getCustomerAuth === 'function' ? getCustomerAuth() : null;
+      return a && a.access ? { Authorization: `Bearer ${a.access}` } : {};
+    } catch (e) { return {}; }
+  }
+  async function insurancePolicies() {
+    const res = await axios.get(`${INS_API_BASE}/api/customer/insurance/policies`, { headers: customerHeaders() });
+    return res.data.map(p => ({
+      id: 'ins:' + p.enquiry_reference, kind: 'insurance', kindLabel: 'Travel Insurance', icon: 'insurance',
+      insRef: p.enquiry_reference, ref: p.booking_reference || p.enquiry_reference,
+      title: `${p.destination} travel insurance`,
+      subtitle: [p.insurer && p.plan_name ? `${p.insurer} · ${p.plan_name}` : '', p.sum_insured ? `${p.sum_insured} medical cover` : '']
+        .filter(Boolean).join(' · '),
+      travelDate: p.start_date, endDate: p.end_date, passengers: Array.from({ length: p.number_of_travellers }, () => ({})),
+      bookedAt: p.created_at, status: INS_STATUS[p.status] || p.status, total: p.total_premium,
+      policyNo: p.policy_number, hasPdf: p.status === 'ISSUED', demo: false,
+    }));
+  }
+  async function insurancePdf(b, btn) {
+    btn.disabled = true;
+    try {
+      const res = await axios.get(`${INS_API_BASE}/api/customer/insurance/policies/${encodeURIComponent(b.insRef)}/pdf`,
+        { headers: customerHeaders(), responseType: 'blob' });
+      const url = URL.createObjectURL(res.data);
+      const a = document.createElement('a'); a.href = url; a.download = `${String(b.policyNo || b.ref).replace(/\//g, '-')}.pdf`;
+      document.body.appendChild(a); a.click(); a.remove(); setTimeout(() => URL.revokeObjectURL(url), 2000);
+    } catch (err) {
+      showToast('We could not download this policy right now. Please try again.');
+    }
+    btn.disabled = false;
+  }
 
   /* WHICH BOOKINGS CAN STILL BE PAID.
      A booking only reaches this page unpaid when no gateway was available at
@@ -104,8 +186,13 @@ const MyBookings = (function () {
      ===================================================================== */
   const today = () => new Date().toISOString().slice(0, 10);
   const isCancelled = b => /^cancel/i.test(String(b.status || ''));
-  const isPast = b => !!b.travelDate && String(b.travelDate).slice(0, 10) < today();
-  const needsPay = b => payable(b);
+  /* A cab is past when the trip is finished, not when its date has gone: a
+     ride booked for this morning that is still on its way is not "past". */
+  const isPast = b => b.kind === 'cab' ? CAB_DONE.indexOf(b.cabStatus) !== -1
+    : !!b.travelDate && String(b.travelDate).slice(0, 10) < today();
+  /* A cab is paid on the cab page (BookingPay, kind 'cab'); an unpaid cab
+     booking the server still holds counts as awaiting payment here. */
+  const needsPay = b => b.kind === 'cab' ? b.cabStatus === 'pending' : payable(b);
   const isUpcoming = b => !isCancelled(b) && !isPast(b);
 
   /* status -> the tone a traveller should read it in. Pending is gold
@@ -114,6 +201,7 @@ const MyBookings = (function () {
   function tone(b) {
     const s = String(b.status || '').toLowerCase();
     if (isCancelled(b)) return 'cancelled';
+    if (b.kind === 'cab') return b.cabStatus === 'pending' || b.cabStatus === 'no_show' ? 'wait' : 'ok';
     if (s === 'confirmed' || s === 'completed' || s === 'ticketed') return 'ok';
     return 'wait';
   }
@@ -140,7 +228,8 @@ const MyBookings = (function () {
   function card(b) {
     const t = tone(b);
     const cancelled = isCancelled(b);
-    const when = cancelled ? '' : whenWord(daysUntil(b.travelDate));
+    /* Not for a finished trip either: a cab completed early would still read "Tomorrow". */
+    const when = cancelled || isPast(b) ? '' : whenWord(daysUntil(b.travelDate));
     return `<article class="mb-card mbc is-${t}">
       <div class="mbc-kind">${icon(b.icon || 'flights')}<span>${esc(b.kindLabel || b.kind)}</span></div>
 
@@ -151,7 +240,9 @@ const MyBookings = (function () {
         <dl class="mbc-facts">
           <div><dt>Reference</dt><dd>${esc(b.ref || b.id)}</dd></div>
           ${b.pnr ? `<div><dt>PNR</dt><dd>${esc(b.pnr)}</dd></div>` : ''}
-          <div><dt>Travel date</dt><dd>${esc(fmt(b.travelDate))}</dd></div>
+          ${b.policyNo ? `<div><dt>Policy no.</dt><dd>${esc(b.policyNo)}</dd></div>` : ''}
+          ${b.refund ? `<div><dt>Refund</dt><dd>${esc(b.refund)}</dd></div>` : ''}
+          <div><dt>${b.kind === 'insurance' ? 'Cover' : b.kind === 'cab' ? 'Pickup' : 'Travel date'}</dt><dd>${esc(fmt(b.travelDate))}${b.endDate ? ' – ' + esc(fmt(b.endDate)) : ''}</dd></div>
           <div><dt>Travellers</dt><dd>${esc((b.passengers || []).length || 1)}</dd></div>
           ${b.bookedAt ? `<div><dt>Booked</dt><dd>${esc(fmt(b.bookedAt))}</dd></div>` : ''}
         </dl>
@@ -161,12 +252,20 @@ const MyBookings = (function () {
         <span class="mbc-status is-${t}">${esc(b.status)}</span>
         <b class="mbc-total">${esc(money(b.total))}</b>
         <div class="mbc-actions">
+          ${b.kind === 'cab'
+            ? (b.cabStatus === 'pending' && !cancelled
+              ? `<a class="ds-btn ds-btn--primary ds-btn--sm" href="${esc(b.payHref)}">Complete payment</a>
+                 <a class="mbc-link" href="${esc(b.href)}">Details</a>`
+              : `<a class="ds-btn ds-btn--primary ds-btn--sm" href="${esc(b.href)}">${cancelled || isPast(b) ? 'View details' : 'Manage booking'}</a>`)
+          : b.kind === 'insurance' ? (b.hasPdf
+            ? `<button type="button" class="ds-btn ds-btn--primary ds-btn--sm" data-mb="inspdf" data-id="${esc(b.id)}">Policy PDF</button>`
+            : `<span class="mb-unpayable">${cancelled ? 'Cancelled' : 'Policy being issued'}</span>`) : `
           ${payable(b)
             ? `<button type="button" class="ds-btn ds-btn--primary ds-btn--sm" data-mb="pay" data-id="${esc(b.id)}">Pay now</button>`
             : (unpayableReason(b) ? `<span class="mb-unpayable">${esc(unpayableReason(b))}</span>` : '')}
           <button type="button" class="mbc-link" data-mb="view" data-id="${esc(b.id)}">Details</button>
           <button type="button" class="mbc-link" data-mb="ticket" data-id="${esc(b.id)}">Ticket</button>
-          ${cancelled ? '' : `<button type="button" class="mbc-link is-danger" data-mb="cancel" data-id="${esc(b.id)}">Cancel</button>`}
+          ${cancelled ? '' : `<button type="button" class="mbc-link is-danger" data-mb="cancel" data-id="${esc(b.id)}">Cancel</button>`}`}
         </div>
       </div>
     </article>`;
@@ -249,7 +348,7 @@ const MyBookings = (function () {
     const host = document.getElementById('mbTabs');
     if (!host) return;
     const kinds = [['all', 'All products']].concat(
-      Object.entries(BookingStore.KINDS).map(([k, v]) => [k, v.label + 's']));
+      Object.entries(BookingStore.KINDS).map(([k, v]) => [k, v.label + 's']), [['insurance', 'Travel insurance'], ['cab', 'Cabs']]);
     const chips = kinds.map(([k, label]) => {
       const n = k === 'all' ? rows.length : rows.filter(b => b.kind === k).length;
       /* A filter that can only ever show nothing is noise — hide empty ones. */
@@ -268,8 +367,11 @@ const MyBookings = (function () {
   async function refresh() {
     const host = document.getElementById('mbList');
     const signedIn = typeof BookingApi !== 'undefined' && BookingApi.isSignedIn();
+    signedInNow = signedIn;
+    const note = document.getElementById('mbNote');
     if (!signedIn) {
-      rows = [];
+      serverRows = []; cabServerRows = [];
+      mergeRows();
       paintHero(); renderSegments(); renderTabs();
       if (host) state(host, { kind: 'expired', kicker: 'Signed out', title: 'Sign in to see your bookings',
         body: 'Your bookings are kept with your account, so they are the same on every device.',
@@ -278,7 +380,20 @@ const MyBookings = (function () {
     }
     if (host && typeof DS !== 'undefined' && !rows.length) DS.skeleton(host, 'row', 3);
     try {
-      rows = (await BookingStore.list()).filter(b => b.demo === false);
+      const [bookings, policies, cabs] = await Promise.all([
+        BookingStore.list(),
+        /* Insurance is a separate service: if it fails, show the bookings anyway. */
+        insurancePolicies().catch(() => []),
+        /* So are cabs. A failure is said, not hidden behind an empty list. */
+        cabBookings().catch(() => null),
+      ]);
+      cabServerRows = cabs || [];
+      serverRows = bookings.filter(b => b.demo === false).concat(policies);
+      mergeRows();
+      if (note) {
+        note.textContent = cabs === null ? 'Your cab bookings could not be loaded just now. Refresh to try again.' : '';
+        note.hidden = cabs !== null;
+      }
     } catch (err) {
       if (host) state(host, { kind: navigator.onLine === false ? 'offline' : 'error', title: 'We could not load your bookings',
         actions: [{ label: 'Try again', onClick: () => refresh() }] });
@@ -288,6 +403,22 @@ const MyBookings = (function () {
     renderSegments();
     renderTabs();
     render();
+  }
+
+  /** A per-leg list for a round-trip / multi-city booking. A one-way booking
+   *  has a single segment that the header already names, so it shows none. */
+  function segmentsPanel(b) {
+    const segs = Array.isArray(b.segments) ? b.segments : [];
+    if (segs.length < 2) return '';
+    const rows = segs.map(s => `
+      <li class="bk-seg">
+        <span class="bk-seg-n">Flight ${(s.index || 0) + 1}</span>
+        <span class="bk-seg-route"><b>${esc(s.originCode || '')}</b> → <b>${esc(s.destinationCode || '')}</b></span>
+        <span class="bk-seg-meta">${esc([s.airline, s.flightNumber].filter(Boolean).join(' '))}${s.travelDate ? ' · ' + esc(fmt(s.travelDate)) : ''}${s.departure ? ' · ' + esc(s.departure) : ''}</span>
+        <span class="bk-seg-pnr">${s.pnr ? 'PNR ' + esc(s.pnr) : 'PNR pending'}</span>
+      </li>`).join('');
+    return `<section class="bk-panel"><h3>Flights (${segs.length} legs)</h3>`
+      + `<ol class="bk-list bk-segs">${rows}</ol></section>`;
   }
 
   function detailHtml(b) {
@@ -314,6 +445,7 @@ const MyBookings = (function () {
           <div class="bk-ref"><span>Travel date</span><b>${esc(fmt(b.travelDate))}</b></div>
           <div class="bk-ref"><span>Booked on</span><b>${esc(fmt(b.bookedAt))}</b></div>
         </div>
+        ${segmentsPanel(b)}
         <section class="bk-panel"><h3>Travellers</h3><ul class="bk-list">${pax || '<li class="is-muted">—</li>'}</ul></section>
         <section class="bk-panel"><h3>Add-ons</h3><ul class="bk-list">${addons}</ul></section>
         <section class="bk-panel"><h3>Fare</h3>${fare}
@@ -349,6 +481,7 @@ const MyBookings = (function () {
       const b = rows.find(x => x.id === btn.dataset.id);
       if (!b) return;
 
+      if (act === 'inspdf') return insurancePdf(b, btn);
       if (act === 'pay') return startPayment(b);
       if (act === 'view') return openDetail(b);
       if (act === 'ticket') return BookingTicket.handle('download', b);
@@ -446,7 +579,8 @@ const MyBookings = (function () {
     if (b && payable(b)) startPayment(b);
   }
 
-  return { init, refresh };
+  /* detailHtml exposed so a browser test can render the per-segment panel. */
+  return { init, refresh, detailHtml };
 })();
 
 document.addEventListener('DOMContentLoaded', MyBookings.init);

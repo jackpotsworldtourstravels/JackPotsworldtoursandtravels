@@ -40,6 +40,13 @@ const BookingTicket = (function () {
   const apiBase = () => ((typeof API_BASE === 'string') ? API_BASE : '');
 
   /** The owner's ticket data: QR + verification link + company contact. */
+  /** The owner's ticket data: QR + verification link + company contact.
+   *
+   *  The server is the authority on whether a ticket exists (Issue #2): for a
+   *  booking whose payment is not captured (or that is cancelled) it returns a
+   *  200 with ``eligible: false`` and NO qr_svg / verify_url, so no valid-looking
+   *  ticket can be drawn. That is surfaced here as a typed error so the viewer
+   *  can show an honest "not yet available" message instead. */
   async function fetchEticket(b) {
     const auth = (typeof getCustomerAuth === 'function') ? getCustomerAuth() : {};
     const res = await fetch(`${apiBase()}/api/customer/bookings/${encodeURIComponent(b.id)}/ticket`, {
@@ -47,7 +54,31 @@ const BookingTicket = (function () {
     });
     if (!res.ok) throw new Error('ticket ' + res.status);
     const j = await res.json();
+    // The payment gate: a 200 can still decline to issue a ticket.
+    if (j && j.eligible === false) {
+      const err = new Error('ticket not eligible');
+      err.notEligible = true;
+      err.bookingStatus = j.status || null;
+      throw err;
+    }
     return { qrSvg: j.qr_svg, verifyUrl: j.verify_url, company: j.company };
+  }
+
+  /** The message shown in place of a ticket for a booking the backend will not
+   *  ticket yet. Payment-state-aware, and never claims the ticket is valid. */
+  function notAvailableHtml(b, bookingStatus) {
+    const st = String(bookingStatus || b.status || '').toLowerCase();
+    const cancelled = /cancel/i.test(st);
+    const heading = cancelled ? 'This booking has been cancelled' : 'Your ticket is not ready yet';
+    const body = cancelled
+      ? 'This booking is cancelled, so it has no valid ticket for travel. If you believe this is a mistake, please contact support.'
+      : 'Payment for this booking has not been confirmed yet, so a ticket has not been issued. '
+        + 'Once your payment is verified and the booking is confirmed, your ticket will be available here.';
+    return `<div style="max-width:620px;margin:40px auto;padding:28px;border:1px solid rgba(10,37,64,.14);border-radius:14px;font-family:'Montserrat',system-ui,sans-serif;color:#0A2540">
+      <h2 style="margin:0 0 10px;font-size:18px;color:${cancelled ? '#B3252F' : '#9A6A12'}">${esc(heading)}</h2>
+      <p style="margin:0;font-size:13.5px;line-height:1.6;color:#5B6B82">${esc(body)}</p>
+      <p style="margin:14px 0 0;font-size:12px;color:#5B6B82">Booking reference: <b>${esc(b.id)}</b></p>
+    </div>`;
   }
 
   function lastPayment(b) {
@@ -90,7 +121,8 @@ const BookingTicket = (function () {
 
     const rows = (b.passengers || []).map((p, i) => `
       <tr><td>${i + 1}</td>
-        <td>${esc([p.title, p.first, p.last].filter(Boolean).join(' '))}</td>
+        <td>${esc([p.title, p.first, p.last].filter(Boolean).join(' '))}${
+          p.ticketNumber ? `<br><small>Ticket ${esc(p.ticketNumber)}</small>` : ''}</td>
         <td>${esc(p.kind ? p.kind.charAt(0).toUpperCase() + p.kind.slice(1) : 'Adult')}</td>
         <td>${esc((b.seats && b.seats[i]) || p.seat || 'Assigned at check-in')}</td>
         <td>${esc(baggageFor(b, i))}</td></tr>`).join('');
@@ -198,12 +230,12 @@ const BookingTicket = (function () {
     <div class="grid">${info}</div>
 
     <h2>Flight itinerary</h2>
-    <div class="route">
+    ${segmentItineraryHtml(b) || `<div class="route">
       <div class="stop"><b class="code">${esc(origin.code)}</b><div class="city">${esc(origin.city)}</div><div class="t">${esc(b.departure || '—')}</div></div>
       <div class="mid"><div class="ln"><i></i>${PLANE}<i></i></div>
         <small>${esc(fmt(b.travelDate))}<br>${esc(b.durationLabel || '')}${b.stops ? ' · ' + esc(b.stops) + ' stop' + (b.stops > 1 ? 's' : '') : (b.durationLabel ? ' · Non-stop' : '')}${b.cabinClass ? '<br>' + esc(String(b.cabinClass).replace(/\w/g, c => c.toUpperCase())) : ''}</small></div>
       <div class="stop to"><b class="code">${esc(dest.code)}</b><div class="city">${esc(dest.city)}</div><div class="t">${esc(b.arrival || '—')}</div></div>
-    </div>
+    </div>`}
 
     <h2>Passenger details</h2>
     <table><thead><tr><th>No.</th><th>Passenger name</th><th>Type</th><th>Seat</th><th>Baggage</th></tr></thead>
@@ -215,6 +247,7 @@ const BookingTicket = (function () {
     <h2>Fare details</h2>
     <div class="fares">${fare}</div>
     <div class="total"><span>${paid ? 'Total paid' : 'Total amount'}</span><span>${esc(money(b.total))}</span></div>
+    ${gstBlockHtml(b)}
 
     <div class="foot">
       <div>${qr}<div class="qr-cap">Scan to verify this ticket</div></div>
@@ -238,6 +271,27 @@ const BookingTicket = (function () {
 </div>`;
   }
 
+  /** One route block per leg for a round-trip / multi-city e-ticket, each with
+   *  its own per-segment PNR (NULL until the airline issues one). A one-way
+   *  booking returns '' so the single route block above is used unchanged. */
+  function segmentItineraryHtml(b) {
+    const segs = Array.isArray(b.segments) ? b.segments : [];
+    if (segs.length < 2) return '';
+    return segs.map(s => {
+      const small = `${esc(fmt(s.travelDate))}`
+        + (s.durationLabel ? `<br>${esc(s.durationLabel)}` : '')
+        + (s.stops ? ` · ${esc(s.stops)} stop${s.stops > 1 ? 's' : ''}` : '')
+        + `<br>${s.pnr ? 'PNR ' + esc(s.pnr) : 'PNR pending'}`;
+      const carrier = esc([s.airline, s.flightNumber].filter(Boolean).join(' '));
+      return `<div class="seg-head">Flight ${(s.index || 0) + 1}${carrier ? ' · ' + carrier : ''}</div>
+      <div class="route">
+        <div class="stop"><b class="code">${esc(s.originCode || '')}</b><div class="city">${esc(s.originCity || '')}</div><div class="t">${esc(s.departure || '—')}</div></div>
+        <div class="mid"><div class="ln"><i></i>${PLANE}<i></i></div><small>${small}</small></div>
+        <div class="stop to"><b class="code">${esc(s.destinationCode || '')}</b><div class="city">${esc(s.destinationCity || '')}</div><div class="t">${esc(s.arrival || '—')}</div></div>
+      </div>`;
+    }).join('');
+  }
+
   function origin_(b) {
     const parts = String(b.subtitle || '').split('→').map(x => x.trim());
     return { code: b.originCode || '', city: b.originCity || parts[0] || '' };
@@ -245,6 +299,26 @@ const BookingTicket = (function () {
   function dest_(b) {
     const parts = String(b.subtitle || '').split('→').map(x => x.trim());
     return { code: b.destinationCode || '', city: b.destinationCity || parts[1] || '' };
+  }
+
+  /** The GST business-invoice block, shown only when the booking carries GST
+   *  details. Returns '' for a personal booking so the ticket is unchanged. */
+  function gstBlockHtml(b) {
+    const g = b && b.gst;
+    if (!g || !g.gst_number) return '';
+    const row = (k, v) => v
+      ? `<div style="display:flex;flex-direction:column;gap:2px;">
+           <span style="font-size:10.5px;letter-spacing:.05em;text-transform:uppercase;color:#5B6B82;">${esc(k)}</span>
+           <b>${esc(v)}</b></div>`
+      : '';
+    return `<h2>GST details</h2>
+      <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;font-size:13px;">
+        ${row('GSTIN', g.gst_number)}
+        ${row('Company', g.company_name)}
+        ${row('Address', g.company_address)}
+        ${row('Email', g.company_email)}
+        ${row('Contact', g.company_contact)}
+      </div>`;
   }
 
   /** The ticket itself. Self-contained markup + styles so it survives being
@@ -331,6 +405,7 @@ const BookingTicket = (function () {
     <h2>Fare</h2>
     <div class="tk-fare">${fare}</div>
     <div class="tk-total"><span>Total paid</span><span>${esc(money(b.total))}</span></div>
+    ${gstBlockHtml(b)}
 
     <p class="tk-demo">DEMO BOOKING — this document is generated by a demonstration
        environment. No payment has been taken and no airline, hotel or operator
@@ -368,9 +443,16 @@ const BookingTicket = (function () {
     w.document.close();
     fetchEticket(b)
       .then(tk => paint(Object.assign({}, b, { eticket: tk })))
-      .catch(() => {
+      .catch(err => {
         w.document.open();
-        w.document.write(head + '<p style="font:14px system-ui;padding:24px;color:#B3252F">We could not load your ticket. Please close this window and try again.</p></body></html>');
+        if (err && err.notEligible) {
+          // The backend declined to issue a ticket (Issue #2): payment not
+          // confirmed or booking cancelled. Show the honest state, never a
+          // valid-looking ticket.
+          w.document.write(head + notAvailableHtml(b, err && err.bookingStatus) + '</body></html>');
+        } else {
+          w.document.write(head + '<p style="font:14px system-ui;padding:24px;color:#B3252F">We could not load your ticket. Please close this window and try again.</p></body></html>');
+        }
         w.document.close();
       });
     return w;

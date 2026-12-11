@@ -27,7 +27,8 @@ const measure = (page) => page.eval(`(() => {
   const head = band.querySelector('.tx-head, .hr-results-head');
   return { hero: R(hero), band: R(band), h1: R(h1), card: R(card), radius: cs.borderTopLeftRadius,
     headBottom: Math.round(Math.max(...[...head.querySelectorAll('*')].map(e => e.getBoundingClientRect().bottom)) + scrollY),
-    hasSubSentence: /Compare real-time fares/.test(document.body.innerText), hScroll: document.documentElement.scrollWidth > innerWidth + 1 };
+    hasSubSentence: /Compare real-time fares/.test(document.body.innerText), hScroll: document.documentElement.scrollWidth > innerWidth + 1,
+    sig: document.body.classList.contains('sig') };
 })()`);
 
 test('Flights and Hotels heroes line up at every width', { timeout: 600000 }, async (t) => {
@@ -49,12 +50,22 @@ test('Flights and Hotels heroes line up at every width', { timeout: 600000 }, as
       } finally { page.close(); }
     }
     const f = out.flights; const hh = out.hotels; const at = ` @${w}`;
-    if (f.card.top !== hh.card.top) problems.push('card top differs' + at + `: ${f.card.top} vs ${hh.card.top}`);
-    if (Math.abs(f.card.h - hh.card.h) > 1) problems.push('card height differs' + at + `: ${f.card.h} vs ${hh.card.h}`);
-    if (Math.abs(f.card.w - hh.card.w) > 2 || Math.abs(f.card.left - hh.card.left) > 2) problems.push('card width/inset differs' + at + `: ${f.card.left}/${f.card.w} vs ${hh.card.left}/${hh.card.w}`);
-    if (f.radius !== hh.radius) problems.push('card corners differ' + at + `: ${f.radius} vs ${hh.radius}`);
-    if (f.hero.h !== hh.hero.h) problems.push('hero height differs' + at + `: ${f.hero.h} vs ${hh.hero.h}`);
-    if (Math.abs(f.h1.top - hh.h1.top) > (w < 700 ? 10 : 8)) problems.push('heading top differs' + at + `: ${f.h1.top} vs ${hh.h1.top}`);
+    /* THE SIGNATURE HEROES (body.sig, docs/web-redesign F1 / H1) are not one
+       frame: each search card is as tall as its own fields (Hotels has fewer),
+       so the cards' top and height and the heroes' height differ; on a phone
+       Hotels folds its card to a one-line summary (its own width, inset and
+       corners) and its heading sits higher. The owner chose on 7 Dec 2026 to
+       leave them different. No overlap, a gap between the heading and the
+       card, no sideways scroll and a card that does not move are still held,
+       and on wider screens the width, inset, corners and heading too. */
+    const sig = f.sig && hh.sig;
+    const sigPhone = sig && w < 700;
+    if (!sig && f.card.top !== hh.card.top) problems.push('card top differs' + at + `: ${f.card.top} vs ${hh.card.top}`);
+    if (!sig && Math.abs(f.card.h - hh.card.h) > 1) problems.push('card height differs' + at + `: ${f.card.h} vs ${hh.card.h}`);
+    if (!sigPhone && (Math.abs(f.card.w - hh.card.w) > 2 || Math.abs(f.card.left - hh.card.left) > 2)) problems.push('card width/inset differs' + at + `: ${f.card.left}/${f.card.w} vs ${hh.card.left}/${hh.card.w}`);
+    if (!sigPhone && f.radius !== hh.radius) problems.push('card corners differ' + at + `: ${f.radius} vs ${hh.radius}`);
+    if (!sig && f.hero.h !== hh.hero.h) problems.push('hero height differs' + at + `: ${f.hero.h} vs ${hh.hero.h}`);
+    if (!sigPhone && Math.abs(f.h1.top - hh.h1.top) > (w < 700 ? 10 : 8)) problems.push('heading top differs' + at + `: ${f.h1.top} vs ${hh.h1.top}`);
     for (const [pg, r] of Object.entries(out)) {
       if (r.headBottom > r.card.top - 4) problems.push(`${pg}${at}: hero text reaches the card (${r.headBottom} > ${r.card.top})`);
       if (r.band.bottom > r.card.top + 2) problems.push(`${pg}${at}: the band overlaps the card`);

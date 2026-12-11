@@ -13,7 +13,7 @@ describe('interpretFlightProbe', () => {
   });
 
   it('is ON only when the backend names a supplier other than demo', () => {
-    expect(interpretFlightProbe({ provider: 'duffel' })).toEqual({ enabled: true, provider: 'duffel' });
+    expect(interpretFlightProbe({ provider: 'tbo' })).toEqual({ enabled: true, provider: 'tbo' });
     expect(interpretFlightProbe({ provider: 'tbo' })).toEqual({ enabled: true, provider: 'tbo' });
   });
 
@@ -35,7 +35,7 @@ describe('systemApi.flightCapability', () => {
   });
 
   it('turns on for a real supplier', async () => {
-    mockedGet.mockResolvedValue({ data: { provider: 'duffel', results: [] } });
+    mockedGet.mockResolvedValue({ data: { provider: 'tbo', results: [] } });
     await expect(systemApi.flightCapability()).resolves.toMatchObject({ enabled: true });
   });
 

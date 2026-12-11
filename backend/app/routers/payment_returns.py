@@ -40,6 +40,8 @@ from app.database.session import get_db
 from app.models_customer import (
     CustomerBooking,
     CustomerBookingPayment,
+    CustomerCabBooking,
+    CustomerCabBookingPayment,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
     CustomerPackageBooking,
@@ -82,6 +84,9 @@ def _booking_for(db: Session, row) -> tuple[str | None, str | None]:
     if isinstance(row, CustomerHotelBookingPayment):
         booking = db.get(CustomerHotelBooking, row.hotel_booking_id)
         return (booking.booking_ref if booking else None), "hotel"
+    if isinstance(row, CustomerCabBookingPayment):
+        booking = db.get(CustomerCabBooking, row.cab_booking_id)
+        return (booking.booking_ref if booking else None), "cab"
     return None, None
 
 

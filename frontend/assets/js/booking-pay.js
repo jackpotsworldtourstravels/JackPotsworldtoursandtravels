@@ -43,6 +43,11 @@ const BookingPay = (function () {
       reconcile: (ref, handler) => BookingApi.reconcileHotelBooking(ref, handler),
       read: (ref) => BookingApi.getHotelBooking(ref),
     },
+    cab: {
+      checkout: (ref, key) => BookingApi.startCabCheckout(ref, key),
+      reconcile: (ref, handler) => BookingApi.reconcileCabBooking(ref, handler),
+      read: (ref) => BookingApi.getCabBooking(ref),
+    },
   };
 
   const supports = (kind) => !!API[kind];
@@ -155,13 +160,17 @@ const BookingPay = (function () {
       st = String((got && got.status) || '').toLowerCase();
       /* Fallback source for the amount if reconcile could not answer: the
          booking's own total and currency from the detail read (major units). */
-      if (amountMinor == null && got && got.total != null && isFinite(Number(got.total))) {
-        amountMinor = Math.round(Number(got.total) * 100);
-        currency = got.currency || currency;
+      /* A cab booking carries its money under `fare`. */
+      const total = got && (got.total != null ? got.total : (got.fare && got.fare.total));
+      if (amountMinor == null && total != null && isFinite(Number(total))) {
+        amountMinor = Math.round(Number(total) * 100);
+        currency = got.currency || (got.fare && got.fare.currency) || currency;
       }
     }
     let status = 'pending';
-    if (st === 'confirmed' || st === 'completed') status = 'confirmed';
+    /* A paid cab can already be past `confirmed` by the time it is read: a
+       driver assigned, or the trip under way. Only cabs use those two codes. */
+    if (st === 'confirmed' || st === 'completed' || st === 'driver_assigned' || st === 'on_trip') status = 'confirmed';
     else if (st === 'cancelled') status = 'cancelled';
     return { status, amountMinor, currency, gatewayOrderId };
   }

@@ -1,12 +1,30 @@
 from pathlib import Path
 
+from pydantic import model_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
 
 class Settings(BaseSettings):
+    #: The RUNTIME application database URL — used ONLY by the application engine
+    #: in app/database/session.py. In a role-separated deployment this is the
+    #: least-privilege runtime role (DML only, no DDL). Alembic never uses it
+    #: directly; see ``alembic_url`` and ``migration_database_url`` below.
     database_url: str
+    #: Optional MIGRATION database URL — used ONLY by Alembic (backend/alembic/env.py).
+    #: Set this to the migration/owner role (CREATE + ownership) in environments
+    #: that separate migration from runtime credentials. When unset, Alembic falls
+    #: back to ``database_url`` so single-role local dev and CI keep working
+    #: unchanged. The runtime application engine MUST NOT use this.
+    migration_database_url: str | None = None
+    #: Enforce verified TLS (sslmode=verify-full against the RDS CA bundle) on the
+    #: runtime database connection when ``deployed`` is true. Default True keeps
+    #: production — which talks to RDS over TLS — unchanged. Set False ONLY where the
+    #: deployed database is a trusted, network-isolated Postgres with no TLS (e.g. the
+    #: staging compose stack, whose postgres container publishes no host port and is
+    #: reachable only on the internal compose network). Ignored when not deployed.
+    database_require_ssl: bool = True
     jwt_secret_key: str
     jwt_algorithm: str = "HS256"
     access_token_expire_minutes: int = 30
@@ -29,6 +47,53 @@ class Settings(BaseSettings):
     smtp_use_tls: bool = True
     smtp_from_email: str | None = None
     smtp_from_name: str = "JackPots World Tours & Travels"
+
+    # ------------------------------------------------------------------ SMS
+    # Configurable SMS provider adapter (Phase 2 Bug 1). The platform has never
+    # sent SMS; this is the seam. ``sms_provider`` names the adapter and
+    # ``sms_enabled`` is the master switch — OFF by default so no code path can
+    # send a live SMS until a deployment deliberately turns it on and configures
+    # a real provider. With it off, the adapter is a no-op that records the
+    # attempt as suppressed, exactly as ``lifecycle_emails_enabled`` gates mail.
+    #
+    #   console  -> logs a one-line, number-masked record and "sends" nothing.
+    #               The default, and what tests and local/dev use.
+    #   http     -> POSTs to a generic HTTP gateway (``sms_http_*`` below). The
+    #               one real adapter; credentials come from the environment and
+    #               are never logged.
+    sms_enabled: bool = False
+    sms_provider: str = "console"
+    #: The alphanumeric/short-code sender id shown to the recipient. Not a
+    #: secret; providers that ignore it simply drop it.
+    sms_sender_id: str = "JKPOTS"
+    #: Generic HTTP gateway for ``sms_provider = "http"``. The body is posted as
+    #: form fields named by ``sms_http_*_field``; the api key goes in a bearer
+    #: header. All optional so an unconfigured "http" provider fails closed
+    #: (recorded failed) rather than raising.
+    sms_http_url: str | None = None
+    sms_http_api_key: str | None = None
+    sms_http_to_field: str = "to"
+    sms_http_body_field: str = "message"
+    sms_http_sender_field: str = "sender"
+    sms_http_timeout_seconds: int = 10
+
+    # -------------------------------------------------- Booking confirmations
+    # Customer booking-confirmation email/SMS (Phase 2 Bug 1). A confirmed
+    # booking enqueues one delivery row per channel in the SAME transaction that
+    # confirms it (atomic, idempotent per booking_ref+channel); a background
+    # sweep then sends them best-effort and records the outcome, so a slow or
+    # failing provider never rolls back a confirmation or blocks the request.
+    booking_confirmation_enabled: bool = True
+    booking_confirmation_sweep_enabled: bool = True
+    #: Minutes between outbox sweeps. Clamped to >= 60s at the loop like the
+    #: other sweeps, but the default is intentionally tighter than the 15-minute
+    #: completion sweep — a customer expects their confirmation promptly.
+    booking_confirmation_sweep_interval_minutes: int = 1
+    booking_confirmation_batch_size: int = 100
+    #: A delivery is retried on failure up to this many attempts, then parked as
+    #: permanently failed and surfaced to staff. Keeps a dead address or a
+    #: misconfigured provider from being retried forever.
+    booking_confirmation_max_attempts: int = 5
 
     # THIS IS A DEV/TEST HOST: never email login OTPs, return them in the API
     # response instead. Local and CI only.
@@ -75,6 +140,10 @@ class Settings(BaseSettings):
     upload_root: str = str(BACKEND_DIR.parent / "uploads")
     #: Per-file cap, in megabytes. A passport scan is well under this.
     max_upload_mb: int = 10
+
+    #: Inbox alerted when a visa enquiry arrives or a customer uploads a
+    #: requested document. Unset = the business inbox the contact form uses.
+    visa_desk_email: str | None = None
 
     # Where those documents are actually stored: "local" (the machine's own
     # disk, at upload_root) or "s3". Use s3 wherever the server is disposable —
@@ -164,7 +233,6 @@ class Settings(BaseSettings):
     # is a different mechanism with different rules.
     #
     #   "none"     -- no online payment offered (default)
-    #   "razorpay" -- Razorpay Payment Gateway, INR, UPI Intent/QR
     #   "hdfc"     -- HDFC SmartGateway, hosted payment page (HDFC_SG_* below)
     #   "mock"     -- takes no money, cannot report a success; local/CI only
     payment_provider: str = "none"
@@ -172,9 +240,9 @@ class Settings(BaseSettings):
     #: "test" | "live". Guards two things: the mock provider refuses to be
     #: selected outside test, and a live host announces on every boot that it
     #: is taking real money. It does NOT choose the credentials -- the keys
-    #: below do that, because Razorpay's test and live keys are simply
-    #: different strings and a mismatch should fail at the provider rather than
-    #: be second-guessed here.
+    #: below do that, because test and live keys are simply different
+    #: strings and a mismatch should fail at the provider rather than be
+    #: second-guessed here.
     payment_environment: str = "test"
 
     #: "demo" | "real" | unset. DEMO is a local stand-in for a gateway we have
@@ -224,17 +292,6 @@ class Settings(BaseSettings):
     #: because after one we do not know whether an order exists and the retry
     #: must reuse the same idempotency key.
     payment_timeout_seconds: float = 20.0
-
-    #: Razorpay. Required for PAYMENT_PROVIDER=razorpay; the provider refuses
-    #: at construction rather than on the first payment.
-    #:
-    #: ONLY ``razorpay_key_id`` MAY REACH A BROWSER. It is the publishable key
-    #: Razorpay's own checkout script needs. The secret signs API calls and the
-    #: webhook secret verifies deliveries; neither is ever serialised into a
-    #: page, an API response, a log line or an error message.
-    razorpay_key_id: str | None = None
-    razorpay_key_secret: str | None = None
-    razorpay_webhook_secret: str | None = None
 
     #: The deferred-event sweep. Phase 5 records a money-moving webhook and
     #: leaves it ``deferred``; Phase 6 verifies it against the provider. A
@@ -355,6 +412,59 @@ class Settings(BaseSettings):
     #: How long HDFC gets to answer. A timeout is "unknown", never "failed".
     hdfc_sg_timeout_seconds: float = 20.0
 
+    # -----------------------------------------------------------------------
+    # HDFC UAT audit login — email + password, NO OTP, ONE account only.
+    # -----------------------------------------------------------------------
+    # HDFC's security audit needs to sign into a dedicated test account with an
+    # email and a password. The normal customer sign-in is passwordless
+    # (/request-otp -> emailed code -> /verify-otp), and on a deployed host the
+    # code is ALWAYS emailed and never returned — which an auditor with no
+    # access to that mailbox cannot complete. This names the ONE customer id
+    # allowed to use POST /api/customer/auth/uat-login, which verifies a password
+    # with the existing customer_auth_service and issues the ORDINARY customer
+    # session, skipping only the OTP step — for this id and no other.
+    #
+    # FAIL-CLOSED, OFF BY DEFAULT. Unset / empty / anything that is not a plain
+    # integer disables the endpoint entirely (it answers 404, as if the route did
+    # not exist), so a fresh checkout, CI, and above all production — which never
+    # sets this — have no password-only login at all. Typed as a raw string, not
+    # int, on purpose: an int field makes pydantic REJECT an unparseable value and
+    # crash the process at boot, and a crash is NOT "disabled". Read
+    # ``hdfc_uat_login_customer_id_int`` (the property below) everywhere, never
+    # this raw field.
+    #
+    # It is ALSO refused on any production-looking host regardless of this value
+    # (see app/routers/customer_auth.py), so even copied into a production .env by
+    # mistake it cannot turn password-only login on there.
+    hdfc_uat_login_customer_id: str | None = None
+
+    @property
+    def hdfc_uat_login_customer_id_int(self) -> int | None:
+        """The single customer id allowed the UAT password login, or None (off).
+
+        Fail-closed: None / empty / whitespace / any non-integer value → None.
+        """
+        raw = (self.hdfc_uat_login_customer_id or "").strip()
+        if raw.isascii() and raw.isdigit():
+            return int(raw)
+        return None
+
+    #: EXPLICIT site-hostname allowlist for the UAT audit login (POST
+    #: /api/customer/auth/uat-login), ON TOP OF the production refusal above.
+    #: Comma-separated; each is compared case-insensitively against the request's
+    #: own Host — the external hostname the reverse proxy (Caddy) forwards
+    #: unchanged. Defaults to the UAT site and nothing else. Fail-closed: an empty
+    #: value allows NO host, so the endpoint stays 404 everywhere until a host is
+    #: named. The production hostname is deliberately absent and must never be
+    #: added here — password-only login belongs on UAT only.
+    uat_login_allowed_hosts: str = "uat.jackpotsworldtours.com"
+
+    @property
+    def uat_login_allowed_host_set(self) -> frozenset[str]:
+        """The lowercased hostnames the UAT password login may be served on."""
+        raw = self.uat_login_allowed_hosts or ""
+        return frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
+
 
     # -----------------------------------------------------------------------
     # Which emails actually leave the building.
@@ -467,6 +577,25 @@ class Settings(BaseSettings):
     #: over that; 30 keeps two clear bursts and is still nowhere near a script.
     assistant_rate_per_minute: int = 30
 
+    # --- Gaming Tour Packages: FAIL-CLOSED feature flag (Stage 1A) ---
+    # Bound to env GAMING_TOUR_PACKAGES_ENABLED. Deliberately typed as a raw
+    # string, not bool: a bool field makes pydantic REJECT an unparseable value
+    # and crash the process at startup, and a crash is NOT the same as
+    # "disabled". Here, any value that is missing, empty, unreadable, or not an
+    # explicit truthy token leaves Gaming DISABLED. Read `gaming_enabled` (the
+    # property below) everywhere — never this raw field directly.
+    gaming_tour_packages_enabled: str | None = None
+
+    @property
+    def gaming_enabled(self) -> bool:
+        """True only when Gaming Tour Packages are EXPLICITLY enabled.
+
+        Fail-closed: None / empty / whitespace / "false" / any unrecognised
+        value → False. Only "true"/"1"/"yes"/"on" (case-insensitive) → True.
+        """
+        raw = (self.gaming_tour_packages_enabled or "").strip().lower()
+        return raw in {"true", "1", "yes", "on"}
+
     # -----------------------------------------------------------------------
     # Travel Assistant (services/travel_ai_assistant + services/travel_ai).
     # -----------------------------------------------------------------------
@@ -520,44 +649,6 @@ class Settings(BaseSettings):
     #: traveller into an unrelated question.
     travel_ai_context_ttl_seconds: int = 1800
 
-    # ------------------------------------------------------- HOTELBEDS ------
-    # The hotel CONTENT provider. This is the static catalogue — properties,
-    # addresses, images, facilities, room types — and it is a different thing
-    # from live availability, which this block does not configure.
-    #
-    # NEITHER OF THESE MAY EVER REACH A BROWSER. Unlike Razorpay there is no
-    # publishable half: the key identifies the account and the secret signs
-    # every call, so both are strictly server-side. The signature is derived
-    # per request (see integrations/hotelbeds/client.py) and is itself a
-    # credential — never log it, never put it in an error the customer sees.
-    #
-    # Absent credentials are NOT an error. The sync simply refuses to run and
-    # says why; the site keeps serving whatever catalogue is already in the
-    # database. That is what makes it safe to ship this integration before the
-    # account exists.
-    hotelbeds_api_key: str | None = None
-    hotelbeds_secret: str | None = None
-    #: Sandbox by default, on purpose. Production costs money per call and is
-    #: gated behind a signed contract; pointing at it should be a deliberate
-    #: edit to .env, never something a fresh checkout does by accident.
-    hotelbeds_content_base_url: str = "https://api.test.hotelbeds.com/hotel-content-api/1.0"
-    hotelbeds_booking_base_url: str = "https://api.test.hotelbeds.com/hotel-api/1.0"
-    #: Content responses are large and gzipped; the API requires Accept-Encoding
-    #: and a whole page of hotels with fields=all is measured in megabytes.
-    hotelbeds_timeout_seconds: float = 60.0
-    #: Rows per page for the catalogue sync. The API's own default is 100 and
-    #: its parameters are `from`/`to` (inclusive). 1000 keeps the request count
-    #: — and therefore the daily quota — low, which matters enormously: a fresh
-    #: sandbox key allows only 50 requests PER DAY before it answers 403.
-    hotelbeds_page_size: int = 1000
-    #: ISO country for the catalogue sync. India, because that is the market
-    #: this integration was built for; it is a setting rather than a constant
-    #: so a second market never requires a code change.
-    hotelbeds_country_code: str = "IN"
-    #: Language for descriptions. ENG is the API's default; named here so the
-    #: sync is explicit about what it stored rather than inheriting a default.
-    hotelbeds_language: str = "ENG"
-
     # ------------------------------------------------- invoice identity ----
     # WHO THE INVOICE SAYS IT IS FROM, AND WHY MOST OF IT IS EMPTY.
     #
@@ -601,26 +692,87 @@ class Settings(BaseSettings):
     #: configured here rather than guessed.
     invoice_terms: str = ""
 
-    # ---------------------------------------------------------- DUFFEL ------
+    # ------------------------------------------------- FLIGHT SUPPLIER ------
     # The flight SUPPLIER switch. "demo" (the default) is the seeded sample
     # provider the site runs on today — the frontend serves it client-side and
-    # never calls the supplier. "duffel" activates the adapter under
-    # integrations/duffel/, and ONLY then is a token read.
-    #
-    # THE TOKEN IS TEST-MODE ONLY. The client refuses to start unless it begins
-    # with "duffel_test_", so this configuration cannot reach production; going
-    # live is a deliberate code change, never a stray env var. The token is
-    # strictly server-side — it must never reach a browser — and is never
-    # logged. Absent token is not an error: it simply means Duffel is
-    # unavailable and the demo provider stays in force.
+    # never calls the supplier. "tbo" activates the TBO adapter, and ONLY then
+    # are TBO credentials read.
+    # FLIGHT_SUPPLIER: "demo" (default, client-side sample) | "tbo" |
+    # "mock". "mock" returns credential-free, clearly-labelled results in the TBO
+    # adapter shape for local/CI end-to-end verification — NEVER for production.
     flight_supplier: str = "demo"
-    duffel_access_token: str | None = None
-    duffel_api_base_url: str = "https://api.duffel.com"
-    duffel_api_version: str = "v2"
-    duffel_timeout_seconds: float = 30.0
-    #: Milliseconds Duffel waits for airline searches (2000–60000). Empty/0
-    #: sends Duffel's own default rather than asserting one.
-    duffel_supplier_timeout_ms: int = 20000
+
+    # ----------------------------------------------------- TBO / TEKTRAVELS -
+    # The CHOSEN sole supplier for BOTH flights and hotels (Travel Boutique
+    # Online). One Authenticate (the SharedData service) issues a TokenId that
+    # serves both products. The adapters live under integrations/tbo (flights +
+    # shared auth) and integrations/tbo_hotel (hotels).
+    #
+    # NOTHING HERE MAY EVER REACH A BROWSER. The username/password identify the
+    # API account; they are strictly server-side, never logged, and read in
+    # exactly one place — integrations/tbo/shared.py. The switches
+    # (flight_supplier_service / hotel_supplier_service) only go live when
+    # FLIGHT_SUPPLIER / HOTEL_SUPPLIER names "tbo", so a fresh checkout — with
+    # these four credentials unset — stays on the demo flights and catalogue
+    # hotels it serves today. Absent credentials are NOT an error.
+    #
+    # EndUserIp is the PUBLIC IP of the calling server and MUST be whitelisted
+    # with TBO or every call fails; it is a credential-grade setting, not a
+    # cosmetic one. ClientId and UserName are TBO-assigned per account and
+    # differ between UAT and production — do NOT default either to any value.
+    # For THIS account (per TBO's 23-Nov credentials email) the UAT ClientId is
+    # "ApiIntegrationNew" and the UAT UserName is "Jackpot". "HYDJ389" is a LIVE
+    # PRODUCTION User ID and must NEVER be used for UAT. The passwords live only
+    # in backend/.env (never here, never committed).
+    tbo_client_id: str | None = None
+    tbo_username: str | None = None
+    tbo_password: str | None = None
+    tbo_end_user_ip: str | None = None
+    tbo_timeout_seconds: float = 30.0
+    #: Certification capture: when set, every TBO call's full request/response
+    #: JSON (Password/TokenId masked) is written under this directory.
+    tbo_capture_dir: str | None = None
+    #: HOST BASES. These default to the DOCUMENTED PRODUCTION hosts for
+    #: reference and completeness. For SANDBOX testing they MUST be overridden
+    #: (in backend/.env) with the exact sandbox base URLs from the Postman
+    #: collection TBO issues with the account — sandbox paths/payloads are
+    #: identical; only host, credentials and ClientId differ. Because the four
+    #: credentials above are unset by default, no call is made to these hosts
+    #: until TBO is deliberately activated.
+    tbo_shared_base_url: str = "http://Sharedapi.tektravels.com/SharedData.svc/rest"
+    tbo_air_base_url: str = "http://api.tektravels.com/BookingEngineService_Air/AirService.svc/rest"
+    tbo_hotel_search_base_url: str = "https://affiliate.tektravels.com/HotelAPI"
+    tbo_hotel_book_base_url: str = "https://HotelBE.tektravels.com/hotelservice.svc/rest"
+    tbo_hotel_static_base_url: str = "http://api.tbotechnology.in/TBOHolidays_HotelAPI"
+
+    # ----------------------------------------------------- TBO HOTEL STATIC -
+    # DEDICATED STATIC-DATA CREDENTIALS for the TBO Holidays HotelAPI host
+    # (``tbo_hotel_static_base_url``). TBO's support team issues a SEPARATE
+    # username/password pair for pulling static content (CountryList, CityList,
+    # TBOHotelCodeList, Hoteldetails) — not the agency's live API account. They
+    # authenticate with HTTP Basic auth on that host only; they are never used
+    # on Authenticate, Search, PreBook, Book or any classic HotelService call.
+    #
+    # LEAVING BOTH UNSET IS SUPPORTED: the static methods then send no
+    # Authorization header, which is how the existing tests and a fresh
+    # checkout behave. Supplying one without the other is treated as "unset" —
+    # Basic auth needs the pair, and half of it is simply unavailable.
+    #
+    # NEVER logged, NEVER echoed and NEVER reach a browser: like the other TBO
+    # secrets they live only in backend/.env on the server.
+    tbo_hotel_static_username: str | None = None
+    tbo_hotel_static_password: str | None = None
+
+    # ------------------------------------------------------- HOTEL SUPPLIER -
+    # The hotel SUPPLIER switch — the analogue of FLIGHT_SUPPLIER, which did not
+    # exist for hotels before TBO. "catalogue" (the default) is the DATABASE
+    # catalogue the site runs on today (customer_hotel_* tables): unchanged,
+    # and what a fresh checkout serves. "tbo" activates the live hotel adapter
+    # under integrations/tbo_hotel, and ONLY then are TBO credentials read.
+    # HOTEL_SUPPLIER: "catalogue" (default, DB) | "tbo" | "mock". "mock" returns
+    # credential-free, clearly-labelled supplier-shaped results for local/CI
+    # end-to-end verification — NEVER for production.
+    hotel_supplier: str = "catalogue"
 
     # ------------------------------------------------- GOOGLE SIGN-IN -------
     # "Continue with Google" for the customer portal, an ADDITIONAL method
@@ -645,6 +797,29 @@ class Settings(BaseSettings):
     google_pending_signup_ttl_minutes: int = 20
 
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
+
+    @model_validator(mode="after")
+    def _forbid_mock_supplier_when_deployed(self) -> "Settings":
+        """A deployed host must never serve the credential-free mock suppliers.
+
+        The mock flight/hotel providers exist only for local/CI end-to-end
+        verification; selecting one on a deployed host would serve synthetic
+        inventory to real customers. FAIL STARTUP with a clear error rather
+        than silently falling back, so the misconfiguration is caught at boot.
+        """
+        if self.deployed:
+            for var, value in (
+                ("FLIGHT_SUPPLIER", (self.flight_supplier or "").strip().lower()),
+                ("HOTEL_SUPPLIER", (self.hotel_supplier or "").strip().lower()),
+            ):
+                if value == "mock":
+                    raise ValueError(
+                        f"{var}=mock is not permitted when DEPLOYED=true. The mock "
+                        "supplier is credential-free and for local/CI only. Set "
+                        f"{var} to a real provider (flights: demo/tbo; "
+                        "hotels: catalogue/tbo) or unset it to use the default."
+                    )
+        return self
 
     # ---------------------------------------------------------------- CR-9 --
     #: Live chat fan-out and WebSocket tickets.
@@ -745,6 +920,35 @@ class Settings(BaseSettings):
     @property
     def cors_origins_list(self) -> list[str]:
         return [origin.strip() for origin in self.cors_origins.split(",") if origin.strip()]
+
+    @property
+    def alembic_url(self) -> str:
+        """The database URL Alembic connects with (backend/alembic/env.py).
+
+        Prefers ``migration_database_url`` (the migration/owner role) when set.
+
+        FAIL-CLOSED IN DEPLOYED ENVIRONMENTS: when ``deployed`` is true
+        (staging/production) and ``migration_database_url`` is unset, this
+        **raises** instead of silently falling back to the restricted runtime
+        ``database_url`` — so a deployed migration can never run as the runtime
+        role. A separate migration step must supply ``MIGRATION_DATABASE_URL``.
+
+        LOCAL DEV / CI (``deployed`` false): falls back to ``database_url`` so
+        single-role local dev and CI behave exactly as before.
+
+        The runtime application engine (app/database/session.py) never uses this
+        — it always uses ``database_url`` — which is what isolates the migration
+        credential from all runtime code."""
+        if self.migration_database_url:
+            return self.migration_database_url
+        if self.deployed:
+            raise RuntimeError(
+                "MIGRATION_DATABASE_URL is required to run database migrations in a "
+                "deployed (staging/production) environment. Refusing to fall back to the "
+                "runtime DATABASE_URL — set MIGRATION_DATABASE_URL for the separate "
+                "migration step (see deploy/migrate.sh)."
+            )
+        return self.database_url
 
 
 settings = Settings()

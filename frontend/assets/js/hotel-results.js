@@ -354,6 +354,10 @@ const HotelResults = (function () {
     set('checkOut', shell.checkOut);
     set('rooms', shell.rooms);
     set('guests', shell.guests);
+    set('adults', shell.adults);
+    set('children', shell.children);
+    set('roomsDetail', shell.roomsDetail && shell.roomsDetail.length
+      ? JSON.stringify(shell.roomsDetail) : '');
     const url = `${location.pathname}?${q.toString()}`;
     if (url !== location.pathname + location.search) history.replaceState(null, '', url);
   }
@@ -388,10 +392,14 @@ const HotelResults = (function () {
      progress bar. Off here, at the one source, so the six #h…Stepper slots
      stay empty — nothing is rendered, so no gap is left — and every caller is
      untouched. Hotels only: this function serves no other product. Delete
-     this line to bring the bar back. */
+     this line to bring the bar back.
+     BACK ON THE SIGNATURE PAGE ONLY (Dec 2026): the approved H2–H7 boards
+     (docs/web-redesign/HANDOFF.md §7) show this stepper on every step, so it
+     is drawn when hotels.html carries body.sig-stay — the same call the flight
+     flow made for its stepper (booking-flow.js renderSteps, body.sig-flow). */
   const SHOW_JOURNEY = false;
   function stepperHtml(i) {
-    if (!SHOW_JOURNEY) return '';
+    if (!SHOW_JOURNEY && !document.body.classList.contains('sig-stay')) return '';
     const cur = Number(i) - 2;
     if (!(cur >= 0 && cur < JOURNEY.length)) return '';
     return `<ol class="ds-stepper hr-journey" aria-label="Booking progress">${JOURNEY.map((s, k) =>
@@ -505,7 +513,7 @@ const HotelResults = (function () {
           ${bookable ? `
           <div class="hc-rate">
             <span class="hc-from">Lowest nightly rate</span>
-            <span class="hc-amt">${esc(rupees(h.pricePerNight))}</span>
+            <span class="hc-amt"><span class="jpw-price" data-svc="hotel" data-base="${Number(h.pricePerNight) || 0}">${esc(rupees(h.pricePerNight))}</span></span>
             <span class="hc-per">per room, per night</span>
           </div>
           <dl class="hc-sum">

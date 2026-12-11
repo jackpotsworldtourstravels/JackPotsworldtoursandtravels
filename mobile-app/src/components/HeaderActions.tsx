@@ -10,7 +10,7 @@ import { env } from '@/config/env';
 import { SUPPORT_EMAIL, SUPPORT_PHONE, SUPPORT_PHONE_DISPLAY } from '@/features/account/support';
 import { useAuthDetour } from '@/features/auth/useReturnTo';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontFamily, minTouchTarget, radius, spacing } from '@/theme';
+import { colors, fontFamily, minTouchTarget, radius, spacing, themedStyles } from '@/theme';
 
 import { Logo } from './Logo';
 import { Text } from './Text';
@@ -28,7 +28,7 @@ export const MENU_ITEMS = [
   { key: 'flights', title: 'Flights', href: '/flights' },
   { key: 'hotels', title: 'Hotels', href: '/hotels' },
   { key: 'packages', title: 'Tour Packages', href: '/packages' },
-  { key: 'gaming', title: 'Gaming Tour Packages', href: '/gaming' },
+  // Gaming Tour Packages disabled (Stage 1 fail-closed) — drawer entry removed.
   { key: 'contact', title: 'Contact', href: '/support' },
 ] as const;
 
@@ -188,7 +188,7 @@ export function HeaderActions() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   row: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2 },
   round: {
     width: minTouchTarget - 4,
@@ -228,4 +228,4 @@ const styles = StyleSheet.create({
   drawerFoot: { gap: spacing.s1 },
   footLink: { minHeight: 36, justifyContent: 'center' },
   footText: { fontSize: 13, lineHeight: 19.5 },
-});
+}));

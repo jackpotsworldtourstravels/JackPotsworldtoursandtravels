@@ -50,6 +50,17 @@ axios.interceptors.response.use(
         redirectToPortalLogin();
       }
     }
+    /* FastAPI returns a 422's `detail` as an ARRAY of {loc,msg,type}. Many screens do
+       `el.textContent = err.response.data.detail || 'fallback'`, which printed
+       "[object Object]". Keep the array intact (modules that read detail[0].msg still
+       work) but give it a readable toString(), so every such screen shows the messages. */
+    const d = err.response?.data?.detail;
+    if (Array.isArray(d) && !Object.prototype.hasOwnProperty.call(d, 'toString')) {
+      Object.defineProperty(d, 'toString', {
+        enumerable: false,
+        value: () => d.map(x => (x && x.msg ? String(x.msg).replace(/^Value error,\s*/, '') : '')).filter(Boolean).join(' ') || 'Please check the form.',
+      });
+    }
     return Promise.reject(err);
   }
 );
@@ -61,6 +72,7 @@ function showAdminAuthShell() {
 function showAdminPortal() {
   document.getElementById('adminAuthShell').style.display = 'none';
   document.getElementById('layoutRoot').style.display = '';
+  adminMePromise = null;   /* a new sign-in re-reads the capability set */
   const user = getPortalUser('admin') || {};
   const name = user.full_name || getStoredAuth().name || 'Admin';
   document.getElementById('adminChipName').textContent = name;
@@ -75,13 +87,45 @@ function showAdminPortal() {
     document.getElementById('adminProfileMenuEmail').textContent = user.email || '';
   }
   startAdminPolling();
+  /* Restore the last-open section and its expanded parent now the portal is
+     shown and the session is valid — see applyInitialNav(). A fresh sign-in
+     starts clean because logout clears the saved key. */
+  applyInitialNav();
   /* THE AGENT'S SOCKET OPENS HERE, at sign-in — not when Live Support is
      opened. Until this line existed, an admin working on any other screen held
      no socket, so a customer's call found no online agent and was ended before
      it rang anywhere. */
-  if (typeof AdminLiveSupport !== 'undefined') AdminLiveSupport.boot();
+  /* Phase 13 (X6): only for a super admin or a holder of b2c.chat.manage — the
+     server refuses a ticket to anyone else, so booting for them would only make
+     a 403 at every sign-in. The Live Support menu item is hidden likewise. */
+  adminCan('b2c.chat.manage').then(ok => {
+    const item = document.querySelector('.nav-item[data-section="live-support"]');
+    /* `hidden` alone is not enough: the .nav-item rule sets display:flex, which
+       overrides the attribute (seen in the Phase 13 browser pass). Same pattern
+       as the gaming menu item in index.html. */
+    if (item) { item.hidden = !ok; item.style.display = ok ? '' : 'none'; }
+    if (ok && typeof AdminLiveSupport !== 'undefined') AdminLiveSupport.boot();
+  });
 }
 function isAdminLoggedIn() { return !!localStorage.getItem('jwt_access'); }
+
+/* Phase 13 — B2C capability check, for UI convenience only (the server enforces
+   every rule and audits refusals). /api/auth/me lists EFFECTIVE permissions;
+   b2c.* codes are never role defaults, so they appear only when granted
+   explicitly — exactly the rule the backend's require_scope applies. A super
+   admin holds every b2c.* scope on the server, so it is treated the same here. */
+let adminMePromise = null;
+function adminMe() {
+  if (!adminMePromise) {
+    adminMePromise = axios.get(`${API_BASE}/api/auth/me`, { headers: authHeaders() })
+      .then(r => r.data || {})
+      .catch(() => { adminMePromise = null; return { role: '', permissions: [] }; });
+  }
+  return adminMePromise;
+}
+function adminCan(code) {
+  return adminMe().then(me => me.role === 'super_admin' || (me.permissions || []).includes(code));
+}
 
 /* Render Prev/Next pagination controls into a container; onChange(newPage) reloads the table */
 function renderPagination(containerId, page, totalPages, total, onChange) {
@@ -100,6 +144,11 @@ const PAGE_SIZE = 10;
 
 document.getElementById('logoutBtn').addEventListener('click', async e => {
   e.preventDefault();
+  // Forget the last-open section so the NEXT sign-in lands on the clean,
+  // both-collapsed Dashboard rather than a previous admin's screen. A refresh,
+  // which keeps the session, still restores it. (NAV_LAST_KEY is defined later
+  // in this file; this callback only runs on click, well after init.)
+  try { localStorage.removeItem(NAV_LAST_KEY); } catch (err) { /* storage off */ }
   // Clears the session and leaves for the public partner login; nothing to
   // draw afterwards, so the auth shell is no longer shown here.
   await logoutPortalSession('admin');
@@ -147,6 +196,16 @@ const sectionTitles = {
   'b2c-cat-flights': 'Flights', 'b2c-cat-hotels': 'Hotels', 'b2c-cat-packages': 'Tour Packages',
   'b2c-cat-destinations': 'Destinations',
   'b2c-reports': 'B2C Reports', 'b2c-analytics': 'B2C Analytics',
+  'b2c-dashboard': 'B2C Dashboard',
+  'b2c-coupons': 'Offers & Coupons', 'b2c-suppliers': 'Suppliers & Pricing',
+  'b2c-services': 'Service Management', 'b2c-insurance': 'Travel Insurance',
+  'ins-dashboard': 'Insurance Dashboard', 'ins-enquiries': 'Insurance Enquiries', 'ins-quotations': 'Insurance Quotations',
+  'ins-payments': 'Insurance Payments', 'ins-policies': 'Insurance Policies', 'ins-messages': 'Insurance Messages',
+  'ins-plans': 'Insurers & Plans',
+  'visa-dashboard': 'Visa Dashboard', 'visa-enquiries': 'Visa Enquiries',
+  'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements', 'visa-support': 'Visa Support',
+  'cab-dashboard': 'Cab Dashboard', 'cab-bookings': 'Cab Bookings', 'cab-drivers': 'Drivers',
+  'cab-vehicles': 'Vehicles', 'cab-suppliers': 'Cab Suppliers', 'cab-pricing': 'Cab Pricing',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
      admin-gaming-enquiries.js. Each gets its own topbar title even though
      all four share section-gaming-tour-enquiries. */
@@ -161,6 +220,10 @@ const sectionTitles = {
 const SECTION_ALIAS = {
   'gaming-new': 'gaming-tour-enquiries', 'gaming-requests': 'gaming-tour-enquiries',
   'gaming-converted': 'gaming-tour-enquiries', 'gaming-closed': 'gaming-tour-enquiries',
+  /* The Travel Insurance menu: seven screens of one desk (admin-b2c-insurance.js). */
+  'ins-dashboard': 'b2c-insurance', 'ins-enquiries': 'b2c-insurance', 'ins-quotations': 'b2c-insurance',
+  'ins-payments': 'b2c-insurance', 'ins-policies': 'b2c-insurance', 'ins-messages': 'b2c-insurance',
+  'ins-plans': 'b2c-insurance',
 };
 const loadedSections = new Set();
 
@@ -177,10 +240,40 @@ const loadedSections = new Set();
 const B2C_RELOAD_ON_VISIT = new Set([
   'b2c-customers', 'b2c-bookings', 'b2c-refunds', 'b2c-reconciliation', 'b2c-reviews',
   'b2c-communication', 'b2c-activity', 'b2c-cat-flights', 'b2c-cat-hotels', 'b2c-cat-packages',
-  'b2c-cat-destinations', 'b2c-reports', 'b2c-analytics',
+  'b2c-cat-destinations', 'b2c-reports', 'b2c-analytics', 'b2c-dashboard',
+  'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-insurance',
+  /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
+  'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents', 'visa-support',
+  /* Cab Management (admin-cab.js) re-reads /api/admin/cabs on each visit. */
+  'cab-dashboard', 'cab-bookings', 'cab-drivers', 'cab-vehicles', 'cab-suppliers', 'cab-pricing',
 ]);
 function navigateToSection(name, onArrive) {
+  /* The single Travel Insurance item became a menu (2026-12-05); a remembered
+     or linked 'b2c-insurance' opens its dashboard. */
+  if (name === 'b2c-insurance') name = 'ins-dashboard';
   document.querySelectorAll('.nav-item[data-section]').forEach(l => l.classList.toggle('active', l.dataset.section === name));
+  /* Reveal the accordion section this item lives under (B2B / B2C) so a jump
+     from a Quick Action, a queue link or a restored route lands with its parent
+     already open and the active item visible. Items in the always-on Account
+     group have no parent body and leave the accordion as it is. */
+  const parentMode = navModeForSection(name);
+  if (parentMode) setNavMode(parentMode);
+  /* If the item lives inside a module sub-navigation group (e.g. Customer
+     Management, Payments & Finance), reveal that group and mark its toggle open
+     so a restored route or a programmatic jump lands with the active item
+     visible rather than hidden inside a collapsed sub-tree. Items not in a
+     subgroup leave every sub-tree as it is. */
+  const activeLink = document.querySelector(`.nav-item[data-section="${name}"]`);
+  const parentSub = activeLink && activeLink.closest('.nav-subgroup');
+  if (parentSub) {
+    parentSub.hidden = false;
+    const tog = document.querySelector(`.nav-subtoggle[data-subtoggle="${parentSub.dataset.subgroup}"]`);
+    if (tog) tog.setAttribute('aria-expanded', 'true');
+  }
+  /* Remember the last section so a refresh returns to it (applyInitialNav reads
+     this at boot). Presentation only — no route is defined or changed; the SPA
+     still has no URL hash and the server is never told. */
+  try { localStorage.setItem(NAV_LAST_KEY, name); } catch (e) { /* storage off */ }
   const sectionId = SECTION_ALIAS[name] || name;
   document.querySelectorAll('.section').forEach(s => s.classList.toggle('active', s.id === `section-${sectionId}`));
   /* `|| ''` so a section added to the markup without a title here empties the
@@ -205,26 +298,59 @@ document.querySelectorAll('.nav-item[data-section]').forEach(link => {
   });
 });
 
-/* ---------- B2B / B2C mode toggle, and the Gaming Tour Packages sub-tree ----------
-   The only expand/collapse this sidebar has (2026-09-29). A mode toggle shows
-   ONLY its own side's groups and hides the other's — mutually exclusive, not
-   an independent accordion pair — per the owner's explicit spec. Clicking one
-   never navigates by itself: it only reveals or hides the `.nav-mode-body`
-   markup after it, so whatever section is currently open in `.main` is left
-   exactly as it was (the previous side's items just stop being visible in
-   the sidebar, which is the same thing a collapsed accordion group does). */
+/* ---------- B2B / B2C accordion, and the Gaming Tour Packages sub-tree ----------
+   The sidebar's expand/collapse. An ACCORDION (2026-11-23): at most one of
+   B2B / B2C Management is open at a time, and EITHER may be closed, so the rail
+   can show just the two section headers. `setNavMode('b2b'|'b2c')` opens that
+   section and closes the other; `setNavMode(null)` collapses both. Opening a
+   section never navigates by itself — it only reveals that side's items,
+   leaving whatever is open in `.main` exactly as it was. The height animation
+   lives in admin.css (`.nav-mode-body` / `.is-open`); here we also toggle
+   `inert` + `aria-hidden` so a collapsed section's items are neither focusable
+   nor announced — the guarantee the old `hidden` attribute used to give. */
+const NAV_LAST_KEY = 'admin_nav_section';
 function setNavMode(mode) {
   document.querySelectorAll('.nav-mode-toggle').forEach(btn => {
-    const on = btn.dataset.modeToggle === mode;
-    btn.setAttribute('aria-expanded', String(on));
+    btn.setAttribute('aria-expanded', String(btn.dataset.modeToggle === mode));
   });
   document.querySelectorAll('.nav-mode-body').forEach(body => {
-    body.hidden = body.dataset.modeBody !== mode;
+    const on = body.dataset.modeBody === mode;
+    body.classList.toggle('is-open', on);
+    body.inert = !on;
+    body.setAttribute('aria-hidden', String(!on));
   });
 }
+/* Which accordion section (if any) a sidebar item sits under — read from the
+   markup via closest(), not a hard-coded map, so moving an item between
+   sections needs no change here. Items outside both bodies return null. */
+function navModeForSection(name) {
+  const link = document.querySelector(`.nav-item[data-section="${name}"]`);
+  const body = link && link.closest('.nav-mode-body');
+  return body ? body.dataset.modeBody : null;
+}
 document.querySelectorAll('.nav-mode-toggle').forEach(btn => {
-  btn.addEventListener('click', () => setNavMode(btn.dataset.modeToggle));
+  btn.addEventListener('click', () => {
+    /* Clicking the already-open section collapses it; otherwise open it (which
+       closes the other). */
+    const open = btn.getAttribute('aria-expanded') === 'true';
+    setNavMode(open ? null : btn.dataset.modeToggle);
+  });
 });
+/* Boot: return the admin to the section they last had open and expand its
+   parent, so a page refresh keeps them in place. With nothing saved — the first
+   visit — both sections stay collapsed and the default Dashboard stays the
+   active content: the clean "two headers only" initial state. The Dashboard
+   landing itself is deliberately left collapsed so that initial state holds;
+   any OTHER saved section re-opens its parent. Called from showAdminPortal()
+   once the session is known good. */
+function applyInitialNav() {
+  let saved = null;
+  try { saved = localStorage.getItem(NAV_LAST_KEY); } catch (e) { /* storage off */ }
+  const valid = saved && saved !== 'reports'
+    && document.querySelector(`.nav-item[data-section="${saved}"]`);
+  if (valid) navigateToSection(saved);
+  else setNavMode(null);
+}
 
 /* Gaming Tour Packages, nested under Catalogue Management. A plain toggle,
    not mode-exclusive — there is only one of these today, but this reads by
@@ -278,6 +404,9 @@ function loadSection(name) {
   if (['gaming-new', 'gaming-requests', 'gaming-converted', 'gaming-closed'].includes(name)) {
     return loadGamingTourEnquiries(1, name);
   }
+  /* Phase 2 Bug 3. Defined in admin-tour-package-enquiries.js, loaded after
+     this file. The Contact Us "Enquire about dates" queue. */
+  if (name === 'tour-package-enquiries') return loadTourPackageEnquiries(1);
   if (name === 'booking-ops') return loadBookingOps();
   /* 0039. Defined in admin-providers.js, loaded after this file. */
   if (name === 'providers') return loadProviders();
@@ -316,6 +445,38 @@ function loadSection(name) {
      after this file. */
   if (name === 'b2c-reports') return initB2CReports();
   if (name === 'b2c-analytics') return initB2CAnalytics();
+  /* The B2C landing snapshot. Defined in admin-b2c-dashboard.js, loaded after
+     this file. Read-only. */
+  if (name === 'b2c-dashboard') return initB2CDashboard();
+  /* Offers & Coupons and Suppliers & Pricing. Defined in admin-b2c-coupons.js /
+     admin-b2c-suppliers.js, loaded after this file. */
+  if (name === 'b2c-coupons') return initB2CCoupons();
+  if (name === 'b2c-suppliers') return initB2CSuppliers();
+  /* Phase 1 Service Management. Defined in admin-b2c-services.js, loaded after
+     this file. */
+  if (name === 'b2c-services') return initB2CServices();
+  /* Travel Insurance desk. Defined in admin-b2c-insurance.js, loaded after
+     this file; on a direct link to #b2c-insurance it is not defined yet, and
+     that file starts the desk itself once it loads. */
+  if (name === 'b2c-insurance') return typeof initB2CInsurance === 'function' ? initB2CInsurance() : undefined;
+  /* Each Travel Insurance menu item opens the desk at its own screen. */
+  if (name.startsWith('ins-')) return typeof initB2CInsurance === 'function' ? initB2CInsurance(name.slice(4)) : undefined;
+  /* Visa Management. Defined in admin-visa.js (after visa-data.js), loaded
+     after this file. Frontend-only phase: sample data, nothing persisted. */
+  if (name === 'visa-dashboard') return initVisaDashboard();
+  if (name === 'visa-enquiries') return initVisaEnquiries();
+  if (name === 'visa-destinations') return initVisaDestinations();
+  if (name === 'visa-types') return initVisaTypes();
+  if (name === 'visa-documents') return initVisaDocuments();
+  if (name === 'visa-support') return initVisaSupport();
+  /* Cab Management. Defined in admin-cab.js, loaded after this file; every
+     screen reads /api/admin/cabs. */
+  if (name === 'cab-dashboard') return initCabDashboard();
+  if (name === 'cab-bookings') return initCabBookings();
+  if (name === 'cab-drivers') return initCabDrivers();
+  if (name === 'cab-vehicles') return initCabVehicles();
+  if (name === 'cab-suppliers') return initCabSuppliers();
+  if (name === 'cab-pricing') return initCabPricing();
   /* Every module in the B2C Management tree has its own screen; there are no
      placeholder screens left to route. */
 }
@@ -1813,7 +1974,7 @@ function initReportsExport() {
   document.getElementById('repAdminExportExcelBtn').addEventListener('click', () => downloadAdminReport('xlsx'));
   document.getElementById('repAdminExportCsvBtn').addEventListener('click', () => downloadAdminReport('csv'));
   document.getElementById('repAdminType').addEventListener('change', () => generateAdminReport());
-  axios.get(`${API_BASE}/api/admin/merchants`, { headers: authHeaders(), params: { page_size: 200 } })
+  axios.get(`${API_BASE}/api/admin/merchants`, { headers: authHeaders(), params: { page_size: 100 } })
     .then(({ data }) => {
       document.getElementById('repAdminMerchant').insertAdjacentHTML('beforeend',
         data.items.map(m => `<option value="${m.id}">${escapeHtml(m.merchant_name)}</option>`).join(''));
@@ -2407,7 +2568,7 @@ async function initNotificationForm() {
   const picker = document.getElementById('bcMerchantPicker');
   allCheckbox.addEventListener('change', () => { pickerField.style.display = allCheckbox.checked ? 'none' : ''; });
   try {
-    const { data } = await axios.get(`${API_BASE}/api/admin/merchants`, { headers: authHeaders(), params: { status: 'active', page_size: 200 } });
+    const { data } = await axios.get(`${API_BASE}/api/admin/merchants`, { headers: authHeaders(), params: { status: 'active', page_size: 100 } });
     picker.innerHTML = data.items.map(m => `<option value="${m.id}">${escapeHtml(m.merchant_name)}</option>`).join('');
   } catch (err) { /* picker stays empty; "all merchants" still works */ }
 
@@ -2415,12 +2576,27 @@ async function initNotificationForm() {
     e.preventDefault();
     const form = e.target;
     const msg = document.getElementById('broadcastMsg');
-    const merchantIds = allCheckbox.checked ? null : Array.from(picker.selectedOptions).map(o => Number(o.value));
+    /* Block a double-submit (a second click, or Enter while the first request
+       is in flight): a broadcast is a mass action and sending it twice would
+       duplicate every recipient's notification. The button is re-enabled in
+       finally, so a success OR a failure restores it. */
+    const submitBtn = form.querySelector('button[type="submit"]');
+    if (submitBtn && submitBtn.disabled) return;
+    /* The audience is explicit: send_to_all=true only when the "all" box is ticked;
+       otherwise at least one merchant must be selected or nothing is submitted. */
+    const sendToAll = allCheckbox.checked;
+    const merchantIds = sendToAll ? null : Array.from(picker.selectedOptions).map(o => Number(o.value));
+    if (!sendToAll && !merchantIds.length) {
+      msg.textContent = 'Select at least one merchant, or tick "Send to all active merchants".';
+      msg.className = 'msg error';
+      return;
+    }
+    if (submitBtn) submitBtn.disabled = true;
     try {
-      const { data } = await axios.post(`${API_BASE}/api/admin/notifications/broadcast`, {
-        merchant_ids: merchantIds, title: form.elements.title.value, message: form.elements.message.value,
-      }, { headers: authHeaders() });
-      msg.textContent = `Sent to ${data.sent} user(s)${data.skipped ? `, skipped ${data.skipped} (notifications disabled)` : ''}.`;
+      const body = { send_to_all: sendToAll, title: form.elements.title.value, message: form.elements.message.value };
+      if (!sendToAll) body.merchant_ids = merchantIds;
+      const { data } = await axios.post(`${API_BASE}/api/admin/notifications/broadcast`, body, { headers: authHeaders() });
+      msg.textContent = `Sent to ${data.sent} user(s)${data.skipped ? `, skipped ${data.skipped} (notifications disabled)` : ''}${data.failed ? `, ${data.failed} failed` : ''}.`;
       msg.className = 'msg success';
       form.reset();
       allCheckbox.checked = true;
@@ -2428,6 +2604,8 @@ async function initNotificationForm() {
     } catch (err) {
       msg.textContent = err.response?.data?.detail || 'Failed to send broadcast.';
       msg.className = 'msg error';
+    } finally {
+      if (submitBtn) submitBtn.disabled = false;
     }
   });
 

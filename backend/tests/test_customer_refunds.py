@@ -734,62 +734,8 @@ def test_trustbrick_adapter_never_pretends(monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Provider adapters: Razorpay and HDFC response handling
+# Provider adapters: HDFC response handling
 # ---------------------------------------------------------------------------
-def razorpay():
-    from app.services.payments.razorpay_provider import RazorpayProvider
-
-    return RazorpayProvider("rzp_test_key", "secret", "whsec")
-
-
-@pytest.mark.parametrize("vendor,expected", [("processed", P.REFUNDED), ("pending", P.PROCESSING), ("failed", P.FAILED)])
-def test_razorpay_refund_response_mapping(monkeypatch, vendor, expected):
-    rz = razorpay()
-    seen = {}
-
-    def fake(method, path, json_body=None, params=None):
-        seen.update(method=method, path=path, body=json_body)
-        return {"id": "rfnd_RZ1", "amount": 2500, "currency": "INR", "status": vendor,
-                "payment_id": "pay_RZ", "receipt": json_body["receipt"]}
-
-    monkeypatch.setattr(rz, "_request", fake)
-    r = rz.refund(provider_payment_id="pay_RZ", amount_minor=2500, idempotency_key="rfnd-CXL-1-9-1")
-    assert (seen["method"], seen["path"]) == ("POST", "/payments/pay_RZ/refund")
-    assert seen["body"]["amount"] == 2500 and seen["body"]["receipt"] == "rfnd-CXL-1-9-1"
-    assert r.status == expected and r.provider_refund_id == "rfnd_RZ1" and r.amount_minor == 2500
-    assert r.request_ref == "rfnd-CXL-1-9-1"
-
-
-def test_razorpay_fetch_refund_by_id_and_by_receipt(monkeypatch):
-    rz = razorpay()
-    items = [{"id": "rfnd_A", "amount": 100, "currency": "INR", "status": "pending", "receipt": "other", "payment_id": "p"},
-             {"id": "rfnd_B", "amount": 200, "currency": "INR", "status": "processed", "receipt": "mykey", "payment_id": "p"}]
-
-    def fake(method, path, json_body=None, params=None):
-        if path == "/refunds/rfnd_A":
-            return items[0]
-        assert path == "/payments/p/refunds"
-        return {"items": items}
-
-    monkeypatch.setattr(rz, "_request", fake)
-    assert rz.fetch_refund(provider_payment_id="p", provider_refund_id="rfnd_A").status == P.PROCESSING
-    by_receipt = rz.fetch_refund(provider_payment_id="p", idempotency_key="mykey")
-    assert by_receipt.provider_refund_id == "rfnd_B" and by_receipt.status == P.REFUNDED
-    assert rz.fetch_refund(provider_payment_id="p", idempotency_key="nope") is None
-
-
-def test_razorpay_error_classification_definitive_vs_unknown():
-    rz = razorpay()
-
-    def resp(code):
-        return SimpleNamespace(status_code=code, text="{}", json=lambda: {"error": {"code": "BAD", "description": "d"}})
-
-    assert rz._error_for(resp(400)).definitive is True
-    assert rz._error_for(resp(404)).definitive is True
-    assert rz._error_for(resp(429)).definitive is False
-    assert rz._error_for(resp(502)).definitive is False
-
-
 def test_hdfc_refund_response_and_lookup(monkeypatch):
     from tests.hdfc_fakes import FakeHDFC, FakeResponse, make_provider, order_doc
 
@@ -944,30 +890,6 @@ def test_trustbrick_refund_event_is_deferred_and_never_completes_a_manual_refund
     status, _ = deliver(db, webhook_event(pay, [report("rfnd_tb")]), provider="trustbrick")
     refresh(db, a, c)
     assert status == "deferred" and a.status == svc.MANUAL_REQUIRED and c.status == "refund_processing"
-
-
-def test_razorpay_refund_webhook_is_parsed_from_the_refund_entity():
-    from app.services.payments.razorpay_provider import RazorpayProvider
-
-    rz = RazorpayProvider("rzp_test_key", "secret", "whsec")
-    body = json.dumps({
-        "event": "refund.processed",
-        "payload": {"refund": {"entity": {"id": "rfnd_WH1", "payment_id": "pay_WH", "amount": 4000, "currency": "INR",
-                                          "status": "processed", "receipt": "rfnd-CXL-1-9-1"}}},
-    }).encode()
-    sig = hmac.new(b"whsec", body, hashlib.sha256).hexdigest()
-    ev = rz.verify_webhook(body, {"x-razorpay-signature": sig, "x-razorpay-event-id": "evt_wh1"})
-    assert ev.supported and ev.payment.provider_payment_id == "pay_WH"
-    (rep,) = ev.payment.refunds
-    assert (rep.provider_refund_id, rep.amount_minor, rep.request_ref) == ("rfnd_WH1", 4000, "rfnd-CXL-1-9-1")
-    # a refund.failed notice is recognised too, and reports FAILED
-    body2 = body.replace(b"refund.processed", b"refund.failed").replace(b'"processed"', b'"failed"')
-    sig2 = hmac.new(b"whsec", body2, hashlib.sha256).hexdigest()
-    ev2 = rz.verify_webhook(body2, {"x-razorpay-signature": sig2, "x-razorpay-event-id": "evt_wh2"})
-    assert ev2.supported and ev2.payment.refunds[0].status == P.FAILED
-    # an unsigned/forged delivery is discarded before any of this
-    with pytest.raises(P.WebhookVerificationError):
-        rz.verify_webhook(body, {"x-razorpay-signature": "0" * 64, "x-razorpay-event-id": "e"})
 
 
 def test_hdfc_refund_webhook_carries_the_refunds_array():

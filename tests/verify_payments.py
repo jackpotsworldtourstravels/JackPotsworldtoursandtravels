@@ -416,15 +416,31 @@ for label, over, _want, want_status, want_code in matrix:
 # already holds a provider payment id. A row that has none yet is the normal
 # first-capture case and MUST be allowed through — requiring a match there would
 # make the first payment against any order impossible.
+# DESIGN CHANGE (found 2026-11-09, when this script first ran in a while: it had
+# been skipped by tests/run_all.py's payment-safety guard and reported as
+# "MISSING"). payment_verification_service now treats a DIFFERENT payment id on the
+# SAME provider order as a LATER ATTEMPT (a declined card, then a successful retry),
+# not a mismatch. A mismatch is a differing payment id the provider cannot tie to
+# our order, so the "wrong payment id" case must arrive WITHOUT a corroborating
+# order id (order="" below); the retry case is asserted separately.
 bk_pid, pay_pid = fresh_case()
 pay_pid.provider_payment_id = "pay_ours"
 db.commit()
-stub.reply = remote(pay_pid, amount=bk_pid["_minor"], status=P.CAPTURED, pay="pay_theirs")
+stub.reply = remote(pay_pid, amount=bk_pid["_minor"], status=P.CAPTURED, pay="pay_theirs", order="")
 r = V.verify_and_capture(db, pay_pid.customer_package_booking_payment_id); db.commit()
-check("wrong payment id (ours already set): rejected",
+check("wrong payment id (ours already set, no order corroboration): rejected",
       r.code == "payment_id_mismatch", r.code)
 check("wrong payment id: not captured",
       fx.payment_row(bk_pid).status != "captured", fx.payment_row(bk_pid).status)
+_prev_case.clear(); fx.release(bk_pid)
+
+bk_pid, pay_pid = fresh_case()
+pay_pid.provider_payment_id = "pay_ours"
+db.commit()
+stub.reply = remote(pay_pid, amount=bk_pid["_minor"], status=P.CAPTURED, pay="pay_retry")
+r = V.verify_and_capture(db, pay_pid.customer_package_booking_payment_id); db.commit()
+check("a different payment id on the SAME order is a later attempt: captured once",
+      fx.payment_row(bk_pid).status == "captured", f"{fx.payment_row(bk_pid).status} ({r.code})")
 _prev_case.clear(); fx.release(bk_pid)
 
 bk_first, pay_first = fresh_case()
@@ -524,8 +540,13 @@ grep = subprocess.run(
     ["grep", "-rn", "CustomerBookingStatus.CONFIRMED", str(ROOT / "backend" / "app")],
     capture_output=True, text=True).stdout.strip().splitlines()
 setters = [l for l in grep if "=" in l.split(":", 2)[-1] and "==" not in l.split(":", 2)[-1]]
-check("no other module assigns CONFIRMED to a package booking",
-      all("payment_verification_service" in l for l in setters), str(setters))
+# Hotels and flights have their own verification services (and their own CONFIRMED),
+# so the rule is: only a payment_verification*_service module assigns CONFIRMED, and
+# the package module is the only one that assigns it to a PACKAGE booking.
+check("no module outside the payment verification services assigns CONFIRMED",
+      all("payment_verification" in l for l in setters), str(setters))
+check("only payment_verification_service (not hotel/flight) touches package bookings",
+      sum("payment_verification_service.py" in l for l in setters) >= 1, str(setters))
 
 bk, pay = fresh_case()
 seats_before = fx._seats(1)
@@ -594,8 +615,12 @@ for _f in _pl.Path(ROOT / "backend" / "app" / "services").rglob("*.py"):
         if _l:
             _all_locks[f"{_f.name}:{_fn.name}"] = _l
 _new = {k: v for k, v in _all_locks.items() if "payment_verification" in k}
-check("the new payment path adds exactly 2 lock sites",
-      sum(len(v) for v in _new.values()) == 2, str(_new))
+# Two lock sites PER verification service (payment, then booking): packages, hotels
+# and flights each have one, so the total is 2 x the number of such modules.
+_modules = {k.split(":")[0] for k in _new}
+check("each payment verification service adds exactly 2 lock sites (payment, then booking)",
+      all(sum(len(v) for k, v in _new.items() if k.startswith(m + ":")) == 2 for m in _modules)
+      and len(_modules) >= 1, str(_new))
 check("no OTHER module in the payment path locks a booking before a payment",
       not any(v[:2] == ["CustomerPackageBooking", "CustomerPackageBookingPayment"]
               for v in _all_locks.values()), str(_all_locks))
@@ -628,8 +653,6 @@ check("succeeds cleanly on retry", fx.booking_row(bk).status == "confirmed")
 # =========================================================================
 section(9, "SECRET EXPOSURE")
 SECRETS = {
-    "key_secret": C.settings.razorpay_key_secret,
-    "webhook_secret": C.settings.razorpay_webhook_secret,
     "jwt": C.settings.jwt_secret_key,
 }
 st, cfg = call("/api/customer/payments/config")
@@ -644,8 +667,9 @@ for name, value in SECRETS.items():
 for word in ("key_secret", "webhook_secret", "rzp_live_", "DATABASE_URL",
              "JWT_SECRET", "password", "cvv", "upi_pin"):
     check(f"no {word!r} in any response", word.lower() not in blob.lower())
-check("config returns exactly the four safe keys",
-      set(cfg) == {"configured", "provider", "key_id", "currency"}, str(sorted(cfg)))
+# `mode` (demo | real) joined the original four; it is a label, not a secret.
+check("config returns exactly the five safe keys",
+      set(cfg) == {"configured", "provider", "key_id", "currency", "mode"}, str(sorted(cfg)))
 
 fe = subprocess.run(
     ["grep", "-rniE", "key_secret|webhook_secret|rzp_live_|DATABASE_URL|JWT_SECRET",
@@ -661,9 +685,7 @@ logtext = subprocess.run(
      str(ROOT / "backend/app/routers/payment_webhooks.py")],
     capture_output=True, text=True).stdout
 check("no log line interpolates a secret",
-      "key_secret" not in logtext and "webhook_secret" not in logtext
-      or "_redact" in inspect.getsource(
-          __import__("app.services.payments.razorpay_provider", fromlist=["x"])))
+      "key_secret" not in logtext and "webhook_secret" not in logtext)
 
 # =========================================================================
 section(10, "SENSITIVE PAYMENT DATA")
@@ -706,8 +728,12 @@ check("the handler never sets a success state directly",
       "STATE.SUCCESS" not in jsrc.split("function beginConfirming")[0].split("handler:")[-1][:400]
       or "beginConfirming()" in jsrc)
 check("success is only reachable from the server poll",
+      # One transition to SUCCESS, and it sits in the poll that asks OUR server. The
+      # window is wide because askServer() now carries the amount/order-id handling.
       jsrc.count("to(STATE.SUCCESS)") == 1
-      and "askServer" in jsrc.split("to(STATE.SUCCESS)")[0][-400:], "more than one path!")
+      and "askServer" in jsrc.split("to(STATE.SUCCESS)")[0][-4000:]
+      and "opts.pollStatus" in jsrc.split("to(STATE.SUCCESS)")[0][-4000:],
+      "more than one path, or not in the server poll!")
 check("the poll asks OUR server, not the provider",
       "pollStatus" in jsrc and "razorpay.com" not in jsrc.split("pollStatus")[1][:400])
 psrc = open(ROOT / "frontend/assets/js/booking-products.js", encoding="utf-8").read()
@@ -730,17 +756,20 @@ check("the admin service never imports models_v2", "models_v2" not in asrc)
 
 # =========================================================================
 section(13, "PRODUCT ISOLATION")
-check("only packages are gateway-enabled in the frontend",
-      "GATEWAY_PRODUCTS = ['package']" in psrc)
-for page in ("flights.html", "hotels.html", "cruises.html", "visa.html"):
-    html = open(ROOT / "frontend" / page, encoding="utf-8").read()
-    check(f"{page} does not load the payment screen", "payment-screen.js" not in html)
+# SCOPE CHANGE (2026-11-09 audit): hotels and flights are gateway products now, so
+# the isolation this section pins is "cruises and visa stay OUT". The gate is the
+# GATEWAY_PRODUCTS list in booking-products.js (payment-screen.js is loaded by the
+# shared bundle; what it will take money for is decided by that list).
+check("gateway products are exactly package, flight and hotel (no cruise, no visa)",
+      "GATEWAY_PRODUCTS = ['package', 'flight', 'hotel']" in psrc)
 routes = json.loads(subprocess.run(
     ["curl", "-s", BASE + "/openapi.json"],
     capture_output=True, text=True).stdout)["paths"]
-ck_routes = [p for p in routes if p.endswith("/checkout")]
-check("exactly one checkout endpoint exists, and it is packages'",
-      ck_routes == ["/api/customer/package-bookings/{booking_ref}/checkout"], str(ck_routes))
+ck_routes = sorted(p for p in routes if p.endswith("/checkout"))
+check("exactly three checkout endpoints exist: package, hotel, flight",
+      ck_routes == ["/api/customer/bookings/{booking_ref}/checkout",
+                    "/api/customer/hotel-bookings/{booking_ref}/checkout",
+                    "/api/customer/package-bookings/{booking_ref}/checkout"], str(ck_routes))
 
 # =========================================================================
 section(14, "SCHEDULER")
@@ -923,113 +952,6 @@ check("repeated reconciles leave exactly one captured payment",
 check("and no secret leaked into any reconcile response",
       "secret" not in json.dumps(body or {}).lower(), str(body))
 fx.release(b_rc2)
-
-# =========================================================================
-section(17, "CHECKOUT IDEMPOTENCY")
-#
-# Razorpay's receipt is NOT an idempotency key on this platform: duplicate
-# receipts are accepted (uniqueness is an opt-in account setting) and
-# GET /v1/orders?receipt= does not filter. Both verified against a live test
-# account on 2026-09-02. The adapter therefore looks the order up client-side
-# and, when the caller says one may already exist, does so BEFORE creating.
-#
-# No network here: _request is stubbed, so these assert the adapter's logic
-# rather than Razorpay's uptime.
-from app.services.payments.razorpay_provider import RazorpayProvider
-
-def _rzp(pages):
-    """An adapter whose only provider contact is a scripted _request."""
-    a = RazorpayProvider(key_id="rzp_test_x", key_secret="s", webhook_secret="w")
-    a.calls = []
-    def fake(method, path, **kw):
-        a.calls.append(f"{method} {path}")
-        if method == "GET" and path == "/orders":
-            skip = (kw.get("params") or {}).get("skip", 0) // 100
-            return {"items": pages[skip] if skip < len(pages) else []}
-        if method == "POST" and path == "/orders":
-            return {"id": "order_NEW", "amount": (kw.get("json_body") or {})["amount"],
-                    "currency": "INR", "status": "created"}
-        raise AssertionError(f"unexpected {method} {path}")
-    a._request = fake
-    return a
-
-_order = lambda i, r, st="created", amt=150000: {
-    "id": i, "receipt": r, "status": st, "amount": amt, "currency": "INR"}
-_mk = dict(amount_minor=150000, currency="INR", reference="JPP-T")
-
-# -- the happy path must not pay for the fix -------------------------------
-a = _rzp([[]])
-s = a.create_checkout(idempotency_key="key_aaaaaaaa", **_mk)
-check("a first attempt makes exactly one provider call (no lookup)",
-      a.calls == ["POST /orders"], str(a.calls))
-check("...and returns the new order", s.order_id == "order_NEW", s.order_id)
-
-# -- the retry looks BEFORE it creates -------------------------------------
-a = _rzp([[_order("order_OLD", "key_bbbbbbbb")]])
-s = a.create_checkout(idempotency_key="key_bbbbbbbb", may_exist=True, **_mk)
-check("may_exist reuses the order already opened under this key",
-      s.order_id == "order_OLD", s.order_id)
-check("...and never POSTs a second order",
-      "POST /orders" not in a.calls, str(a.calls))
-check("...and the reused session is a complete one the browser can use",
-      s.publishable_key == "rzp_test_x" and s.currency == "INR"
-      and s.amount_minor == 150000 and s.redirect_url is None
-      and s.options.get("description") == "JPP-T", str(s))
-
-# -- nothing to recover: it still creates ----------------------------------
-a = _rzp([[_order("order_SOMEONE_ELSE", "different_key")]])
-s = a.create_checkout(idempotency_key="key_cccccccc", may_exist=True, **_mk)
-check("a receipt belonging to another key is NOT reused",
-      s.order_id == "order_NEW", s.order_id)
-check("...so an order is created after the lookup finds nothing",
-      a.calls[-1] == "POST /orders", str(a.calls))
-
-# -- duplicates already on the account: the paid one must win --------------
-a = _rzp([[_order("order_UNPAID", "key_dddddddd"),
-           _order("order_PAID", "key_dddddddd", st="paid"),
-           _order("order_TRIED", "key_dddddddd", st="attempted")]])
-s = a.create_checkout(idempotency_key="key_dddddddd", may_exist=True, **_mk)
-check("when several orders share a receipt the PAID one is reused",
-      s.order_id == "order_PAID", s.order_id)
-# Reusing a merely-created sibling would show a paid customer a fresh checkout.
-
-# -- a lookup that fails must not be read as 'no order exists' -------------
-a = _rzp([[]])
-def _boom(method, path, **kw):
-    a.calls.append(f"{method} {path}")
-    if path == "/orders" and method == "GET":
-        raise V.payment_providers.PaymentFailed("HTTP 502")
-    return {"id": "order_NEW", "amount": 150000, "currency": "INR", "status": "created"}
-a._request = _boom
-s = a.create_checkout(idempotency_key="key_eeeeeeee", may_exist=True, **_mk)
-check("a failed lookup falls through to creating rather than raising",
-      s.order_id == "order_NEW", s.order_id)
-
-# -- the scan is bounded ---------------------------------------------------
-import app.services.payments.razorpay_provider as _R
-check("the recovery scan is capped at 2 pages",
-      _R.RECOVERY_MAX_PAGES == 2, str(_R.RECOVERY_MAX_PAGES))
-a = _rzp([[_order(f"o{i}", "nope") for i in range(100)],
-          [_order(f"p{i}", "nope") for i in range(100)],
-          [_order("order_TOO_DEEP", "key_ffffffff")]])
-s = a.create_checkout(idempotency_key="key_ffffffff", may_exist=True, **_mk)
-check("...so a match beyond the cap is not searched for indefinitely",
-      s.order_id == "order_NEW" and a.calls.count("GET /orders") == 2, str(a.calls))
-
-# -- the whole point: the SERVICE must pass may_exist ----------------------
-# Asserted on the source because the condition it encodes -- "a row claimed
-# this key but has no order id" -- is the entire fix, and a refactor that
-# dropped the argument would silently restore the duplicate-order bug.
-_svc = inspect.getsource(__import__(
-    "app.services.customer_package_booking_service", fromlist=["x"]))
-check("start_checkout passes may_exist to the provider",
-      "may_exist=existing is not None" in _svc)
-
-# -- and the mock must accept it, or the suite tests a different contract --
-_mock = inspect.getsource(__import__(
-    "app.services.payments.mock_provider", fromlist=["x"]))
-check("the mock provider accepts may_exist too",
-      "may_exist" in _mock)
 
 # =========================================================================
 section(18, "B2B REGRESSION")

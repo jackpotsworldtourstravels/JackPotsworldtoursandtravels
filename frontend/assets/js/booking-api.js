@@ -147,6 +147,28 @@ const BookingApi = (function () {
   const addons = (productType) =>
     get('/api/customer/addons', { product_type: productType || 'flight' });
 
+  /* ---------------------------------------------------------------------
+     Live-supplier (TBO) selected-offer calls. Keyed by the offer HANDLE —
+     ``flight_key`` on a live-supplier result, i.e. "<TraceId>|<ResultIndex>".
+     Each 404s under the demo provider (no offer to ask about), so a caller
+     guards on the active supplier before using them. Purely additive: the
+     demo seat map / add-on catalogue above are untouched.
+       fareRules       GET /api/customer/flights/fare-rules  (airline rules text)
+       revalidateOffer GET /api/customer/flights/revalidate   (FareQuote re-price)
+       flightAncillaries GET /api/customer/flights/ancillaries (SSR seats/meals/baggage)
+     NOTE: the figures revalidateOffer returns are the SUPPLIER's own; what the
+     customer is charged is still priced by /bookings/quote (TBO FareQuote-based
+     pricing — bug B5 — and the selling basis — B8 — are a pending decision). */
+  const fareRules = (offerId) =>
+    get('/api/customer/flights/fare-rules', { offer_id: offerId });
+
+  const revalidateOffer = (offerId, shownAmount) =>
+    get('/api/customer/flights/revalidate',
+        { offer_id: offerId, ...(shownAmount != null ? { shown_amount: shownAmount } : {}) });
+
+  const flightAncillaries = (offerId) =>
+    get('/api/customer/flights/ancillaries', { offer_id: offerId });
+
   const reference = () => get('/api/customer/reference');
 
   const paymentMethods = () => get('/api/customer/payment-methods');
@@ -237,6 +259,13 @@ const BookingApi = (function () {
      --------------------------------------------------------------------- */
   const createBooking = (payload) => post('/api/customer/bookings', payload);
 
+  /** Create ONE booking spanning several flight segments (round-trip = 2,
+   *  multi-city = N). Same no-prices contract as createBooking: the payload
+   *  names flights, passengers, seats and add-ons per leg, and the server
+   *  reprices every segment and sums them into the booking total. */
+  const createMultiSegmentBooking = (payload) =>
+    post('/api/customer/bookings/multi-segment', payload);
+
   const listBookings = () => get('/api/customer/bookings');
 
   const getBooking = (ref) => get(`/api/customer/bookings/${encodeURIComponent(ref)}`);
@@ -255,7 +284,11 @@ const BookingApi = (function () {
      --------------------------------------------------------------------- */
   const searchHotels = () => get('/api/customer/hotels');
 
-  const getHotelDetail = (hotelId) => get(`/api/customer/hotels/${encodeURIComponent(hotelId)}`);
+  const getHotelDetail = (hotelId, params) => {
+    const qs = params && Object.keys(params).length
+      ? '?' + new URLSearchParams(params).toString() : '';
+    return get(`/api/customer/hotels/${encodeURIComponent(hotelId)}${qs}`);
+  };
 
   const hotelAddons = () => get('/api/customer/hotels/addons');
 
@@ -384,6 +417,24 @@ const BookingApi = (function () {
     post(`/api/customer/hotel-bookings/${encodeURIComponent(ref)}/reconcile`,
          handler || {});
 
+  /* CABS. Search, quote and coupon calls carry the trip only -- never a fare.
+     Every rupee on the cab screens is the last figure the server returned, and
+     the booking is re-priced server-side when it is written. */
+  const cabRef = (ref) => `/api/customer/cab-bookings/${encodeURIComponent(ref)}`;
+  const cabLocations = (q, kind, limit) => get('/api/customer/cabs/locations', { q: q || undefined, kind, limit });
+  const cabOptions = () => get('/api/customer/cabs/options');
+  const searchCabs = (trip) => post('/api/customer/cabs/search', trip);
+  const quoteCab = (trip) => post('/api/customer/cabs/quote', trip);
+  const validateCabCoupon = (trip) => post('/api/customer/cabs/coupons/validate', trip);
+  const cabCoupons = (tripType) => get('/api/customer/cabs/coupons', { trip_type: tripType });
+  const createCabBooking = (payload) => post('/api/customer/cab-bookings', payload);
+  const listCabBookings = () => get('/api/customer/cab-bookings');
+  const getCabBooking = (ref) => get(cabRef(ref));
+  const cabCancellationQuote = (ref) => get(`${cabRef(ref)}/cancellation-quote`);
+  const cancelCabBooking = (ref, reason) => post(`${cabRef(ref)}/cancel`, { reason: reason || null });
+  const startCabCheckout = (ref, idempotencyKey) => post(`${cabRef(ref)}/checkout`, { idempotency_key: idempotencyKey });
+  const reconcileCabBooking = (ref, handler) => post(`${cabRef(ref)}/reconcile`, handler || {});
+
   /* reconcilePackageBooking() asks OUR server to ask the PROVIDER where the
      payment actually stands, and returns the booking status that came back.
 
@@ -464,6 +515,12 @@ const BookingApi = (function () {
     };
   }
 
+  /** Like flightPayload, but for an arbitrary leg item rather than ctx.item —
+   *  used to build each segment of a round-trip / multi-city journey. */
+  function flightPayloadFor(item, cabin) {
+    return flightPayload({ item: item || {}, cabin: cabin || 'economy' });
+  }
+
   /** International if either end is outside India.
    *
    *  This is what turns the passport rules on, so it is deliberately
@@ -502,6 +559,27 @@ const BookingApi = (function () {
       .filter(Boolean);
   }
 
+  /** The seats / add-ons chosen for one leg of a multi-segment journey.
+   *  Per-leg selections live in ctx.seatsByLeg / ctx.addonsByLeg (arrays by
+   *  leg index); when a leg has none recorded the first leg falls back to the
+   *  flat ctx.seats / ctx.addons (what a one-way / round-trip flow fills), so
+   *  a flow that never split selections per leg behaves exactly as before. */
+  function seatsForLeg(ctx, i) {
+    const by = ctx.seatsByLeg;
+    if (by && Array.isArray(by[i])) return by[i];
+    return i === 0 ? (ctx.seats || []) : [];
+  }
+  function addonsForLeg(ctx, i) {
+    const by = ctx.addonsByLeg;
+    if (by && Array.isArray(by[i])) return by[i];
+    /* Add-ons tag themselves with the sector (leg) they were chosen for;
+       anything untagged counts as leg 0, so a one-way / round-trip flow
+       (which never set a sector) puts them all on the first leg. */
+    return (ctx.addons || []).filter(a => Number(a && a.sector != null ? a.sector : 0) === i);
+  }
+  function seatPayloadForLeg(ctx, i) { return seatPayload({ seats: seatsForLeg(ctx, i) }); }
+  function addonPayloadForLeg(ctx, i) { return addonPayload({ addons: addonsForLeg(ctx, i) }); }
+
   function passengerTypes(ctx) {
     const kinds = ctx.paxKinds || [];
     const n = Math.max(1, ctx.paxCount || 1);
@@ -511,10 +589,12 @@ const BookingApi = (function () {
   return {
     isLive, isSignedIn, errorText,
     seatMap, addons, reference, paymentMethods,
+    fareRules, revalidateOffer, flightAncillaries,
     quote, validateCoupon, coupons,
     travellers, profile, lookupPassport, saveTraveller, ocrAvailability, extractPassport,
-    createBooking, listBookings, getBooking, payBooking, cancelBooking,
-    flightPayload, seatPayload, addonPayload, passengerTypes,
+    createBooking, createMultiSegmentBooking, listBookings, getBooking, payBooking, cancelBooking,
+    flightPayload, flightPayloadFor, seatPayload, addonPayload,
+    seatPayloadForLeg, addonPayloadForLeg, seatsForLeg, addonsForLeg, passengerTypes,
     isInternational, durationMinutes,
     searchHotels, getHotelDetail, hotelAddons, quoteHotel,
     createHotelBooking, listHotelBookings, getHotelBooking,
@@ -522,6 +602,9 @@ const BookingApi = (function () {
     paymentConfig, startPackageCheckout, reconcilePackageBooking,
     startFlightCheckout, reconcileFlightBooking,
     startHotelCheckout, reconcileHotelBooking,
+    cabLocations, cabOptions, searchCabs, quoteCab, validateCabCoupon, cabCoupons,
+    createCabBooking, listCabBookings, getCabBooking, cabCancellationQuote, cancelCabBooking,
+    startCabCheckout, reconcileCabBooking,
     packageAddons, quotePackage, createPackageBooking, listPackageBookings,
     getPackageBooking, payPackageBooking, cancelPackageBooking,
     packagePayload, packageAddonPayload,

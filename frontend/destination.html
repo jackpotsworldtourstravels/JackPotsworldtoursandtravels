@@ -32,7 +32,7 @@
 <!-- One bar and one background for the whole booking journey - the tokens
      live here and service-page.css reads them. -->
 <link rel="stylesheet" href="assets/css/booking-shell.css?v=8fd75ece43">
-<link rel="stylesheet" href="assets/css/account-center.css?v=c41ca18758">
+<link rel="stylesheet" href="assets/css/account-center.css?v=637c834af5">
 <!-- The discovery pages' own sheet. Loaded after hotel.css, which keeps the
      shared shell (.dh-main, .dh-status) those pages borrow. -->
 <link rel="stylesheet" href="assets/css/profile-menu.css?v=3442d0b80a">
@@ -43,32 +43,33 @@
 <script src="assets/js/auth.js?v=6d3a266434"></script>
 <!-- The destination artwork manifest the homepage shelf uses. A location's
      image key resolves against the same one; no key, no picture, a tint. -->
-<script src="assets/js/destination-images.js?v=c4e637a606"></script>
+<script src="assets/js/destination-images.js?v=9942f87d17"></script>
 <!-- A photograph per famous place, keyed by the attraction id the API sends.
      Written by scripts/fetch_attraction_images.py from each landmark's own
      Wikimedia Commons category; no key, no file, no picture. -->
 <script src="assets/js/location-images.js?v=be6adabe65"></script>
-<script src="assets/js/site-footer.js?v=5c92f1bd90"></script>
-<script src="assets/js/hero-shell.js?v=1ccaf39bd9"></script>
+<script src="assets/js/site-footer.js?v=d6c173c43e"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <!-- THE DESIGN SYSTEM, last in <head>: its token bridge repoints the older
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
      the reveal pre-states are set before the first paint. -->
-<link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
+<link rel="stylesheet" href="assets/css/jw-system.css?v=a22ba55001">
 <link rel="stylesheet" href="assets/css/jw-editorial.css?v=034a531d6e">
 <script src="components/focus-trap.js?v=4e7926cfed"></script>
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=ed7dbc61c7"></script>
+<script src="assets/js/jw-header.js?v=5690082753"></script>
 </head>
 <body class="ed-page">
 <a href="#main" class="skip-link">Skip to content</a>
 
 <script src="https://cdn.jsdelivr.net/npm/axios@1.20.0/dist/axios.min.js" integrity="sha384-mIJWc6qj9ALoBF2yHkNOf0fbGel66+X3UkhYw57p36/PaTyDpO9pvnxrVZ7ZGJfi" crossorigin="anonymous"></script>
-<script src="assets/js/profile-menu.js?v=5fe1e3ab7b"></script>
+<script src="assets/js/profile-menu.js?v=63cfa898e2"></script>
 <script src="assets/js/notification-bell.js?v=e10ed027c4"></script>
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
-<script src="assets/js/live-chat.js?v=2842b89c38"></script>
-<script src="assets/js/account-center.js?v=bb4d0e6d8e"></script>
+<script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
+<script src="assets/js/live-chat.js?v=5c1fc26dee"></script>
+<script src="assets/js/account-center.js?v=8d4c9555e0"></script>
 
 <header id="siteHeader"></header>
 <script>HeroShell.mountHeader('/destinations');</script>

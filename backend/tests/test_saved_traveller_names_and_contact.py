@@ -4,7 +4,6 @@ import pytest
 from pydantic import ValidationError
 from sqlalchemy import event
 
-from app.integrations.duffel.mapper import passengers_to_order
 from app.models_customer import CustomerTraveller
 from app.person_names import compose_given_name
 from app.routers import customer_travellers as router
@@ -148,10 +147,6 @@ def test_given_name_is_composed_only_at_the_provider_boundary():
     assert compose_given_name("Asha", "  ") == "Asha"
     # an old client that already sent "Asha Kumari" as first_name is unchanged
     assert compose_given_name("Asha Kumari", None) == "Asha Kumari"
-    # the booking row (composed) is what the Duffel mapper reads
-    row = {"first_name": compose_given_name("Asha", "Kumari"), "last_name": "Rao", "mobile": "+919000000005"}
-    order = passengers_to_order([row], ["pas_1"])
-    assert order[0]["given_name"] == "Asha Kumari" and order[0]["family_name"] == "Rao"
 
 
 def test_reading_back_a_stored_pair_longer_than_the_request_limit_does_not_fail(tdb, customer):

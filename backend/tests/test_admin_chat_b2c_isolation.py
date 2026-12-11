@@ -22,27 +22,38 @@ from starlette.websockets import WebSocketDisconnect
 from app.auth import deps
 from app.auth.rate_limit import limiter
 from app.database.session import get_db
-from app.models_v2 import User, UserRole
+from app.models_v2 import User, UserRole, UserStatus
 from app.routers import admin_chat
 from app.services import chat_gateway
 from app.services.chat_broker import InProcessBroker
 
 
 def _mkuser(role: UserRole, *codes: str) -> User:
-    return User(user_id=1, role=role, merchant_role=None, permissions=list(codes), full_name="A")
+    # ACTIVE explicitly: Phase 13 eligibility (chat_access.is_eligible) requires an
+    # ACTIVE account, which get_current_user guarantees for real requests.
+    return User(user_id=1, role=role, merchant_role=None, permissions=list(codes), full_name="A",
+                status=UserStatus.ACTIVE)
 
 
 USERS = {
     "super_admin": _mkuser(UserRole.SUPER_ADMIN),
     "b2c_support": _mkuser(UserRole.ADMIN, "b2c.chat.manage"),
     "b2b_only": _mkuser(UserRole.ADMIN),            # role-default admin, no b2c.* scope
+    # Phase 13 (F-12a): another b2c.* scope does NOT open the console any more.
+    "b2c_viewer": _mkuser(UserRole.ADMIN, "b2c.customers.view"),
     "non_admin": _mkuser(UserRole.CUSTOMER, "b2c.chat.manage"),  # scope but not an admin role
 }
+
+
+AUDIT: list = []
 
 
 @pytest.fixture()
 def client(monkeypatch):
     monkeypatch.setattr(limiter, "enabled", False)
+    # Refusals are audited; capture them in memory so no database is reached.
+    AUDIT.clear()
+    monkeypatch.setattr(admin_chat.b2c_audit, "record_independently", lambda **kw: AUDIT.append(kw))
     broker = InProcessBroker()
     monkeypatch.setattr(admin_chat, "get_broker", lambda: broker)
     app = FastAPI()
@@ -74,6 +85,12 @@ def test_super_admin_can_mint_ticket(client):
 
 def test_b2b_only_admin_cannot_mint_ticket(client):
     assert _ticket(client, "b2b_only").status_code == 403
+    assert [a["action"] for a in AUDIT] == ["chat.access"] and AUDIT[0]["reason"] == "missing b2c.chat.manage"
+
+
+def test_admin_with_only_another_b2c_scope_cannot_mint_ticket(client):
+    # Phase 13 (F-12a): b2c.customers.view used to open the console; it no longer does.
+    assert _ticket(client, "b2c_viewer").status_code == 403
 
 
 def test_non_admin_with_scope_still_cannot_mint_ticket(client):

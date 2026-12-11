@@ -4,23 +4,38 @@
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
 <title>Visa Services — JackPots World Tours &amp; Travels</title>
-<meta name="description" content="Visa assistance from JackPots World Tours &amp; Travels.">
+<meta name="description" content="Explore visa assistance, eligibility checks, document requirements and application support.">
 <link rel="canonical" href="https://jackpotsworldtours.com/visa">
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JackPots World Tours &amp; Travels">
 <meta property="og:title" content="Visa Services — JackPots World Tours &amp; Travels">
-<meta property="og:description" content="Visa assistance from JackPots World Tours &amp; Travels.">
+<meta property="og:description" content="Explore visa assistance, eligibility checks, document requirements and application support.">
 <meta property="og:url" content="https://jackpotsworldtours.com/visa">
 <meta property="og:image" content="https://jackpotsworldtours.com/assets/images/hero-dubai-1600.webp">
 <meta name="twitter:card" content="summary_large_image">
 <meta name="twitter:image" content="https://jackpotsworldtours.com/assets/images/hero-dubai-1600.webp">
 <!-- Structured data (schema.org) for rich results. See docs/COMPETITOR_BENCHMARK.md and tests/verify_structured_data.py. -->
 <script type="application/ld+json">
-{"@context":"https://schema.org","@type":"WebPage","name":"Visa Services","url":"https://jackpotsworldtours.com/visa","description":"Visa assistance from JackPots World Tours & Travels.","isPartOf":{"@type":"WebSite","name":"JackPots World Tours & Travels","url":"https://jackpotsworldtours.com/"},"mainEntity":{"@type":"Service","name":"Visa assistance","serviceType":"Visa assistance","areaServed":"IN","provider":{"@type":"TravelAgency","name":"JackPots World Tours & Travels","url":"https://jackpotsworldtours.com/"}}}
+{"@context":"https://schema.org","@type":"WebPage","name":"Visa Services","url":"https://jackpotsworldtours.com/visa","description":"Explore visa application assistance, document requirements and provider-led application support.","isPartOf":{"@type":"WebSite","name":"JackPots World Tours & Travels","url":"https://jackpotsworldtours.com/"},"mainEntity":{"@type":"Service","name":"Visa assistance","serviceType":"Travel visa application assistance","areaServed":"IN","provider":{"@type":"TravelAgency","name":"JackPots World Tours & Travels","url":"https://jackpotsworldtours.com/"}}}
 </script>
 <link rel="icon" href="assets/images/favicon.ico">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- THE SIGNATURE THEME, before first paint (docs/web-redesign/HANDOFF.md,
+     section 10 part 13: boards Visa*). The Light/Dark switch in the header
+     (signature-base.js) stores the choice under jw-home-theme, the key every
+     Signature page reads, so the pages agree. -->
+<script>
+  (function (d) {
+    try {
+      var t = localStorage.getItem('jw-home-theme');
+      if (t === 'dark' || t === 'light') d.setAttribute('data-sig-theme', t);
+    } catch (e) {}
+  })(document.documentElement);
+</script>
+<!-- Montserrat is still the face of the shared header and popups; the
+     Signature design adds Plus Jakarta Sans (interface) and Cormorant
+     Garamond (display headlines). -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/jp-icons.css?v=ac55704b59">
 <!-- main.css supplies the landing page's navigation bar, which this page now
      wears too (hero-shell.js). Loaded FIRST so service-page.css still wins on
@@ -30,7 +45,7 @@
      live here and service-page.css reads them. -->
 <link rel="stylesheet" href="assets/css/booking-shell.css?v=8fd75ece43">
 <link rel="stylesheet" href="assets/css/service-page.css?v=6be5bda616">
-<link rel="stylesheet" href="assets/css/account-center.css?v=c41ca18758">
+<link rel="stylesheet" href="assets/css/account-center.css?v=637c834af5">
 <!-- The profile chip + dropdown, shared by every page with a header. -->
 <link rel="stylesheet" href="assets/css/profile-menu.css?v=3442d0b80a">
 <!-- The company footer, one stylesheet for every page that renders it. -->
@@ -44,45 +59,51 @@
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
      the reveal pre-states are set before the first paint. -->
-<link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
+<link rel="stylesheet" href="assets/css/jw-system.css?v=a22ba55001">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=ed7dbc61c7"></script>
+<script src="assets/js/jw-header.js?v=5690082753"></script>
+
+<link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
+<link rel="stylesheet" href="assets/css/marketplace-services.css?v=ad384f5b75">
+<!-- Visa Service (manual enquiry). Builds on the marketplace page styles above. -->
+<link rel="stylesheet" href="assets/css/visa.css?v=6584d16e2b">
+
+<!-- THE SIGNATURE SHEETS, LAST: signature-base.css is the layer shared with
+     the landing page and the other Signature pages (tokens, header, popups;
+     body.sig); visa-signature.css dresses the visa pages (body.sig-visa).
+     They re-skin what visa.js draws; its markup, handlers and data are
+     unchanged. -->
+<link rel="stylesheet" href="assets/css/signature-base.css?v=5abd9e2b15">
+<link rel="stylesheet" href="assets/css/visa-signature.css?v=94a0fd46bb">
 </head>
-<body data-sp-service="visa">
+<body class="mkt-page sig sig-visa" data-sp-service="visa" data-marketplace-service="visa">
+<!-- Visa intro: a passport opens and a visa stamp lands (~1.3s), then the
+     landing page shows. CSS-only animation (visa.css .vz-intro); visa.js fades it
+     out once the catalogue has loaded. Deep links (?dest=, ?track=) skip it. -->
+<div class="vz-intro" id="vzIntro" role="status" aria-label="Loading visa services">
+  <div class="vz-intro-stage" aria-hidden="true">
+    <div class="vz-pp">
+      <div class="vz-pp-page">
+        <i></i><i></i><i></i><i></i>
+        <span class="vz-stamp"><b>VISA</b><small>JackpotsWorld</small></span>
+      </div>
+      <div class="vz-pp-cover">
+        <svg viewBox="0 0 48 48" class="vz-pp-emblem"><circle cx="24" cy="24" r="16" fill="none" stroke="currentColor" stroke-width="2"/><path d="M8 24h32M24 8c-6 5-6 27 0 32M24 8c6 5 6 27 0 32" fill="none" stroke="currentColor" stroke-width="1.6"/></svg>
+        <b>PASSPORT</b>
+      </div>
+    </div>
+  </div>
+  <p class="vz-intro-text">Opening your visa desk…</p>
+</div>
+<script>(function(){var q=new URLSearchParams(location.search),e=document.getElementById('vzIntro');if(!e)return;if(q.has('dest')||q.has('track'))e.parentNode.removeChild(e);else setTimeout(function(){if(e.parentNode)e.parentNode.removeChild(e);},4000);})();</script>
 <a href="#spMain" class="skip-link">Skip to content</a>
 
 <!-- The landing page's navigation bar, same as index.html and flights.html.
      Built by hero-shell.js; see that file for why the markup lives there. -->
 <header id="siteHeader"></header>
+<nav id="jwServiceDirectory" class="jw-service-directory" aria-label="Travel services"></nav>
 
-<div class="sp-hero">
-  <div class="sp-wrap">
-    <div class="sp-crumb"><a href="/">Home</a> &nbsp;›&nbsp; Visa</div>
-    <h1>Visa Services</h1>
-    <p>Documentation, appointments and application tracking for your trip.</p>
-  </div>
-</div>
-
-<!-- DELIBERATELY EMPTY OF PRODUCTS.
-     Visa was asked for as a category but no visa data was supplied, and this is
-     the one service where inventing sample content would do real harm: a made-up
-     fee or processing time is something a traveller plans a trip around. So the
-     page exists, is reachable, and says plainly that it is not live rather than
-     showing plausible fiction. Replace this block with the listing when the visa
-     data or API arrives — the shell and navigation already work. -->
-<main id="spMain">
-  <div class="sp-soon">
-    <div class="sp-soon-mark"><span data-jp-icon="visa" data-jp-size="xl"></span></div>
-    <h2>Visa services are handled by our team</h2>
-    <p>We are not taking visa applications online yet. Fees and processing times differ
-       by destination and change often, so rather than publish figures that might be out
-       of date, our travel desk will confirm the current requirements for your trip.</p>
-    <div class="sp-soon-cta">
-      <a class="sp-btn-solid" href="/#contact">Talk to our team</a>
-      <a class="sp-btn-line" href="/packages">Browse tour packages</a>
-    </div>
-  </div>
-</main>
+<main id="spMain"><div id="mktRoot"></div></main>
 
 <footer class="sp-footer" id="spFooter"></footer>
 
@@ -98,18 +119,29 @@
 <script src="assets/js/auth.js?v=6d3a266434"></script>
 <!-- The profile chip + dropdown. Before account-center.js, whose Logout
      it calls, and after auth.js, whose session it reads. -->
-<script src="assets/js/profile-menu.js?v=5fe1e3ab7b"></script>
+<script src="assets/js/profile-menu.js?v=63cfa898e2"></script>
 <script src="assets/js/notification-bell.js?v=e10ed027c4"></script>
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
-<script src="assets/js/live-chat.js?v=2842b89c38"></script>
-<script src="assets/js/account-center.js?v=bb4d0e6d8e"></script>
+<script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
+<script src="assets/js/live-chat.js?v=5c1fc26dee"></script>
+<script src="assets/js/account-center.js?v=8d4c9555e0"></script>
 <script src="assets/js/jp-icons.js?v=4f07b31ef1"></script>
-<script src="assets/js/site-footer.js?v=5c92f1bd90"></script>
-<script src="assets/js/hero-shell.js?v=1ccaf39bd9"></script>
-<script src="assets/js/service-shell.js?v=633b427bad"></script>
+<script src="assets/js/site-footer.js?v=d6c173c43e"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
+<script src="assets/js/service-shell.js?v=b760958358"></script>
 <script>HeroShell.mountHeader('/visa');</script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
+<script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
+<script src="assets/js/service-directory.js?v=44d46ce4af"></script>
+<!-- VISA SERVICE replaces the generic marketplace renderer on this page only
+     (marketplace-services.js still serves the other service pages).
+     visa-data.js is the VisaService API client (/api/visa/*); visa.js renders. -->
+<script src="assets/js/visa-data.js?v=8647c00b0e"></script>
+<script src="assets/js/visa.js?v=d084d48a6b"></script>
+<!-- Last, so everything they arrange already exists: the Light/Dark switch
+     (shared) and the visa arrangement (visa-signature.js). -->
+<script src="assets/js/signature-base.js?v=0843f09c18"></script>
+<script src="assets/js/visa-signature.js?v=3cff634d6f"></script>
 </body>
 </html>

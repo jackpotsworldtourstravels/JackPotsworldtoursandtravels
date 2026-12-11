@@ -13,6 +13,7 @@ from __future__ import annotations
 import base64
 import hashlib
 import hmac
+import json
 import logging
 from urllib.parse import quote_plus
 
@@ -192,27 +193,6 @@ def test_factory_builds_hdfc_from_settings(monkeypatch):
         P.reset_provider_cache()
 
 
-def test_razorpay_selection_is_unchanged_by_hdfc_settings(monkeypatch):
-    """HDFC configured but PAYMENT_PROVIDER=razorpay: Razorpay still collects,
-    and HDFC is resolvable by NAME only (its webhook/return must still work)."""
-    s = P.app.config.settings
-    for k, v in dict(payment_provider="razorpay", razorpay_key_id="rzp_test_x",
-                     razorpay_key_secret="s", razorpay_webhook_secret="w",
-                     hdfc_sg_base_url=BASE, hdfc_sg_merchant_id=MERCHANT,
-                     hdfc_sg_api_key=API_KEY, hdfc_sg_webhook_username=WEBHOOK_USER,
-                     hdfc_sg_webhook_password=WEBHOOK_PASS,
-                     hdfc_sg_return_url=RETURN_URL).items():
-        monkeypatch.setattr(s, k, v)
-    P.reset_provider_cache()
-    try:
-        assert P.get_provider().name == "razorpay"
-        assert P.get_provider_named("razorpay").name == "razorpay"
-        assert P.get_provider_named("hdfc").name == "hdfc"
-        assert P.publishable_key() == "rzp_test_x"
-    finally:
-        P.reset_provider_cache()
-
-
 def test_hdfc_by_name_without_settings_is_not_configured(monkeypatch):
     s = P.app.config.settings
     monkeypatch.setattr(s, "payment_provider", "none")
@@ -269,6 +249,12 @@ def test_valid_payment_sends_documented_fields(monkeypatch):
     assert body["return_url"] == RETURN_URL
     assert body["first_name"] == "Test" and body["last_name"] == "Traveller"
     assert body["udf1"] == REF
+    # HDFC (Chaitali Patil, 2026-11-21) asked for udf2 passed as an explicit
+    # null: the key is present, its value is Python None (-> JSON null), never
+    # "" and never a product type.
+    assert "udf2" in body
+    assert body["udf2"] is None
+    assert [k for k in body if k.lower().startswith("udf")] == ["udf1", "udf2"]
 
     assert session.provider == "hdfc"
     assert session.order_id == oid
@@ -277,6 +263,43 @@ def test_valid_payment_sends_documented_fields(monkeypatch):
     assert session.publishable_key == MERCHANT
     # The SDK's clientAuthToken is never handed upward toward a browser.
     assert "tkn_" not in repr(session)
+
+
+def test_udf2_is_null_whatever_the_product_type(monkeypatch):
+    """udf2 is an explicit null; the product type must never populate it."""
+    for product in ("package", "flight", "hotel", None):
+        oid = _order_id()
+        fake = FakeHDFC(monkeypatch, {"POST /session": FakeResponse(200, session_doc(oid))})
+        _create(make_provider(), notes={"customer_id": 1001, "product_type": product})
+        body = fake.calls[0]["json"]
+        assert "udf2" in body                      # present, as the bank requires
+        # Always None: never "" and never the product type ("package" etc.).
+        assert body["udf2"] is None
+        assert body["udf1"] == REF                 # booking ref mapping preserved
+
+
+def test_udf2_serialises_to_json_null(monkeypatch):
+    """The wire payload HDFC receives must carry `"udf2": null`, never `""`."""
+    oid = _order_id()
+    fake = FakeHDFC(monkeypatch, {"POST /session": FakeResponse(200, session_doc(oid))})
+    _create(make_provider())
+    body = fake.calls[0]["json"]
+    # requests serialises `json=` via json.dumps; reproduce that here.
+    wire = json.dumps(body)
+    assert '"udf2": null' in wire
+    assert '"udf2": ""' not in wire
+    assert json.loads(wire)["udf2"] is None
+
+
+def test_order_status_parsing_works_when_udf2_is_absent(monkeypatch):
+    """Fetching an order whose document carries no udf2 still parses cleanly."""
+    oid = _order_id()
+    doc = order_doc(oid)
+    doc.pop("udf2", None)
+    FakeHDFC(monkeypatch, {f"GET /orders/{oid}": FakeResponse(200, doc)})
+    got = make_provider().fetch_order(oid)
+    assert got.provider_order_id == oid
+    assert got.provider_status == "charged"
 
 
 def test_amount_conversion_is_exact_for_awkward_figures(monkeypatch):

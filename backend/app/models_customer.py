@@ -49,8 +49,10 @@ from sqlalchemy import (
     String,
     Text,
     UniqueConstraint,
+    false,
     func,
     text,
+    true,
 )
 from sqlalchemy.dialects.postgresql import ARRAY, JSONB
 from sqlalchemy.orm import DeclarativeBase, Mapped, mapped_column, relationship
@@ -449,8 +451,17 @@ _ADDON_TYPE = SAEnum(
     "baggage", "meal", "service",
     name="customer_addon_type_enum", create_type=False,
 )
+# MUST list every value the database enum holds. Migration 0062 extended the
+# Postgres type ``customer_payment_status_enum`` with ``processing``,
+# ``cancelled`` and ``expired`` (``_NEW_STATUSES`` there), and the Python enum
+# ``CustomerPaymentStatus`` and the payment-verification/provider mappings all
+# use them. This ORM column type had been left at the original five, so reading
+# a payment in one of the three newer states raised ``LookupError`` in the Enum
+# result processor (a 500). Order mirrors ``CustomerPaymentStatus`` below; order
+# is cosmetic — what matters is that the SET matches the database enum.
 _PAYMENT_STATUS = SAEnum(
-    "pending", "authorized", "captured", "failed", "refunded",
+    "pending", "processing", "authorized", "captured",
+    "failed", "cancelled", "expired", "refunded",
     name="customer_payment_status_enum", create_type=False,
 )
 
@@ -560,6 +571,13 @@ class CustomerBooking(Base):
     status: Mapped[str] = mapped_column(
         _BOOKING_STATUS, nullable=False, default=CustomerBookingStatus.PENDING.value,
     )
+    #: one_way | round_trip | multi_city (migration 0096). A booking owns 1..N
+    #: ``segments``; one flight is the ``one_way`` / single-segment case, which
+    #: is every booking made before this column existed. The per-flight columns
+    #: below hold a JOURNEY SUMMARY (first segment's flight + origin, last
+    #: segment's destination) so every reader that predates segments keeps
+    #: working; ``segments`` carries the authoritative per-leg detail.
+    journey_type: Mapped[str] = mapped_column(String(16), nullable=False, default="one_way")
 
     airline: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
     flight_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
@@ -606,6 +624,19 @@ class CustomerBooking(Base):
         DateTime(timezone=True), nullable=True,
     )
 
+    # ---- GST invoicing details (migration 0104) -------------------------- #
+    # Optional business-invoice details a traveller provides to receive a GST
+    # tax invoice (common for corporate/business flight bookings in India). ALL
+    # NULLABLE: a personal booking leaves them NULL. These map one-to-one onto
+    # the TBO Book request's GST fields (GSTNumber / GSTCompanyName /
+    # GSTCompanyAddress / GSTCompanyEmail / GSTCompanyContactNumber), so a
+    # booking made against the TBO supplier can forward them verbatim.
+    gst_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    gst_company_name: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    gst_company_address: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    gst_company_email: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    gst_company_contact: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+
     cancelled_at: Mapped[Optional[dt.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True,
     )
@@ -615,6 +646,22 @@ class CustomerBooking(Base):
     updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
     )
+
+    @property
+    def gst(self) -> Optional[dict]:
+        """Nested GST block for the API response, or None when no GST was given.
+
+        Read by ``BookingResponse`` (from_attributes) so the flat ``gst_*``
+        columns surface as one optional object the UI can show on the invoice."""
+        if not self.gst_number:
+            return None
+        return {
+            "gst_number": self.gst_number,
+            "company_name": self.gst_company_name,
+            "company_address": self.gst_company_address,
+            "company_email": self.gst_company_email,
+            "company_contact": self.gst_company_contact,
+        }
 
     passengers: Mapped[list["CustomerBookingPassenger"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan",
@@ -626,6 +673,74 @@ class CustomerBooking(Base):
     payments: Mapped[list["CustomerBookingPayment"]] = relationship(
         back_populates="booking", cascade="all, delete-orphan",
         order_by="CustomerBookingPayment.customer_booking_payment_id",
+    )
+    segments: Mapped[list["CustomerBookingSegment"]] = relationship(
+        back_populates="booking", cascade="all, delete-orphan",
+        order_by="CustomerBookingSegment.segment_index",
+    )
+
+
+class CustomerBookingSegment(Base):
+    """One flight of a booking's journey (migration 0096).
+
+    A booking owns one or more of these in ``segment_index`` order: index 0 is
+    the only one for a one-way booking, 0/1 for a round trip, 0..N for multi
+    city. Each carries its own itinerary AND its own fare breakdown, and the
+    envelope's ``total_amount`` is the sum of every segment's ``total_amount`` —
+    which is exactly what ``confirm_booking`` checks a captured payment against,
+    so "payment equals the server total across all segments" is enforced by the
+    existing guard rather than by trusted new code.
+    """
+
+    __tablename__ = "customer_booking_segments"
+
+    customer_booking_segment_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    customer_booking_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customer_bookings.customer_booking_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    segment_index: Mapped[int] = mapped_column(Integer, nullable=False)
+
+    airline: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    flight_number: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    origin_code: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    origin_city: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    destination_code: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    destination_city: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    travel_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    departure_time: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    arrival_time: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    duration_label: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    stops: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    cabin_class: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    is_international: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+
+    base_fare: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    taxes: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    seat_charges: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    baggage_total: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    meal_total: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    service_total: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    discount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    total_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+
+    #: NULL until a GDS issues one — never invented locally, the same rule the
+    #: envelope's ``pnr`` follows.
+    pnr: Mapped[Optional[str]] = mapped_column(String(10), nullable=True)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    seats_json: Mapped[Optional[list]] = mapped_column(JSONB, nullable=True)
+    addons_json: Mapped[Optional[list]] = mapped_column(JSONB, nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+    booking: Mapped["CustomerBooking"] = relationship(back_populates="segments")
+
+    __table_args__ = (
+        UniqueConstraint(
+            "customer_booking_id", "segment_index",
+            name="uq_customer_booking_segment_index",
+        ),
     )
 
 
@@ -875,11 +990,159 @@ class CustomerCoupon(Base):
     max_discount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
     min_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
     product_type: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    #: Cab coupons only (migration 0110): comma-separated trip types the code
+    #: applies to (oneway,round,rental,airport). NULL = every trip type. The
+    #: Postgres CHECK ck_customer_coupons_trip_types (regex, so not mirrored
+    #: here) also requires product_type = 'cab' when this is set.
+    trip_types: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
     international_only: Mapped[Optional[bool]] = mapped_column(Boolean, nullable=True)
+    #: IATA carrier code the coupon is tied to (e.g. "6E"); NULL = any airline.
+    #: Only meaningful for flight coupons — matched against the flight's carrier
+    #: (derived from its number) in customer_pricing_service.validate_coupon.
+    airline: Mapped[Optional[str]] = mapped_column(String(8), nullable=True)
+    #: Total redemptions allowed across all customers; NULL = unlimited.
+    usage_limit: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    #: Redemptions so far, incremented at booking time (not at quote).
+    times_used: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    #: Whether the public Offers page / checkout panel advertises this code.
+    show_on_website: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    #: Admin user id snapshot of who created it (no FK — see 0099 / the Base docstring).
+    created_by: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
     valid_from: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
     valid_to: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
     is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
     created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Suppliers & Pricing (0100) — the markup added to a supplier's base price
+# before it is shown, and the festival/seasonal discounts taken off the
+# resulting selling price. Both are admin-managed; the pricing services read
+# them (see customer_markup_service). Config is empty by default, which means
+# markup 0% and no discount — i.e. prices unchanged until the owner sets values.
+# =====================================================================
+
+class SupplierMarkup(Base):
+    """A percentage added to a supplier's base price for one service.
+
+    The primary supplier is TBO. One row per (supplier, service); ``service`` is
+    flight | hotel | package | other. The pricing services add this percentage to
+    the base price before the customer ever sees it.
+    """
+
+    __tablename__ = "supplier_markups"
+    __table_args__ = (
+        UniqueConstraint("supplier", "service", name="uq_supplier_markup_service"),
+    )
+
+    supplier_markup_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    supplier: Mapped[str] = mapped_column(String(40), nullable=False, default="TBO")
+    service: Mapped[str] = mapped_column(String(20), nullable=False)
+    markup_percent: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+class FestivalDiscount(Base):
+    """A time-boxed discount taken off the final selling price (after markup).
+
+    Shown on the site as original vs discounted price with the saving. A NULL
+    ``applicable_type`` means every product; otherwise flight | hotel | package.
+    """
+
+    __tablename__ = "festival_discounts"
+
+    festival_discount_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    name: Mapped[str] = mapped_column(String(160), nullable=False)
+    discount_type: Mapped[str] = mapped_column(String(10), nullable=False)  # percent | flat
+    discount_value: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    applicable_type: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    start_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    end_date: Mapped[dt.date] = mapped_column(Date, nullable=False)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    show_on_website: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+
+
+# =====================================================================
+# Customer-facing service registry (0102) — the one catalogue of travel
+# services the public site offers. One row per service (flights, hotels,
+# packages, villas, trains, buses, cabs, activities, visa, forex, insurance).
+#
+# DELIBERATELY NOT ``MerchantServiceAccess`` (models_v2). That table answers a
+# B2B question — "may THIS merchant company touch this product?" — scoped per
+# merchant and limited to flights/hotels/visa/holidays. This table answers a
+# platform question — "does the public storefront offer this service AT ALL,
+# and how does it appear?" — one global row per service, independent of any
+# merchant. The two are preserved side by side on purpose (requirement 8).
+# =====================================================================
+
+class ServiceRegistry(Base):
+    """One customer-facing travel service and how the storefront presents it.
+
+    ``enabled`` is the master switch: an off service vanishes from customer
+    navigation and its search / new-booking endpoints reject requests, while
+    existing bookings stay reachable (enforcement lives in
+    ``service_registry_service``, never in a trigger). ``maintenance_mode`` is a
+    softer, temporary state: the service may still show (with a notice) but new
+    searches and bookings are refused with ``maintenance_message``.
+
+    ``integration_status`` records supplier readiness honestly —
+    ``live`` | ``preview`` | ``enquiry`` | ``coming_soon`` — so the site never
+    implies a real supplier where there is none (requirement: no fake inventory).
+    """
+
+    __tablename__ = "service_registry"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_service_registry_code"),
+        Index("ix_service_registry_order", "nav_order"),
+    )
+
+    service_registry_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: Stable machine key, e.g. "flights". Never shown to customers.
+    code: Mapped[str] = mapped_column(String(40), nullable=False)
+    #: Customer-facing label, e.g. "Flights".
+    name: Mapped[str] = mapped_column(String(80), nullable=False)
+    #: One-line description for the admin desk and optional storefront use.
+    description: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+    #: Where the nav link points, e.g. "/flights".
+    href: Mapped[str] = mapped_column(String(120), nullable=False)
+    #: Icon key the frontend maps to a glyph (JPIcon), e.g. "flights".
+    icon: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+
+    #: Master switch. Off ⇒ hidden from nav + search/booking rejected.
+    enabled: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
+    #: Show in the customer service-directory navigation.
+    nav_visible: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
+    #: Show in the homepage service tiles.
+    home_visible: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
+    #: Lower sorts first across nav + homepage.
+    nav_order: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+
+    #: Temporary "down for maintenance": visible but new search/booking refused.
+    maintenance_mode: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    maintenance_message: Mapped[Optional[str]] = mapped_column(String(300), nullable=True)
+
+    #: Supplier/integration readiness: live | preview | enquiry | coming_soon.
+    integration_status: Mapped[str] = mapped_column(
+        String(20), nullable=False, server_default=text("'preview'")
+    )
+    #: Free-text provider/supplier label for the admin desk, e.g. "TBO".
+    provider: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
     )
 
@@ -938,6 +1201,101 @@ class CustomerNotification(Base):
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
     )
+
+
+class CustomerNotificationPreferences(Base):
+    """One customer's channel opt-ins for outgoing email/SMS (Issue #21).
+
+    Two categories, four switches. Booking (transactional) defaults ON so a new
+    customer still gets confirmations; promotional defaults OFF, so marketing is
+    strictly opt-in. In-app notifications (``CustomerNotification``) are NOT
+    governed here — they are always kept. The row is created lazily on first
+    GET/PUT; its absence means "all defaults", which the service returns without
+    writing, so a read never mutates.
+    """
+
+    __tablename__ = "customer_notification_preferences"
+
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"),
+        primary_key=True,
+    )
+    booking_email: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
+    booking_sms: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=true())
+    promo_email: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    promo_sms: Mapped[bool] = mapped_column(Boolean, nullable=False, server_default=false())
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+class CustomerBookingNotification(Base):
+    """The outbox + delivery log for booking-confirmation email/SMS (Bug 1).
+
+    ONE ROW PER (booking_ref, channel). A confirmed booking enqueues its rows in
+    the SAME transaction that confirms the booking, so a confirmation is never
+    recorded for a booking that rolled back and a rolled-back confirmation never
+    leaves an orphaned row. The ``(booking_ref, channel)`` unique index is the
+    idempotency key: a redelivered gateway callback or a retried request that
+    reaches ``confirm_booking`` again cannot stack a second confirmation —
+    ``booking_confirmation_service.enqueue`` upserts against this index.
+
+    WHY ITS OWN TABLE AND NOT ``msg_logs``. ``msg_logs`` keys on
+    ``users.user_id`` (merchants and staff) and is read by the merchant admin
+    messages screen; a B2C customer is a ``customers`` row, not a user, and
+    folding customer sends into that table would cross the B2C/B2B isolation the
+    rest of this file keeps. This table lives on the Customer Portal ``Base``
+    and files against ``customers`` like every other ``customer_*`` table.
+
+    NO SENSITIVE PAYMENT DATA. ``subject``/``body`` hold the customer-facing
+    copy the service composed — a reference, an itinerary and an amount — and
+    nothing else. No card number, no gateway token, no credential is written
+    here or anywhere this row is read.
+    """
+
+    __tablename__ = "customer_booking_notifications"
+    __table_args__ = (
+        UniqueConstraint("booking_ref", "channel", name="uq_customer_booking_notification_ref_channel"),
+        CheckConstraint("channel IN ('email', 'sms')", name="ck_customer_booking_notification_channel"),
+        CheckConstraint(
+            "product IN ('flight', 'hotel', 'package', 'cab')", name="ck_customer_booking_notification_product",
+        ),
+        CheckConstraint(
+            "status IN ('queued', 'sent', 'failed', 'suppressed')",
+            name="ck_customer_booking_notification_status",
+        ),
+        Index("ix_customer_booking_notification_pending", "status", "created_at"),
+    )
+
+    customer_booking_notification_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    #: Not a foreign key: the three booking tables (flight/hotel/package) each
+    #: own their references, so a single FK cannot point at all of them. The
+    #: ``product`` column says which table ``booking_ref`` belongs to.
+    booking_ref: Mapped[str] = mapped_column(String(20), nullable=False)
+    product: Mapped[str] = mapped_column(String(10), nullable=False)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="CASCADE"), nullable=False,
+    )
+    channel: Mapped[str] = mapped_column(String(10), nullable=False)
+    #: The address or (number-masked at the point of logging, stored as given)
+    #: mobile the send is addressed to, captured at enqueue so the log is
+    #: meaningful even if the customer later changes their contact details.
+    recipient: Mapped[str] = mapped_column(String(255), nullable=False)
+    subject: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    body: Mapped[str] = mapped_column(Text, nullable=False)
+    status: Mapped[str] = mapped_column(String(12), nullable=False, server_default=text("'queued'"))
+    attempts: Mapped[int] = mapped_column(Integer, nullable=False, server_default=text("0"))
+    error_message: Mapped[Optional[str]] = mapped_column(String(1000), nullable=True)
+    created_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(),
+    )
+    updated_at: Mapped[dt.datetime] = mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+    sent_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
 
 class CustomerReview(Base):
@@ -1200,6 +1558,35 @@ class CustomerHotelBooking(Base):
     #: Deduplicates a resubmission of the SAME booking — see migration 0060.
     #: Unique per customer; NULL for bookings made before it existed.
     idempotency_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+    #: Live-supplier linkage (TBO) — see migration 0101. ALL NULLABLE: a
+    #: catalogue booking (every hotel booking today) leaves them NULL and is
+    #: unaffected, so these are safe to carry before TBO goes live. When the
+    #: hotel supplier is TBO, they hold ITS own identifiers and voucher state.
+    #: Unlike flights (migration 0086), the hotel table had none of this, which
+    #: is why the switch to a live hotel supplier needed a schema change at all.
+    supplier: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    #: TBO Book.BookingId — the primary supplier handle (stored as text for
+    #: parity with the flight side's ``supplier_order_id``).
+    supplier_booking_id: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    #: TBO Book.ConfirmationNo — the voucher/confirmation reference.
+    supplier_confirmation_no: Mapped[Optional[str]] = mapped_column(String(80), nullable=True)
+    #: TBO Search/PreBook.BookingCode — the bookable-unit handle used at Book.
+    supplier_booking_code: Mapped[Optional[str]] = mapped_column(String(160), nullable=True)
+    #: TBO Book.Status / HotelBookingStatus — Confirmed / hold / cancelled.
+    supplier_status: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    #: TBO VoucherStatus — hold vs vouchered.
+    voucher_status: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    #: The supplier's authoritative NetAmount, stored VERBATIM for reconciliation.
+    supplier_net_amount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+    #: In the supplier's own currency, NOT converted.
+    supplier_currency: Mapped[Optional[str]] = mapped_column(String(3), nullable=True)
+    #: GetBookingDetail.LastCancellationDate — deadline to voucher a hold / free-cancel.
+    last_cancellation_date: Mapped[Optional[dt.datetime]] = mapped_column(
+        DateTime(timezone=True), nullable=True,
+    )
+    #: SendChangeRequest.ChangeRequestId — cancellation tracking handle.
+    change_request_id: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
 
     cancelled_at: Mapped[Optional[dt.datetime]] = mapped_column(
         DateTime(timezone=True), nullable=True,
@@ -2385,3 +2772,541 @@ class CustomerActivity(Base):
     created_at: Mapped[dt.datetime] = mapped_column(
         DateTime(timezone=True), nullable=False, server_default=func.now(),
     )
+
+
+# =====================================================================
+# Cab Booking (migration 0110) — the server-side store that replaces the
+# frontend demo's browser CabStore (cab-data.js). Reference data (models,
+# fare rules, pricing settings, rental packages) is seeded with the demo's
+# defaults and editable by the admin; suppliers, vehicles, drivers and
+# bookings start EMPTY. Every status is a String + CHECK, mirrored here so the
+# SQLite test schema enforces the same rules as Postgres.
+#
+# Admin ids (``*_by_user_id``, ``actor_user_id``) are plain integers, not
+# foreign keys: this Base does not reach into ``users`` (see 0089).
+# =====================================================================
+CAB_CATEGORIES = ("hatchback", "sedan", "suv", "premium")
+CAB_TRIP_TYPES = ("oneway", "round", "rental", "airport")
+CAB_BOOKING_STATUSES = (
+    "pending", "confirmed", "driver_assigned", "on_trip", "completed", "cancelled", "no_show",
+)
+CAB_SUPPLIER_STATUSES = ("active", "inactive")
+CAB_VEHICLE_AVAILABILITY = ("available", "on_trip", "maintenance", "inactive")
+CAB_DRIVER_AVAILABILITY = ("available", "on_trip", "off_duty", "inactive")
+CAB_EVENT_ACTORS = ("customer", "admin", "system")
+CAB_CANCELLED_BY = ("customer", "admin", "system")
+CAB_AIRPORT_DIRECTIONS = ("to_airport", "from_airport")
+
+
+def _cab_in(column: str, values: tuple[str, ...]) -> str:
+    return f"{column} IN (" + ", ".join(f"'{v}'" for v in values) + ")"
+
+
+def _cab_ts() -> Mapped[dt.datetime]:
+    return mapped_column(DateTime(timezone=True), nullable=False, server_default=func.now())
+
+
+def _cab_uts() -> Mapped[dt.datetime]:
+    return mapped_column(
+        DateTime(timezone=True), nullable=False, server_default=func.now(), onupdate=func.now(),
+    )
+
+
+class CustomerCabSupplier(Base):
+    """A fleet operator the business sources cabs from — or its own fleet."""
+
+    __tablename__ = "customer_cab_suppliers"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_customer_cab_suppliers_code"),
+        CheckConstraint(_cab_in("status", CAB_SUPPLIER_STATUSES), name="ck_customer_cab_suppliers_status"),
+        CheckConstraint("gstin IS NULL OR length(gstin) = 15", name="ck_customer_cab_suppliers_gstin"),
+        CheckConstraint(
+            "commission_pct >= 0 AND commission_pct <= 100", name="ck_customer_cab_suppliers_commission",
+        ),
+    )
+
+    customer_cab_supplier_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    code: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str] = mapped_column(String(150), nullable=False)
+    contact_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    phone: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    city: Mapped[Optional[str]] = mapped_column(String(100), nullable=True)
+    gstin: Mapped[Optional[str]] = mapped_column(String(15), nullable=True)
+    commission_pct: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=0)
+    is_own_fleet: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="active")
+    created_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    updated_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+
+class CustomerCabModel(Base):
+    """A car a customer chooses between (Swift, Dzire, Innova...). ``fare_multiplier``
+    scales its category's base + per-km rate, as ``mult`` did in cab-data.js."""
+
+    __tablename__ = "customer_cab_models"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_customer_cab_models_code"),
+        CheckConstraint(_cab_in("category", CAB_CATEGORIES), name="ck_customer_cab_models_category"),
+        CheckConstraint("seats BETWEEN 1 AND 12", name="ck_customer_cab_models_seats"),
+        CheckConstraint("luggage >= 0", name="ck_customer_cab_models_luggage"),
+        CheckConstraint("fare_multiplier > 0", name="ck_customer_cab_models_multiplier"),
+        CheckConstraint("rating IS NULL OR (rating >= 0 AND rating <= 5)", name="ck_customer_cab_models_rating"),
+    )
+
+    customer_cab_model_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    code: Mapped[str] = mapped_column(String(40), nullable=False)
+    name: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[str] = mapped_column(String(20), nullable=False)
+    seats: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    luggage: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    has_ac: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    fuel: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    #: True when the customer gets exactly this model, not "or similar".
+    is_exact_model: Mapped[bool] = mapped_column(Boolean, nullable=False, default=False)
+    fare_multiplier: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=1)
+    rating: Mapped[Optional[float]] = mapped_column(Numeric(2, 1), nullable=True)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+
+class CustomerCabVehicle(Base):
+    """One physical car. ``registration_norm`` is the plate upper-cased with
+    spaces and dashes removed (the service fills it), so "AP 39 TA 1234" and
+    "ap39ta1234" collide on the unique constraint."""
+
+    __tablename__ = "customer_cab_vehicles"
+    __table_args__ = (
+        UniqueConstraint("registration_norm", name="uq_customer_cab_vehicles_registration"),
+        CheckConstraint(_cab_in("category", CAB_CATEGORIES), name="ck_customer_cab_vehicles_category"),
+        CheckConstraint(
+            _cab_in("availability", CAB_VEHICLE_AVAILABILITY), name="ck_customer_cab_vehicles_availability",
+        ),
+        CheckConstraint("seats BETWEEN 1 AND 12", name="ck_customer_cab_vehicles_seats"),
+        CheckConstraint("luggage >= 0", name="ck_customer_cab_vehicles_luggage"),
+        CheckConstraint("year IS NULL OR (year BETWEEN 1990 AND 2100)", name="ck_customer_cab_vehicles_year"),
+        Index("ix_customer_cab_vehicles_supplier", "supplier_id"),
+        Index("ix_customer_cab_vehicles_model", "model_id"),
+    )
+
+    customer_cab_vehicle_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    supplier_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_suppliers.customer_cab_supplier_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    model_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_models.customer_cab_model_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    registration_no: Mapped[str] = mapped_column(String(20), nullable=False)
+    registration_norm: Mapped[str] = mapped_column(String(20), nullable=False)
+    category: Mapped[str] = mapped_column(String(20), nullable=False)
+    seats: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    luggage: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=0)
+    has_ac: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    fuel: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    colour: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    year: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
+    availability: Mapped[str] = mapped_column(String(20), nullable=False, default="available")
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    updated_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+
+class CustomerCabDriver(Base):
+    """A chauffeur. ``licence_norm`` is the licence number upper-cased with
+    spaces and dashes removed; one licence, one driver."""
+
+    __tablename__ = "customer_cab_drivers"
+    __table_args__ = (
+        UniqueConstraint("licence_norm", name="uq_customer_cab_drivers_licence"),
+        CheckConstraint(
+            _cab_in("availability", CAB_DRIVER_AVAILABILITY), name="ck_customer_cab_drivers_availability",
+        ),
+        CheckConstraint(
+            "experience_years IS NULL OR experience_years >= 0", name="ck_customer_cab_drivers_experience",
+        ),
+        CheckConstraint("rating IS NULL OR (rating >= 0 AND rating <= 5)", name="ck_customer_cab_drivers_rating"),
+        Index("ix_customer_cab_drivers_supplier", "supplier_id"),
+        Index("ix_customer_cab_drivers_vehicle", "vehicle_id"),
+    )
+
+    customer_cab_driver_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    supplier_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_suppliers.customer_cab_supplier_id", ondelete="RESTRICT"),
+        nullable=False,
+    )
+    #: The car this driver usually drives; a booking may assign another.
+    vehicle_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_vehicles.customer_cab_vehicle_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    full_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    phone: Mapped[str] = mapped_column(String(30), nullable=False)
+    email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    licence_no: Mapped[str] = mapped_column(String(30), nullable=False)
+    licence_norm: Mapped[str] = mapped_column(String(30), nullable=False)
+    licence_expiry: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    experience_years: Mapped[Optional[int]] = mapped_column(SmallInteger, nullable=True)
+    languages: Mapped[Optional[str]] = mapped_column(String(200), nullable=True)
+    rating: Mapped[Optional[float]] = mapped_column(Numeric(2, 1), nullable=True)
+    availability: Mapped[str] = mapped_column(String(20), nullable=False, default="available")
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    updated_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+
+class CustomerCabFareRule(Base):
+    """The rate card for one category — exactly one row per category."""
+
+    __tablename__ = "customer_cab_fare_rules"
+    __table_args__ = (
+        UniqueConstraint("category", name="uq_customer_cab_fare_rules_category"),
+        CheckConstraint(_cab_in("category", CAB_CATEGORIES), name="ck_customer_cab_fare_rules_category"),
+        CheckConstraint(
+            "base_fare >= 0 AND per_km >= 0 AND driver_allowance >= 0 "
+            "AND night_charge >= 0 AND toll_per_100km >= 0",
+            name="ck_customer_cab_fare_rules_non_negative",
+        ),
+    )
+
+    customer_cab_fare_rule_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    category: Mapped[str] = mapped_column(String(20), nullable=False)
+    base_fare: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    per_km: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False)
+    driver_allowance: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    night_charge: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    toll_per_100km: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    updated_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+
+class CustomerCabPricingSettings(Base):
+    """The settings every fare shares. A single row (id = 1, enforced by CHECK).
+    ``pricing_version`` is bumped on every save and snapshotted onto each booking."""
+
+    __tablename__ = "customer_cab_pricing_settings"
+    __table_args__ = (
+        CheckConstraint(
+            "customer_cab_pricing_settings_id = 1", name="ck_customer_cab_pricing_settings_single_row",
+        ),
+        CheckConstraint(
+            "airport_fee >= 0 AND min_km_per_day >= 0", name="ck_customer_cab_pricing_settings_non_negative",
+        ),
+        CheckConstraint("gst_pct >= 0 AND gst_pct <= 100", name="ck_customer_cab_pricing_settings_gst"),
+        CheckConstraint(
+            "night_start_hour BETWEEN 0 AND 23 AND night_end_hour BETWEEN 0 AND 23",
+            name="ck_customer_cab_pricing_settings_night_hours",
+        ),
+        CheckConstraint(
+            "partial_charge_pct >= 0 AND partial_charge_pct <= 100",
+            name="ck_customer_cab_pricing_settings_partial_pct",
+        ),
+        CheckConstraint(
+            "no_refund_hours >= 0 AND free_cancel_hours >= no_refund_hours",
+            name="ck_customer_cab_pricing_settings_cancel_window",
+        ),
+        CheckConstraint(
+            "min_lead_minutes >= 0 AND max_advance_days >= 1",
+            name="ck_customer_cab_pricing_settings_booking_window",
+        ),
+    )
+
+    customer_cab_pricing_settings_id: Mapped[int] = mapped_column(SmallInteger, primary_key=True, default=1)
+    airport_fee: Mapped[float] = mapped_column(Numeric(10, 2), nullable=False, default=0)
+    min_km_per_day: Mapped[int] = mapped_column(Integer, nullable=False, default=250)
+    gst_pct: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=5)
+    night_start_hour: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=22)
+    night_end_hour: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=6)
+    free_cancel_hours: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=6)
+    partial_charge_pct: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=25)
+    no_refund_hours: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=2)
+    min_lead_minutes: Mapped[int] = mapped_column(Integer, nullable=False, default=60)
+    max_advance_days: Mapped[int] = mapped_column(Integer, nullable=False, default=90)
+    pricing_version: Mapped[int] = mapped_column(Integer, nullable=False, default=1)
+    updated_by_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+
+class CustomerCabRentalPackage(Base):
+    """An hourly local-rental bundle (4 hrs · 40 km ...)."""
+
+    __tablename__ = "customer_cab_rental_packages"
+    __table_args__ = (
+        UniqueConstraint("code", name="uq_customer_cab_rental_packages_code"),
+        CheckConstraint("hours > 0 AND included_km > 0", name="ck_customer_cab_rental_packages_positive"),
+    )
+
+    customer_cab_rental_package_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    code: Mapped[str] = mapped_column(String(20), nullable=False)
+    hours: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    included_km: Mapped[int] = mapped_column(Integer, nullable=False)
+    sort_order: Mapped[int] = mapped_column(Integer, nullable=False, default=0)
+    is_active: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+
+class CustomerCabBooking(Base):
+    """One cab booking. The trip, the car and the fare are SNAPSHOTS taken at
+    booking time, so a later rate-card or model edit never changes what the
+    customer was quoted. Reference ``JPC000123`` from ``seq_customer_cab_booking_ref``.
+
+    It plugs into the shared desks the other products use: cancellations
+    (``customer_cancellation_requests.product = 'cab'``) and refunds
+    (``customer_refund_attempts.payment_table = 'customer_cab_booking_payments'``).
+    """
+
+    __tablename__ = "customer_cab_bookings"
+    __table_args__ = (
+        UniqueConstraint("booking_ref", name="uq_customer_cab_bookings_ref"),
+        CheckConstraint(_cab_in("status", CAB_BOOKING_STATUSES), name="ck_customer_cab_bookings_status"),
+        CheckConstraint(_cab_in("trip_type", CAB_TRIP_TYPES), name="ck_customer_cab_bookings_trip_type"),
+        CheckConstraint(_cab_in("category", CAB_CATEGORIES), name="ck_customer_cab_bookings_category"),
+        CheckConstraint("passengers BETWEEN 1 AND 7", name="ck_customer_cab_bookings_passengers"),
+        CheckConstraint("passengers <= seats", name="ck_customer_cab_bookings_passengers_fit"),
+        CheckConstraint(
+            "airport_direction IS NULL OR " + _cab_in("airport_direction", CAB_AIRPORT_DIRECTIONS),
+            name="ck_customer_cab_bookings_airport_direction",
+        ),
+        CheckConstraint(
+            "cancelled_by IS NULL OR " + _cab_in("cancelled_by", CAB_CANCELLED_BY),
+            name="ck_customer_cab_bookings_cancelled_by",
+        ),
+        CheckConstraint(
+            "trip_type = 'rental' OR drop_name IS NOT NULL", name="ck_customer_cab_bookings_drop_required",
+        ),
+        CheckConstraint(
+            "trip_type <> 'rental' OR rental_package_code IS NOT NULL",
+            name="ck_customer_cab_bookings_rental_package",
+        ),
+        CheckConstraint(
+            "trip_type <> 'airport' OR airport_direction IS NOT NULL",
+            name="ck_customer_cab_bookings_airport_needs_direction",
+        ),
+        CheckConstraint(
+            "return_date IS NULL OR trip_type = 'round'", name="ck_customer_cab_bookings_return_round_only",
+        ),
+        CheckConstraint(
+            "distance_km >= 0 AND base_fare >= 0 AND km_charge >= 0 AND driver_allowance >= 0 "
+            "AND night_charge >= 0 AND toll_charge >= 0 AND airport_fee >= 0 AND subtotal >= 0 "
+            "AND gst >= 0 AND discount >= 0 AND total_amount >= 0",
+            name="ck_customer_cab_bookings_amounts_non_negative",
+        ),
+        # The fare snapshot must add up, exactly as cab-data.js priceFor() and
+        # withCoupon() compute it. With total >= 0 this also caps the discount
+        # at subtotal + gst.
+        CheckConstraint(
+            "subtotal = base_fare + km_charge + driver_allowance + night_charge + toll_charge + airport_fee",
+            name="ck_customer_cab_bookings_subtotal_sum",
+        ),
+        CheckConstraint(
+            "total_amount = subtotal + gst - discount", name="ck_customer_cab_bookings_total_sum",
+        ),
+        CheckConstraint("gst_pct >= 0 AND gst_pct <= 100", name="ck_customer_cab_bookings_gst_pct"),
+        Index("ix_customer_cab_bookings_customer_created", "customer_id", "created_at"),
+        Index("ix_customer_cab_bookings_status", "status"),
+        Index("ix_customer_cab_bookings_pickup_at", "pickup_at"),
+        Index("ix_customer_cab_bookings_driver", "driver_id"),
+        Index("ix_customer_cab_bookings_vehicle", "vehicle_id"),
+        Index("ix_customer_cab_bookings_supplier", "supplier_id"),
+        Index(
+            "uq_customer_cab_bookings_idempotency", "customer_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+    )
+
+    customer_cab_booking_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    booking_ref: Mapped[str] = mapped_column(String(20), nullable=False)
+    customer_id: Mapped[int] = mapped_column(
+        BigInteger, ForeignKey("customers.customer_id", ondelete="RESTRICT"), nullable=False,
+    )
+    status: Mapped[str] = mapped_column(String(20), nullable=False, default="pending")
+    #: Deduplicates a resubmission of the SAME booking (the 0061 pattern).
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+
+    # -- the trip ---------------------------------------------------------
+    trip_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    pickup_code: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    pickup_name: Mapped[str] = mapped_column(String(150), nullable=False)
+    pickup_address: Mapped[Optional[str]] = mapped_column(String(400), nullable=True)
+    pickup_lat: Mapped[Optional[float]] = mapped_column(Numeric(9, 6), nullable=True)
+    pickup_lng: Mapped[Optional[float]] = mapped_column(Numeric(9, 6), nullable=True)
+    drop_code: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    drop_name: Mapped[Optional[str]] = mapped_column(String(150), nullable=True)
+    drop_address: Mapped[Optional[str]] = mapped_column(String(400), nullable=True)
+    drop_lat: Mapped[Optional[float]] = mapped_column(Numeric(9, 6), nullable=True)
+    drop_lng: Mapped[Optional[float]] = mapped_column(Numeric(9, 6), nullable=True)
+    airport_direction: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    pickup_at: Mapped[dt.datetime] = mapped_column(DateTime(timezone=True), nullable=False)
+    return_date: Mapped[Optional[dt.date]] = mapped_column(Date, nullable=True)
+    rental_package_code: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    passengers: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
+
+    # -- the car (snapshot) and the assignment ----------------------------
+    model_code: Mapped[str] = mapped_column(String(40), nullable=False)
+    model_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    category: Mapped[str] = mapped_column(String(20), nullable=False)
+    seats: Mapped[int] = mapped_column(SmallInteger, nullable=False)
+    supplier_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_suppliers.customer_cab_supplier_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    vehicle_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_vehicles.customer_cab_vehicle_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+    driver_id: Mapped[Optional[int]] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_drivers.customer_cab_driver_id", ondelete="SET NULL"),
+        nullable=True,
+    )
+
+    # -- the lead passenger -----------------------------------------------
+    contact_name: Mapped[str] = mapped_column(String(120), nullable=False)
+    contact_phone: Mapped[str] = mapped_column(String(30), nullable=False)
+    contact_email: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    notes: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+
+    # -- the fare (snapshot) ----------------------------------------------
+    distance_km: Mapped[float] = mapped_column(Numeric(8, 1), nullable=False, default=0)
+    billable_km: Mapped[Optional[float]] = mapped_column(Numeric(8, 1), nullable=True)
+    duration_min: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    base_fare: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    km_charge: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    driver_allowance: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    night_charge: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    toll_charge: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    airport_fee: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    subtotal: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    gst_pct: Mapped[float] = mapped_column(Numeric(5, 2), nullable=False, default=0)
+    gst: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    discount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    total_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    coupon_code: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    pricing_version: Mapped[Optional[int]] = mapped_column(Integer, nullable=True)
+    fare_breakdown: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    #: The cancellation rules in force when booked — what a later cancel is judged by.
+    cancellation_policy: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+
+    # -- the lifecycle ----------------------------------------------------
+    confirmed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    assigned_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    started_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    completed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    cancelled_by: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    cancel_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+    @property
+    def product_type(self) -> str:
+        return "cab"
+
+    payments: Mapped[list["CustomerCabBookingPayment"]] = relationship(
+        back_populates="booking", cascade="all, delete-orphan",
+        order_by="CustomerCabBookingPayment.customer_cab_booking_payment_id",
+    )
+    events: Mapped[list["CustomerCabBookingEvent"]] = relationship(
+        back_populates="booking", cascade="all, delete-orphan",
+        order_by="CustomerCabBookingEvent.customer_cab_booking_event_id",
+    )
+
+
+class CustomerCabBookingPayment(Base):
+    """A payment attempt against a cab booking. Same shape and the same three
+    partial unique indexes as the other products' payment tables (0062)."""
+
+    __tablename__ = "customer_cab_booking_payments"
+    __table_args__ = (
+        CheckConstraint("amount >= 0", name="ck_customer_cab_booking_payments_amount"),
+        Index("ix_customer_cab_booking_payments_booking", "cab_booking_id"),
+        Index(
+            "uq_customer_cab_booking_payments_provider_payment", "provider", "provider_payment_id", unique=True,
+            postgresql_where=text("provider_payment_id IS NOT NULL"),
+            sqlite_where=text("provider_payment_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_customer_cab_booking_payments_provider_order", "provider", "provider_order_id", unique=True,
+            postgresql_where=text("provider_order_id IS NOT NULL"),
+            sqlite_where=text("provider_order_id IS NOT NULL"),
+        ),
+        Index(
+            "uq_customer_cab_booking_payments_idempotency", "cab_booking_id", "idempotency_key", unique=True,
+            postgresql_where=text("idempotency_key IS NOT NULL"),
+            sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+    )
+
+    customer_cab_booking_payment_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    cab_booking_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_bookings.customer_cab_booking_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    method: Mapped[str] = mapped_column(String(30), nullable=False)
+    status: Mapped[str] = mapped_column(
+        _PAYMENT_STATUS, nullable=False, default=CustomerPaymentStatus.PENDING.value,
+    )
+    amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False)
+    currency: Mapped[str] = mapped_column(String(3), nullable=False, default="INR")
+    provider: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    provider_reference: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    provider_order_id: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    provider_payment_id: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    provider_status: Mapped[Optional[str]] = mapped_column(String(60), nullable=True)
+    idempotency_key: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    #: Stamped only by the verified webhook path. Never by a redirect.
+    paid_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    failure_reason: Mapped[Optional[str]] = mapped_column(String(255), nullable=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+    updated_at: Mapped[dt.datetime] = _cab_uts()
+
+    booking: Mapped["CustomerCabBooking"] = relationship(back_populates="payments")
+
+
+class CustomerCabBookingEvent(Base):
+    """The booking's timeline: every status change, assignment and note.
+    ``visible_to_customer`` decides whether My Bookings shows it."""
+
+    __tablename__ = "customer_cab_booking_events"
+    __table_args__ = (
+        CheckConstraint(_cab_in("actor_type", CAB_EVENT_ACTORS), name="ck_customer_cab_booking_events_actor"),
+        Index("ix_customer_cab_booking_events_booking", "cab_booking_id", "created_at"),
+    )
+
+    customer_cab_booking_event_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    cab_booking_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_bookings.customer_cab_booking_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    event_type: Mapped[str] = mapped_column(String(40), nullable=False)
+    from_status: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    to_status: Mapped[Optional[str]] = mapped_column(String(20), nullable=True)
+    note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    actor_type: Mapped[str] = mapped_column(String(20), nullable=False)
+    actor_user_id: Mapped[Optional[int]] = mapped_column(BigInteger, nullable=True)
+    actor_name: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    visible_to_customer: Mapped[bool] = mapped_column(Boolean, nullable=False, default=True)
+    created_at: Mapped[dt.datetime] = _cab_ts()
+
+    booking: Mapped["CustomerCabBooking"] = relationship(back_populates="events")

@@ -20,7 +20,7 @@ export const FLIGHTS_OFF: FlightCapability = { enabled: false, provider: null };
  * the browser, which a store app must never present as live fares. Flights are
  * therefore enabled ONLY when the backend names a supplier that is not "demo".
  *
- * KNOWN LIMITATION, recorded in README.md: with the Duffel adapter active the
+ * KNOWN LIMITATION, recorded in README.md: with the TBO adapter active the
  * same parameter-less call is refused with a 400 ("requires from, to and date"),
  * and the probe reads that as "off". Enabling flights for a real supplier will
  * need the backend to expose its provider on a cheap status route; that is a

@@ -28,7 +28,22 @@
 </script>
 <link rel="icon" href="assets/images/favicon.ico">
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
-<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<!-- THE SIGNATURE THEME, before first paint (docs/web-redesign/HANDOFF.md,
+     flow H1–H7). The Light/Dark switch in the header (signature-base.js)
+     stores the choice under jw-home-theme, the key the landing page and
+     flights.html read, so every page agrees. -->
+<script>
+  (function (d) {
+    try {
+      var t = localStorage.getItem('jw-home-theme');
+      if (t === 'dark' || t === 'light') d.setAttribute('data-sig-theme', t);
+    } catch (e) {}
+  })(document.documentElement);
+</script>
+<!-- Montserrat is still the UI face of the shared header and popups; the
+     Signature design adds Plus Jakarta Sans (interface) and Cormorant
+     Garamond (display headlines). One request, the landing page's. -->
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Plus+Jakarta+Sans:wght@400;500;600;700;800&family=Cormorant+Garamond:ital,wght@0,500;0,600;1,500&display=swap" rel="stylesheet">
 <link rel="stylesheet" href="assets/css/jp-icons.css?v=ac55704b59">
 <!-- THE LANDING PAGE'S STYLESHEETS, in the landing page's order, because
      this is that page continued rather than a service page that resembles it.
@@ -42,8 +57,8 @@
 <!-- One bar and one background for the whole booking journey - the tokens
      live here and service-page.css reads them. -->
 <link rel="stylesheet" href="assets/css/booking-shell.css?v=8fd75ece43">
-<link rel="stylesheet" href="assets/css/booking-card.css?v=48f8ed4b43">
-<link rel="stylesheet" href="assets/css/account-center.css?v=c41ca18758">
+<link rel="stylesheet" href="assets/css/booking-card.css?v=c79c3e00cc">
+<link rel="stylesheet" href="assets/css/account-center.css?v=637c834af5">
 <link rel="stylesheet" href="assets/css/booking.css?v=a48fa3276d">
 <link rel="stylesheet" href="assets/css/payment.css?v=b3a38396fc">
 <link rel="stylesheet" href="assets/css/travel-explore.css?v=bf6c77c5cb">
@@ -63,7 +78,7 @@
 <link rel="stylesheet" href="assets/css/results-card-premium.css?v=07be02c56b">
 <!-- The Hotel Results screen. Everything inside is `hr-` scoped, so it cannot
      reach Flights, the Explore band or the shared booking engine. -->
-<link rel="stylesheet" href="assets/css/hotel.css?v=4ffbbb6743">
+<link rel="stylesheet" href="assets/css/hotel.css?v=38346e21f2">
 <link rel="stylesheet" href="assets/css/hotel-photo.css?v=70468af40c">
 <!-- The profile chip + dropdown, shared by every page with a header. -->
 <link rel="stylesheet" href="assets/css/profile-menu.css?v=3442d0b80a">
@@ -87,28 +102,41 @@
 <script src="assets/js/rooms-selector.js?v=993822a02a"></script>
 <script src="assets/js/pax-selector.js?v=17e45f0e62"></script>
 <script src="assets/js/search-persist.js?v=89fe7a56d0"></script>
-<script src="assets/js/booking-card.js?v=86575df41f"></script>
+<script src="assets/js/booking-card.js?v=3bc2026535"></script>
 <!-- The shared header, hero and footer. In <head> because all three are
      mounted inline, during parse — the same arrangement index.html and
      flights.html use, so nothing on this page renders a frame later than it
      does over there. -->
-<script src="assets/js/site-footer.js?v=5c92f1bd90"></script>
-<script src="assets/js/hero-shell.js?v=1ccaf39bd9"></script>
+<script src="assets/js/site-footer.js?v=d6c173c43e"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <!-- THE DESIGN SYSTEM, last in <head>: its token bridge repoints the older
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
      the reveal pre-states are set before the first paint. -->
-<link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
+<link rel="stylesheet" href="assets/css/jw-system.css?v=a22ba55001">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=ed7dbc61c7"></script>
-<link rel="stylesheet" href="assets/css/jw-products.css?v=e0250ab3a1">
+<script src="assets/js/jw-header.js?v=5690082753"></script>
+<link rel="stylesheet" href="assets/css/jw-products.css?v=6dcfe49d3d">
 <!-- The hotel journey: the stay hero, the three-zone card, the rails and
      every booking screen, recomposed in the design system. After
      jw-products.css, which is the product-page shell it builds on. -->
 <link rel="stylesheet" href="assets/css/jw-hotels.css?v=eef02dd20b">
 <script src="assets/js/jw-products.js?v=e71e592e1f" defer></script>
+
+<link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
+
+<!-- THE SIGNATURE SHEETS, LAST (docs/web-redesign/HANDOFF.md §7, flow H1–H7):
+     signature-base.css is the layer shared with the landing page (tokens,
+     header, card, popups; body.sig); flow-signature.css is the flight flow's,
+     whose hero, Modify search card, filters and booking footer this page
+     shares (body.sig-flow); stay-signature.css dresses the hotel screens
+     (body.sig-stay). They re-skin the markup above; ids, handlers and data
+     are unchanged. -->
+<link rel="stylesheet" href="assets/css/signature-base.css?v=5abd9e2b15">
+<link rel="stylesheet" href="assets/css/flow-signature.css?v=cee8b0ede3">
+<link rel="stylesheet" href="assets/css/stay-signature.css?v=e4187c10df">
 </head>
-<body class="sp-continuation jw-prod" data-sp-service="hotels">
+<body class="sp-continuation jw-prod sig sig-flow sig-stay" data-sp-service="hotels" data-card-open>
 <a href="#spMain" class="skip-link">Skip to content</a>
 
 <!-- The Account Center, so the profile chip opens it HERE instead of
@@ -117,15 +145,17 @@
      below, which asks whether AccountCenter exists to decide whether the chip
      is a button or a link. Same three lines, same order, as flights.html. -->
 <script src="https://cdn.jsdelivr.net/npm/axios@1.20.0/dist/axios.min.js" integrity="sha384-mIJWc6qj9ALoBF2yHkNOf0fbGel66+X3UkhYw57p36/PaTyDpO9pvnxrVZ7ZGJfi" crossorigin="anonymous"></script>
-<script src="assets/js/profile-menu.js?v=5fe1e3ab7b"></script>
+<script src="assets/js/profile-menu.js?v=63cfa898e2"></script>
 <script src="assets/js/notification-bell.js?v=e10ed027c4"></script>
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
-<script src="assets/js/live-chat.js?v=2842b89c38"></script>
-<script src="assets/js/account-center.js?v=bb4d0e6d8e"></script>
+<script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
+<script src="assets/js/live-chat.js?v=5c1fc26dee"></script>
+<script src="assets/js/account-center.js?v=8d4c9555e0"></script>
 
 <!-- The landing page's navigation bar, from hero-shell.js. See that file's
      header for why the markup lives there and index.html keeps its own copy. -->
 <header id="siteHeader"></header>
+<nav id="jwServiceDirectory" class="jw-service-directory" aria-label="Travel services"></nav>
 <script>HeroShell.mountHeader('/hotels');</script>
 
 <!-- THE LANDING PAGE'S HERO, from hero-shell.js — the same film, the same
@@ -337,19 +367,19 @@
 <script src="assets/js/hotel-image-map.js?v=7f2a787199"></script>
 <!-- airports.js, which travel-data.js reads, is loaded in <head> for the hero
      search card — so it already precedes this. -->
-<script src="assets/js/travel-data.js?v=1870ae3d2b"></script>
+<script src="assets/js/travel-data.js?v=b6fee4f6a1"></script>
 <!-- Booking layer. travel-data/booking-data are the read seams, booking-store
      the write seam; booking-flow is the engine and booking-flows the five
      product configurations. travel-explore only says WHICH item was chosen. -->
-<script src="assets/js/booking-api.js?v=7394bfb0ca"></script>
-<script src="assets/js/booking-data.js?v=1c1bd8477a"></script>
-<script src="assets/js/booking-store.js?v=3bc1ac8a67"></script>
-<script src="assets/js/booking-flow.js?v=7381545f10"></script>
+<script src="assets/js/booking-api.js?v=db644ab1be"></script>
+<script src="assets/js/booking-data.js?v=7dd51b26fa"></script>
+<script src="assets/js/booking-store.js?v=93a4f90cf6"></script>
+<script src="assets/js/booking-flow.js?v=da9b9f0df3"></script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
 <script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/booking-products.js?v=19c7983335"></script>
-<script src="assets/js/booking-ticket.js?v=d5ac206003"></script>
-<script src="assets/js/booking-flows.js?v=100c0c97dd"></script>
+<script src="assets/js/booking-products.js?v=0963fc64d3"></script>
+<script src="assets/js/booking-ticket.js?v=6bb119c66f"></script>
+<script src="assets/js/booking-flows.js?v=e08bf7715f"></script>
 <!-- search-widgets.js is in <head> with the hero card, above. -->
 <script src="assets/js/hotel-search.js?v=6ac0517cae"></script>
 <!-- Must precede travel-explore.js: that file checks for this module and
@@ -360,24 +390,27 @@
      are missing — so these three are what keep the filters on the screen.
      filter-engine.js is the engine both product filter lists are written
      against, so it loads first. -->
-<script src="assets/js/wishlist.js?v=09f1966fcb"></script>
-<script src="assets/js/filter-engine.js?v=6bbf52f6fa"></script>
-<script src="assets/js/hotel-filters.js?v=6b2553094c"></script>
+<script src="assets/js/wishlist.js?v=a21282cdf4"></script>
+<script src="assets/js/filter-engine.js?v=55dfbd7c39"></script>
+<script src="assets/js/hotel-filters.js?v=f2d3b5f79c"></script>
 <!-- search-strip.js removed: the obsolete SearchStrip results row is no longer
      mounted here (the premium BookingCard is the one results search card now). -->
-<script src="assets/js/hotel-details.js?v=9df56f9727"></script>
+<script src="assets/js/hotel-details.js?v=b378cfe4b7"></script>
 <script src="assets/js/jw-interest.js?v=1074f0a2c0"></script>
 <script src="assets/js/hotel-rooms.js?v=31fa3679ee"></script>
 <script src="assets/js/hotel-guests.js?v=ba3693cc4d"></script>
-<script src="assets/js/hotel-review.js?v=46c924638a"></script>
+<script src="assets/js/hotel-review.js?v=81289dd5a0"></script>
 <script src="assets/js/hotel-payment.js?v=20b446d20c"></script>
 <script src="assets/js/hotel-confirm.js?v=39ebdd0551"></script>
-<script src="assets/js/hotel-results.js?v=6f8046743b"></script>
+<!-- Supplier markup + festival discount on the listing cards (display only;
+     the booking flow prices server-side). Before hotel-results.js. -->
+<script src="assets/js/jpw-pricing.js?v=28ffaaaff6"></script>
+<script src="assets/js/hotel-results.js?v=7d365ba400"></script>
 <!-- The hero card renders the Hotels panel in full, Group Deals included, so
      this page needs the enquiry seam its search handler defers to. Before
      travel-explore.js, which is what calls it. -->
 <script src="assets/js/group-enquiry.js?v=8c3d2bb1c6"></script>
-<script src="assets/js/travel-explore.js?v=d8f89ebf34"></script>
+<script src="assets/js/travel-explore.js?v=e826192eda"></script>
 <!-- hero-shell.js is in <head>; the header, hero and footer are mounted
      where they sit in the document. service-shell.js is gone with
      service-page.css — it built the navy shell this page no longer wears. -->
@@ -385,6 +418,16 @@
      landing page's contact footer is not rendered on these pages. -->
 <footer id="bookingFooter"></footer>
 <script>HeroShell.mountBookingFooter();</script>
-<script src="assets/js/booking-pay.js?v=f93b4f2954"></script>
+<script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
+
+<script src="assets/js/service-directory.js?v=44d46ce4af"></script>
+<!-- The Signature layer's behaviour: the header's phone line and Light/Dark
+     switch (shared), the flight flow's hero arrangement (flow-signature.js:
+     the header over the photograph, the open card, the photo height), then
+     the hotel screens' own (stay-signature.js). Last, so everything they
+     dress already exists. -->
+<script src="assets/js/signature-base.js?v=0843f09c18"></script>
+<script src="assets/js/flow-signature.js?v=5abbb0ac6b"></script>
+<script src="assets/js/stay-signature.js?v=5fb2bc1a74"></script>
 </body>
 </html>

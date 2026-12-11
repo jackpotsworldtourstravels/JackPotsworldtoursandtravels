@@ -4,9 +4,13 @@ docstring for what this reuses (the customer's own review table, plus the
 moderation columns migration 0090 added) and why approving/rejecting decides
 what the public sees.
 
-GATED ON `customer.view`, THE SAME CODE THE OTHER B2C DESKS USE (Customers,
-Bookings, Cancellations) — a review is a member of the public's own words, the
-same kind of data those screens read. Admin only.
+READS (list / detail / analytics) ARE GATED ON `customer.view` / `b2c.customers.view`,
+THE SAME CODE THE OTHER B2C DESKS USE (Customers, Bookings, Cancellations) — a
+review is a member of the public's own words, the same kind of data those
+screens read. MODERATION (the PATCH: approve/reject + publish the admin reply)
+is a WRITE to what the storefront shows, so it is gated separately on
+`b2c.reviews.moderate` — a view-only operator can read reviews but not moderate
+them. Admin only.
 """
 from __future__ import annotations
 
@@ -80,15 +84,18 @@ def get_review(review_id: int, db: Session = Depends(get_db), _: User = Depends(
 @router.patch(
     "/{review_id}", response_model=ReviewRow, summary="Approve, reject or reply to a review",
     description=(
-        "Requires `customer.view` (admin only). Send `status` (`approved` or "
-        "`rejected`) and/or `admin_reply` (empty removes it). Only what is sent "
-        "is written; the customer's rating and comment are never editable here."
+        "Requires `b2c.reviews.moderate` (admin only) — a WRITE scope separate "
+        "from the `b2c.customers.view` read scope the list/detail/analytics "
+        "endpoints use, because moderation publishes to the storefront. Send "
+        "`status` (`approved` or `rejected`) and/or `admin_reply` (empty removes "
+        "it). Only what is sent is written; the customer's rating and comment are "
+        "never editable here."
     ),
     responses={404: {"description": _NO_REVIEW}},
 )
 def moderate_review(
     review_id: int, payload: ReviewModeration, request: Request,
-    db: Session = Depends(get_db), user: User = Depends(require_scope(P.B2C_CUSTOMERS_VIEW, P.CUSTOMER_VIEW)),
+    db: Session = Depends(get_db), user: User = Depends(require_scope(P.B2C_REVIEWS_MODERATE)),
 ):
     result = service.moderate(db, review_id, payload.model_dump(exclude_unset=True))
     if result is None:

@@ -75,6 +75,8 @@ const BookingCard = (function () {
        Search button in the flights row, the benefits strip. Markup only —
        the fields, their ids, handlers and validation are the same card. */
     premium: false,
+    /* The landing card's eleven-service strip (render opts.services). */
+    services: false,
   };
 
   /** A field's leading glyph on the premium card; nothing elsewhere. */
@@ -468,6 +470,41 @@ const BookingCard = (function () {
       + '</div></div>';
   }
 
+  /* VISA IS A MANUAL ENQUIRY, NOT A SEARCH.
+     There is no visa booking backend and no visa API: /visa explains the
+     options for a destination and takes an enquiry that the visa desk handles
+     by hand. So this panel asks the two things the Visa page opens with —
+     where, and how many travellers — and its own button NAVIGATES to /visa
+     with them. 'visa' is deliberately absent from SEARCHABLE, so the card's
+     Search button is hidden here (see paintSearchButton) and submit() can
+     never send a visa "search" to the host page's handler.
+     VISA_DESTS is the no-network fallback; once the panel exists it is
+     replaced by the live list from /api/visa/catalogue (what the visa desk
+     has switched on in the Admin Portal). An unknown slug simply opens the
+     Visa landing page. */
+  const VISA_DESTS = [
+    ['singapore', 'Singapore'], ['uae', 'Dubai (UAE)'], ['thailand', 'Thailand'],
+    ['indonesia', 'Bali (Indonesia)'], ['maldives', 'Maldives'], ['malaysia', 'Malaysia'],
+    ['sri-lanka', 'Sri Lanka'], ['uk', 'United Kingdom'], ['france', 'France'],
+    ['usa', 'United States'], ['australia', 'Australia'],
+  ];
+  function visaPanel() {
+    let trav = '';
+    for (let i = 1; i <= 9; i++) trav += '<option value="' + i + '">' + i + (i === 1 ? ' Traveller' : ' Travellers') + '</option>';
+    return panelOpen('visa')
+      + '<div class="search-fields cols-3 bc-visa-fields">'
+      + '<div class="field"><label for="vDest">Visa for</label><select id="vDest">'
+      + '<option value="">Choose a country</option>'
+      + VISA_DESTS.map(d => '<option value="' + d[0] + '">' + esc(d[1]) + '</option>').join('')
+      + '</select></div>'
+      + '<div class="field"><label for="vTrav">Travellers</label><select id="vTrav">' + trav + '</select></div>'
+      + '<div class="field bc-visa-go-cell"><a class="bc-enquire-go bc-visa-go" href="/visa" data-visa-go>'
+      + 'Check Visa Options</a></div>'
+      + '</div>'
+      + '<p class="bc-visa-note">Our visa desk reviews every enquiry by hand. Approval is decided by the destination country.</p>'
+      + '</div>';
+  }
+
   /* THE PRODUCT TABS, AND WHY ALL FOUR PANELS ARE BUILT.
 
      The card opens with a Flights / Hotels / Cruises / Tour Packages strip and
@@ -527,6 +564,7 @@ const BookingCard = (function () {
     flights: flightsPanel,
     hotels: hotelsPanel,
     packages: packagesPanel,
+    visa: visaPanel,
     gaming: gamingPanel,
   };
 
@@ -544,7 +582,17 @@ const BookingCard = (function () {
     { id: 'flights',  label: 'Flights',          icon: 'flights' },
     { id: 'hotels',   label: 'Hotels',           icon: 'hotels' },
     { id: 'packages', label: 'Tour Packages', icon: 'packages' },
-    { id: 'gaming',   label: 'Gaming Tour Packages',  icon: 'gaming' },
+    /* Visa is back as a MANUAL ENQUIRY tab (visaPanel): its button opens /visa,
+       it never runs a search. Not in SEARCHABLE. */
+    { id: 'visa',     label: 'Visa',             icon: 'globe' },
+    /* Cabs opens its own page (/cabs: One Way, Round Trip, Local Rental and
+       Airport Transfer search). Not in SEARCHABLE: the tab click navigates
+       (see the tab click handler). Its panel is the landing card's
+       SERVICE_FORMS.cabs, which the landing card shows in place. */
+    { id: 'cabs',     label: 'Cabs',             icon: 'cabs' },
+    /* Gaming Tour Packages is disabled business scope (fail-closed). The tab is
+       removed from the strip exactly as Cruises/Visa/Villas were — gamingPanel()
+       stays defined but unreferenced, so nothing renders and no route opens. */
   ];
 
   /* Which tabs can actually run a search. The Search button and the criteria
@@ -556,6 +604,123 @@ const BookingCard = (function () {
      with the tab for the same reason it always has; cruisesPanel() is still
      defined and still unreferenced. */
   const SEARCHABLE = ['flights', 'hotels', 'packages'];
+
+  /* THE LANDING PAGE'S ELEVEN SERVICES — render(host, { services: true }).
+     -----------------------------------------------------------------------
+     The approved landing design ("31 · Signature", docs/web-redesign/) puts
+     every service the site lists on this card, in the order the site's
+     service strip and /api/services list them. ONLY the landing card asks for
+     this; every other mount keeps TABS above, so the Flights page and the
+     Modify editor are unchanged.
+
+     Flights, Hotels and Tour Packages are the same searchable panels as
+     before. Visa opens its existing enquiry panel in place. The other seven
+     have no booking backend (their pages are supplier previews or enquiries),
+     so their panels are SERVICE_FORMS: the fields that service's own page
+     asks for, and a button that opens that page with what was typed in the
+     address — marketplace-services.js and insurance-flow.js read it back.
+     Nothing here runs a search or quotes a price. */
+  const SERVICE_TABS = [
+    { id: 'flights',    label: 'Flights',               icon: 'flights' },
+    { id: 'hotels',     label: 'Hotels',                icon: 'hotels' },
+    { id: 'villas',     label: 'Villas & Homestays',    icon: 'house' },
+    { id: 'packages',   label: 'Tour Packages',         icon: 'packages' },
+    { id: 'trains',     label: 'Trains',                icon: 'trainFront' },
+    { id: 'buses',      label: 'Buses',                 icon: 'busFront' },
+    { id: 'cabs',       label: 'Cabs',                  icon: 'carFront' },
+    { id: 'activities', label: 'Tours & Attractions',   icon: 'ticket' },
+    { id: 'visa',       label: 'Visa',                  icon: 'globe' },
+    { id: 'forex',      label: 'Forex Card & Currency', icon: 'indianRupee' },
+    { id: 'insurance',  label: 'Travel Insurance',      icon: 'shieldCheck' },
+  ];
+
+  /* Field ids are the ids each page's own form uses (marketplace-services.js
+     CONFIG, insurance-flow.js), so the values land in the matching boxes. */
+  const SERVICE_FORMS = {
+    villas: { href: '/villas', cta: 'Search Stays', fields: [
+      { id: 'destination', label: 'City, area or property', placeholder: 'Where do you want to stay?' },
+      { id: 'checkin', label: 'Check-in', type: 'date' },
+      { id: 'checkout', label: 'Check-out', type: 'date' },
+      { id: 'guests', label: 'Guests', type: 'number', value: 2, min: 1, max: 20 },
+    ] },
+    trains: { href: '/trains', cta: 'Search Trains',
+      pills: { id: 'quota', label: 'Quota', options: ['General', 'Tatkal', 'Ladies', 'Senior Citizen'] },
+      fields: [
+        { id: 'from', label: 'From station or city', placeholder: 'e.g. Hyderabad' },
+        { id: 'to', label: 'To station or city', placeholder: 'e.g. Bengaluru' },
+        { id: 'date', label: 'Journey date', type: 'date' },
+        { id: 'class', label: 'Travel class', type: 'select', options: ['All classes', 'AC First Class (1A)', 'AC 2 Tier (2A)', 'AC 3 Tier (3A)', 'Sleeper (SL)', 'Chair Car (CC)', 'Second Sitting (2S)'] },
+      ] },
+    buses: { href: '/buses', cta: 'Search Buses', fields: [
+      { id: 'from', label: 'From', placeholder: 'Departure city' },
+      { id: 'to', label: 'To', placeholder: 'Destination city' },
+      { id: 'date', label: 'Travel date', type: 'date' },
+      { id: 'travellers', label: 'Passengers', type: 'number', value: 1, min: 1, max: 9 },
+    ] },
+    cabs: { href: '/cabs', cta: 'Search Cabs',
+      pills: { id: 'trip', label: 'Trip type', options: ['Airport transfer', 'One way', 'Round trip', 'Hourly rental', 'Outstation'] },
+      fields: [
+        { id: 'pickup', label: 'Pickup location', placeholder: 'Pickup address or airport' },
+        { id: 'drop', label: 'Drop location', placeholder: 'Drop address' },
+        { id: 'date', label: 'Pickup date', type: 'date' },
+        { id: 'time', label: 'Pickup time', type: 'time' },
+      ] },
+    activities: { href: '/activities', cta: 'Explore Experiences', fields: [
+      { id: 'destination', label: 'Destination', placeholder: 'City or attraction' },
+      { id: 'date', label: 'Activity date', type: 'date' },
+      { id: 'category', label: 'Experience type', type: 'select', options: ['All experiences', 'Sightseeing', 'Adventure', 'Theme parks', 'Museums & culture', 'Food experiences', 'Day trips'] },
+      { id: 'travellers', label: 'Travellers', type: 'number', value: 2, min: 1, max: 20 },
+    ] },
+    forex: { href: '/forex', cta: 'Get a Quote', fields: [
+      { id: 'city', label: 'Your city', placeholder: 'Delivery or pickup city' },
+      { id: 'currency', label: 'Currency', type: 'select', options: ['USD · US Dollar', 'EUR · Euro', 'GBP · Pound Sterling', 'AED · UAE Dirham', 'SGD · Singapore Dollar', 'AUD · Australian Dollar', 'CAD · Canadian Dollar', 'THB · Thai Baht'] },
+      { id: 'amount', label: 'Amount required', type: 'number', placeholder: 'Enter amount', min: 1 },
+      { id: 'date', label: 'Travel date', type: 'date' },
+    ] },
+    insurance: { href: '/insurance', cta: 'Explore Plans',
+      pills: { id: 'plan', label: 'Plan duration', options: ['Single trip', 'Annual multi-trip'] },
+      fields: [
+        { id: 'destination', label: 'Travelling to', placeholder: 'Country, e.g. Thailand' },
+        { id: 'start', label: 'Start date', type: 'date' },
+        { id: 'end', label: 'End date', type: 'date' },
+        { id: 'travellers', label: 'Travellers', type: 'number', value: 1, min: 1, max: 9 },
+      ] },
+  };
+
+  function servicePanel(key) {
+    const f = SERVICE_FORMS[key];
+    const pills = f.pills
+      ? '<div class="bc-pills" role="radiogroup" aria-label="' + esc(f.pills.label) + '" data-svc-pills="' + f.pills.id + '">'
+        + f.pills.options.map((o, i) => '<button type="button" class="bc-pill' + (i ? '' : ' is-on') + '"'
+          + ' role="radio" aria-checked="' + !i + '" tabindex="' + (i ? '-1' : '0') + '"'
+          + ' data-value="' + esc(o) + '">' + esc(o) + '</button>').join('')
+        + '</div>'
+      : '';
+    const fields = f.fields.map(x => {
+      const id = 'svc-' + key + '-' + x.id;
+      const ctl = x.type === 'select'
+        ? '<select id="' + id + '" name="' + x.id + '">' + x.options.map(o => '<option>' + esc(o) + '</option>').join('') + '</select>'
+        : '<input id="' + id + '" name="' + x.id + '" type="' + (x.type || 'text') + '"'
+          + (x.placeholder ? ' placeholder="' + esc(x.placeholder) + '"' : '')
+          + (x.value != null ? ' value="' + esc(x.value) + '"' : '')
+          + (x.min != null ? ' min="' + x.min + '"' : '')
+          + (x.max != null ? ' max="' + x.max + '"' : '')
+          + (x.type === 'date' ? ' data-svc-date' : '')
+          + ' autocomplete="off">';
+      return '<div class="field bc-svc-field"><label for="' + id + '">' + esc(x.label) + '</label>' + ctl + '</div>';
+    }).join('');
+    return panelOpen(key)
+      + pills
+      + '<div class="search-fields bc-svc-fields">' + fields
+      + '<div class="field bc-svc-go-cell"><a class="bc-enquire-go bc-svc-go" href="' + f.href + '" data-svc-go="' + key + '">'
+      + esc(f.cta) + '</a></div></div>'
+      + '</div>';
+  }
+  Object.keys(SERVICE_FORMS).forEach(k => { PANELS[k] = () => servicePanel(k); });
+
+  /** The tabs this card draws: all eleven services on the landing card, the
+   *  four products everywhere else. */
+  const tabList = () => (state.services ? SERVICE_TABS : TABS);
 
   const panelId = name => 'bcPanel-' + name;
   const tabId = name => 'bcTab-' + name;
@@ -573,7 +738,7 @@ const BookingCard = (function () {
 
   function tabsHtml() {
     return '<div class="search-tabs" role="tablist" aria-label="What are you booking?">'
-      + TABS.map(t => {
+      + tabList().map(t => {
         const on = t.id === state.tab;
         return '<button type="button" class="search-tab' + (on ? ' is-on' : '') + '"'
           + ' id="' + tabId(t.id) + '" role="tab"'
@@ -644,7 +809,7 @@ const BookingCard = (function () {
          of the card even means, so it is asked first. */
       + (plain ? '' : tabsHtml())
       + '<div class="search-body">'
-      + TABS.map(t => PANELS[t.id]()).join('')
+      + tabList().map(t => PANELS[t.id]()).join('')
       + '</div>'
       /* ONE Search button for the whole card, at the bottom right.
          It used to be the last cell of each panel's field row, which pinned it
@@ -922,6 +1087,11 @@ const BookingCard = (function () {
       return [main, join([dates, party])];
     }
 
+    if (state.tab === 'visa') {
+      const sel = $('vDest');
+      return [(sel && sel.value && sel.options[sel.selectedIndex].text) || 'Visa', val('vTrav') ? val('vTrav') + ' traveller(s)' : ''];
+    }
+
     if (state.tab === 'gaming') {
       return [val('gDest') || 'Gaming tour packages', join([textOf('gDate'), val('gTime')])];
     }
@@ -959,6 +1129,15 @@ const BookingCard = (function () {
    *  it is the handle, and a disclosure with no handle to close it is a trap. */
   function setCollapsed(on) {
     if (!root) return;
+    /* A page whose design shows the card open as "Modify search" (the
+       Signature flight flow, F1) says so with <body data-card-open>; the
+       results pages' calls to fold it then leave it open. Once the page has
+       scrolled past it, flights-sticky-search.js pins it (.is-stuck) as the
+       one-line Edit Search bar, and only then may it fold. */
+    if (on && document.body && document.body.hasAttribute('data-card-open')) {
+      const dock = root.closest('.search-dock');
+      if (!dock || !dock.classList.contains('is-stuck')) on = false;
+    }
     root.classList.toggle('is-collapsed', !!on);
     const strip = root.querySelector('[data-search-strip]');
     if (strip) strip.setAttribute('aria-expanded', String(!on));
@@ -1029,9 +1208,18 @@ const BookingCard = (function () {
       grid = root.querySelector('.flight-grid[data-trip-fields]');
     } else if (state.results && state.tab === 'hotels' && state.hotelMode === 'rooms') {
       grid = root.querySelector('.hotel-grid[data-hotel-fields]');
+    } else if (!state.results && state.tab === 'packages') {
+      /* The landing card's Tour Packages row is two short fields, so Search
+         joins them as a third column instead of sitting alone under them
+         (owner, 10 Dec 2026). home-signature.css sizes the three. */
+      grid = root.querySelector('[data-panel="packages"] .search-fields');
     }
     if (grid) {
-      if (slot.parentElement !== grid) grid.appendChild(slot);
+      /* The slot is the row's LAST cell, not merely somewhere in it: other
+         fields move in and out of this grid too (paintTrip's Passengers and
+         Cabin), and anything that lands after the slot shoves the button
+         into the middle of the row. */
+      if (slot.parentElement !== grid || grid.lastElementChild !== slot) grid.appendChild(slot);
       if (go.parentElement !== slot) slot.appendChild(go);
     } else {
       /* Park the empty slot back in the flights grid (hidden while another tab
@@ -1193,8 +1381,13 @@ const BookingCard = (function () {
     const cabinField = $('fCabinField');
     const home = multi ? $('mcParty') : grid;
     if (home && paxField && cabinField && paxField.parentElement !== home) {
-      home.appendChild(paxField);
-      home.appendChild(cabinField);
+      /* Back in the flights row they go where they were rendered: in front of
+         the premium card's Search slot, which stays parked in this row while
+         Multi City is on. Appended after it, they pushed the button into the
+         middle of the row (One Way -> Multi City -> One Way). */
+      const before = multi ? null : home.querySelector(':scope > [data-fg="go"]');
+      home.insertBefore(paxField, before);
+      home.insertBefore(cabinField, before);
     }
 
     /* RETURN IS A ROUND-TRIP FIELD ONLY. One Way does not show it at all: the
@@ -1940,12 +2133,90 @@ const BookingCard = (function () {
        relies on it — app.js's voice search among them. */
     const goToTab = btn => {
       if (btn.dataset.tab === 'gaming') { window.location.href = '/gaming-packages'; return; }
+      if (btn.dataset.tab === 'cabs' && !state.services) { window.location.href = '/cabs'; return; }
       activateTab(btn.dataset.tab);
       btn.focus();
     };
+    /* The Visa panel's own button carries the destination and travellers to
+       /visa. It is a link first (works with no script), enhanced here. */
+    const visaGo = root.querySelector('[data-visa-go]');
+    if (visaGo) visaGo.addEventListener('click', e => {
+      const dest = val('vDest'), trav = val('vTrav');
+      const q = [];
+      if (dest) q.push('dest=' + encodeURIComponent(dest));
+      if (trav && trav !== '1') q.push('travellers=' + encodeURIComponent(trav));
+      e.preventDefault();
+      window.location.href = '/visa' + (q.length ? '?' + q.join('&') : '');
+    });
+    /* Refresh the country list from the live visa catalogue. Same API_BASE
+       rule as the other pages: same-origin, except the static dev ports. */
+    const visaSel = root.querySelector('#vDest');
+    if (visaSel && window.fetch) {
+      const base = (['localhost', '127.0.0.1'].includes(location.hostname) && ['5500', '5501', '8420'].includes(location.port))
+        ? 'http://127.0.0.1:8000' : '';
+      fetch(base + '/api/visa/catalogue').then(r => (r.ok ? r.json() : null)).then(cat => {
+        if (!cat || !Array.isArray(cat.destinations) || !cat.destinations.length) return;
+        const keep = visaSel.value;
+        visaSel.innerHTML = '<option value="">Choose a country</option>' + cat.destinations
+          .slice().sort((a, b) => a.order - b.order)
+          .map(d => '<option value="' + esc(d.slug) + '">' + esc(d.short || d.name) + '</option>').join('');
+        if (keep) visaSel.value = keep;
+      }).catch(() => { /* keep the built-in list */ });
+    }
+
+    /* SERVICE PANELS (landing card only — SERVICE_FORMS). The pills are a
+       radio group like the trip type; the button opens that service's page
+       with what was typed. Each button is a plain link first, so it still
+       opens the page with no script. Dates cannot be in the past. */
+    root.querySelectorAll('[data-svc-date]').forEach(d => { d.min = isoDay(new Date()); });
+    root.querySelectorAll('[data-svc-pills]').forEach(g => {
+      const pills = Array.prototype.slice.call(g.querySelectorAll('.bc-pill'));
+      const pick = b => pills.forEach(x => {
+        const on = x === b;
+        x.classList.toggle('is-on', on);
+        x.setAttribute('aria-checked', String(on));
+        x.tabIndex = on ? 0 : -1;
+      });
+      g.addEventListener('click', e => { const b = e.target.closest('.bc-pill'); if (b) pick(b); });
+      g.addEventListener('keydown', e => {
+        const at = pills.indexOf(document.activeElement);
+        if (at < 0) return;
+        const step = e.key === 'ArrowRight' || e.key === 'ArrowDown' ? 1 : e.key === 'ArrowLeft' || e.key === 'ArrowUp' ? -1 : 0;
+        if (!step) return;
+        e.preventDefault();
+        const b = pills[(at + step + pills.length) % pills.length];
+        pick(b); b.focus();
+      });
+    });
+    root.querySelectorAll('[data-svc-go]').forEach(a => a.addEventListener('click', e => {
+      const f = SERVICE_FORMS[a.dataset.svcGo];
+      const panel = a.closest('.search-panel');
+      if (!f || !panel) return;
+      const q = new URLSearchParams();
+      const group = panel.querySelector('[data-svc-pills]');
+      const pill = group && group.querySelector('.bc-pill.is-on');
+      if (pill) q.set(group.dataset.svcPills, pill.dataset.value);
+      panel.querySelectorAll('input[name], select[name]').forEach(el => {
+        const v = String(el.value || '').trim();
+        if (v) q.set(el.name, v);
+      });
+      e.preventDefault();
+      const qs = q.toString();
+      window.location.href = f.href + (qs ? '?' + qs : '');
+    }));
+
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {
         if (btn.dataset.tab === 'gaming') { window.location.href = '/gaming-packages'; return; }
+        /* Visa is a page of its own (search, popular and trending countries),
+           not a two-field panel — the /visa page opens with its own intro. */
+        if (btn.dataset.tab === 'visa' && !state.services) { window.location.href = '/visa'; return; }
+        /* The landing card (state.services) shows the Visa panel in place,
+           like every other service — its button then opens /visa. Cabs the
+           same: on the landing card its in-place panel hands the search to
+           /cabs (cabs.js reads it back); every other card's Cabs tab opens
+           /cabs directly. */
+        if (btn.dataset.tab === 'cabs' && !state.services) { window.location.href = '/cabs'; return; }
         activateTab(btn.dataset.tab);
       });
       btn.addEventListener('keydown', e => {
@@ -2352,6 +2623,8 @@ const BookingCard = (function () {
        Only the landing card remembers its open tab, and only it restores a
        stored search (the others have the URL as their source of truth). */
     landingScope = !opts.tab && !opts.flights && !opts.hotels && !opts.packages && !opts.bar;
+    /* All eleven services (see SERVICE_TABS) — the landing card only. */
+    state.services = !!opts.services && landingScope && !opts.results;
 
     /* WHICH product this card is. Unknown names fall back to flights rather
        than rendering an empty card. */
@@ -2362,7 +2635,11 @@ const BookingCard = (function () {
          but PANELS is checked anyway — a value from an older build must not pick
          a panel that no longer exists. */
       const savedTab = JPSearchStore.loadTab();
-      if (savedTab && PANELS[savedTab] && savedTab !== 'gaming') state.tab = savedTab;
+      if (savedTab && PANELS[savedTab] && savedTab !== 'gaming'
+          && tabList().some(t => t.id === savedTab)
+          /* Cabs is restored only on the landing card, where it has an
+             in-place panel; elsewhere its tab navigates to /cabs. */
+          && (state.services || savedTab !== 'cabs')) state.tab = savedTab;
     }
     /* ?tab=flights|hotels|packages: the site header's product links, clicked
        from any other page, land here asking for that product's card. It beats
@@ -2492,7 +2769,7 @@ const BookingCard = (function () {
       const bar = document.querySelector('#siteHeader .jw-hdr__bar') || document.getElementById('siteHeader');
       const full = parseFloat(getComputedStyle(document.documentElement).getPropertyValue('--ds-header-h')) || 0;
       const barH = Math.max(bar ? bar.offsetHeight : 0, full);
-      const anchor = document.querySelector('.cine-copy') || el;
+      const anchor = document.querySelector('.cine-copy, .sg-hero__copy') || el;
       let layoutTop = 0;
       for (let n = anchor; n; n = n.offsetParent) layoutTop += n.offsetTop;
       let top = Math.round(layoutTop - barH - 24);

@@ -1,0 +1,1022 @@
+/* ===========================================================================
+   stay-signature.css — THE SIGNATURE HOTEL FLOW (H1–H7)
+   ===========================================================================
+   docs/web-redesign/HANDOFF.md §7 and docs/web-redesign/boards/Hotel*.html.
+   Loaded by hotels.html only, LAST: after signature-base.css (tokens, header,
+   card) and flow-signature.css, whose hero, Modify search card, filters
+   (.ff-scope) and booking footer this page shares — hotels.html carries
+   body.sig.sig-flow.sig-stay. This sheet adds the hotel screens.
+
+   Same prefix weight as flow-signature.css plus .sig-stay, so a rule here
+   beats both it and hotel.css / jw-hotels.css without !important.
+   =========================================================================== */
+
+/* ==========================================================================
+   0. THE PALETTE BRIDGE. hotel.css paints with --hr-* and jw-hotels.css with
+   --hr-* and --ds-*; inside the hotel screens (and the action bar, which is
+   .hr-scope too) they are pointed at the Signature tokens, so every screen
+   (H1–H7) takes the palette and its dark mode before any rule below.
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope {
+  --hr-ground: var(--bg); --hr-surface: var(--surface); --hr-surface-2: var(--field);
+  --hr-ink: var(--text); --hr-ink-2: color-mix(in srgb, var(--text) 62%, var(--muted)); --hr-ink-3: var(--muted);
+  --hr-line: var(--border); --hr-line-soft: var(--border);
+  --hr-accent: var(--accent); --hr-accent-dk: var(--link); --hr-accent-ink: var(--onaccent); --hr-accent-soft: var(--chip);
+  --hr-ok: var(--good); --hr-ok-fill: var(--good); --hr-ok-soft: var(--goodbg); --hr-star: #D4AF5A;
+  --hr-radius: 18px; --hr-radius-sm: 12px; --hr-shadow: none; --hr-shadow-lg: 0 24px 60px rgba(0, 0, 0, .16);
+  --ds-ink: var(--text); --ds-ink-2: color-mix(in srgb, var(--text) 62%, var(--muted)); --ds-muted: var(--muted);
+  --ds-line: var(--border); --ds-line-2: var(--fieldbd); --ds-gold-ink: var(--link);
+  --ds-ivory: var(--bg); --ds-paper: var(--bg); --ds-sand: var(--field);
+  --ds-success: var(--good); --ds-success-soft: var(--goodbg); --ds-sans: var(--sg-sans);
+  color: var(--text); font-family: var(--sg-sans);
+}
+
+/* The board's top bar carries no service links (HANDOFF.md §4.3): the
+   strip under the header goes, as it is absent on flights.html. */
+body.sig.sig-stay.jw-prod[data-sp-service] #jwServiceDirectory { display: none; }
+
+/* ==========================================================================
+   H · 1. THE HERO — jw-products.js's stay hero. flow-signature.css already
+   lays out the photo, its fades, the band and the open card; here the stay
+   drawing goes and the heading becomes the board's eyebrow + headline.
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh .jp-sh__nights { display: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh .hr-results-head {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 10px; margin: 0; padding: 0; background: none; border: 0;
+}
+/* The stay line ("Fri, 18 Dec – Sun, 20 Dec · 2 rooms · 3 guests") is the eyebrow. */
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh .jp-sh__stay {
+  order: -1; margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase;
+  color: var(--hero-gold); text-shadow: none; white-space: pre-wrap;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh .jp-sh__stay::before { content: 'Hotels · '; }
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh #hrHeading {
+  margin: 0; max-width: none; text-wrap: balance;
+  font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98; letter-spacing: -.005em;
+  color: #fff; text-transform: none; text-shadow: 0 2px 30px rgba(0, 0, 0, .25);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh #hrHeading::before,
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh #hrHeading::after { content: none; display: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero #hrHeading em { font-style: italic; color: var(--hero-gold); }
+/* "Sample rates" must stay on screen (these are seeded rates): an outlined pill. */
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh .hr-results-head .tx-sample {
+  display: inline-block; margin: 2px 0 0; padding: 4px 10px; border-radius: 999px;
+  font: 800 11px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase;
+  background: rgba(7, 17, 31, .35); border: 1px solid var(--hero-gold); color: var(--hero-gold); box-shadow: none;
+}
+/* The photo's honest caption ("Charminar, Hyderabad — destination photo, not a hotel"). */
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh .jp-sh__cap {
+  max-width: 1240px; box-sizing: border-box; margin: 10px auto 0; padding: 0 24px;
+  font: 500 12px var(--sg-sans); color: var(--muted); text-align: right; text-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #siteHero.jp-sh .jp-sh__cap:empty { display: none; }
+
+/* The Modify search card's hotel row (booking-card.js .hotel-grid, a flex
+   row): the board's 170px button, and room for "2 Nights" and "2 Rooms · 3
+   Guests" so no value is cut off (HANDOFF.md §5.4: values must fit). */
+body.sig.sig-stay.jw-prod[data-sp-service] #heroSearchDock .search-fields.hotel-grid > .field-airport { flex: 1.4 1 0; min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #heroSearchDock .search-fields.hotel-grid > .field-date { flex: 1 1 0; min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #heroSearchDock .search-fields.hotel-grid > .field-nights { flex: .8 1 0; min-width: 124px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #heroSearchDock .search-fields.hotel-grid > .field-pax { flex: 1.5 1 0; min-width: 250px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #heroSearchDock .search-fields.hotel-grid > .field-go { flex: 0 0 170px; min-width: 0; }
+/* The board's Modify search values are 18px/800 (the landing card's are 21px). */
+body.sig.sig-stay.jw-prod[data-sp-service] #heroSearchDock .hotel-grid :is(input, .nights-out, .pax-trigger-text) { font-size: 18px; }
+
+/* ==========================================================================
+   H1 · 2. THE RESULTS — filters | heading, sort, offers, the hotels.
+   The board's 1320px measure carries a third column, the Booking Summary;
+   this page has none on the results screen (an owner decision recorded in
+   hotels.html), so it keeps the flight results' 1240px measure.
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope { background: var(--bg); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope > .hr-wrap { max-width: 1240px; padding: 0 24px; box-sizing: border-box; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-layout { grid-template-columns: 250px minmax(0, 1fr); gap: 22px; }
+/* Below 901px the filters are a drawer (hotel.css), so the results take the one track. */
+@media (max-width: 900px) { body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-layout { grid-template-columns: minmax(0, 1fr); } }
+/* Scrolls inside itself once the filters are taller than the screen: the panel
+   is sticky, so without this its last groups could never be reached (owner, 11 Dec 2026). */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrFilters.ff-scope {
+  margin: 0; padding: 0; border-radius: 18px; overflow-x: hidden; overflow-y: auto; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
+  background: var(--surface); border: 1px solid var(--border); box-shadow: none; color: var(--text);
+}
+
+/* -- count and sort --------------------------------------------------------- */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-toolbar {
+  display: flex; align-items: center; flex-wrap: wrap; gap: 8px; margin: 0 0 16px; padding: 0;
+  background: none; border: 0; box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-results-count {
+  flex: 0 0 100%; margin: 0 0 4px; font: 500 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-results-count b,
+body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-results-count strong { color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrSortChips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrSortChips::before {
+  content: 'Sort'; margin-right: 4px; font: 800 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrSortChips .hr-sortchip {
+  min-height: 0; margin: 0; padding: 8px 14px; border-radius: 999px; border: 1px solid var(--fieldbd);
+  background: transparent; color: var(--text); box-shadow: none;
+  font: 700 13px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: border-color .2s, background-color .2s;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrSortChips .hr-sortchip:hover { border-color: var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrSortChips .hr-sortchip[aria-pressed="true"] { background: var(--pill); border-color: var(--pill); color: var(--pilltext); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-sortbar label { font: 700 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrRoot .hr-sortbar select {
+  border-radius: 10px; border: 1px solid var(--fieldbd); background: var(--surface); color: var(--text); font: 700 13px var(--sg-sans);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrFilterOpen {
+  border-radius: 999px; border: 1px solid var(--fieldbd); background: var(--surface); color: var(--text); font: 700 13px var(--sg-sans);
+}
+
+/* -- offers: the board's dark band, "Offers · CODE · what it gives" --------- */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers:not(:empty) { margin: 0 0 16px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offers {
+  display: flex; align-items: center; gap: 14px; margin: 0; padding: 12px 16px; border-radius: 16px; border: 0;
+  background: linear-gradient(100deg, var(--band) 0%, var(--band) 55%, #3A2E14 140%); color: var(--bandtext); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offers-label {
+  flex: none; padding: 0; background: none; border: 0; color: var(--hero-gold);
+  font: 800 12px var(--sg-sans); letter-spacing: .1em; text-transform: uppercase;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offers-track { display: flex; flex-wrap: wrap; gap: 8px 22px; min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer {
+  display: flex; align-items: center; gap: 14px; padding: 0; border: 0; background: none; box-shadow: none; color: var(--bandtext);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer b {
+  padding: 4px 10px; border-radius: 8px; border: 1px dashed rgba(233, 207, 142, .6);
+  font: 800 13px var(--sg-sans); letter-spacing: .06em; color: var(--hero-gold);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer span { font: 500 13px var(--sg-sans); color: var(--bandmuted); }
+/* The offer's line wraps rather than running off the strip on a phone. */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer { min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrOffers .fx-offer span { white-space: normal; min-width: 0; }
+
+/* -- the hotel cards (hotel-results.js .hr-card.hc): photo | details | rate -- */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards { display: flex; flex-direction: column; gap: 16px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc {
+  display: grid; grid-template-columns: 210px minmax(0, 1fr) 196px; gap: 0; margin: 0; padding: 0; overflow: hidden;
+  border-radius: 18px; border: 2px solid var(--border); background: var(--surface); color: var(--text); box-shadow: none;
+  transition: border-color .2s, transform .25s var(--sg-ease), box-shadow .25s;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc:hover { box-shadow: 0 18px 40px -26px rgba(11, 29, 53, .45); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc.is-selected { border-color: var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media { position: relative; min-height: 236px; margin: 0; border-radius: 0; overflow: hidden; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media > .hp { position: absolute; inset: 0; width: 100%; height: 100%; margin: 0; border-radius: 0; }
+/* As the list narrows the card steps down like jw-hotels.css's (photo |
+   details over the rate, then one column). Its rules were weaker than the
+   three-column one above, so a phone kept 210px | 0 | 196px and the details
+   ran one word to a line beside a photo wider than the card (owner, 11 Dec 2026). */
+@container hcards (max-width: 760px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc { grid-template-columns: minmax(200px, 40%) minmax(0, 1fr); }
+}
+@container hcards (max-width: 520px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-card.hc { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media { min-height: 0; aspect-ratio: 16 / 10; }
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media .wl-btn {
+  position: absolute; top: 10px; right: 10px; z-index: 2; display: grid; place-items: center;
+  width: 34px; height: 34px; padding: 0; border-radius: 50%; border: 0; background: rgba(255, 255, 255, .92); color: #0B1D35; box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media .wl-btn[aria-pressed="true"] { color: #C0392B; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media .wl-btn svg { width: 17px; height: 17px; stroke: currentColor; fill: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-media .wl-btn[aria-pressed="true"] svg { fill: currentColor; }
+
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-body { display: flex; flex-direction: column; gap: 8px; min-width: 0; padding: 18px 18px 16px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-kicker {
+  margin: 0; font: 700 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-kicker i { display: inline; width: auto; height: auto; margin: 0 .4em; border: 0; background: none; font-style: normal; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-name {
+  margin: 0; font-family: var(--sg-serif); font-size: 28px; font-weight: 600; line-height: 1; letter-spacing: 0; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-meta { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-status {
+  padding: 4px 10px; border-radius: 999px; border: 0; background: var(--warnbg); color: var(--warn);
+  font: 700 12px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-status.is-bookable { background: var(--goodbg); color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-stars { color: #D4AF5A; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hr-stars svg { width: 14px; height: 14px; fill: currentColor; stroke: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-score { display: inline-flex; align-items: center; gap: 6px; font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-score b {
+  padding: 3px 8px; border-radius: 8px; background: var(--pill); color: var(--pilltext); font: 800 13px var(--sg-sans);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-facts {
+  display: flex; flex-direction: column; gap: 5px; margin: 2px 0 0; padding: 0; list-style: none; border: 0;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-fact {
+  display: block; margin: 0; padding: 0; border: 0; background: none; font: 500 13px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-fact::before { content: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-fact-k { display: inline; margin: 0; font: 500 13px var(--sg-sans); color: var(--muted); letter-spacing: 0; text-transform: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-fact-k::after { content: ' · '; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-fact.is-good { font-weight: 700; color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-line { margin: 0; font: 500 12px/1.45 var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-line > span { font: 500 12px var(--sg-sans); color: var(--muted); letter-spacing: 0; text-transform: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-line:not(.hc-policy) > span::after { content: ':'; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-amen { display: flex; flex-wrap: wrap; gap: 6px; margin: auto 0 0; padding-top: 2px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-amen span {
+  padding: 3px 9px; border-radius: 999px; border: 1px solid var(--border); background: none;
+  font: 500 12px var(--sg-sans); color: var(--muted);
+}
+
+/* the rate column, on the page's ground behind a dashed rule */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-folio {
+  display: flex; flex-direction: column; gap: 10px; margin: 0; padding: 18px;
+  border: 0; border-left: 1px dashed var(--border); border-radius: 0; background: var(--field); text-align: left;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-rate { display: flex; flex-direction: column; align-items: flex-start; gap: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-from { font: 500 12px var(--sg-sans); color: var(--muted); letter-spacing: 0; text-transform: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-amt,
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-amt .jpw-price { font: 800 26px/1.1 var(--sg-sans); color: var(--text); letter-spacing: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-per { font: 500 11px var(--sg-sans); color: var(--muted); letter-spacing: 0; text-transform: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-sum {
+  display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 8px 0 0; border-top: 1px solid var(--border); font: 500 12px var(--sg-sans);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-sum > div { display: flex; justify-content: space-between; gap: 8px; padding: 0; border: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-sum dt { margin: 0; font: 500 12px var(--sg-sans); color: var(--muted); letter-spacing: 0; text-transform: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-sum dd { margin: 0; font: 700 12px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-acts { display: flex; flex-direction: column; gap: 8px; margin-top: auto; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-cta {
+  display: flex; align-items: center; justify-content: center; gap: 8px; width: 100%; min-height: 0; margin: 0; padding: 11px;
+  border: 0; border-radius: 12px; background: var(--accent); color: var(--onaccent); box-shadow: none;
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: filter .2s, transform .2s;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-cta:hover { background: var(--accent); filter: brightness(1.05); transform: translateY(-1px); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-cta svg { width: 15px; height: 15px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-select {
+  width: 100%; min-height: 0; margin: 0; padding: 9px; border-radius: 12px; border: 1.5px solid var(--fieldbd);
+  background: transparent; color: var(--text); box-shadow: none;
+  font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: border-color .2s, background-color .2s;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-select:hover { border-color: var(--accent); }
+/* Below the photo and details (narrow list), the rate runs as one row: the
+   price, the breakdown, then the buttons; on a phone, stacked again. */
+@container hcards (max-width: 760px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-folio { flex-direction: row; flex-wrap: wrap; align-items: center; justify-content: space-between; gap: 12px 20px; border-left: 0; border-top: 1px dashed var(--border); }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-sum { min-width: 170px; padding: 0; border-top: 0; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-acts { flex-direction: row; margin-top: 0; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-cta { width: auto; padding: 11px 24px; }
+}
+@container hcards (max-width: 520px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-folio { flex-direction: column; align-items: stretch; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-sum { padding-top: 8px; border-top: 1px solid var(--border); }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-acts { flex-direction: column; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-cta { width: 100%; }
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrCards .hc-select[aria-pressed="true"] { border-color: var(--accent); background: var(--chip); color: var(--link); }
+
+/* ==========================================================================
+   H · THE ACTION BAR (hotel-results.js and every later screen): the
+   surface, a top rule, the stay facts, the total and the accent Continue.
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar.hr-actionbar {
+  --bk-bar-bg: var(--surface); --bk-bar-line: var(--border); --bk-bar-shadow: 0 -14px 40px rgba(0, 0, 0, .10);
+  background: var(--surface); border-top: 1px solid var(--border); box-shadow: 0 -14px 40px rgba(0, 0, 0, .10); color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-actionbar-inner {
+  max-width: 1240px; box-sizing: border-box; padding: 16px 24px calc(16px + env(safe-area-inset-bottom)); gap: 22px;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-item { gap: 10px; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-item svg { color: var(--link); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-item:first-child svg { color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-item b { font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-item span:not(.jpi) { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-sep { width: 1px; height: 34px; align-self: center; background: var(--border); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-total b { font: 800 24px/1.1 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar :is(.hr-ab-total, .hr-ab-cta) > span {
+  font: 500 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-cta .hr-btn {
+  display: inline-flex; align-items: center; gap: 10px;
+  /* "Continue" and " to Hotel Details" are two flex items, so the gap doubled the space between them. */
+  column-gap: 0; min-height: 0; height: auto; padding: 16px 26px; line-height: 1.2;
+  border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent); box-shadow: none;
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: filter .2s, transform .2s;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-cta .hr-btn:hover:not(:disabled) { filter: brightness(1.05); transform: translateY(-1px); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-cta .hr-btn:disabled { background: var(--field); color: var(--muted); filter: none; transform: none; }
+/* Phones keep jw-hotels.css's compact two-row bar (the boards are desktop
+   only): its sizes, in these colours, so the bar stays inside the 196px the
+   page keeps clear at its foot. */
+@media (max-width: 720px) {
+  /* The folded one-line search summary sat flush under the "Sample rates"
+     tag; it keeps a gap from the heading. */
+  body.sig.sig-stay.jw-prod[data-sp-service] #siteHero .jp-jh__sum { margin-top: 14px; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-actionbar-inner { padding: 10px 24px calc(10px + env(safe-area-inset-bottom)); gap: 6px 14px; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-item { gap: 7px; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-item b { font-size: 12px; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-item span:not(.jpi) { font-size: 11px; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-total b { font-size: 22px; }
+  body.sig.sig-stay.jw-prod[data-sp-service] #hrActionbar .hr-ab-cta .hr-btn {
+    display: block; min-height: 48px; padding: 0 14px; line-height: 48px; font-size: 14px; text-align: center; overflow: hidden; text-overflow: ellipsis;
+  }
+}
+
+/* ==========================================================================
+   H2–H7 · THE BOOKING SCREENS' CHROME (body.hr-booking). jw-hotels.css folds
+   the hero to a strip here; the boards keep the photograph, with the hotel as
+   the eyebrow and the step's heading as the headline (stay-signature.js §2),
+   then one card with the stepper overlapping it, then the step | Booking
+   Summary grid (1fr 370px, as F2).
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-bkhead { display: none; }
+body.sig.sig-stay.jw-prod.hr-booking[data-sp-service] #siteHero.hero.is-compact.jp-sh { min-height: 0; padding: 132px 0 150px; }
+body.sig.sig-stay.jw-prod.hr-booking[data-sp-service] #siteHero.jp-sh .jp-jh__media { display: block; top: 0; bottom: 0; height: auto; }
+body.sig.sig-stay.jw-prod.hr-booking[data-sp-service] #siteHero.jp-sh .jp-jh__band { display: none; }
+body.sig.sig-stay.jw-prod.hr-booking[data-sp-service] #siteHero .ss-bkhead:not([hidden]) {
+  position: relative; z-index: 2; display: flex; flex-direction: column; gap: 10px;
+  max-width: 1240px; box-sizing: border-box; margin: 0 auto; padding: 0 24px; color: #fff;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-bkhead__eyebrow {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--hero-gold);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-bkhead__eyebrow:empty { display: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-bkhead__title {
+  margin: 0; font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98; letter-spacing: -.005em;
+  color: #fff; text-wrap: balance; text-shadow: 0 2px 30px rgba(0, 0, 0, .25);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-bkhead__title em { font-style: italic; color: var(--hero-gold); }
+
+body.sig.sig-stay.jw-prod.hr-booking[data-sp-service] .hr-scope > .hr-wrap { padding-top: 0; }
+/* The card: the stepper slot itself, lifted over the photograph. */
+body.sig.sig-stay.jw-prod.hr-booking[data-sp-service] .hr-scope > .hr-wrap > [id$="Stepper"]:not(:empty) {
+  position: relative; z-index: 3; margin: -118px 0 26px; padding: 16px 28px;
+  background: var(--surface); border: 1px solid var(--border); border-radius: 22px; box-shadow: 0 24px 60px rgba(0, 0, 0, .22);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey.ds-stepper {
+  display: flex; align-items: center; gap: 10px; margin: 0; padding: 0; list-style: none; counter-reset: ss-step;
+  background: none; border: 0; overflow: visible;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step {
+  counter-increment: ss-step; position: static; display: flex; align-items: center; gap: 8px; flex: 1 1 auto; min-width: 0;
+  margin: 0; padding: 0; border: 0; background: none;
+  font: 600 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); white-space: nowrap;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step:last-child { flex: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step::before {
+  content: counter(ss-step); position: static; flex: none; display: grid; place-items: center; width: 26px; height: 26px;
+  box-sizing: border-box; margin: 0; border-radius: 50%; border: 1.5px solid var(--fieldbd); background: none;
+  font: 700 12px var(--sg-sans); color: var(--muted); transform: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step:not(:last-child)::after {
+  content: ''; position: static; flex: 1; min-width: 14px; height: 2px; margin: 0 0 0 2px; border-radius: 2px;
+  background: var(--border); transform: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step.is-done { font-weight: 700; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step.is-done::before {
+  content: '✓'; border-color: var(--accent); background: var(--accent); color: var(--onaccent); font-weight: 800; font-size: 13px;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step.is-done::after { background: var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step[aria-current="step"] { font-weight: 800; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-journey .ds-step[aria-current="step"]::before {
+  border: 2px solid var(--accent); background: var(--chip); color: var(--link); font-weight: 800; box-shadow: 0 0 0 5px var(--chip);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-step-now { margin: 12px 0 0; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-step-now b { font-weight: 700; color: var(--text); }
+
+/* -- the step | Booking Summary grid ----------------------------------------- */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-layout { grid-template-columns: minmax(0, 1fr) 370px; gap: 26px; }
+/* Under 1024px the summary goes under the step, as hotel.css has it (the rule
+   above outweighed that, so on a phone the 370px column ran off the screen). */
+@media (max-width: 1024px) {
+  body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-layout { grid-template-columns: minmax(0, 1fr); }
+}
+
+/* -- the Booking Summary rail: a white card, the total on a pale-gold band --- */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-summary {
+  overflow: hidden; padding: 0; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); box-shadow: none; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-head { margin: 0; padding: 16px 18px; border-bottom: 1px solid var(--border); background: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-head h2 {
+  margin: 0; font: 800 17px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-body { padding: 16px 18px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-hotel-name { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-hotel-loc,
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-meta { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-thumb { width: 64px; height: 50px; border-radius: 10px; overflow: hidden; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-rule { height: 1px; margin: 12px 0; background: var(--border); border: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-sec-title {
+  font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-line { gap: 12px; font: 500 14px var(--sg-sans); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-line span { color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-line b { font-weight: 700; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-total {
+  display: flex; justify-content: space-between; align-items: flex-end; gap: 12px;
+  margin: 12px -18px; padding: 14px 18px; border: 0; border-radius: 0; background: var(--chip);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-total-label {
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-total-value { font: 800 22px/1.1 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-note { display: block; font: 500 12px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-callout {
+  display: flex; gap: 10px; margin-top: 14px; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border);
+  background: var(--goodbg); color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-callout svg { color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-callout b { display: block; font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-sum-callout span:not(.jpi) { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-trust {
+  margin-top: 16px; padding: 6px 18px; border-radius: 18px; border: 1px solid var(--border); background: var(--surface); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-trust-row { display: flex; align-items: center; gap: 12px; padding: 12px 0; border: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-trust-row + .hr-trust-row { border-top: 1px solid var(--border); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-trust-row > .jpi {
+  flex: none; display: grid; place-items: center; width: 36px; height: 36px; border-radius: 10px; background: var(--chip); color: var(--link);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-trust-row b { display: block; font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-rail-summary .hr-trust-row span:not(.jpi) { font: 500 13px var(--sg-sans); color: var(--muted); }
+
+/* The hero's extras on the booking screens: H2's stars + rating line, and a
+   verified photograph of the hotel in place of the city's when there is one. */
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-bkhead__meta {
+  display: flex; align-items: center; gap: 10px; margin: 0; font: 500 14px var(--sg-sans); color: #fff;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-bkhead__meta .ss-stars { font-size: 18px; letter-spacing: 1px; color: var(--hero-gold); }
+body.sig.sig-stay.jw-prod[data-sp-service] .ss-bkhead__meta b { padding: 3px 9px; border-radius: 8px; background: var(--hero-gold); color: #0B1D35; font-weight: 800; }
+body.sig.sig-stay.jw-prod.hr-booking[data-sp-service] #siteHero.ss-hotel-photo .jp-jh__media { background: var(--ss-hotel-photo) center / cover no-repeat #07111F; }
+body.sig.sig-stay.jw-prod.hr-booking[data-sp-service] #siteHero.ss-hotel-photo .jp-jh__media img { opacity: 0; }
+
+/* Every booking screen's own column: its blocks 20px apart. */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-hd-layout > [id$="Main"] { display: flex; flex-direction: column; gap: 20px; min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-hd-layout > [id$="Main"] > * { margin-top: 0; margin-bottom: 0; }
+
+/* ==========================================================================
+   H2 · HOTEL DETAILS (hotel-details.js) — the facts in five tiles, then one
+   card of tabs: Overview, Rooms, Amenities, Policies, Location.
+   ========================================================================== */
+/* The photo card repeats the hero (name, stars, rating): kept for assistive
+   tech (its h1 is the page's), hidden from view. */
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hd-hero {
+  position: absolute; width: 1px; height: 1px; margin: -1px; padding: 0; overflow: hidden; clip: rect(0 0 0 0); border: 0; white-space: nowrap;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hd-glance { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; background: none; border: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hd-glance > div {
+  margin: 0; padding: 14px 16px; border-radius: 14px; border: 1px solid var(--border); background: var(--surface); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hd-glance > div.is-good { background: var(--goodbg); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hd-glance dt { margin: 0; font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hd-glance dd { margin: 5px 0 0; font: 800 19px/1.2 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hd-glance .is-good dd { color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hd-glance dd small { font: 500 12px var(--sg-sans); color: var(--muted); }
+
+/* the tabs and their panel are one card */
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-tabs {
+  display: flex; align-self: stretch; width: auto; max-width: none; gap: 4px; margin: 0; padding: 6px 18px 0; overflow-x: auto; scrollbar-width: none;
+  border: 1px solid var(--border); border-bottom-color: var(--border); border-radius: 20px 20px 0 0; background: var(--surface); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-tabs + .hr-panel { margin-top: -20px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-tab {
+  flex: none; margin: 0 0 -1px; padding: 14px 16px; border: 0; border-bottom: 3px solid transparent; border-radius: 0;
+  background: transparent; color: var(--muted); box-shadow: none; font: 600 15px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-tab:hover { color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-tab.is-on { border-bottom-color: var(--accent); color: var(--text); font-weight: 800; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-tab::after { content: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-panel {
+  display: flex; flex-direction: column; gap: 12px; padding: 20px 26px 26px;
+  border: 1px solid var(--border); border-top: 0; border-radius: 0 0 20px 20px; background: var(--surface); box-shadow: none; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-panel[hidden] { display: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-panel-title { margin: 6px 0 2px; font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-prose { margin: 0; font: 500 15px/1.7 var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-panel-note { margin: 0; font: 500 13px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-amenity-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 10px; margin: 0; padding: 0; list-style: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-amenity-grid li {
+  display: flex; align-items: center; gap: 8px; margin: 0; padding: 0; border: 0; background: none; font: 500 14px var(--sg-sans); color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-amenity-grid li svg { color: var(--good); }
+/* Rooms tab: one row per room type */
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-roomlist { display: flex; flex-direction: column; gap: 0; margin: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-roomrow {
+  display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 16px; margin: 0; padding: 14px 0;
+  border: 0; border-top: 1px solid var(--border); border-radius: 0; background: none; box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-roomrow-main > b { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-roomrow-meta { display: flex; flex-wrap: wrap; gap: 4px 12px; margin-top: 3px; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-roomrow-perks { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-roomrow-perks i {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--field);
+  font: 700 12px var(--sg-sans); font-style: normal; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope :is(.hr-note-ok, .hr-note-plain) {
+  display: inline-flex; align-items: center; gap: 6px; margin-top: 8px; font: 700 12px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-note-ok { padding: 4px 10px; border-radius: 999px; background: var(--goodbg); color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-roomrow-price { text-align: right; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-roomrow-price b { display: block; font: 800 18px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hdMain .hr-roomrow-price span { display: block; font: 500 12px var(--sg-sans); color: var(--muted); }
+
+/* ==========================================================================
+   H3 · ROOMS (hotel-rooms.js). The board's one card: a head with an icon
+   tile, then the Room 1 / Room 2 switcher, then the room cards. The column
+   (#hrmMain) is the card; its head is ruled off.
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain {
+  gap: 16px; padding: 0 0 26px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain > :not(.hr-hd-head) { margin-left: 26px; margin-right: 26px; }
+/* The screen head, shared by Rooms, Guests, Review and Payment: an icon tile,
+   the step's heading (21px/800) and the hotel under it. */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-layout .hr-hd-head {
+  position: relative; display: flex; flex-direction: column; gap: 3px; margin: 0; padding: 22px 26px 22px 80px;
+  border: 0; border-bottom: 1px solid var(--border); background: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-layout .hr-hd-head::before {
+  content: ''; position: absolute; left: 26px; top: 22px; width: 40px; height: 40px; border-radius: 12px; background: var(--chip);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-layout .hr-hd-head::after {
+  content: ''; position: absolute; left: 36px; top: 32px; width: 20px; height: 20px; background: var(--link);
+  -webkit-mask: var(--ss-head-icon) center / contain no-repeat; mask: var(--ss-head-icon) center / contain no-repeat;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-layout {
+  --ss-head-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M2 4v16M2 8h18a2 2 0 0 1 2 2v10M2 17h20M6 8v9'/%3E%3C/svg%3E");
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-head .hr-name-row { margin: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-head .hr-hd-name {
+  margin: 0; font: 800 21px/1.25 var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-head .hr-loc { display: flex; align-items: center; gap: 6px; margin: 0; font: 500 14px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-head .hr-panel-note { margin-top: 10px; font-size: 14px; }
+
+/* the Room 1 / Room 2 switcher */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtabs { display: grid; grid-template-columns: repeat(auto-fit, minmax(160px, 1fr)); gap: 10px; margin-top: 4px; padding: 0; border: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtab {
+  display: flex; flex-direction: column; align-items: flex-start; gap: 2px; margin: 0; padding: 14px 16px; text-align: left;
+  border-radius: 14px; border: 2px solid var(--border); background: transparent; color: var(--text); box-shadow: none;
+  transition: border-color .2s, background-color .2s;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtab:hover { border-color: var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtab.is-on { border-color: var(--accent); background: var(--chip); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtab::after { content: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtab-title { font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtab-party { font: 500 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtab-state { margin-top: 4px; font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomtab-state.is-set { color: var(--good); }
+
+/* the room cards: details | rate */
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcards { display: flex; flex-direction: column; gap: 14px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard {
+  display: grid; grid-template-columns: minmax(0, 1fr) 220px; gap: 0; margin: 0; padding: 0; overflow: hidden;
+  border-radius: 18px; border: 2px solid var(--border); background: var(--surface); color: var(--text); box-shadow: none;
+  transition: border-color .2s, background-color .25s;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard.is-selected { border-color: var(--accent); background: var(--chip); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard.is-unavailable { opacity: .6; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-main { display: flex; flex-direction: column; gap: 10px; min-width: 0; padding: 20px 22px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-head { display: flex; align-items: center; flex-wrap: wrap; gap: 10px; margin: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-name {
+  margin: 0; font-family: var(--sg-serif); font-size: 28px; font-weight: 600; line-height: 1; letter-spacing: 0; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-chip-selected {
+  display: inline-flex; align-items: center; gap: 5px; padding: 4px 10px; border-radius: 999px; border: 0;
+  background: var(--accent); color: var(--onaccent); font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-chip-selected svg { width: 12px; height: 12px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-desc { margin: 0; font: 500 14px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-meta { display: flex; flex-wrap: wrap; gap: 6px 16px; font: 600 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-meta > span { display: inline-flex; align-items: center; gap: 6px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-perks { display: flex; flex-wrap: wrap; gap: 6px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-roomcard-perks i {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--field);
+  font: 700 12px var(--sg-sans); font-style: normal; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-notes { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-notes .hr-note-ok,
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-notes .hr-note-plain { margin: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-notes .hr-note-plain:not(:last-child) {
+  padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); background: var(--field); color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-notes .hr-note-plain:last-child { font-weight: 500; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-side {
+  display: flex; flex-direction: column; gap: 4px; margin: 0; padding: 20px;
+  border: 0; border-left: 1px dashed var(--border); background: var(--field); text-align: left;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard.is-selected .hr-roomcard-side { background: transparent; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-rate { font: 800 26px/1.1 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain :is(.hr-roomcard-per, .hr-roomcard-tax) { font: 500 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-stay { margin-top: 4px; font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-side .hr-btn {
+  width: 100%; min-height: 0; height: auto; margin-top: auto; padding: 12px; border-radius: 12px; border: 1.5px solid var(--accent);
+  background: var(--accent); color: var(--onaccent); box-shadow: none; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard.is-selected .hr-roomcard-side .hr-btn { background: transparent; color: var(--link); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hrmMain .hr-roomcard-side .hr-btn:disabled { border-color: var(--fieldbd); background: var(--field); color: var(--muted); }
+/* jw-hotels.css puts a gold kicker ("Your room", "Who's staying"…) over each
+   screen heading; the boards have none (the hero already says it). */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hd-head .hr-hd-name::before { content: none; display: none; }
+
+/* ==========================================================================
+   H4 · GUESTS (hotel-guests.js). The board's form card: the screen head, then
+   each room ("Room 1" in the serif, "Deluxe Room · 2 adults" beside it) and
+   its guests as bordered blocks; the lead guest's block in the accent with a
+   tinted head. Special requests are a card of their own below. The column is
+   drawn as one card from the head down to the last room (no gaps between
+   them), so the DOM keeps its order and nothing is wrapped.
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] #hgRoot .hr-hd-layout {
+  --ss-head-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain { gap: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain > .hr-hd-head {
+  border: 1px solid var(--border); border-radius: 20px 20px 0 0; background: var(--surface);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-roomgroup {
+  display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 20px 26px 4px; overflow: visible;
+  border: 1px solid var(--border); border-top: 0; border-bottom: 0; border-radius: 0; background: var(--surface); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-roomgroup:not(:has(~ .hr-roomgroup)) {
+  padding-bottom: 26px; border-bottom: 1px solid var(--border); border-radius: 0 0 20px 20px;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-roomgroup > :not(.hr-roomgroup-head) { padding-left: 0; padding-right: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-roomgroup-head {
+  display: flex; align-items: baseline; flex-wrap: wrap; gap: 4px 12px; padding: 0; margin: 0; border: 0;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-roomgroup-head h2 {
+  margin: 0; font: 600 26px/1.15 var(--sg-serif); letter-spacing: 0; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-roomgroup-meta {
+  display: flex; flex-wrap: wrap; align-items: baseline; gap: 0; margin: 0;
+  font: 500 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-roomgroup-meta > * { font: inherit; color: inherit; background: none; border: 0; padding: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-roomgroup-meta > * + *::before { content: ' · '; white-space: pre; }
+
+/* A guest: a bordered block; its head a tinted strip with an avatar disc. */
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest {
+  display: flex; flex-direction: column; gap: 12px; margin: 0; padding: 0 0 18px; overflow: hidden;
+  border: 1px solid var(--border); border-radius: 16px; background: var(--surface);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest:has(.hr-chip-lead) { border: 1.5px solid var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest > :not(.hr-guest-head) { margin-left: 18px; margin-right: 18px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest-head {
+  position: relative; display: flex; align-items: center; gap: 10px; margin: 0; padding: 14px 18px 14px 60px; background: var(--field);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest:has(.hr-chip-lead) .hr-guest-head { background: var(--chip); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest-head::before {
+  content: ''; position: absolute; left: 18px; top: 50%; width: 32px; height: 32px; margin-top: -16px; border-radius: 50%; background: var(--surface);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest-head::after {
+  content: ''; position: absolute; left: 26px; top: 50%; width: 16px; height: 16px; margin-top: -8px; background: var(--text);
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E") center / contain no-repeat;
+          mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Cpath d='M20 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='12' cy='7' r='4'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest:has(.hr-chip-lead) .hr-guest-head::before { background: var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest:has(.hr-chip-lead) .hr-guest-head::after { background: var(--onaccent); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest-head b { flex: 1; font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-chip-lead {
+  padding: 4px 10px; border: 0; border-radius: 999px; background: var(--chip); color: var(--chiptext);
+  font: 700 12px var(--sg-sans); letter-spacing: 0; text-transform: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest:has(.hr-chip-lead) .hr-chip-lead { background: var(--surface); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-optional { font: 700 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest-note { margin-top: 0; margin-bottom: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+
+/* The fields: the board's 12-column row (title narrow, the names wide), its
+   uppercase labels and its 12px-round inputs on the surface. */
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-fieldgrid { display: grid; grid-template-columns: repeat(12, minmax(0, 1fr)); gap: 12px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest .hr-field { grid-column: span 4; min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest .hr-field:nth-child(1) { grid-column: span 2; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest .hr-field:nth-child(2),
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest .hr-field:nth-child(3) { grid-column: span 5; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-guest .hr-field:nth-child(n+4):nth-last-child(-n+2) { grid-column: span 6; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-field.is-wide { grid-column: 1 / -1; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-label {
+  font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-label i { font-style: normal; color: #C0392B; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-input {
+  min-height: 48px; padding: 12px 14px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background-color: var(--surface); color: var(--text); font: 600 15px/1.4 var(--sg-sans); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-input::placeholder { color: var(--muted); font-weight: 500; opacity: 1; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-input:hover { border-color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-input:focus { border-color: var(--accent); background-color: var(--surface); box-shadow: 0 0 0 3px var(--chip); outline: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-field.has-error .hr-input { border-color: #C0392B; background-color: var(--surface); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-textarea { min-height: 84px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-hint { font-size: 12px; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-err { font-size: 12px; font-weight: 700; color: #C0392B; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-phone .hr-dial { flex: 0 0 auto; width: auto; }
+
+/* Special requests: a card of its own, head ruled off like the screen's. */
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-requests {
+  margin: 20px 0 0; padding: 0 0 24px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-requests-head {
+  display: flex; align-items: baseline; gap: 8px; margin: 0 0 18px; padding: 22px 26px; border-bottom: 1px solid var(--border);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-requests-head h2 { margin: 0; font: 800 21px/1.25 var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-requests-head .hr-optional { font-size: 13px; font-weight: 600; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hgMain .hr-requests > :not(.hr-requests-head) { margin-left: 26px; margin-right: 26px; }
+
+/* ==========================================================================
+   H5 · REVIEW (hotel-review.js), and the section cards Payment and the
+   confirmation reuse (.hr-rvsec). The board stacks one card per subject —
+   hotel, rooms, guests, extras — each headed by an icon tile, a 21px/800
+   title and an "Edit" link; its facts sit in pale tiles. The coupon card
+   stays in the column where hotel-review.js draws it.
+   ========================================================================== */
+/* The hero already says "Review your booking"; the board has no title card
+   (the heading stays for screen readers). */
+body.sig.sig-stay.jw-prod[data-sp-service] #hvMain > .hr-hd-head {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec {
+  margin: 0; padding: 0; overflow: visible; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head {
+  --ss-sec-icon: var(--ss-head-icon);
+  position: relative; display: flex; align-items: center; gap: 14px; min-height: 85px; margin: 0; padding: 22px 26px 22px 80px;
+  border: 0; border-bottom: 1px solid var(--border); background: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head::before {
+  content: ''; position: absolute; left: 26px; top: 50%; width: 40px; height: 40px; margin-top: -20px; border-radius: 12px; background: var(--chip);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head::after {
+  content: ''; position: absolute; left: 36px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: var(--link);
+  -webkit-mask: var(--ss-sec-icon) center / contain no-repeat; mask: var(--ss-sec-icon) center / contain no-repeat;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head h2 {
+  flex: 1; margin: 0; font: 800 21px/1.25 var(--sg-sans); letter-spacing: 0; color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head h2 .hr-optional { font-size: 13px; font-weight: 600; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-editbtn {
+  display: inline-flex; align-items: center; gap: 6px; padding: 4px 0; border: 0; border-radius: 0; background: none;
+  font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--link);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-editbtn:hover { color: var(--text); text-decoration: underline; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-body { display: flex; flex-direction: column; gap: 14px; padding: 18px 26px 22px; }
+/* Each subject's icon. */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrRv-stay) {
+  --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4'/%3E%3C/svg%3E");
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrRv-guests) {
+  --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E");
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrRv-extras) {
+  --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 12v10H4V12M2 7h20v5H2zM12 22V7M12 7H7.5a2.5 2.5 0 0 1 0-5C11 2 12 7 12 7zM12 7h4.5a2.5 2.5 0 0 0 0-5C13 2 12 7 12 7z'/%3E%3C/svg%3E");
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrRv-coupon) {
+  --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20.6 13.4 13.4 20.6a2 2 0 0 1-2.8 0L3 13V3h10l7.6 7.6a2 2 0 0 1 0 2.8zM7.5 7.5h.01'/%3E%3C/svg%3E");
+}
+
+/* The pale fact tiles (board: 12px/800 uppercase label, 15px/800 value). */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-facts { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; margin: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-facts > div { gap: 4px; padding: 12px 14px; border-radius: 12px; background: var(--field); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-facts dt { font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-facts dd { margin: 0; font: 800 15px/1.3 var(--sg-sans); color: var(--text); }
+
+/* The hotel: photo, name in the serif, stars and place on one line, the
+   rating chip; the five stay facts across the card's full width below. */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel { grid-template-columns: 120px minmax(0, 1fr); gap: 4px 16px; align-items: center; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel-body { display: contents; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-thumb { grid-column: 1; grid-row: 1 / span 3; width: 120px; height: 84px; aspect-ratio: auto; border-radius: 12px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel-body > :not(.hr-rv-facts) { grid-column: 2; margin: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel-body > .hr-rv-facts { grid-column: 1 / -1; margin-top: 12px; grid-template-columns: repeat(5, minmax(0, 1fr)); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-name { font: 600 28px/1 var(--sg-serif); letter-spacing: 0; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel .hr-name-row { display: flex; align-items: center; gap: 10px; flex-wrap: wrap; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel .hr-stars { color: #D4AF5A; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel .hr-loc { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel .hr-rating-row { display: flex; align-items: center; gap: 6px; font: 700 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel .hr-rating { padding: 3px 8px; border-radius: 8px; background: var(--pill); color: var(--pilltext); font: 800 13px var(--sg-sans); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-hotel .hr-rating-word { font-weight: 700; color: var(--text); }
+
+/* Rooms and guests: "Room 1 · Superior Room" in 15px/800, then its tiles. */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room,
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestroom {
+  display: flex; flex-direction: column; gap: 8px; padding: 16px 0 0; border: 0; border-top: 1px solid var(--border);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room:first-child,
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestroom:first-child { padding-top: 0; border-top: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room-head { gap: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room-head b,
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room-type { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room-type::before { content: ' · '; white-space: pre; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room .hr-roomcard-perks { display: flex; flex-wrap: wrap; gap: 6px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room .hr-roomcard-perks i {
+  padding: 4px 10px; border: 0; border-radius: 999px; background: var(--field); color: var(--text); font: 600 12px var(--sg-sans);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room .hr-note-plain { margin: 0; font-size: 13px; line-height: 1.5; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room-price {
+  margin: 0; padding: 10px 0 0; border-top: 1px dashed var(--border); font: 500 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room-price b { font: 800 16px var(--sg-sans); color: var(--text); }
+/* The guest list reads as the board's table: a pale header strip is the
+   room line, then one ruled row per guest — name, who, contact. */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestlist { gap: 0; margin: 0; border: 1px solid var(--border); border-radius: 12px; overflow: hidden; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestlist:not(:has(li)) { display: none; }
+/* A room with no named guest: the board's muted "Guest details not added". */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestroom:has(.hr-rv-guestlist:not(:has(li)))::after {
+  content: 'Guest details not added'; font: 500 13px var(--sg-sans); color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestlist li {
+  display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, .8fr) minmax(0, 1.7fr); gap: 12px; align-items: center; padding: 12px 14px; font-size: 14px;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestlist li + li { border-top: 1px solid var(--border); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestname { font: 700 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestmeta { font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-guestcontact { font: 500 13px var(--sg-sans); color: var(--text); overflow-wrap: anywhere; }
+
+/* Extras: two across, each a 14px-round option with a square tick box;
+   chosen ones in the accent on the chip ground. */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extras { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extra {
+  align-items: center; gap: 12px; padding: 14px; border: 2px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: none; transform: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extra:hover { border-color: var(--fieldbd); transform: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extra.is-on,
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extra:has(input:checked) { border-color: var(--accent); background: var(--chip); box-shadow: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extra input { width: 20px; height: 20px; margin: 0; accent-color: var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extra-body b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extra-body span { font-size: 12px; line-height: 1.45; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-extra-price { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-body > .hr-panel-note { margin: 0; font-size: 13px; color: var(--muted); }
+
+/* The coupon: "Available offers", each offer a dashed ticket with its code
+   on a chip; then the code field and a navy Apply. */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-offers,
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-manual { margin: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-offers-label {
+  margin: 0 0 8px; font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-offer {
+  display: flex; align-items: flex-start; gap: 12px; padding: 12px; border: 1.5px dashed var(--fieldbd); border-radius: 12px; background: var(--surface);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-offer.is-on { border-color: var(--good); background: var(--goodbg); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-offer-body { gap: 3px; font-size: 13px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-code {
+  align-self: flex-start; padding: 3px 8px; border-radius: 6px; background: var(--chip); color: var(--chiptext);
+  font: 800 12px var(--sg-sans); letter-spacing: .06em;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-offer.is-on .hr-coupon-code { background: var(--surface); color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-offer-title { font: 800 13px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-offer-desc { font-size: 13px; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-applyone {
+  align-self: center; min-height: 0; padding: 8px 14px; border: 1.5px solid var(--accent); border-radius: 10px; background: transparent;
+  font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--link); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon { gap: 8px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon .hr-input {
+  min-height: 44px; padding: 10px 12px; border-radius: 10px; background-color: var(--field); font-size: 13px; letter-spacing: .06em;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon .hr-btn {
+  min-height: 44px; padding: 0 16px; border: 0; border-radius: 10px; background: var(--pill); color: var(--pilltext);
+  font: 800 13px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-on {
+  padding: 12px 14px; border: 1.5px dashed var(--good); border-radius: 12px; background: var(--goodbg);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-on b { color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-coupon-on span { color: var(--text); }
+
+/* ==========================================================================
+   H6 · PAYMENT (hotel-payment.js). The board's payment card: methods as
+   14px-round rows with an icon tile (the chosen one in the accent on the
+   chip ground). hotel-payment.js draws no amount band or method panel, so
+   none is drawn here; its notices become the board's tinted notes.
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] #hpMain > .hr-hd-head {
+  position: absolute; width: 1px; height: 1px; padding: 0; margin: -1px; overflow: hidden; clip: rect(0 0 0 0); white-space: nowrap; border: 0;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrPayHead) { --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='5' width='20' height='14' rx='2'/%3E%3Cpath d='M2 10h20M6 15h4'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paylist { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 10px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay {
+  --ss-pay-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='5' width='20' height='14' rx='2'/%3E%3Cpath d='M2 10h20'/%3E%3C/svg%3E");
+  position: relative; display: flex; align-items: center; gap: 12px; min-height: 66px; padding: 13px 14px 13px 96px;
+  border: 1.5px solid var(--border); border-radius: 14px; background: var(--surface); box-shadow: none; transform: none; cursor: pointer;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay:hover { border-color: var(--fieldbd); transform: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay.is-on,
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay:has(input:checked) { border-color: var(--accent); background: var(--chip); box-shadow: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay input { position: absolute; left: 14px; top: 50%; width: 20px; height: 20px; margin: -10px 0 0; accent-color: var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay::before {
+  content: ''; position: absolute; left: 46px; top: 50%; width: 38px; height: 38px; margin-top: -19px; border-radius: 10px; background: var(--field);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay::after {
+  content: ''; position: absolute; left: 55px; top: 50%; width: 20px; height: 20px; margin-top: -10px; background: var(--text);
+  -webkit-mask: var(--ss-pay-icon) center / contain no-repeat; mask: var(--ss-pay-icon) center / contain no-repeat;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay:is(.is-on, :has(input:checked))::before { background: var(--accent); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay:is(.is-on, :has(input:checked))::after { background: var(--onaccent); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay:has(input[value="upi"]) { --ss-pay-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='5' y='2' width='14' height='20' rx='2'/%3E%3Cpath d='M12 18h.01'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay:has(input[value="netbank"]) { --ss-pay-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 22h18M6 18v-7M10 18v-7M14 18v-7M18 18v-7M12 2l8 5H4z'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay:has(input[value="wallet"]) { --ss-pay-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1'/%3E%3Cpath d='M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay-body { gap: 2px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay-body b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pay-body span { font-size: 12px; color: var(--muted); }
+
+/* Notices: the board's tinted notes (13px, 12px round, icon in colour). */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice {
+  display: flex; align-items: flex-start; gap: 12px; margin: 0; padding: 14px 16px; border: 1px solid var(--border); border-left: 1px solid var(--border);
+  border-radius: 14px; background: var(--field); color: var(--text);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice span { font-size: 13px; line-height: 1.55; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice em, body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice strong { font-style: normal; font-weight: 800; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice svg { color: var(--link); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice.is-warn { background: var(--warnbg); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice.is-warn :is(b, svg) { color: var(--warn); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice.is-done { background: var(--goodbg); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice.is-done :is(b, svg) { color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-paynotice .hr-btn {
+  align-self: center; min-height: 0; padding: 10px 18px; border: 0; border-radius: 12px; background: var(--accent); color: var(--onaccent);
+  font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none;
+}
+
+/* ==========================================================================
+   H7 · CONFIRMATION (hotel-confirm.js). The board's result card: a tick in
+   a ring, "Payment received" in the serif with the reference alongside, the
+   four status facts under a rule; then the same section cards as Review,
+   numbered next steps, and the way out. The banner and the status row are
+   drawn as one card. The hero (stay-signature.js) reads "See you at <hotel>"
+   under the booking reference, as on the board.
+   ========================================================================== */
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrCf-hotel) { --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M3 21h18M5 21V7l7-4 7 4v14M9 9h1M14 9h1M9 13h1M14 13h1M10 21v-4h4v4'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrCf-guests) { --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2'/%3E%3Ccircle cx='9' cy='7' r='4'/%3E%3Cpath d='M22 21v-2a4 4 0 0 0-3-3.87M16 3.13a4 4 0 0 1 0 7.75'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrCf-payment) { --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='2' y='5' width='20' height='14' rx='2'/%3E%3Cpath d='M2 10h20M6 15h4'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrCf-requests) { --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rvsec-head:has(#hrCf-next) { --ss-sec-icon: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Ccircle cx='12' cy='12' r='10'/%3E%3Cpath d='M12 6v6l4 2'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-banner {
+  display: grid; grid-template-columns: auto minmax(0, 1fr) auto; gap: 26px; align-items: center; margin: 0; padding: 28px 32px;
+  border: 1px solid var(--border); border-bottom: 0; border-radius: 24px 24px 0 0; background: var(--surface); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-mark {
+  position: relative; display: block; width: 84px; height: 84px; border: 3px solid var(--good); border-radius: 50%; background: var(--goodbg); color: var(--good);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-mark > * { display: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-mark::after {
+  content: ''; position: absolute; inset: 18px; background: currentColor;
+  -webkit-mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat; mask: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2.8' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M20 6 9 17l-5-5'/%3E%3C/svg%3E") center / contain no-repeat;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-banner.is-wait .hr-cf-mark { border-color: var(--warn); background: var(--warnbg); color: var(--warn); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-banner.is-wait .hr-cf-mark::after { inset: 22px; -webkit-mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E"); mask-image: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Crect x='3' y='4' width='18' height='18' rx='2'/%3E%3Cpath d='M16 2v4M8 2v4M3 10h18'/%3E%3C/svg%3E"); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-title { margin: 0; font: 600 48px/1 var(--sg-serif); letter-spacing: 0; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-title em { font-style: italic; color: var(--link); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-banner p { margin: 8px 0 0; font-size: 15px; line-height: 1.5; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-sub-ok { color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-ref { display: flex; flex-direction: column; gap: 2px; text-align: right; background: none; border: 0; padding: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-ref span { font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-ref b { font: 800 28px var(--sg-sans); letter-spacing: .06em; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-status {
+  display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 16px; margin: -20px 0 0; padding: 18px 32px;
+  border: 1px solid var(--border); border-radius: 0 0 24px 24px; background: var(--surface); box-shadow: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-banner + .hr-cf-status { border-top-color: var(--border); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-stat { display: flex; flex-direction: column; align-items: flex-start; gap: 6px; min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-stat > span { font: 800 12px var(--sg-sans); letter-spacing: .08em; text-transform: uppercase; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-stat > b { font: 800 15px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pill {
+  /* 1em round: a pill on one line; a soft box when a long status wraps. */
+  display: inline-flex; align-items: baseline; gap: 6px; padding: 4px 12px; border: 0; border-radius: 1em; line-height: 1.35;
+  font: 800 13px/1.35 var(--sg-sans); letter-spacing: 0; text-transform: none; background: var(--warnbg); color: var(--warn);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pill::before { content: '●'; font-size: 9px; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-pill.is-ok { background: var(--goodbg); color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-rv-facts dd .hr-pill { font-size: 13px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-payfacts { grid-template-columns: repeat(3, minmax(0, 1fr)); }
+
+/* Cancellation, under the hotel: a pale note. */
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-cancel {
+  display: flex; gap: 12px; align-items: flex-start; margin: 0; padding: 14px 16px; border: 0; border-radius: 12px; background: var(--field);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-cancel svg { flex: none; color: var(--good); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-cancel > div { display: flex; flex-direction: column; gap: 3px; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-cancel b { font: 800 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-cancel span { font-size: 13px; line-height: 1.5; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-cf-why { font-size: 12px; line-height: 1.5; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-policy-list { margin: 0; padding: 0; list-style: none; font-size: 14px; line-height: 1.6; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-policy-list li { padding: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-policy-list li::before { content: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] .hr-scope .hr-rv-room .hr-rv-facts { grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+
+/* What happens next: numbered discs on the chip ground. */
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-steps { counter-reset: ss-cf; display: flex; flex-direction: column; gap: 14px; margin: 0; padding: 0; list-style: none; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-steps li { counter-increment: ss-cf; position: relative; min-height: 30px; padding: 4px 0 0 44px; font-size: 14px; line-height: 1.55; color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-steps li::before {
+  content: counter(ss-cf); position: absolute; left: 0; top: 0; display: grid; place-items: center; width: 30px; height: 30px; border-radius: 50%;
+  background: var(--chip); color: var(--link); font: 800 14px var(--sg-sans);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-steps em { font-style: normal; font-weight: 800; }
+
+/* The way out: the board's "Your booking" buttons — My Trips in the accent,
+   the rest outlined, the voucher dashed and muted (it is not available). */
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-actions {
+  display: flex; flex-wrap: wrap; align-items: flex-start; gap: 10px; margin: 0; padding: 18px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-actions .hr-btn {
+  display: inline-flex; align-items: center; justify-content: center; min-height: 0; padding: 14px 18px; border: 1px solid var(--border); border-radius: 14px;
+  background: transparent; color: var(--text); font: 800 15px var(--sg-sans); letter-spacing: 0; text-transform: none; box-shadow: none; text-decoration: none;
+}
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-actions > a.hr-btn:first-child { border-color: var(--accent); background: var(--accent); color: var(--onaccent); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-actions .hr-btn:disabled { border: 1px dashed var(--fieldbd); color: var(--muted); cursor: not-allowed; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-voucher { display: flex; flex-direction: column; gap: 6px; flex: 1 1 260px; min-width: 0; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-voucher .hr-btn { align-self: flex-start; }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-cf-actions .hr-cf-done { margin-left: auto; border-color: var(--pill); background: var(--pill); color: var(--pilltext); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-error { display: flex; flex-direction: column; align-items: flex-start; gap: 10px; padding: 26px; border: 1px solid var(--border); border-radius: 20px; background: var(--surface); color: var(--text); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-error b { font: 800 21px var(--sg-sans); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-error p { margin: 0; font-size: 14px; color: var(--muted); }
+body.sig.sig-stay.jw-prod[data-sp-service] #hcMain .hr-error .hr-btn { padding: 12px 18px; border: 0; border-radius: 12px; background: var(--accent); color: var(--onaccent); font: 800 14px var(--sg-sans); text-transform: none; letter-spacing: 0; text-decoration: none; }

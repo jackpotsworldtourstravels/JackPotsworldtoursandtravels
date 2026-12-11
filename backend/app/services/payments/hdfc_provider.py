@@ -247,10 +247,24 @@ def _redacted(node: Any, depth: int = 0) -> Any:
     if depth > 8:
         return "<truncated>"
     if isinstance(node, dict):
-        return {
-            k: ("<redacted>" if str(k).lower() in _REDACT else _redacted(v, depth + 1))
-            for k, v in node.items()
-        }
+        out: dict[Any, Any] = {}
+        for k, v in node.items():
+            kl = str(k).lower()
+            # udf1/udf2 are kept only when they hold the values we send (a valid
+            # booking reference / an explicit null); udf3-5 and any other udf*
+            # are always dropped. The Order Status response and the (signature-
+            # verified) webhook both echo whatever HDFC stored, so an unexpected
+            # udf value is treated as the PII it might be — same rule as the
+            # UAT log sanitiser (_log_udf_value), so the two cannot drift.
+            if kl in _LOG_UDF_CONDITIONAL:
+                out[k] = _log_udf_value(kl, v)
+            elif kl.startswith("udf"):
+                out[k] = "<redacted>"
+            elif kl in _REDACT:
+                out[k] = "<redacted>"
+            else:
+                out[k] = _redacted(v, depth + 1)
+        return out
     if isinstance(node, list):
         return [_redacted(v, depth + 1) for v in node[:50]]
     if isinstance(node, Decimal):
@@ -258,6 +272,109 @@ def _redacted(node: Any, depth: int = 0) -> Any:
         # by the verifier, never from a stored payload.
         return str(node)
     return node
+
+
+#: UAT diagnostic log ONLY. Stricter than ``_REDACT`` (which guards the stored
+#: ``raw`` payload and is unchanged): a log file is copied around, to the bank's
+#: helpdesk among others. Keys are NORMALISED (lower-case, every non-alphanumeric
+#: removed) so ``Client-Auth-Token``, ``client_auth_token`` and ``clientAuthToken``
+#: are one name, then matched by SUBSTRING, so an unknown ``card_holder_dob`` or
+#: ``payerVpaHandle`` is dropped too. Unknown sensitive data fails closed.
+_LOG_SENSITIVE_PARTS = (
+    "card", "cvv", "vpa", "upi", "payer", "email", "phone", "mobile", "contact",
+    "address", "billing", "shipping", "name", "customer", "holder", "dob",
+    "password", "passwd", "secret", "apikey", "token", "authorization", "bearer",
+    "credential", "signature", "udf", "mandate", "sdkpayload", "merchantpayload",
+    "paymentlinks", "account", "ifsc", "aadhaar", "passport",
+)
+#: Troubleshooting references HDFC needs: never dropped, even if a future
+#: substring above would match them.
+_LOG_KEEP = frozenset({
+    "orderid", "status", "statusid", "id", "txnid", "txnuuid", "rrn", "epgtxnid",
+    "authidcode", "merchantid", "gatewayreferenceid", "amount", "currency",
+})
+#: udf1 and udf2 are shown to HDFC (Chaitali Patil, 2026-11-21 asked for the
+#: Order Status log with UDF2 visible as null) ONLY when they carry the values
+#: we actually send — a well-formed booking reference, or an explicit null.
+#: They are NOT in _LOG_KEEP: the Order Status response echoes whatever HDFC
+#: stored, so an unexpected udf1 (a phone number, an e-mail, a UPI handle, any
+#: surprise string) is treated as the PII it might be and redacted, rather than
+#: trusted because our outgoing payload is normally a booking ref. udf3-5 are
+#: unused and always redacted by the "udf" substring rule.
+_LOG_UDF_CONDITIONAL = frozenset({"udf1", "udf2"})
+#: The platform's booking-reference shape: a 2-8 letter prefix then six digits,
+#: e.g. JPB000123 (flights), JPH000123 (hotels), a merchant prefix for B2B.
+#: Source of truth: app.services.assistant.base._BOOKING_REF. _alnum() strips
+#: every non-alphanumeric before udf1 is sent, so a valid ref reaches HDFC
+#: unchanged and matches here on the way back.
+_BOOKING_REF_RE = re.compile(r"^[A-Za-z]{2,8}[0-9]{6}$")
+_LOG_MAX_CHARS = 16000
+_LOG_MAX_DEPTH = 8
+_LOG_MAX_ITEMS = 50
+_LOG_TRUNCATED = "...[TRUNCATED]"
+#: Anything shaped like an e-mail address or a UPI handle inside a free-text value.
+_HANDLE_RE = re.compile(r"[\w.+-]+@[\w-]+(?:\.[\w-]+)*")
+_ORDER_STATUS_PATH = re.compile(r"/orders/[A-Za-z0-9_-]{1,64}")
+
+
+def _log_norm(key: Any) -> str:
+    return re.sub(r"[^a-z0-9]", "", str(key).lower())
+
+
+_LOG_EXACT = frozenset(_log_norm(k) for k in _REDACT)
+
+
+def _log_key_is_sensitive(key: Any) -> bool:
+    norm = _log_norm(key)
+    if norm in _LOG_KEEP:
+        return False
+    if norm in _LOG_EXACT:
+        return True
+    return any(part in norm for part in _LOG_SENSITIVE_PARTS)
+
+
+def _log_udf_value(norm_key: str, value: Any) -> Any:
+    """What a conditionally-kept udf field logs as.
+
+    udf1 is kept only when it is exactly a booking reference; udf2 only when it
+    is null. Everything else — including a phone number, which the handle
+    scrubber would NOT catch — is redacted. Returns ``<redacted>`` to drop it.
+    """
+    if norm_key == "udf2":
+        return None if value is None else "<redacted>"
+    if norm_key == "udf1":
+        if isinstance(value, str) and _BOOKING_REF_RE.match(value):
+            return value
+        return "<redacted>"
+    return "<redacted>"
+
+
+def _log_clean(node: Any, depth: int = 0) -> Any:
+    if depth > _LOG_MAX_DEPTH:
+        return "<max-depth>"
+    if isinstance(node, dict):
+        out: dict[str, Any] = {}
+        for k, v in node.items():
+            norm = _log_norm(k)
+            if norm in _LOG_UDF_CONDITIONAL:
+                out[str(k)] = _log_udf_value(norm, v)
+            elif _log_key_is_sensitive(k):
+                out[str(k)] = "<redacted>"
+            else:
+                out[str(k)] = _log_clean(v, depth + 1)
+        return out
+    if isinstance(node, list):
+        return [_log_clean(v, depth + 1) for v in node[:_LOG_MAX_ITEMS]]
+    if isinstance(node, str):
+        return _HANDLE_RE.sub("<handle>", node)
+    return node
+
+
+def _sanitized_for_log(body: Mapping[str, Any]) -> str:
+    text = json.dumps(_log_clean(dict(body)), default=str, sort_keys=True)
+    if len(text) > _LOG_MAX_CHARS:
+        text = text[: _LOG_MAX_CHARS - len(_LOG_TRUNCATED)] + _LOG_TRUNCATED
+    return text
 
 
 def _loads(text: str) -> Any:
@@ -579,6 +696,25 @@ class HDFCSmartGatewayProvider:
                 f"{method.upper()} {path}.",
                 code="malformed_response",
             )
+        # UAT-ONLY evidence for the bank's helpdesk: the real Order Status
+        # answer. Gated on a recognised UAT host (a UAT host takes no real
+        # money; the constructor already refuses live + UAT), on GET, and on the
+        # exact /orders/{id} path — never /session or /refunds, never production.
+        if (self._host in UAT_HOSTS and method.upper() == "GET"
+                and _ORDER_STATUS_PATH.fullmatch(path)):
+            try:
+                logger.info(
+                    "HDFC UAT order-status: ts=%s http_status=%s order_id=%s body=%s",
+                    dt.datetime.now(dt.timezone.utc).isoformat(), status,
+                    path.rsplit("/", 1)[-1], _sanitized_for_log(parsed),
+                )
+            except Exception:  # noqa: BLE001 - diagnostics must never fail a payment call
+                # No exception text, no traceback, no body: any of them could
+                # carry the very data the sanitiser was meant to remove.
+                try:
+                    logger.warning("HDFC UAT order-status logging skipped.")
+                except Exception:  # noqa: BLE001 - the fallback must be fail-safe too
+                    pass
         return parsed
 
     # ------------------------------------------------------------------
@@ -643,8 +779,14 @@ class HDFCSmartGatewayProvider:
             "description": f"Payment for booking {_alnum(reference, 20)}",
             # udf1-5: "No special characters supported". Shown on the
             # dashboard under each order, which is where support looks.
+            # udf1 carries the booking reference; HDFC support looks it up there.
             "udf1": _alnum(reference, 40),
-            "udf2": _alnum(notes.get("product_type") or "package", 20),
+            # udf2 is sent as an explicit JSON null, per HDFC (Chaitali Patil,
+            # 2026-11-21): "the UDF2 parameter is passed as NULL". Python None
+            # serialises to `"udf2": null` — it must never be "" or a product
+            # type. Earlier PR #55 omitted the key entirely; the bank has now
+            # clarified they expect the key present with a null value.
+            "udf2": None,
         }
         first, last = self._names(customer.get("name"))
         if first:

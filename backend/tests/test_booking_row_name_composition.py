@@ -18,7 +18,6 @@ from sqlalchemy.orm import sessionmaker
 from sqlalchemy.pool import StaticPool
 
 from app import models_customer as m
-from app.integrations.duffel.mapper import passengers_to_order
 from app.schemas.customer_booking import PassengerInput
 from app.schemas.customer_hotel_booking import GuestInput
 from app.schemas.customer_package_booking import TravellerInput
@@ -30,6 +29,7 @@ from tests.conftest import _next_id
 _TABLES = (
     m.Customer, m.CustomerTraveller,
     m.CustomerBooking, m.CustomerBookingPassenger, m.CustomerBookingAddon, m.CustomerBookingPayment,
+    m.CustomerBookingSegment,
     m.CustomerHotelBooking, m.CustomerHotelBookingRoom, m.CustomerHotelBookingGuest,
     m.CustomerHotelBookingAddon, m.CustomerHotelBookingPayment,
     m.CustomerPackageBooking, m.CustomerPackageBookingTraveller, m.CustomerPackageBookingAddon,
@@ -156,14 +156,6 @@ def test_the_booking_contact_rides_on_the_contact_row_only(world, product):
     rows = _book(world, product, [LEAD, SECOND])
     assert (rows[0].is_contact, rows[0].mobile, rows[0].email) == (True, "+919000000001", "booker@example.com")
     assert (rows[1].is_contact, rows[1].mobile, rows[1].email) == (False, None, None)
-
-
-def test_the_airline_order_receives_the_composed_given_name(world):
-    rows = _book(world, "flight", [LEAD, SECOND])
-    order = passengers_to_order(
-        [{"first_name": r.first_name, "last_name": r.last_name, "mobile": r.mobile, "email": r.email}
-         for r in rows], ["pas_1", "pas_2"])
-    assert [(p["given_name"], p["family_name"]) for p in order] == [("Asha Kumari", "Rao"), ("Ravi", "Rao")]
 
 
 # ---------------------------------------------------------------------------

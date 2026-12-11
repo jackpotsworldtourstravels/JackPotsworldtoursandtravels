@@ -165,6 +165,23 @@ class P:
     # shape as CUSTOMER_VIEW above.
     CATALOG_MANAGE = "catalog.manage"
 
+    # Gaming Tour enquiries (Admin ops). Gaming Tour Packages are quoted by hand,
+    # so the Admin works their enquiries from a queue. A DEDICATED code — not a
+    # bare authenticated-admin check — so queue access is a granular, auditable
+    # grant held by Admin alone. The feature itself stays disabled/fail-closed
+    # behind ``settings.gaming_enabled`` (the router's 404 gate); this only
+    # decides WHO may work the queue when it is enabled.
+    GAMING_ENQUIRY_MANAGE = "gaming.enquiry.manage"
+
+    # Tour Package enquiries (Admin ops, Phase 2 Bug 3). A tour package with no
+    # scheduled departures is quoted by hand, so the "Enquire about dates" form
+    # feeds an Admin queue — the same model as the Gaming Tour desk above, and a
+    # DEDICATED code for the same reason: queue access is a granular, auditable
+    # grant, not a bare authenticated-admin check. Unlike gaming there is no
+    # feature flag gating the queue; the enquiries exist as soon as the public
+    # form is live.
+    TOUR_PACKAGE_ENQUIRY_MANAGE = "tour_package.enquiry.manage"
+
     # Cross-cutting
     PROFILE_MANAGE = "profile.manage"
     NOTIFICATION_VIEW = "notification.view"
@@ -204,6 +221,60 @@ class P:
     B2C_AUDIT_VIEW = "b2c.audit.view"              # read the B2C administrative audit trail (Stage 2)
     B2C_CUSTOMERS_MANAGE = "b2c.customers.manage"  # block/unblock + initiate password reset (Stage 3)
     B2C_COMMUNICATION_SEND = "b2c.communication.send"  # admin -> customer messages (Stage 3)
+    # Phase 13 (owner D2/C1): downloading any B2C report file. Every B2C report
+    # carries customer names and email addresses, so a file export is a
+    # sensitive customer-data export, separate from merely viewing a report.
+    B2C_CUSTOMERS_EXPORT = "b2c.customers.export"
+    # Phase 6 reviews (audit follow-up): moderating a review — approving/rejecting
+    # it and posting the public admin reply — is a WRITE that changes what the
+    # storefront shows, not a read. It had shared b2c.customers.view with the
+    # review list/detail/analytics reads, so a view-only operator could approve
+    # reviews and publish admin replies. This separates the write. Read endpoints
+    # keep b2c.customers.view; only the moderation PATCH requires this code.
+    # Deliberately absent from every role default like the rest of b2c.*; granted
+    # only explicitly in users.permissions (or held implicitly by a super admin).
+    B2C_REVIEWS_MODERATE = "b2c.reviews.moderate"
+
+    # Offers & Coupons (B2C Admin): creating/editing discount codes — airline-
+    # and route-targeted, usage-capped — and toggling what the public Offers page
+    # advertises. A WRITE to what the storefront sells on, so its own scope.
+    B2C_COUPONS_MANAGE = "b2c.coupons.manage"
+    # Suppliers & Pricing (B2C Admin): the per-service markup on supplier base
+    # prices and the festival/seasonal discounts. This DIRECTLY moves the prices
+    # the public site displays and charges, so it is the most sensitive B2C write.
+    B2C_PRICING_MANAGE = "b2c.pricing.manage"
+    # Service Management (B2C Admin, Phase 1): the customer-facing service registry.
+    # VIEW reads the registry; MANAGE enables/disables services, sets nav + home
+    # visibility and order, toggles maintenance mode, and edits provider/integration
+    # status. A WRITE that decides which services the storefront offers and whether
+    # their search/booking endpoints accept requests — distinct from pricing, so
+    # its own scope. Absent from every role default like the rest of b2c.*.
+    B2C_SERVICES_VIEW = "b2c.services.view"
+    B2C_SERVICES_MANAGE = "b2c.services.manage"
+    # Visa Management (B2C Admin): the manual visa enquiry desk. VIEW reads the
+    # enquiry queue (which holds passport numbers and passport scans) and the
+    # visa catalogue; MANAGE changes enquiry status, notes, document checks and
+    # requests (which email the customer), and edits the destinations / visa
+    # types / document requirements the public /visa page shows. Nothing under
+    # either scope approves a visa — "approved" records the authority's decision.
+    B2C_VISA_VIEW = "b2c.visa.view"
+    B2C_VISA_MANAGE = "b2c.visa.manage"
+    # Travel Insurance desk (B2C Admin), the same two-step shape as Visa. VIEW
+    # reads enquiries (traveller passports and nominees), quotes, the timeline
+    # and policy PDFs; MANAGE creates enquiries, sends quotations, records
+    # payments, uploads and issues policies, cancels and messages customers
+    # (each of which can email the customer).
+    B2C_INSURANCE_VIEW = "b2c.insurance.view"
+    B2C_INSURANCE_MANAGE = "b2c.insurance.manage"
+    # Cab Booking desk (B2C Admin, Cab Stage 3). VIEW reads cab bookings (rider
+    # contact details and pickup addresses), the fleet, suppliers and the cab
+    # rate card; MANAGE assigns drivers/vehicles, moves a trip through its
+    # statuses, cancels on the customer's behalf (which opens a refund on the
+    # shared desk -- the refund itself still needs refund.execute/authorize) and
+    # edits drivers, vehicles and suppliers. Editing cab PRICES additionally
+    # needs b2c.pricing.manage (owner decision D1). Absent from every role default.
+    B2C_CABS_VIEW = "b2c.cabs.view"
+    B2C_CABS_MANAGE = "b2c.cabs.manage"
 
 
 # Every B2C scope, for provisioning a B2C administrator and for tests. A user
@@ -215,7 +286,34 @@ B2C_SCOPES: frozenset[str] = frozenset({
     P.B2C_REFUNDS_RECONCILE, P.B2C_REPORTS_VIEW, P.B2C_REPORTS_EXPORT,
     P.B2C_CHAT_MANAGE, P.B2C_AUDIT_VIEW,
     P.B2C_CUSTOMERS_MANAGE, P.B2C_COMMUNICATION_SEND,
+    P.B2C_CUSTOMERS_EXPORT, P.B2C_REVIEWS_MODERATE,
+    P.B2C_COUPONS_MANAGE, P.B2C_PRICING_MANAGE,
+    P.B2C_SERVICES_VIEW, P.B2C_SERVICES_MANAGE,
+    P.B2C_VISA_VIEW, P.B2C_VISA_MANAGE,
+    P.B2C_INSURANCE_VIEW, P.B2C_INSURANCE_MANAGE,
+    P.B2C_CABS_VIEW, P.B2C_CABS_MANAGE,
 })
+
+# Desk scopes that do NOT, on their own, admit a user to the shared cancellation
+# and refund desk (``require_b2c_access``). That gate pairs domain membership with
+# the role-default refund.execute capability, so ANY admitting scope makes an
+# ``admin``-role user a refund maker. A cab dispatcher or viewer must not become
+# one merely by being given the cab desk: a cab-desk operator who also refunds
+# needs a refund-desk scope (e.g. b2c.refunds.view) granted explicitly. Scopes
+# that already admitted users before the cab desk existed are deliberately NOT
+# listed here, so nobody's existing access changes.
+B2C_SCOPES_WITHOUT_REFUND_DESK: frozenset[str] = frozenset({P.B2C_CABS_VIEW, P.B2C_CABS_MANAGE})
+
+
+def has_b2c_scope(user, code: str) -> bool:
+    """The ``require_scope`` rule as a plain predicate: an ACTIVE caller is
+    assumed (the auth dependency already refused any other), a super admin holds
+    every scope, everyone else needs ``code`` written explicitly on their row.
+    Role defaults are never consulted. Used where the decision is made inside a
+    handler or on a WebSocket frame rather than by a route dependency."""
+    if getattr(user, "role", None) is UserRole.SUPER_ADMIN:
+        return True
+    return code in set(getattr(user, "permissions", None) or [])
 
 
 # ---------------------------------------------------------------------------
@@ -266,6 +364,8 @@ _ADMIN: frozenset[str] = frozenset({
     P.SYSTEM_ACTIVITY_VIEW, P.AUDIT_VIEW,
     P.CUSTOMER_VIEW,
     P.CATALOG_MANAGE,
+    P.GAMING_ENQUIRY_MANAGE,
+    P.TOUR_PACKAGE_ENQUIRY_MANAGE,
     P.REFUND_VIEW, P.REFUND_EXECUTE, P.REFUND_RECONCILE,
 })
 
@@ -521,7 +621,8 @@ def require_scope(*codes: str, require_all: bool = False):
 def require_b2c_access():
     """Domain gate: the caller is allowed in the B2C environment AT ALL.
 
-    Holds for a super admin or any user explicitly granted some ``b2c.*`` scope.
+    Holds for a super admin or any user explicitly granted some ``b2c.*`` scope
+    other than those in ``B2C_SCOPES_WITHOUT_REFUND_DESK`` (the cab desk scopes).
     It carries NO capability of its own — pair it with a capability check
     (``require(P.REFUND_EXECUTE)`` etc.) when one already exists. That pairing is
     what lets the refund/cancellation module gain B2B/B2C isolation WITHOUT
@@ -538,7 +639,7 @@ def require_b2c_access():
     def _dependency(current_user: User = Depends(get_current_user)) -> User:
         is_super = getattr(current_user, "role", None) is UserRole.SUPER_ADMIN
         held = set(current_user.permissions or [])
-        if not (is_super or (held & B2C_SCOPES)):
+        if not (is_super or (held & (B2C_SCOPES - B2C_SCOPES_WITHOUT_REFUND_DESK))):
             raise HTTPException(
                 status_code=status.HTTP_403_FORBIDDEN,
                 detail="B2C environment access required",

@@ -4,7 +4,7 @@ import { useRouter } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 import { CONTENT_MAX_WIDTH } from './Screen';
 import { RemoteImage } from './RemoteImage';
@@ -170,7 +170,7 @@ export function EditorialHero({ crumb, kicker, title, accent, uppercase = false,
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   hero: { backgroundColor: colors.night, overflow: 'hidden' },
   inner: { paddingTop: spacing.s5, paddingBottom: spacing.s6 },
   column: { width: '100%', maxWidth: CONTENT_MAX_WIDTH, alignSelf: 'center', gap: spacing.s4 },
@@ -205,9 +205,9 @@ const styles = StyleSheet.create({
   summaryTitle: { fontFamily: fontFamily.display, fontSize: 21, lineHeight: 26 },
   summaryTitlePaper: { fontFamily: fontFamily.sansBold, fontSize: 17, lineHeight: 22 },
   summarySubGlass: { letterSpacing: 0.4, textTransform: 'uppercase', fontFamily: fontFamily.sansSemiBold, fontSize: 12.5 },
-  summaryPaper: { backgroundColor: '#F8F4EC', borderColor: 'rgba(255,255,255,0.6)' },
+  summaryPaper: { backgroundColor: colors.warmPaper, borderColor: 'rgba(255,255,255,0.6)' },
   edit: { flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 18, minHeight: 40, borderRadius: 999, backgroundColor: colors.gold },
   editText: { fontSize: 12.5, letterSpacing: 1.1, fontFamily: fontFamily.sansBold },
   pressed: { opacity: 0.85 },
   caption: { fontSize: 12, lineHeight: 16, marginTop: -spacing.s2 },
-});
+}));

@@ -45,11 +45,17 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("POST", r"/api/customer/coupons/validate", "coupon_check"),
         ("GET", r"/api/customer/flights/search", "flight_search"),
         ("GET", r"/api/customer/flights/seatmap", "flight_search"),
+        # A hotel supplier search spends supplier quota exactly like a flight
+        # search, so it shares the stricter bucket (not the cheap catalogue one).
+        # Listed BEFORE the ``hotels/{id}`` catch-all below so it wins.
+        ("GET", r"/api/customer/hotels/search", "flight_search"),
+        ("GET", r"/api/customer/suppliers", "catalogue"),
         ("POST", r"/api/customer/bookings/quote", "price_quote"),
         ("POST", r"/api/customer/hotel-bookings/quote", "price_quote"),
         ("POST", r"/api/customer/package-bookings/quote", "price_quote"),
         ("GET", r"/api/customer/addons", "catalogue"),
         ("GET", r"/api/customer/coupons", "catalogue"),
+        ("GET", r"/api/customer/pricing/config", "catalogue"),
         ("GET", r"/api/customer/auth/google/config", "catalogue"),
         ("GET", r"/api/customer/payment-methods", "catalogue"),
         ("GET", r"/api/customer/payments/config", "catalogue"),
@@ -67,6 +73,12 @@ RULES: list[tuple[str, re.Pattern, str]] = [
         ("GET", r"/api/customer/packages", "catalogue"),
         ("GET", r"/api/customer/packages/(addons|departures|facets|trip-types)", "catalogue"),
         ("GET", rf"/api/customer/packages/{_SEG}", "catalogue"),
+        # Visa Service: the public catalogue and uploaded destination photos.
+        # The enquiry/track POSTs carry their own @limiter.limit.
+        ("GET", r"/api/visa/catalogue", "catalogue"),
+        ("GET", rf"/api/visa/destinations/{_SEG}/photo", "catalogue"),
+        # Travel Insurance: the plans the website lists.
+        ("GET", r"/api/insurance/plans", "catalogue"),
     ]
 ]
 

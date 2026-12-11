@@ -1,0 +1,290 @@
+/* ===========================================================================
+   mkt-signature.css — THE SIX PREVIEW SERVICES IN THE SIGNATURE DESIGN
+   ===========================================================================
+   Boards VillaToday, TrainToday, BusToday, CabToday, ActToday, FxToday and
+   their *Details popups (docs/web-redesign/boards, HANDOFF §7d and §10
+   part 14): the one page marketplace-services.js draws into #mktRoot of
+   villas.html, trains.html, buses.html, cabs.html, activities.html and
+   forex.html. Presentation only: markup, ids, handlers and the sample data
+   are the script's own. The two additions the boards make are presentation
+   too: a destination photo behind the hero (the code draws a gradient). The
+   board's services tabs on the card were removed at the owner's request.
+
+   Every rule starts with body.sig.sig-mkt #mktRoot, which outweighs
+   marketplace-services.css (single classes) without !important.
+
+   1. tokens, page, header      5. results and the preview cards
+   2. the photo hero            6. "Every step of your journey"
+   3. the search card           7. the Preview details popup
+   4. note, toolbar, filters    8. narrower widths
+   =========================================================================== */
+
+/* ==========================================================================
+   1. TOKENS, PAGE, HEADER
+   ========================================================================== */
+body.sig.sig-mkt { --warn: #9A5B00; --warnbg: #FFF4E0; }
+html[data-sig-theme="dark"] body.sig.sig-mkt { --warn: #E8B866; --warnbg: rgba(232, 184, 102, .12); }
+/* Icon tokens (the boards' paths): masks in black, field icons in the muted colour. */
+body.sig.sig-mkt { --mkt-sliders: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M4 21v-7M4 10V3M12 21v-9M12 8V3M20 21v-5M20 12V3M1 14h6M9 8h6M17 16h6'/%3E%3C/svg%3E"); --mkt-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6478' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --mkt-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%235A6478' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3'/%3E%3C/svg%3E"); }
+html[data-sig-theme="dark"] body.sig.sig-mkt { --mkt-chev: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8B2A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='m6 9 6 6 6-6'/%3E%3C/svg%3E"); --mkt-search: url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23B8B2A5' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M11 19a8 8 0 1 0 0-16 8 8 0 0 0 0 16zM21 21l-4.3-4.3'/%3E%3C/svg%3E"); }
+body.sig.sig-mkt, body.sig.sig-mkt #spMain { background: var(--bg); }
+/* The page is drawn by script after the first paint: until then the footer
+   would sit right under the header and be pushed off the screen when the page
+   arrives (a whole-screen layout shift). The main area holds a screen's
+   height from the start, so the footer begins below the fold. */
+body.sig.sig-mkt #spMain { min-height: 100vh; }
+body.sig.sig-mkt #siteHeader.jw-hdr.is-over:not(.is-compact) { background: transparent; }
+/* The board's photo per service. */
+body.sig.sig-mkt[data-marketplace-service="villas"] #mktRoot { --mkt-photo: url("/assets/destinations/goa-1600.webp"); }
+body.sig.sig-mkt[data-marketplace-service="trains"] #mktRoot { --mkt-photo: url("/assets/destinations/bengaluru-1600.webp"); }
+body.sig.sig-mkt[data-marketplace-service="buses"] #mktRoot { --mkt-photo: url("/assets/destinations/mumbai-1600.webp"); }
+body.sig.sig-mkt[data-marketplace-service="cabs"] #mktRoot { --mkt-photo: url("/assets/destinations/hyderabad-1600.webp"); }
+body.sig.sig-mkt[data-marketplace-service="activities"] #mktRoot { --mkt-photo: url("/assets/destinations/dubai-1600.webp"); }
+body.sig.sig-mkt[data-marketplace-service="forex"] #mktRoot { --mkt-photo: url("/assets/destinations/usa-1600.webp"); }
+body.sig.sig-mkt #mktRoot { position: relative; overflow-x: clip; background: var(--bg); color: var(--text); font-family: var(--sg-sans); }
+body.sig.sig-mkt #mktRoot :focus-visible { outline: 2px solid var(--accent); outline-offset: 3px; }
+body.sig.sig-mkt #mktRoot section { padding-top: 0; padding-bottom: 0; }
+body.sig.sig-mkt #mktRoot .mkt-wrap { width: min(1240px, 100% - 48px); margin: -110px auto 0; padding-bottom: 72px; }
+body.sig.sig-mkt #mktRoot .mkt-eyebrow { margin: 0; font: 800 12px var(--sg-sans); letter-spacing: .14em; text-transform: uppercase; color: var(--link); }
+body.sig.sig-mkt #mktRoot .mkt-muted { margin: 0; font: 500 14px/1.5 var(--sg-sans); color: var(--muted); }
+
+/* ==========================================================================
+   2. THE PHOTO HERO
+   ========================================================================== */
+body.sig.sig-mkt #mktRoot .mkt-hero {
+  position: relative; isolation: isolate; overflow: hidden; display: flex; min-height: 400px; margin: 0;
+  padding: 130px 24px 150px; background: #07111F; color: #fff; box-sizing: border-box;
+}
+body.sig.sig-mkt #mktRoot .mkt-hero::before {
+  content: ''; position: absolute; inset: 0; z-index: -2;
+  background: var(--mkt-photo, none) center 45% / cover no-repeat;
+  animation: sgKen 24s ease-in-out infinite alternate;
+}
+body.sig.sig-mkt #mktRoot .mkt-hero::after {
+  content: ''; position: absolute; inset: 0; right: 0; bottom: 0; z-index: -1; width: auto; height: auto;
+  border: 0; border-radius: 0; box-shadow: none;
+  background:
+    linear-gradient(180deg, var(--top) 0%, var(--top) 9%, rgba(0, 0, 0, 0) 240px),
+    linear-gradient(180deg, rgba(0, 0, 0, 0) 0%, var(--bg) 92%) bottom / 100% 170px no-repeat,
+    linear-gradient(180deg, rgba(7, 17, 31, 0) 0%, rgba(7, 17, 31, .1) 40%, rgba(7, 17, 31, .45) 80%, rgba(7, 17, 31, .35) 100%);
+}
+body.sig.sig-mkt #mktRoot .mkt-hero__inner { width: 100%; max-width: 1240px; display: flex; flex-direction: column; align-items: flex-start; gap: 10px; }
+body.sig.sig-mkt #mktRoot .mkt-hero .mkt-kicker {
+  margin: 0; font: 700 13px var(--sg-sans); letter-spacing: .16em; text-transform: uppercase; color: var(--hero-gold);
+  animation: sgRise .7s var(--sg-ease) both;
+}
+body.sig.sig-mkt #mktRoot .mkt-hero h1 {
+  margin: 0; font-family: var(--sg-serif); font-weight: 500; font-size: 62px; line-height: .98; letter-spacing: -.005em;
+  color: #fff; text-shadow: 0 2px 30px rgba(0, 0, 0, .25); animation: sgRise .7s var(--sg-ease) .1s both;
+}
+body.sig.sig-mkt #mktRoot .mkt-hero h1 em { font-style: italic; color: var(--hero-gold); }
+body.sig.sig-mkt #mktRoot .mkt-hero p:last-child {
+  margin: 0; max-width: 640px; font: 500 16px/1.5 var(--sg-sans); color: rgba(255, 255, 255, .9);
+  text-shadow: 0 1px 14px rgba(7, 17, 31, .75); animation: sgRise .7s var(--sg-ease) .15s both;
+}
+
+/* ==========================================================================
+   3. THE SEARCH CARD
+   ========================================================================== */
+/* No services row on these pages (removed at the owner's request, 7 Dec
+   2026; the board drew it as tabs on the card). */
+body.sig.sig-mkt #jwServiceDirectory { display: none; }
+body.sig.sig-mkt #mktRoot .mkt-search-card {
+  overflow: hidden; padding: 0; border: 1px solid var(--border); border-radius: 22px; background: var(--surface);
+  color: var(--text); box-shadow: 0 24px 60px rgba(0, 0, 0, .22); animation: sgRise .7s var(--sg-ease) .15s both;
+}
+body.sig.sig-mkt #mktRoot .mkt-search-head { align-items: flex-end; gap: 16px; margin: 0; padding: 26px 28px 0; }
+body.sig.sig-mkt #mktRoot .mkt-search-head h2 { margin-top: 4px; font-family: var(--sg-serif); font-weight: 600; font-size: 34px; line-height: 1.05; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-step-tag {
+  padding: 4px 10px; border-radius: 999px; background: var(--field); color: var(--muted);
+  font: 800 12px var(--sg-sans); letter-spacing: 0; text-transform: none; white-space: nowrap;
+}
+body.sig.sig-mkt #mktRoot .mkt-search-grid { display: flex; align-items: flex-end; gap: 12px; padding: 18px 28px 26px; }
+body.sig.sig-mkt #mktRoot .mkt-search-grid > .mkt-field { flex: 1 1 0; }
+body.sig.sig-mkt #mktRoot .mkt-field { gap: 6px; }
+body.sig.sig-mkt #mktRoot .mkt-field span {
+  font: 700 12px var(--sg-sans); letter-spacing: .06em; text-transform: uppercase; color: var(--muted);
+  white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
+}
+body.sig.sig-mkt #mktRoot .mkt-field :is(input, select) {
+  min-height: 50px; padding: 0 14px; border: 1px solid var(--fieldbd); border-radius: 12px; background-color: var(--surface);
+  color: var(--text); font: 600 15px var(--sg-sans); box-sizing: border-box;
+}
+body.sig.sig-mkt #mktRoot .mkt-field input::placeholder { color: var(--muted); font-weight: 500; }
+body.sig.sig-mkt #mktRoot .mkt-field :is(input, select):focus { border-color: var(--accent); box-shadow: 0 0 0 3px var(--chip); }
+body.sig.sig-mkt #mktRoot .mkt-search-btn {
+  flex: none; min-height: 50px; padding: 0 26px; border: 0; border-radius: 14px; background: var(--accent); color: var(--onaccent);
+  font: 800 16px var(--sg-sans); letter-spacing: 0; text-transform: none; transition: filter .2s, transform .2s;
+}
+body.sig.sig-mkt #mktRoot .mkt-search-btn:hover { filter: brightness(1.05); transform: translateY(-1px); }
+
+/* ==========================================================================
+   4. THE NOTE, THE TOOLBAR, THE FILTER RAIL
+   ========================================================================== */
+body.sig.sig-mkt #mktRoot .mkt-preview-alert {
+  gap: 12px; margin: 22px 0 0; padding: 14px 16px; border: 0; border-radius: 14px; background: var(--chip); color: var(--text);
+}
+body.sig.sig-mkt #mktRoot .mkt-alert-mark { width: 22px; height: 22px; background: var(--link); color: var(--surface); font: 800 13px var(--sg-serif); }
+body.sig.sig-mkt #mktRoot .mkt-preview-alert strong { font: 800 14px var(--sg-sans); letter-spacing: 0; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-preview-alert p { margin: 2px 0 0; font: 500 13px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-mkt #mktRoot .mkt-toolbar { align-items: flex-end; gap: 24px; margin: 30px 0 18px; }
+body.sig.sig-mkt #mktRoot .mkt-toolbar h2 { margin: 4px 0 0; font-family: var(--sg-serif); font-weight: 600; font-size: 38px; line-height: 1.05; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-toolbar .mkt-muted { margin-top: 6px; }
+body.sig.sig-mkt #mktRoot .mkt-sort { gap: 10px; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-mkt #mktRoot .mkt-sort select {
+  min-width: 230px; min-height: 44px; padding: 0 38px 0 14px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background: var(--surface) var(--mkt-chev) right 12px center / 16px no-repeat; color: var(--text); font: 700 14px var(--sg-sans);
+  -webkit-appearance: none; appearance: none;
+}
+body.sig.sig-mkt #mktRoot .mkt-layout { grid-template-columns: 290px minmax(0, 1fr); gap: 26px; }
+/* Scrolls inside itself once the filters are taller than the screen: the panel
+   is sticky, so without this its last groups could never be reached (owner, 11 Dec 2026). */
+body.sig.sig-mkt #mktRoot .mkt-filters {
+  top: 96px; padding: 0; overflow-x: hidden; overflow-y: auto; max-height: calc(100vh - 116px); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent; border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+  color: var(--text); box-shadow: none; animation: sgRise .7s var(--sg-ease) .25s both;
+}
+body.sig.sig-mkt #mktRoot .mkt-filter-head { padding: 16px 20px 0; border: 0; }
+body.sig.sig-mkt #mktRoot .mkt-filter-head h3 { display: flex; align-items: center; gap: 8px; font: 800 18px var(--sg-sans); color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-filter-head h3::before {
+  content: ''; width: 18px; height: 18px; background: var(--link);
+  -webkit-mask: var(--mkt-sliders) center / contain no-repeat; mask: var(--mkt-sliders) center / contain no-repeat;
+}
+body.sig.sig-mkt #mktRoot .mkt-filter-head button { color: var(--link); font: 800 13px var(--sg-sans); }
+body.sig.sig-mkt #mktRoot .mkt-filter-search {
+  gap: 6px; padding: 12px 20px 16px; border-bottom: 1px solid var(--border);
+  font: 700 12px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--muted);
+}
+body.sig.sig-mkt #mktRoot .mkt-filter-search input {
+  min-height: 42px; padding: 0 12px 0 36px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background: var(--field) var(--mkt-search) 12px center / 15px no-repeat; color: var(--text); font: 500 14px var(--sg-sans);
+}
+body.sig.sig-mkt #mktRoot .mkt-filter-group { padding: 16px 20px; border-bottom: 1px solid var(--border); }
+body.sig.sig-mkt #mktRoot .mkt-filter-group h3 { margin: 0 0 6px; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-filter-option { gap: 10px; margin: 0; padding: 4px 0; font: 500 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-filter-option input { flex: none; width: 18px; height: 18px; margin: 0; accent-color: var(--accent); }
+
+/* ==========================================================================
+   5. RESULTS AND THE PREVIEW CARDS
+   ========================================================================== */
+body.sig.sig-mkt #mktRoot .mkt-result-tools { gap: 16px; margin-bottom: 14px; font: 700 14px var(--sg-sans); color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-result-tools label { gap: 10px; font: 500 13px var(--sg-sans); color: var(--muted); }
+body.sig.sig-mkt #mktRoot .mkt-result-tools input {
+  width: min(210px, 45vw); min-height: 42px; padding: 0 12px 0 36px; border: 1px solid var(--fieldbd); border-radius: 12px;
+  background: var(--surface) var(--mkt-search) 12px center / 15px no-repeat; color: var(--text); font: 500 14px var(--sg-sans);
+}
+body.sig.sig-mkt #mktRoot .mkt-cards { gap: 16px; }
+body.sig.sig-mkt #mktRoot .mkt-card {
+  grid-template-columns: 220px minmax(0, 1fr); border: 1px solid var(--border); border-radius: 18px; background: var(--surface);
+  box-shadow: none; transition: transform .35s var(--sg-ease), box-shadow .35s var(--sg-ease), border-color .35s;
+}
+body.sig.sig-mkt #mktRoot .mkt-card:hover { transform: translateY(-4px); border-color: var(--accent); box-shadow: var(--sg-shadow); }
+body.sig.sig-mkt #mktRoot .mkt-art-overline { font: 800 9px var(--sg-sans); letter-spacing: .22em; }
+body.sig.sig-mkt #mktRoot .mkt-art-title { font-family: var(--sg-serif); font-weight: 500; font-size: 25px; line-height: 1.05; }
+body.sig.sig-mkt #mktRoot .mkt-demo-stamp { font: 800 9px var(--sg-sans); letter-spacing: .14em; }
+body.sig.sig-mkt #mktRoot .mkt-card-content { gap: 12px; padding: 20px 22px; }
+body.sig.sig-mkt #mktRoot .mkt-card-top { gap: 16px; align-items: flex-start; }
+body.sig.sig-mkt #mktRoot .mkt-card-brand { margin: 0; font: 800 12px var(--sg-sans); letter-spacing: .06em; color: var(--muted); }
+body.sig.sig-mkt #mktRoot .mkt-card-top h3 { margin: 2px 0 0; font-family: var(--sg-serif); font-weight: 600; font-size: 28px; line-height: 1.05; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-card-sub { margin-top: 4px; font: 500 14px var(--sg-sans); color: var(--muted); }
+body.sig.sig-mkt #mktRoot .mkt-card-price { min-width: 0; flex: none; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-card-price strong { font: 800 22px var(--sg-sans); white-space: nowrap; }
+body.sig.sig-mkt #mktRoot .mkt-card-price small { font: 500 12px var(--sg-sans); color: var(--muted); }
+body.sig.sig-mkt #mktRoot .mkt-tags { gap: 6px; margin: 0; }
+body.sig.sig-mkt #mktRoot .mkt-tag { padding: 4px 10px; border-radius: 999px; background: var(--field); color: var(--muted); font: 700 12px var(--sg-sans); }
+body.sig.sig-mkt #mktRoot .mkt-card-meta { margin: 0; padding: 0; border: 0; font: 500 13px/1.5 var(--sg-sans); color: var(--muted); }
+body.sig.sig-mkt #mktRoot .mkt-card-actions { gap: 10px; margin-top: auto; }
+body.sig.sig-mkt #mktRoot .mkt-btn {
+  min-height: 44px; padding: 0 18px; border-radius: 12px; font: 800 14px var(--sg-sans); letter-spacing: 0; text-transform: none;
+  transition: filter .2s, transform .2s, border-color .2s;
+}
+body.sig.sig-mkt #mktRoot .mkt-btn-ghost { border: 1px solid var(--fieldbd); background: transparent; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-btn-ghost:hover { border-color: var(--accent); color: var(--link); filter: none; }
+body.sig.sig-mkt #mktRoot .mkt-btn-primary { border: 0; background: var(--accent); color: var(--onaccent); }
+body.sig.sig-mkt #mktRoot .mkt-btn-primary:hover { filter: brightness(1.05); }
+body.sig.sig-mkt #mktRoot .mkt-empty { padding: 36px; border: 1px dashed var(--fieldbd); border-radius: 18px; background: var(--surface); color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-empty h3 { font-family: var(--sg-serif); font-weight: 600; font-size: 28px; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-empty p { margin: 6px 0 16px; font: 500 14px var(--sg-sans); color: var(--muted); }
+
+/* ==========================================================================
+   6. "EVERY STEP OF YOUR JOURNEY" — an open section, six numbered cards
+   ========================================================================== */
+body.sig.sig-mkt #mktRoot .mkt-steps { display: flex; flex-direction: column; gap: 6px; margin-top: 48px; padding: 0; border: 0; border-radius: 0; background: none; }
+body.sig.sig-mkt #mktRoot .mkt-steps h2 { margin: 0 0 12px; font-family: var(--sg-serif); font-weight: 600; font-size: 40px; line-height: 1; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-step-grid { gap: 16px; }
+body.sig.sig-mkt #mktRoot .mkt-step-grid article { padding: 20px; border: 1px solid var(--border); border-radius: 18px; background: var(--surface); }
+body.sig.sig-mkt #mktRoot .mkt-step-grid b { font-family: var(--sg-serif); font-style: normal; font-weight: 600; font-size: 38px; line-height: 1; color: var(--link); }
+body.sig.sig-mkt #mktRoot .mkt-step-grid h3 { margin: 8px 0 4px; font: 800 17px var(--sg-sans); color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-step-grid p { font: 500 14px/1.5 var(--sg-sans); color: var(--muted); }
+
+/* ==========================================================================
+   7. THE PREVIEW DETAILS POPUP (the code's <dialog>)
+   ========================================================================== */
+body.sig.sig-mkt #mktRoot .mkt-dialog {
+  inset: 0; margin: auto; height: fit-content; max-height: calc(100vh - 48px); overflow: auto;
+  width: min(580px, calc(100% - 48px)); padding: 30px; border: 1px solid var(--border); border-radius: 22px;
+  background: var(--surface); color: var(--text); box-shadow: 0 30px 80px rgba(0, 0, 0, .35); font-family: var(--sg-sans);
+}
+body.sig.sig-mkt #mktRoot .mkt-dialog::backdrop { background: rgba(7, 17, 31, .55); backdrop-filter: blur(4px); }
+body.sig.sig-mkt #mktRoot .mkt-dialog-close {
+  display: grid; place-items: center; width: 36px; height: 36px; border: 1px solid var(--fieldbd); background: var(--surface);
+  color: var(--text); font: 400 22px/1 var(--sg-sans);
+}
+body.sig.sig-mkt #mktRoot #mktDialogBody { display: flex; flex-direction: column; gap: 12px; }
+body.sig.sig-mkt #mktRoot #mktDialogBody > * { margin: 0; }
+body.sig.sig-mkt #mktRoot .mkt-dialog h2 { font-family: var(--sg-serif); font-weight: 600; font-size: 36px; line-height: 1; color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-dialog p { font: 500 14px/1.55 var(--sg-sans); color: var(--text); }
+body.sig.sig-mkt #mktRoot .mkt-dialog .mkt-eyebrow { font: 800 12px var(--sg-sans); letter-spacing: .14em; color: var(--link); }
+body.sig.sig-mkt #mktRoot #mktDialogBody > h2 + p { font-weight: 700; color: var(--muted); }
+body.sig.sig-mkt #mktRoot .mkt-dialog .mkt-tags { margin: 0; }
+body.sig.sig-mkt #mktRoot .mkt-dialog-warning { padding: 14px 16px; border-radius: 14px; background: var(--warnbg); color: var(--muted) !important; font-size: 13px !important; }
+body.sig.sig-mkt #mktRoot .mkt-dialog .mkt-btn-primary { align-self: flex-start; min-height: 0; padding: 13px 20px; }
+
+/* ==========================================================================
+   8. NARROWER WIDTHS. Only the desktop (1440px) is designed; below it the
+   same pieces stack, nothing is hidden.
+   ========================================================================== */
+@media (max-width: 1100px) {
+  body.sig.sig-mkt #mktRoot .mkt-search-grid { flex-wrap: wrap; }
+  body.sig.sig-mkt #mktRoot .mkt-search-grid > .mkt-field { flex: 1 1 200px; }
+  body.sig.sig-mkt #mktRoot .mkt-search-btn { flex: 1 1 100%; }
+  body.sig.sig-mkt #mktRoot .mkt-layout { grid-template-columns: 250px minmax(0, 1fr); gap: 20px; }
+}
+@media (max-width: 900px) {
+  body.sig.sig-mkt #mktRoot .mkt-layout { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-mkt #mktRoot .mkt-filters { position: static; max-height: none; overflow-y: visible; }
+  body.sig.sig-mkt #mktRoot .mkt-card { grid-template-columns: 170px minmax(0, 1fr); }
+  body.sig.sig-mkt #mktRoot .mkt-step-grid { grid-template-columns: repeat(2, minmax(0, 1fr)); }
+}
+@media (max-width: 760px) {
+  body.sig.sig-mkt #mktRoot .mkt-wrap { width: calc(100% - 32px); }
+  body.sig.sig-mkt #mktRoot .mkt-hero { padding: 112px 16px 140px; }
+  body.sig.sig-mkt #mktRoot .mkt-hero h1 { font-size: 40px; }
+  body.sig.sig-mkt #mktRoot .mkt-search-head { flex-direction: column; align-items: flex-start; padding: 18px 18px 0; }
+  body.sig.sig-mkt #mktRoot .mkt-search-head h2 { font-size: 28px; }
+  body.sig.sig-mkt #mktRoot .mkt-search-grid { padding: 14px 18px 18px; }
+  body.sig.sig-mkt #mktRoot .mkt-search-grid > .mkt-field { flex-basis: 100%; }
+  body.sig.sig-mkt #mktRoot .mkt-toolbar { flex-direction: column; align-items: stretch; }
+  body.sig.sig-mkt #mktRoot .mkt-toolbar h2, body.sig.sig-mkt #mktRoot .mkt-steps h2 { font-size: 32px; }
+  body.sig.sig-mkt #mktRoot .mkt-sort select { flex: 1; min-width: 0; }
+  body.sig.sig-mkt #mktRoot .mkt-result-tools { flex-direction: column; align-items: stretch; }
+  body.sig.sig-mkt #mktRoot .mkt-result-tools input { flex: 1; width: auto; }
+  body.sig.sig-mkt #mktRoot .mkt-card { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-mkt #mktRoot .mkt-card-art { min-height: 140px; }
+  body.sig.sig-mkt #mktRoot .mkt-card-top { flex-direction: column; }
+  body.sig.sig-mkt #mktRoot .mkt-card-price { align-items: flex-start; text-align: left; }
+  body.sig.sig-mkt #mktRoot .mkt-card-actions { flex-wrap: wrap; }
+  body.sig.sig-mkt #mktRoot .mkt-card-actions .mkt-btn { flex: 1 1 auto; }
+  body.sig.sig-mkt #mktRoot .mkt-step-grid { grid-template-columns: minmax(0, 1fr); }
+  body.sig.sig-mkt #mktRoot .mkt-dialog { padding: 24px 20px; }
+}
+/* Touch screens: filter rows are 32px+ targets. */
+@media (pointer: coarse) {
+  body.sig.sig-mkt #mktRoot .mkt-filter-option { min-height: 36px; }
+  body.sig.sig-mkt #mktRoot .mkt-filter-head button { min-height: 32px; }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  body.sig.sig-mkt #mktRoot .mkt-hero::before { animation: none; }
+  body.sig.sig-mkt #mktRoot :is(.mkt-hero .mkt-kicker, .mkt-hero h1, .mkt-hero p, .mkt-search-card, .mkt-filters) { animation: none; }
+  body.sig.sig-mkt #mktRoot .mkt-card { transition: none; }
+}

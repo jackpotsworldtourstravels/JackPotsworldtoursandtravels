@@ -221,6 +221,10 @@ SUITE = [
     # here only means something once the relay underneath it is known good.
     ("verify_call_management.py",
      "CR-10: single owner, busy agents, hold accounting, transfer outcomes"),
+    # Travel Insurance: website checkout, policy PDF access, the admin desk flow
+    # and its permission. Cleans up every row it creates. Skips when 0106 is absent.
+    ("verify_insurance.py",
+     "Insurance: checkout, PDF access by token/owner, desk flow in order, b2c.insurance scopes, customer emails"),
     # LAST, always. Section 9 exhausts the auth rate-limit budget on purpose,
     # so any script running after it would fail on login rather than on its
     # own subject — the failure would look like a regression and would not be one.
@@ -233,6 +237,11 @@ SUITE = [
 #: lets the runner say so ONCE, up front, instead of printing the same refusal
 #: per script and burying it among real results.
 PAYMENT_FIXTURE_SCRIPTS = frozenset({"verify_payments.py"})
+
+#: Result markers for a script that did not run. Strings, so they can never be mistaken
+#: for an exit code (0 passes, anything else fails).
+SKIPPED = "skipped"
+MISSING = "missing"
 
 
 def _payment_env_problems():
@@ -265,12 +274,15 @@ def main() -> int:
             # SKIPPED, NOT FAILED. The suite is being run correctly; it is the
             # environment that is wrong for these two, and marking it a failure
             # would train people to ignore a red run.
-            results.append((script, None))
+            # But it is labelled SKIPPED, never MISSING and never PASS: a QA report once
+            # read this line as "the file does not exist" (it does), and the summary used
+            # to count it as passed.
+            results.append((script, SKIPPED))
             continue
         path = os.path.join(HERE, script)
         if not os.path.exists(path):
-            print(f"\n!! {script} is listed in SUITE but does not exist — skipping")
-            results.append((script, None))
+            print(f"\n!! {script} is listed in SUITE but does not exist")
+            results.append((script, MISSING))
             continue
 
         print(f"\n{'=' * 72}\n{script}  -  {description}\n{'=' * 72}")
@@ -278,22 +290,42 @@ def main() -> int:
         # the child writes straight to the terminal — every banner then lands
         # at the end of the run, attached to the wrong script.
         sys.stdout.flush()
-        code = subprocess.call([sys.executable, path], cwd=HERE)
+        # Force UTF-8 stdout in every child. A verify_* script that prints a
+        # server response containing a non-ASCII character (e.g. a "->" the API
+        # rendered as U+2192) otherwise dies with UnicodeEncodeError on a Windows
+        # console whose code page is cp1252 — a crash of the harness, not a real
+        # assertion failure. Linux/CI already default to UTF-8, so this only
+        # makes a Windows local run behave the same; it changes no test outcome.
+        child_env = {**os.environ, "PYTHONUTF8": "1", "PYTHONIOENCODING": "utf-8"}
+        code = subprocess.call([sys.executable, path], cwd=HERE, env=child_env)
         results.append((script, code))
 
     print(f"\n{'=' * 72}\nSUITE SUMMARY\n{'=' * 72}")
-    failed = 0
+    passed = failed = skipped = missing = 0
     for script, code in results:
-        if code is None:
-            label = "MISSING"
+        if code == SKIPPED:
+            label = "SKIPPED (guard)"
+            skipped += 1
+        elif code == MISSING:
+            label = "MISSING FILE"
+            missing += 1
         elif code == 0:
             label = "PASS"
+            passed += 1
         else:
             label = f"FAIL (exit {code})"
             failed += 1
         print(f"  {label:<16} {script}")
 
-    print(f"\n{len(results) - failed}/{len(results)} scripts passed")
+    # Only scripts that actually ran and exited 0 are "passed". Skipped and missing
+    # ones are reported on their own line; the old "N/M passed" counted them as passes.
+    print(f"\n{passed}/{len(results)} scripts passed; {failed} failed; "
+          f"{skipped} skipped by the payment-safety guard; {missing} listed but missing")
+    if skipped:
+        print("   NOT everything ran: the skipped scripts are payment tests. Run them against a local\n"
+              "   server with PAYMENT_PROVIDER=mock (see tests/payment_safety.py) before calling the suite green.")
+    failed += missing                                         # a listed file that is absent is a failure
+
     return 1 if failed else 0
 
 

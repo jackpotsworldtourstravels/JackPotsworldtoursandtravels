@@ -17,25 +17,36 @@ const DESTINATION_IMAGE_DIR = 'assets/destinations/';
    the value is what the client appends as ?v= so that REPLACING a
    photograph reaches browsers that already cached the old one. */
 const DESTINATION_IMAGE_FILES = {
+  "australia": "3d0ef0c0",
   "bali": "33a6ca59",
   "bengaluru": "92672edb",
   "delhi": "1889a5aa",
   "dubai": "a1c41c5a",
+  "france": "fdf3893d",
   "goa": "bbc2f3b2",
   "hyderabad": "a90e4bc2",
   "jaipur": "2a1d5af6",
   "kashmir": "7c05c70e",
   "kolkata": "33fb003c",
+  "malaysia": "0e9c1ff1",
   "maldives": "3e61baf1",
   "mumbai": "46f2196c",
   "singapore": "72ede1e5",
+  "sri-lanka": "786ca664",
   "thailand": "2bf204a5",
   "tirupati": "f8e0d8c9",
+  "uk": "7fdc7ea9",
+  "usa": "1686b50a",
   "vijayawada": "7fbbf111"
 };
 
 /* Photographer credit per slug, for the attribution surface. */
 const DESTINATION_IMAGE_CREDITS = {
+  "australia": {
+    "artist": "DXR",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sydney_Opera_House_and_Harbour_Bridge,_southeast_view_20230224_1.jpg"
+  },
   "bali": {
     "artist": "CEphoto, Uwe Aranas",
     "licence": "CC BY-SA 3.0",
@@ -47,7 +58,7 @@ const DESTINATION_IMAGE_CREDITS = {
     "source": "https://commons.wikimedia.org/wiki/File:Vidhana_Soudha_LE.jpg"
   },
   "delhi": {
-    "artist": "Jakub Ha\u0142un",
+    "artist": "Jakub Hałun",
     "licence": "CC BY-SA 4.0",
     "source": "https://commons.wikimedia.org/wiki/File:20191205_Grobowiec_Humajuna_w_Delhi_1055_6794.jpg"
   },
@@ -55,6 +66,11 @@ const DESTINATION_IMAGE_CREDITS = {
     "artist": "https://pixabay.com/users/bulletrain743-3598825/",
     "licence": "CC0",
     "source": "https://commons.wikimedia.org/wiki/File:Downtown,_Dubai_(36714617205).jpg"
+  },
+  "france": {
+    "artist": "Getfunky Paris",
+    "licence": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Eiffel_Tower_and_Pont_Alexandre_III_at_night.jpg"
   },
   "goa": {
     "artist": "Nico Crisafulli from USA",
@@ -81,6 +97,11 @@ const DESTINATION_IMAGE_CREDITS = {
     "licence": "CC BY-SA 4.0",
     "source": "https://commons.wikimedia.org/wiki/File:Victoria_Memorial_situated_in_Kolkata.jpg"
   },
+  "malaysia": {
+    "artist": "Bruce Poon",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Petronas_twin_towers_at_night.jpg"
+  },
   "maldives": {
     "artist": "Adam Jones from Kelowna, BC, Canada",
     "licence": "CC BY-SA 2.0",
@@ -96,6 +117,11 @@ const DESTINATION_IMAGE_CREDITS = {
     "licence": "CC BY 4.0",
     "source": "https://commons.wikimedia.org/wiki/File:Merlion_(I).jpg"
   },
+  "sri-lanka": {
+    "artist": "Gayomiw",
+    "licence": "CC BY-SA 4.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Sigiriya_Rock_Fortress_View_from_Pidurangala_Rock.jpg"
+  },
   "thailand": {
     "artist": "miketnorton",
     "licence": "CC BY 2.0",
@@ -105,6 +131,16 @@ const DESTINATION_IMAGE_CREDITS = {
     "artist": "Nikhilb239",
     "licence": "CC BY-SA 4.0",
     "source": "https://commons.wikimedia.org/wiki/File:Tirumala_090615.jpg"
+  },
+  "uk": {
+    "artist": "Fuzzypiggy",
+    "licence": "CC BY-SA 3.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Tower_Bridge_at_Dawn.jpg"
+  },
+  "usa": {
+    "artist": "William Warby",
+    "licence": "CC BY 2.0",
+    "source": "https://commons.wikimedia.org/wiki/File:Statue_of_Liberty,_NY.jpg"
   },
   "vijayawada": {
     "artist": "Krishna Chaitanya Velaga",

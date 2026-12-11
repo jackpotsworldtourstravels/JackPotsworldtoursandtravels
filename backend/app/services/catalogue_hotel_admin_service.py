@@ -13,10 +13,9 @@ removed, and pretending otherwise for the rooms that happen never to have been
 sold would make "remove" mean two different things. Disabling is the one
 withdrawal action: the customer site stops offering it, history is untouched.
 
-SUPPLIER-SYNCED HOTELS ARE READ-ONLY WHERE THE SYNC WRITES. A row with
-``source='hotelbeds'`` has its name, description, amenities, location and
-active flag overwritten on every ``hotelbeds_sync_service`` run ("a sync
-refreshes only what it owns"). An admin edit to those columns would look
+SUPPLIER-SYNCED HOTELS ARE READ-ONLY WHERE A SYNC WRITES. A row whose
+``source`` is not ``'seed'`` may have its name, description, amenities,
+location and active flag overwritten by a content sync. An admin edit to those columns would look
 saved and then vanish at the next sync, which is worse than refusing it, so
 they are refused with the reason. Every hotel today is ``source='seed'``.
 
@@ -44,7 +43,7 @@ from app.models_customer import (
 from app.services import catalogue_images
 from app.services.catalogue_common import blank_to_none, clean_list
 
-#: Columns ``hotelbeds_sync_service._upsert`` writes on every run.
+#: Columns a supplier content sync would write on every run.
 SYNC_OWNED = frozenset({
     "name", "description", "star_rating", "location", "address", "city",
     "amenities", "images", "destination_id", "location_id", "is_active",

@@ -45,14 +45,24 @@ const JWHeader = (function () {
     { href: '/flights',         label: 'Flights' },
     { href: '/hotels',          label: 'Hotels' },
     { href: '/packages',        label: 'Tour Packages' },
-    { href: '/gaming-packages', label: 'Gaming Tour Packages' },
+    // Gaming Tour Packages are disabled (Stage 1A fail-closed). The nav link is
+    // removed from the public header; the page redirects and the backend API
+    // returns 404. Restore this entry only when Gaming is explicitly re-enabled.
     { href: '/#jwFContact', label: 'Contact' },
   ];
   /* The drawer's second list: doors that are not in the bar. The
      partner link carries .jw-hdr__partner-link so it hides with the bar's
      Partners button once anybody is signed in (jw-system.css). */
   const SECONDARY = [
-    { href: 'partner-login.html',   label: 'Partner sign in', cls: 'jw-hdr__partner-link' },
+    { href: '/villas', label: 'Villas & Homestays' },
+    { href: '/trains', label: 'Trains' },
+    { href: '/buses', label: 'Buses' },
+    { href: '/cabs', label: 'Cabs' },
+    { href: '/activities', label: 'Tours & Attractions' },
+    { href: '/visa', label: 'Visa' },
+    { href: '/forex', label: 'Forex Card & Currency' },
+    { href: '/insurance', label: 'Travel Insurance' },
+    { href: 'partner-login.html', label: 'Partner sign in', cls: 'jw-hdr__partner-link' },
   ];
 
   const I = {
@@ -79,7 +89,7 @@ const JWHeader = (function () {
       +   '<nav class="jw-hdr__nav navlinks" aria-label="Primary">' + bar + '<span class="jw-hdr__ind" aria-hidden="true"></span></nav>'
       +   '<div class="jw-hdr__actions">'
       +     '<button type="button" class="jw-hdr__icon jw-hdr__acct" data-nav-acct="notifications" aria-label="Notifications" data-ds-tip="Notifications">' + svg('bell') + '</button>'
-      +     '<a class="jw-hdr__partner" href="partner-login.html">' + svg('partner') + '<span>Partners</span></a>'
+      +     '<a class="jw-hdr__partner" href="partner-login.html">' + svg('partner') + '<span>My Partner</span></a>'
       +     '<div class="pm-slot" id="shellAuth" data-profile-menu></div>'
       +     '<button type="button" class="jw-hdr__burger" aria-label="Open menu" aria-expanded="false" aria-controls="jwDrawer"><span></span><span></span></button>'
       +   '</div>'

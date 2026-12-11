@@ -27,15 +27,20 @@ from app.routers import (
     change_requests,
     customer_account,
     admin_cancellations,
+    admin_b2c_dashboard,
     admin_b2c_reports,
+    admin_cab,
     admin_catalogue,
     admin_catalogue_destinations,
     admin_catalogue_hotels,
     admin_catalogue_packages,
     admin_communication,
+    admin_coupons,
     admin_customer_bookings,
+    admin_pricing,
     admin_reconciliation,
     admin_reviews,
+    admin_services,
     admin_user_activity,
     b2c_audit,
     customer_admin,
@@ -43,6 +48,7 @@ from app.routers import (
     customer_assistant,
     customer_auth,
     customer_bookings,
+    customer_cab_bookings,
     eticket,
     customer_chat,
     customer_destinations,
@@ -77,7 +83,9 @@ from app.routers import (
     support_tickets,
     tickets,
     tour_package_enquiries,
+    insurance,
     payment_admin,
+    visa,
     wallet,
 )
 from app.services import activity_service, booking_completion_service, user_service
@@ -179,7 +187,7 @@ _SECURITY_HEADERS = {
     # Chart.js, pinned with SRI), Google Identity Services, Razorpay Checkout and
     # Google Fonts. Tightening script-src to nonces means moving those inline
     # blocks into files first. Images and media allow any https host because
-    # catalogue photos come from Wikimedia, Unsplash, Hotelbeds and others.
+    # catalogue photos come from Wikimedia, Unsplash and others.
     "Content-Security-Policy": "; ".join([
         "default-src 'self'",
         "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://checkout.razorpay.com",
@@ -340,6 +348,11 @@ app.include_router(gaming_tour_enquiries.router)
 # (migration 0091). Same public, no-merchant shape as Gaming Tour above; no
 # Admin queue yet — see models_v2.TourPackageEnquiry.
 app.include_router(tour_package_enquiries.router)
+# Visa Service (migration 0106) — manual enquiry desk: public /api/visa/* and the
+# b2c.visa.view/manage admin queue. No visa API is called; see app.routers.visa.
+app.include_router(visa.router)
+# Travel Insurance — website checkout and the admin desk (migration 0107).
+app.include_router(insurance.router)
 # Group booking passenger manifests. Alongside enquiries because it is the same
 # workflow's upload step — it grants no new permission code, reusing
 # ticket.request/ticket.view exactly as the booking routes do.
@@ -413,6 +426,14 @@ app.include_router(customer_cancellations.router)
 app.include_router(admin_reconciliation.router)
 # B2C Reviews & Ratings (Phase 6): moderation, admin reply, rating analytics.
 app.include_router(admin_reviews.router)
+app.include_router(admin_coupons.router)
+app.include_router(admin_pricing.router)
+# Cab Booking admin desk (Cab Stage 3): bookings, assignment, fleet, suppliers,
+# cab rate card. Refunds stay on the shared cancellation desk.
+app.include_router(admin_cab.router)
+# B2C Service Management (Phase 1): the customer-facing service registry —
+# enable/disable, nav + home visibility, order, maintenance, provider status.
+app.include_router(admin_services.router)
 # B2C Communication + User Activity (Phase 7): read-only records over the
 # customer notification, ticket, chat, audit-log and session tables.
 app.include_router(admin_communication.router)
@@ -421,6 +442,7 @@ app.include_router(b2c_audit.router)
 # B2C Reports + Analytics (Phase 8): exports and SQL-reproducible figures.
 app.include_router(admin_b2c_reports.router)
 app.include_router(admin_b2c_reports.analytics_router)
+app.include_router(admin_b2c_dashboard.router)
 # B2C Catalogue Management (Phase 5): flights supplier status, hotels, tour
 # packages, destinations. Gated on catalog.manage (admin only).
 app.include_router(admin_catalogue.router)
@@ -486,6 +508,9 @@ app.include_router(customer_hotel_bookings.router)
 # the catalogue routes (`/packages`, `/packages/{id}`, `/packages/departures`,
 # `/packages/addons`) are public for the same reason the hotel ones are.
 app.include_router(customer_package_bookings.router)
+# Cab bookings (Stage 2): its own tables and reference series (JPC######) —
+# see migration 0110. Search/quote are public; bookings need a customer session.
+app.include_router(customer_cab_bookings.router)
 # The landing page's contact form. Deliberately last and unauthenticated —
 # see routers/public.py.
 app.include_router(public.router)
@@ -549,11 +574,16 @@ async def _completion_loop() -> None:
 
 
 def _run_completion_sweep() -> None:
+    # Give this background execution a unique run id so any audit/log row it
+    # writes correlates to the run (D5). Reset in finally — even on failure —
+    # so the id never bleeds into the next tick or another thread's context.
+    activity_service.bind_request(activity_service.new_run_meta("booking-completion-sweep"))
     db = SessionLocal()
     try:
         booking_completion_service.sweep_once_locked(db)
     finally:
         db.close()
+        activity_service.bind_request(None)
 
 
 # ---------------------------------------------------------------------------
@@ -588,6 +618,10 @@ async def _payment_sweep_loop() -> None:
 def _run_payment_sweep() -> None:
     from app.services import payment_verification_service as verification
 
+    # One run id for the whole payment+refund-reconciliation execution, so the
+    # refund.reconcile_finalize audit rows it produces share it (D5). Reset in
+    # finally, including on failure, to keep the worker thread's context clean.
+    activity_service.bind_request(activity_service.new_run_meta("payment-sweep"))
     db = SessionLocal()
     try:
         tally = verification.process_deferred_events(
@@ -622,6 +656,65 @@ def _run_payment_sweep() -> None:
                 logger.exception("Refund reconciliation sweep failed; will retry next tick.")
     finally:
         db.close()
+        activity_service.bind_request(None)
+
+
+# ---------------------------------------------------------------------------
+# The booking-confirmation outbox sweep (Phase 2 Bug 1).
+#
+# A confirmed booking queues its confirmation email/SMS in the same transaction
+# that confirms it; this loop sends the queued rows. Same shape as the two
+# sweeps above — sleep first, never let a bad tick kill the loop, do the
+# blocking SQLAlchemy/SMTP work on a worker thread — and deliberately its own
+# loop so a mail fault never costs the completion or payment sweeps.
+# ---------------------------------------------------------------------------
+_confirmation_outbox_task: "asyncio.Task | None" = None
+
+
+async def _confirmation_outbox_loop() -> None:
+    interval = max(60, settings.booking_confirmation_sweep_interval_minutes * 60)
+    while True:
+        await asyncio.sleep(interval)
+        try:
+            await asyncio.to_thread(_run_confirmation_outbox)
+        except asyncio.CancelledError:
+            raise
+        except Exception:
+            logger.exception("Booking-confirmation outbox sweep failed; will retry next tick.")
+
+
+def _run_confirmation_outbox() -> None:
+    from app.services import booking_confirmation_service
+
+    activity_service.bind_request(activity_service.new_run_meta("booking-confirmation-outbox"))
+    db = SessionLocal()
+    try:
+        tally = booking_confirmation_service.process_pending(db)
+        # Only speak when there was something to do, like the payment sweep —
+        # a line every minute saying "0" is how a log stops being read.
+        if tally.get("seen"):
+            logger.info("Booking-confirmation outbox sweep: %s", tally)
+    finally:
+        db.close()
+        activity_service.bind_request(None)
+
+
+@app.on_event("startup")
+def log_b2c_audit_readiness() -> None:
+    """Announce whether the B2C admin audit store is usable (Stage 3 M0).
+
+    Log-only — does NOT block startup. When not ready, the audited B2C admin
+    operations fail closed with 503 (readiness gate) until migration 0095 is
+    applied; unaudited reads and all B2B functionality are unaffected."""
+    from app.database.session import engine
+    from app.services import b2c_admin_readiness
+    if b2c_admin_readiness.is_ready(engine):
+        logger.info("B2C admin audit store ready (customer_admin_audit_logs present and compatible).")
+    else:
+        logger.warning(
+            "B2C admin audit store NOT ready: %s — audited B2C admin operations will return 503 "
+            "until migration 0095 is applied.", b2c_admin_readiness.reason(engine),
+        )
 
 
 @app.on_event("startup")
@@ -714,6 +807,32 @@ async def start_payment_sweep() -> None:
     )
 
 
+@app.on_event("startup")
+async def start_confirmation_outbox() -> None:
+    global _confirmation_outbox_task
+    if not (settings.booking_confirmation_enabled and settings.booking_confirmation_sweep_enabled):
+        logger.info("The booking-confirmation outbox sweep is disabled by configuration.")
+        return
+    _confirmation_outbox_task = asyncio.create_task(_confirmation_outbox_loop())
+    logger.info(
+        "Booking-confirmation outbox sweep is on: every %d minute(s), up to %d message(s) a pass.",
+        settings.booking_confirmation_sweep_interval_minutes, settings.booking_confirmation_batch_size,
+    )
+
+
+@app.on_event("shutdown")
+async def stop_confirmation_outbox() -> None:
+    global _confirmation_outbox_task
+    if _confirmation_outbox_task is None:
+        return
+    _confirmation_outbox_task.cancel()
+    try:
+        await _confirmation_outbox_task
+    except (asyncio.CancelledError, Exception):         # noqa: BLE001
+        pass
+    _confirmation_outbox_task = None
+
+
 @app.on_event("shutdown")
 async def stop_payment_sweep() -> None:
     global _payment_sweep_task
@@ -799,6 +918,8 @@ mimetypes.add_type("image/webp", ".webp")
 LEGACY_HTML_REDIRECTS = (
     "index", "flights", "hotels", "packages", "gaming-packages", "destinations",
     "activities", "visa", "cruises", "about", "contact-us", "faqs",
+    # Phase 1 marketplace service pages — clean URL served, .html → clean 301.
+    "villas", "trains", "buses", "cabs", "forex", "insurance",
     "customer-support", "payment-security", "privacy-policy",
     "terms-and-conditions", "cancellation-refund-policy", "image-credits",
     "cookie-policy", "disclaimer", "my-bookings", "login", "register",

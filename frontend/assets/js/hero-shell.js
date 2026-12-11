@@ -73,7 +73,7 @@ const HeroShell = (function () {
     { href: '/flights', label: 'Flights', icon: 'flights' },
     { href: '/hotels', label: 'Hotels', icon: 'hotels' },
     { href: '/packages', label: 'Tour Packages', icon: 'packages' },
-    { href: '/gaming-packages', label: 'Gaming Packages', icon: 'gaming' },
+    /* Gaming Packages removed from nav — disabled business scope (fail-closed). */
     /* CONTACT, AND IT GOES TO THE FOOTER. It was "More", pointing at
        index.html#contact — the "Get in touch" FORM halfway down the landing
        page. Two things were wrong with that: "More" promised a menu of
@@ -652,8 +652,9 @@ const HeroShell = (function () {
         /* THE HERO STAYS WHOLE. The headline, the route and the card are one scene, and the card
            opens inside it — so the visitor is taken to the scene (BookingCard.revealHero: the headline
            just under the header, the card below it), not to the card alone with the headline scrolled
-           out of sight. A page without the cinematic hero keeps the plain scroll to the card. */
-        if (document.querySelector('.cine-hero') && BookingCard.revealHero) {
+           out of sight. The Signature landing hero (.sg-hero) is the same kind of scene. A page without
+           either hero keeps the plain scroll to the card. */
+        if (document.querySelector('.cine-hero, .sg-hero') && BookingCard.revealHero) {
           requestAnimationFrame(() => BookingCard.revealHero(card));
         } else {
           card.scrollIntoView({ behavior: 'smooth', block: 'center' });

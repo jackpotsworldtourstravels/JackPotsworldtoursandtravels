@@ -19,7 +19,13 @@
 <title>Gaming Tour Enquiry — JackPots World Tours &amp; Travels</title>
 <meta name="description" content="Tell us your casino tour preferences and travel dates — JackPots World Tours &amp; Travels will call you back with a quote.">
 <link rel="canonical" href="https://jackpotsworldtours.com/gaming-packages">
-<meta name="robots" content="index, follow">
+<meta name="robots" content="noindex, nofollow">
+<!-- STAGE 1A: Gaming Tour Packages are DISABLED until explicitly authorized.
+     This page is hidden from the public site (removed from the header nav and
+     sitemap, marked noindex) and the enquiry API returns 404. Visitors who
+     reach this URL directly are redirected to the home page. Re-enabling Gaming
+     means reverting this block together with the backend flag. -->
+<script>window.location.replace('/');</script>
 <meta property="og:type" content="website">
 <meta property="og:site_name" content="JackPots World Tours &amp; Travels">
 <meta property="og:title" content="Gaming Tour Enquiry — JackPots World Tours &amp; Travels">
@@ -54,7 +60,7 @@
      reads from this stylesheet; the search grid it used to draw is gone. -->
 <link rel="stylesheet" href="assets/css/travel-explore.css?v=bf6c77c5cb">
 <link rel="stylesheet" href="assets/css/gaming-enquiry.css?v=b43662ac41">
-<link rel="stylesheet" href="assets/css/account-center.css?v=c41ca18758">
+<link rel="stylesheet" href="assets/css/account-center.css?v=637c834af5">
 <link rel="stylesheet" href="assets/css/booking.css?v=a48fa3276d">
 <!-- The profile chip + dropdown, shared by every page with a header. -->
 <link rel="stylesheet" href="assets/css/profile-menu.css?v=3442d0b80a">
@@ -72,17 +78,17 @@
 <!-- The airport table + its autocomplete widget, for From/To Airport. -->
 <script src="assets/js/airports.js?v=6b21849001"></script>
 <script src="assets/js/search-widgets.js?v=640796fd5b"></script>
-<script src="assets/js/site-footer.js?v=5c92f1bd90"></script>
-<script src="assets/js/hero-shell.js?v=1ccaf39bd9"></script>
+<script src="assets/js/site-footer.js?v=d6c173c43e"></script>
+<script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <!-- THE DESIGN SYSTEM, last in <head>: its token bridge repoints the older
      palettes this page's own sheets declare (including the --sp-* tokens
      booking.css and travel-explore.css read — see jw-system.css's own
      header), and its components (.ds-*) are the site's one visual language.
      jw-system.js is small and runs first so the reveal pre-states are set
      before the first paint. -->
-<link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
+<link rel="stylesheet" href="assets/css/jw-system.css?v=a22ba55001">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
-<script src="assets/js/jw-header.js?v=ed7dbc61c7"></script>
+<script src="assets/js/jw-header.js?v=5690082753"></script>
 </head>
 <body class="sp-continuation" data-sp-service="packages"
       data-sp-heading="Gaming tour enquiry">
@@ -91,11 +97,12 @@
 <!-- The Account Center, so the profile chip opens it HERE rather than
      navigating to index.html and discarding whatever is in progress. -->
 <script src="https://cdn.jsdelivr.net/npm/axios@1.20.0/dist/axios.min.js" integrity="sha384-mIJWc6qj9ALoBF2yHkNOf0fbGel66+X3UkhYw57p36/PaTyDpO9pvnxrVZ7ZGJfi" crossorigin="anonymous"></script>
-<script src="assets/js/profile-menu.js?v=5fe1e3ab7b"></script>
+<script src="assets/js/profile-menu.js?v=63cfa898e2"></script>
 <script src="assets/js/notification-bell.js?v=e10ed027c4"></script>
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
-<script src="assets/js/live-chat.js?v=2842b89c38"></script>
-<script src="assets/js/account-center.js?v=bb4d0e6d8e"></script>
+<script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
+<script src="assets/js/live-chat.js?v=5c1fc26dee"></script>
+<script src="assets/js/account-center.js?v=8d4c9555e0"></script>
 
 <header id="siteHeader"></header>
 <script>HeroShell.mountHeader('/gaming-packages');</script>

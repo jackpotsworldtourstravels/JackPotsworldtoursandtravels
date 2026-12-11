@@ -21,8 +21,10 @@ from sqlalchemy.orm import Session
 import logging
 
 from app.auth.customer_deps import get_current_customer
+from app.auth.rate_limit import limiter
+from app.services import booking_confirmation_service
 from app.database.session import get_db
-from app.models_customer import Customer
+from app.models_customer import Customer, CustomerBookingStatus
 from app.schemas.customer_hotel_booking import (
     HotelCheckoutRequest,
     HotelCheckoutResponse,
@@ -43,6 +45,14 @@ from app.services import payment_verification_hotel_service as verify_hotel
 from app.services import payments as payment_providers
 from app.services import customer_hotel_catalog_service as catalog
 from app.services import customer_hotel_pricing_service as pricing
+from app.services import service_registry_service as registry
+from app.services import hotel_supplier_service as hotel_supplier
+from app.integrations.tbo.exceptions import (
+    TBOAPIError,
+    TBONotConfigured,
+    TBOTimeout,
+    TBOTransportError,
+)
 
 router = APIRouter(prefix="/api/customer", tags=["customer-hotel-bookings"])
 
@@ -54,6 +64,7 @@ logger = logging.getLogger(__name__)
 # ---------------------------------------------------------------------------
 @router.get(
     "/hotels",
+    dependencies=[Depends(registry.require_service_available("hotels"))],
     response_model=list[HotelSearchResult],
     summary="Hotel Results",
     description=(
@@ -64,6 +75,46 @@ logger = logging.getLogger(__name__)
 )
 def list_hotels(db: Session = Depends(get_db)):
     return catalog.list_hotels(db)
+
+
+@router.get(
+    "/hotels/search",
+    dependencies=[Depends(registry.require_service_available("hotels"))],
+    summary="Search hotels with the active supplier",
+    description=(
+        "Public. Returns ``{provider, currency, results}`` where ``results`` are rows in the "
+        "SAME shape as ``/hotels`` (the shape ``normaliseHotel()`` reads), so a supplier result "
+        "renders through the same grid/card path as a catalogue property.\n\n"
+        "With ``HOTEL_SUPPLIER=catalogue`` (the default) this serves the database catalogue — "
+        "identical rows to ``/hotels`` — so nothing the live site shows changes. With "
+        "``HOTEL_SUPPLIER=mock`` it returns a deterministic supplier-shaped set for the destination "
+        "(clearly marked ``provider=mock``). With ``HOTEL_SUPPLIER=tbo`` it runs the live adapter. "
+        "Query params: ``destination`` (city), ``check_in``/``check_out`` (YYYY-MM-DD), ``adults``, "
+        "``children``, ``rooms``."
+    ),
+)
+def search_hotels(request: Request, db: Session = Depends(get_db)):
+    """Thin HTTP wrapper over ``hotel_supplier_service.search_site_hotels``.
+
+    The catalogue branch is served here (it needs the DB session); mock/TBO are
+    delegated to the service, whose failure modes are mapped onto HTTP — a
+    missing credential is a 503, a supplier refusal a 502, a timeout a 504.
+    """
+    if hotel_supplier.active_provider() == hotel_supplier.CATALOGUE:
+        rows = catalog.list_hotels(db)
+        results = [HotelSearchResult.model_validate(r).model_dump() for r in rows]
+        return {"provider": hotel_supplier.CATALOGUE, "currency": "INR", "results": results}
+    params = dict(request.query_params)
+    try:
+        return hotel_supplier.search_site_hotels(params)
+    except TBONotConfigured as exc:
+        raise HTTPException(status.HTTP_503_SERVICE_UNAVAILABLE, str(exc))
+    except ValueError as exc:
+        raise HTTPException(status.HTTP_400_BAD_REQUEST, str(exc))
+    except TBOTimeout as exc:
+        raise HTTPException(status.HTTP_504_GATEWAY_TIMEOUT, str(exc))
+    except (TBOAPIError, TBOTransportError) as exc:
+        raise HTTPException(status.HTTP_502_BAD_GATEWAY, str(exc))
 
 
 @router.get(
@@ -110,16 +161,28 @@ def get_hotel_rooms(hotel: int = Query(..., description="The hotel's id."), db: 
 
 @router.get(
     "/hotels/{hotel_id}",
-    response_model=HotelDetail,
     summary="Hotel Details",
-    description="Public. Images, description, amenities, policies and every room option.",
+    description=(
+        "Public. Images, description, amenities, policies and every room option. "
+        "Accepts a numeric catalogue ID or a supplier ID (e.g. ``mock:AMOCK-12345-1``)."
+    ),
     responses={404: {"description": "No such hotel."}},
 )
-def get_hotel(hotel_id: int, db: Session = Depends(get_db)):
-    hotel = catalog.get_hotel(db, hotel_id)
+def get_hotel(hotel_id: str, request: Request, db: Session = Depends(get_db)):
+    if hotel_supplier.active_provider() != hotel_supplier.CATALOGUE:
+        params = dict(request.query_params)
+        detail = hotel_supplier.get_hotel_detail(hotel_id, params)
+        if detail is not None:
+            return detail
+
+    try:
+        cat_id = int(hotel_id)
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
+    hotel = catalog.get_hotel(db, cat_id)
     if hotel is None:
         raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Hotel not found.")
-    return hotel
+    return HotelDetail.model_validate(hotel).model_dump()
 
 
 # ---------------------------------------------------------------------------
@@ -156,6 +219,7 @@ def quote_hotel_booking(payload: HotelQuoteRequest, db: Session = Depends(get_db
 # ---------------------------------------------------------------------------
 @router.post(
     "/hotel-bookings",
+    dependencies=[Depends(registry.require_service_available("hotels"))],
     response_model=HotelBookingResponse,
     status_code=status.HTTP_201_CREATED,
     summary="Create a hotel booking",
@@ -509,3 +573,40 @@ def reconcile_hotel_payment(
             else None
         ),
     )
+
+
+@router.post(
+    "/hotel-bookings/{booking_ref}/resend-confirmation",
+    summary="Resend my hotel booking confirmation (email/SMS)",
+    description=(
+        "Requires a customer session. Re-queues the confirmation for a hotel booking the caller "
+        "OWNS and that is confirmed; the best-effort sweep delivers it. Rate-limited. 404 for a "
+        "reference that is not this customer's; 409 if the booking is not confirmed yet."
+    ),
+    responses={404: {"description": "Booking not found."},
+               409: {"description": "Booking is not confirmed."}},
+)
+@limiter.limit("5/hour")
+def resend_hotel_confirmation(
+    request: Request,
+    booking_ref: str,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+):
+    booking = bookings.get_owned(db, customer, booking_ref)
+    if booking is None:
+        raise HTTPException(status_code=status.HTTP_404_NOT_FOUND, detail="Booking not found.")
+    if booking.status not in (CustomerBookingStatus.CONFIRMED.value, CustomerBookingStatus.COMPLETED.value):
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT,
+            detail="This booking is not confirmed yet, so there is no confirmation to resend.",
+        )
+    rows = booking_confirmation_service.resend(db, booking, "hotel")
+    customer_audit_service.log(
+        db, customer, "Booking confirmation resend requested", module="Bookings",
+        description=f"{booking.booking_ref} confirmation re-queued ({len(rows)} channel(s))",
+        meta=activity_service.request_context(request),
+    )
+    db.commit()
+    return {"booking_ref": booking.booking_ref, "queued": len(rows),
+            "channels": sorted({r.channel for r in rows})}

@@ -71,12 +71,10 @@ def main() -> int:
     p.add_argument("--merchant-id", type=int, default=None)
     p.add_argument(
         "--permissions", default=None,
-        help=(
-            "Comma-separated EXPLICIT permission codes to grant the new account "
-            "(e.g. b2c.customers.view). The Stage-1B b2c.* scopes live in no role "
-            "default, so a B2C-admin dev/test account must be granted them explicitly "
-            "to pass require_scope — role alone is not enough."
-        ),
+        help="Comma-separated EXTRA permission codes to grant explicitly on the "
+             "user row (platform staff only), e.g. 'b2c.customers.view'. These are "
+             "the grant-only scopes that role defaults do not confer (the B2C desks). "
+             "Codes are validated against the known set; an unknown code aborts.",
     )
     p.add_argument("--i-know-this-is-not-local", action="store_true")
     args = p.parse_args()
@@ -102,6 +100,10 @@ def main() -> int:
         return 2
     if is_staff and (args.merchant_id or args.merchant_role):
         print("refusing: platform staff belong to no merchant.", file=sys.stderr)
+        return 2
+    extra_permissions = [c.strip() for c in (args.permissions or "").split(",") if c.strip()]
+    if extra_permissions and not is_staff:
+        print("refusing: --permissions is for platform staff (admin/manager) only.", file=sys.stderr)
         return 2
 
     db = SessionLocal()
@@ -138,17 +140,25 @@ def main() -> int:
                 password=password,
             )
 
-        # Explicit per-user grants (e.g. the Stage-1B b2c.* scopes that no role
-        # default carries). Merged with anything create_* already set, de-duped.
-        if args.permissions:
-            codes = [code.strip() for code in args.permissions.split(",") if code.strip()]
-            if codes:
-                user.permissions = sorted(set(user.permissions or []) | set(codes))
-                db.commit()
+        if extra_permissions:
+            # Grant the explicit scopes through the SAME audited service the admin
+            # Role & Permission screen uses (validates codes, logs the change). This
+            # is how a B2C-capable admin is provisioned: the B2C desks are grant-only
+            # (require_scope), so a role default never confers them.
+            from fastapi import HTTPException
+            try:
+                account_service.set_admin_extra_permissions(
+                    db, actor, user.user_id, extra_permissions
+                )
+            except HTTPException as exc:
+                print(f"refusing: {exc.detail}", file=sys.stderr)
+                return 2
 
         print(f"created  {user.email}")
         print(f"  role         {user.role.value}"
               + (f" / {user.merchant_role.value}" if user.merchant_role else ""))
+        if extra_permissions:
+            print(f"  permissions  {', '.join(extra_permissions)}")
         print(f"  merchant_id  {user.merchant_id}")
         if args.permissions:
             print(f"  permissions  {', '.join(user.permissions or []) or '(none)'}")

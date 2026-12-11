@@ -1,10 +1,13 @@
 """Live Support, agent side — ``/api/admin/chat/*`` (CR-9, slice 4).
 
-The customer side is scoped by the caller's own id; this side is not, and cannot
-be: an agent's whole job is reading other people's conversations. So the gate is
-``Depends(get_current_b2c_admin)`` on every route, and the queue is deliberately
-visible to any admin rather than only to the assignee — a chat nobody can see is
-a chat nobody answers when its owner goes home.
+The customer side is scoped by the caller's own id. This side (Phase 13, owner
+decisions D7-D9, C4, C8) is gated by ``get_current_b2c_admin`` — an ACTIVE super
+admin or an admin holding ``b2c.chat.manage`` — and then per conversation by
+``chat_access``: the ASSIGNED agent reads and writes; a SUPER ADMIN may read and
+write any conversation (supervision), audited when it is not theirs; any other
+agent may only claim an unassigned conversation, seeing just the customer's name
+in the queue until it is theirs. A chat whose owner has gone home is handed on by
+a super admin (transfer) — not read by whoever happens to be signed in.
 
 WHAT MAKES THIS DIFFERENT FROM A TICKET QUEUE
 Nothing here creates anything. There is no "open a case" endpoint, because the
@@ -22,7 +25,7 @@ from fastapi import (
     WebSocket, status,
 )
 from pydantic import BaseModel, Field
-from sqlalchemy import or_, select, union_all
+from sqlalchemy import and_, or_, select, union_all
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_admin
@@ -33,6 +36,7 @@ from app.database.session import get_db
 from app.models_customer import (
     Customer,
     CustomerBooking,
+    CustomerChatMessage,
     CustomerConversation,
     CustomerHotelBooking,
     CustomerPackageBooking,
@@ -44,6 +48,7 @@ from app.schemas.customer_chat import (
     ChatMessageResponse,
 )
 from app.services import call_signaling
+from app.services import chat_access
 from app.services import chat_attachments as attachments
 from app.services import chat_context_service
 from app.services import customer_call_service as call_service
@@ -58,24 +63,78 @@ router = APIRouter(prefix="/api/admin/chat", tags=["admin-chat"])
 
 
 def get_current_b2c_admin(admin: User = Depends(get_current_admin)) -> User:
-    """A B2C SUPPORT administrator (Stage 1 closure).
+    """A live-chat AGENT: an active super admin or an admin holding
+    ``b2c.chat.manage`` explicitly (Phase 13, F-12a).
 
-    Keeps the existing admin role gate (``get_current_admin``) and adds the B2C
-    environment boundary: the caller must be a super admin or hold an explicit
-    ``b2c.*`` scope. A role-default B2B administrator with no such scope is
-    refused here, which — because the agent WebSocket (`/ws`) admits only a
-    one-time ticket minted by the ``/ws-ticket`` route below (also gated by this
-    dependency) — transitively keeps that admin off the live-chat/WiFi-calling
-    socket WITHOUT touching the socket handshake, ticket broker, heartbeat,
-    call signalling, transfer or reconnection logic.
+    Until Phase 13 ANY ``b2c.*`` scope opened the console, so an admin granted
+    only ``b2c.customers.view`` could mint an agent ticket and read every
+    conversation. The rule now lives in ``chat_access.is_eligible`` — the same
+    one auto-assignment, transfers, the agent list and call routing use. The
+    agent WebSocket admits only a ticket minted by ``/ws-ticket`` (gated here),
+    and re-checks the rule on every frame (``chat_gateway.AgentConnection``).
+    A refusal is written to the B2C audit trail (metadata only).
     """
-    is_super = admin.role is UserRole.SUPER_ADMIN
-    if not (is_super or (set(admin.permissions or []) & B2C_SCOPES)):
+    if not chat_access.is_eligible(admin):
+        b2c_audit.record_independently(
+            admin=admin, action="chat.access", outcome=AdminAuditOutcome.DENIED,
+            entity_type="chat_console", reason="missing b2c.chat.manage",
+        )
         raise HTTPException(
             status_code=status.HTTP_403_FORBIDDEN,
-            detail="B2C support access required",
+            detail="Live chat access requires b2c.chat.manage",
         )
     return admin
+
+
+def _open(db: Session, conversation_id: int, admin: User, *, write: bool, action: str):
+    """Load a conversation the caller may read (``write=False``) or act on.
+
+    Returns ``(conversation, level)`` where level is ``chat_access.OWNER`` or
+    ``chat_access.SUPERVISOR``. Refusals are audited and returned as 403 (read)
+    or 409 (write: "claim it first" / "assigned to somebody else")."""
+    try:
+        conversation = chat.get_for_admin(db, conversation_id)
+    except chat.ChatNotFound:
+        raise _not_found()
+    try:
+        level = chat_access.require(conversation, admin, write=write)
+    except chat_access.ChatAccessDenied as exc:
+        b2c_audit.record_independently(
+            admin=admin, action=f"chat.{action}", outcome=AdminAuditOutcome.DENIED,
+            entity_type="customer_conversation", entity_id=conversation_id,
+            reason="not the assigned agent",
+        )
+        raise HTTPException(
+            status_code=status.HTTP_409_CONFLICT if exc.write else status.HTTP_403_FORBIDDEN,
+            detail=str(exc),
+        )
+    return conversation, level
+
+
+def _audit_supervision(db: Session, admin: User, conversation, level: str, action: str, **new) -> None:
+    """A super admin acting on a conversation not assigned to them (C4/D7) is
+    recorded in the caller's transaction, so the write and its audit commit
+    together. Never the message text."""
+    if level != chat_access.SUPERVISOR:
+        return
+    b2c_audit.record_in_session(
+        db, admin=admin, action=f"chat.{action}_supervisor", outcome=AdminAuditOutcome.SUCCESS,
+        entity_type="customer_conversation", entity_id=conversation.conversation_id,
+        new={"assigned_admin_id": conversation.assigned_admin_id, **new},
+    )
+
+
+def _audit_supervised_read(admin: User, conversation, level: str, what: str) -> None:
+    """Durable (fail-closed) record of a super admin READING a conversation not
+    assigned to them — written before the content is returned."""
+    if level != chat_access.SUPERVISOR:
+        return
+    b2c_audit.record_independently(
+        required=True,
+        admin=admin, action="chat.supervise_read", outcome=AdminAuditOutcome.SUCCESS,
+        entity_type="customer_conversation", entity_id=conversation.conversation_id,
+        new={"what": what, "assigned_admin_id": conversation.assigned_admin_id},
+    )
 
 
 # ---------------------------------------------------------------------------
@@ -120,17 +179,20 @@ class StatusRequest(BaseModel):
     status: str = Field(pattern="^(active|resolved|closed)$")
 
 
-def _row(conversation: CustomerConversation, customer: Customer | None) -> QueueRow:
+def _row(conversation: CustomerConversation, customer: Customer | None, *, masked: bool = False) -> QueueRow:
+    """One queue row. ``masked`` (C8): an ordinary agent looking at a conversation
+    nobody has claimed sees the customer's NAME only — no email, mobile or
+    message preview until the conversation is assigned to them."""
     return QueueRow(
         conversation_id=conversation.conversation_id,
         customer_id=conversation.customer_id,
         customer_name=customer.full_name if customer else None,
-        customer_email=customer.email if customer else None,
-        customer_mobile=customer.mobile if customer else None,
+        customer_email=None if masked else (customer.email if customer else None),
+        customer_mobile=None if masked else (customer.mobile if customer else None),
         status=conversation.status,
         assigned_admin_id=conversation.assigned_admin_id,
         assigned_admin_name=conversation.assigned_admin_name,
-        last_message=conversation.last_message,
+        last_message=None if masked else conversation.last_message,
         last_message_at=(
             conversation.last_message_at.isoformat()
             if conversation.last_message_at else None
@@ -201,14 +263,22 @@ def queue(
         select(CustomerConversation, Customer)
         .join(Customer, Customer.customer_id == CustomerConversation.customer_id)
     )
+    supervisor = chat_access.is_super(admin)
+    mine_clause = CustomerConversation.assigned_admin_id == admin.user_id
+    unassigned_clause = CustomerConversation.assigned_admin_id.is_(None)
+    # PHASE 13 (D8/C8). An ordinary agent sees conversations assigned to them,
+    # plus the unassigned ones they could claim (name only). A super admin sees
+    # every conversation (supervision, C4).
+    if not supervisor:
+        stmt = stmt.where(or_(mine_clause, unassigned_clause))
     if status_filter:
         stmt = stmt.where(CustomerConversation.status == status_filter)
     if mine:
-        stmt = stmt.where(CustomerConversation.assigned_admin_id == admin.user_id)
+        stmt = stmt.where(mine_clause)
     if q:
         term = q.strip()
-        clauses = [
-            Customer.full_name.ilike(f"%{term}%"),
+        name_clauses = [Customer.full_name.ilike(f"%{term}%")]
+        clauses = name_clauses + [
             Customer.email.ilike(f"%{term}%"),
             Customer.mobile.ilike(f"%{term}%"),
             Customer.customer_code.ilike(f"%{term}%"),
@@ -217,13 +287,23 @@ def queue(
         # given, so it is matched as one as well as as a phone fragment.
         if term.isdigit():
             clauses.append(CustomerConversation.conversation_id == int(term))
+            name_clauses.append(CustomerConversation.conversation_id == int(term))
         # BOOKING REFERENCE. The single most common thing a customer opens with
         # is "about booking JWT12345", and until now the agent had to look that
         # up in another screen to find out whose chat to open. Matched across
         # all three booking products plus the airline PNR, because the customer
         # does not know or care which of our tables their trip lives in.
         clauses.append(CustomerConversation.customer_id.in_(_booking_owners(term)))
-        stmt = stmt.where(or_(*clauses))
+        if supervisor:
+            stmt = stmt.where(or_(*clauses))
+        else:
+            # Unassigned rows are matched on what the agent may see of them
+            # (name, conversation id) — otherwise a search for an email address
+            # would confirm whose chat it is before the agent was assigned it.
+            stmt = stmt.where(or_(
+                and_(mine_clause, or_(*clauses)),
+                and_(unassigned_clause, or_(*name_clauses)),
+            ))
 
     stmt = stmt.order_by(
         CustomerConversation.last_message_at.desc().nullslast(),
@@ -232,7 +312,11 @@ def queue(
     rows = db.execute(stmt.limit(limit).offset(offset)).all()
     return QueueResponse(
         counts=chat.counts_by_status(db),
-        conversations=[_row(conversation, customer) for conversation, customer in rows],
+        conversations=[
+            _row(conversation, customer,
+                 masked=not supervisor and conversation.assigned_admin_id != admin.user_id)
+            for conversation, customer in rows
+        ],
     )
 
 
@@ -248,10 +332,8 @@ def thread(
     admin: User = Depends(get_current_b2c_admin),
     db: Session = Depends(get_db),
 ):
-    try:
-        conversation = chat.get_for_admin(db, conversation_id)
-    except chat.ChatNotFound:
-        raise _not_found()
+    conversation, level = _open(db, conversation_id, admin, write=False, action="read")
+    _audit_supervised_read(admin, conversation, level, "thread")
     customer = db.get(Customer, conversation.customer_id)
     messages = chat.list_messages(
         db, conversation, include_internal=True, before_id=before_id, limit=limit,
@@ -306,20 +388,22 @@ def transfer(
     admin: User = Depends(get_current_b2c_admin),
     db: Session = Depends(get_db),
 ):
-    try:
-        conversation = chat.get_for_admin(db, conversation_id)
-    except chat.ChatNotFound:
-        raise _not_found()
+    conversation, level = _open(db, conversation_id, admin, write=True, action="transfer")
     target = db.get(User, payload.to_admin_id)
-    if target is None:
-        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="No such agent")
+    # X4: only an eligible agent — an ACTIVE super admin or admin holding
+    # b2c.chat.manage. Never a merchant user, a suspended admin, or an admin
+    # who would get a 403 opening the chat they were just handed.
+    if not chat_access.is_eligible(target):
+        raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail="Not an eligible live-chat agent")
+    previous = conversation.assigned_admin_id
     chat.transfer(
         db, conversation, admin_id=target.user_id, admin_name=target.full_name,
     )
     b2c_audit.record_in_session(
         db, admin=admin, action="chat.transfer", outcome=AdminAuditOutcome.SUCCESS,
         entity_type="customer_conversation", entity_id=conversation_id,
-        new={"to_admin_id": target.user_id},
+        previous={"assigned_admin_id": previous},
+        new={"to_admin_id": target.user_id, "as_supervisor": level == chat_access.SUPERVISOR},
     )
     db.commit()
     return _row(conversation, db.get(Customer, conversation.customer_id))
@@ -332,10 +416,8 @@ def set_status(
     admin: User = Depends(get_current_b2c_admin),
     db: Session = Depends(get_db),
 ):
-    try:
-        conversation = chat.get_for_admin(db, conversation_id)
-    except chat.ChatNotFound:
-        raise _not_found()
+    conversation, level = _open(db, conversation_id, admin, write=True, action="set_status")
+    previous = conversation.status
     try:
         chat.set_status(db, conversation, payload.status, actor=admin.full_name)
     except chat.ChatError as exc:
@@ -343,7 +425,8 @@ def set_status(
     b2c_audit.record_in_session(
         db, admin=admin, action="chat.set_status", outcome=AdminAuditOutcome.SUCCESS,
         entity_type="customer_conversation", entity_id=conversation_id,
-        new={"status": payload.status},
+        previous={"status": previous},
+        new={"status": payload.status, "as_supervisor": level == chat_access.SUPERVISOR},
     )
     db.commit()
     return _row(conversation, db.get(Customer, conversation.customer_id))
@@ -370,10 +453,12 @@ async def reply(
     place that knows the envelope, so REST replies and socket replies produce
     identical frames.
     """
-    try:
-        conversation = chat.get_for_admin(db, conversation_id)
-    except chat.ChatNotFound:
-        raise _not_found()
+    # D9: replies AND internal notes need ownership (or a claim first); a super
+    # admin may write into any conversation, audited (D7/C4).
+    conversation, level = _open(
+        db, conversation_id, admin, write=True,
+        action="note" if payload.is_internal else "reply",
+    )
     try:
         message = chat.post_admin_message(
             db, conversation,
@@ -382,6 +467,10 @@ async def reply(
         )
     except chat.ChatError as exc:
         raise HTTPException(status_code=status.HTTP_400_BAD_REQUEST, detail=str(exc))
+    _audit_supervision(
+        db, admin, conversation, level, "note" if payload.is_internal else "reply",
+        message_id=message.message_id, is_internal=payload.is_internal,
+    )
     db.commit()
     await chat_gateway.publish_admin_message(
         conversation_id, message, internal=payload.is_internal,
@@ -390,15 +479,14 @@ async def reply(
 
 
 def _send_attachment_access(conversation_id: int = Path(...), admin: User = Depends(get_current_admin)) -> User:
-    """B2C support gate for the attachment SEND, recording a DENIED audit event
-    (metadata only) when a role-default B2B admin without a b2c scope is refused."""
-    is_super = admin.role is UserRole.SUPER_ADMIN
-    if not (is_super or (set(admin.permissions or []) & B2C_SCOPES)):
+    """Live-chat gate for the attachment SEND (Phase 13: super admin or
+    b2c.chat.manage), recording a DENIED audit event (metadata only) on refusal."""
+    if not chat_access.is_eligible(admin):
         b2c_audit.record_independently(
             admin=admin, action="chat.attachment_send", outcome=AdminAuditOutcome.DENIED,
-            entity_type="customer_conversation", entity_id=conversation_id, reason="missing b2c scope",
+            entity_type="customer_conversation", entity_id=conversation_id, reason="missing b2c.chat.manage",
         )
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "B2C support access required")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Live chat access requires b2c.chat.manage")
     return admin
 
 
@@ -435,6 +523,14 @@ async def send_attachment(
             entity_type="customer_conversation", entity_id=conversation_id, reason="conversation not found",
         )
         raise _not_found()
+    try:
+        level = chat_access.require(conversation, admin, write=True)
+    except chat_access.ChatAccessDenied as exc:
+        b2c_audit.record_independently(
+            admin=admin, action="chat.attachment_send", outcome=AdminAuditOutcome.DENIED,
+            entity_type="customer_conversation", entity_id=conversation_id, reason="not the assigned agent",
+        )
+        raise HTTPException(status.HTTP_409_CONFLICT, str(exc))
     attachments.guard_open(conversation)
     stored = attachments.store(file, conversation_id=conversation_id)
 
@@ -461,6 +557,8 @@ async def send_attachment(
         db, admin=admin, action="chat.attachment_send", outcome=AdminAuditOutcome.SUCCESS,
         entity_type="customer_conversation", entity_id=conversation_id,
         new={"message_type": attachments.message_type_for(stored), "is_internal": is_internal,
+             "as_supervisor": level == chat_access.SUPERVISOR,
+             "assigned_admin_id": conversation.assigned_admin_id,
              "content_type": getattr(stored, "content_type", None),
              "filename": getattr(stored, "original_filename", None)},
     )
@@ -470,16 +568,24 @@ async def send_attachment(
     return body
 
 
+def _attachment_conversation(db: Session, attachment) -> CustomerConversation | None:
+    """The conversation an attachment belongs to. An attachment has no
+    conversation_id of its own — it hangs off a message."""
+    message = db.get(CustomerChatMessage, attachment.message_id)
+    if message is None:
+        return None
+    return db.get(CustomerConversation, message.conversation_id)
+
+
 def _attachment_access(attachment_id: int = Path(...), admin: User = Depends(get_current_admin)) -> User:
-    """B2C support gate for the document download, recording a DENIED audit event
-    (Stage 2) when a role-default B2B admin without a b2c scope is refused."""
-    is_super = admin.role is UserRole.SUPER_ADMIN
-    if not (is_super or (set(admin.permissions or []) & B2C_SCOPES)):
+    """Live-chat gate for the document download (Phase 13: super admin or
+    b2c.chat.manage), recording a DENIED audit event on refusal."""
+    if not chat_access.is_eligible(admin):
         b2c_audit.record_independently(
             admin=admin, action="document.download", outcome=AdminAuditOutcome.DENIED,
-            entity_type="chat_attachment", entity_id=attachment_id, reason="missing b2c scope",
+            entity_type="chat_attachment", entity_id=attachment_id, reason="missing b2c.chat.manage",
         )
-        raise HTTPException(status.HTTP_403_FORBIDDEN, "B2C support access required")
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "Live chat access requires b2c.chat.manage")
     return admin
 
 
@@ -511,6 +617,16 @@ def download_attachment(
             entity_type="chat_attachment", entity_id=attachment_id, reason="attachment not found",
         )
         raise _not_found()
+    # Phase 13 (D8): only the assigned agent or a super admin may open a
+    # conversation's files — the same rule as reading its thread.
+    conversation = _attachment_conversation(db, attachment)
+    conversation_id = conversation.conversation_id if conversation is not None else None
+    if conversation is None or chat_access.access(conversation, admin) is None:
+        b2c_audit.record_independently(
+            admin=admin, action="document.download", outcome=AdminAuditOutcome.DENIED,
+            entity_type="chat_attachment", entity_id=attachment_id, reason="not the assigned agent",
+        )
+        raise HTTPException(status.HTTP_403_FORBIDDEN, "This file belongs to a conversation assigned to another agent.")
     try:
         response = attachments.download(attachment)
     except Exception:
@@ -527,7 +643,8 @@ def download_attachment(
         required=True,
         admin=admin, action="document.download", outcome=AdminAuditOutcome.SUCCESS,
         entity_type="chat_attachment", entity_id=attachment_id,
-        new={"conversation_id": getattr(attachment, "conversation_id", None),
+        new={"conversation_id": conversation_id,
+             "as_supervisor": chat_access.access(conversation, admin) == chat_access.SUPERVISOR,
              "filename": getattr(attachment, "original_filename", None),
              "content_type": getattr(attachment, "content_type", None)},
     )
@@ -541,10 +658,7 @@ def mark_read(
     admin: User = Depends(get_current_b2c_admin),
     db: Session = Depends(get_db),
 ):
-    try:
-        conversation = chat.get_for_admin(db, conversation_id)
-    except chat.ChatNotFound:
-        raise _not_found()
+    conversation, _level = _open(db, conversation_id, admin, write=False, action="mark_read")
     marked = chat.mark_read(
         db, conversation, reader="admin", up_to_message_id=up_to_message_id,
     )
@@ -583,10 +697,8 @@ def conversation_calls(
     `admin_id` to tell the agent's own calls from a colleague's, and this side
     of the wall is where that identifier belongs.
     """
-    try:
-        chat.get_for_admin(db, conversation_id)
-    except chat.ChatNotFound:
-        raise _not_found()
+    conversation, level = _open(db, conversation_id, admin, write=False, action="read")
+    _audit_supervised_read(admin, conversation, level, "calls")
     rows = call_service.history(db, conversation_id, limit=limit, before_id=before_id)
     return CallHistoryResponse(
         calls=[CallResponse.model_validate(c) for c in rows],
@@ -613,31 +725,22 @@ def conversation_context(
 
     Read-only, and derived entirely from tables that already exist.
     """
-    try:
-        conversation = chat.get_for_admin(db, conversation_id)
-    except chat.ChatNotFound:
-        raise _not_found()
+    conversation, level = _open(db, conversation_id, admin, write=False, action="read")
+    _audit_supervised_read(admin, conversation, level, "context")
     return chat_context_service.for_customer(db, conversation.customer_id)
 
 
 @router.get("/agents", summary="Who a chat can be transferred to")
 def agents(admin: User = Depends(get_current_b2c_admin), db: Session = Depends(get_db)):
-    """Every active admin — the set a conversation may be transferred to.
+    """Every eligible agent — the set a conversation may be transferred to.
 
-    Filtered in SQL by `_ADMIN_ROLES`, the SAME tuple `get_current_admin` gates
-    on. Reusing it rather than restating the roles here means the list of people
-    a chat can be handed to cannot drift from the list of people allowed to open
-    one, which is the sort of divergence that ends with a transfer to somebody
-    who then gets a 403.
+    `chat_access.eligible_agents` (Phase 13, X4): ACTIVE super admins and admins
+    holding `b2c.chat.manage`, the SAME rule that opens the console, so a chat
+    cannot be handed to somebody who then gets a 403.
     """
-    from app.auth.deps import _ADMIN_ROLES
-    from app.models_v2 import UserStatus
-
-    rows = db.execute(
-        select(User)
-        .where(User.status == UserStatus.ACTIVE, User.role.in_(_ADMIN_ROLES))
-        .order_by(User.full_name)
-    ).scalars()
+    eligible = {uid for uid, _name, _sup in chat_access.eligible_agents(db)}
+    rows = [u for u in db.execute(select(User).where(User.user_id.in_(eligible))
+                                  .order_by(User.full_name)).scalars()] if eligible else []
     return [
         {
             "admin_id": u.user_id,
