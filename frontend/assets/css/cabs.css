@@ -177,6 +177,8 @@ body.sig.sig-mkt :is(#mktRoot, main) .cb-search .mkt-field :is(input, select) { 
 .cb-cat--premium { background: linear-gradient(135deg,#d9b26f,#a97936); color: #171b22; }
 .cb-cab h3 { margin: 0; color: #151b27; font-size: 17px; }
 .cb-cab h3 small { color: #8a93a1; font-size: 11.5px; font-weight: 600; }
+.cb-tj-tag { display: inline-block; padding: 2px 8px; border-radius: 99px; background: #f6eedf; color: #8a6226 !important;
+  font-size: 9.5px !important; font-weight: 800 !important; letter-spacing: .06em; text-transform: uppercase; vertical-align: middle; }
 .cb-specs { display: flex; flex-wrap: wrap; gap: 8px 16px; margin: 8px 0 10px; color: #151b27; font-size: 12.5px; font-weight: 600; }
 .cb-specs span { display: inline-flex; align-items: center; gap: 6px; }
 .cb-specs svg { color: #a97936; }

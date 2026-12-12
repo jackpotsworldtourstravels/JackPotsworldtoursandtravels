@@ -52,6 +52,7 @@ _TABLES = (
     m.CustomerCabSupplier, m.CustomerCabModel, m.CustomerCabVehicle, m.CustomerCabDriver,
     m.CustomerCabFareRule, m.CustomerCabPricingSettings, m.CustomerCabRentalPackage,
     m.CustomerCabBooking, m.CustomerCabBookingPayment, m.CustomerCabBookingEvent,
+    m.CustomerCabTripJackAttempt,
 )
 
 
@@ -647,3 +648,289 @@ def test_driver_details_appear_only_once_assigned(http):
         s.execute(m.CustomerCabBooking.__table__.update().values(status="driver_assigned"))
         s.commit()
     assert http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_()).json()["driver"]["name"] == "Test Driver"
+
+
+# ---------------------------------------------------------------------------
+# TripJack search/quotes routes — public reads over the second cab supplier.
+# Booking creation for a TripJack-sourced trip is intentionally not wired up
+# yet (see tripjack_cab_booking_lifecycle.py's remediation plan).
+# ---------------------------------------------------------------------------
+def test_cab_options_reports_tripjack_enabled_flag(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "fleet")
+    assert http.get(f"{BASE}/cabs/options").json()["tripjack_enabled"] is False
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    assert http.get(f"{BASE}/cabs/options").json()["tripjack_enabled"] is True
+
+
+def test_tripjack_routes_503_when_supplier_is_fleet(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "fleet")
+    assert http.get(f"{BASE}/cabs/tripjack/locations", params={"q": "hyderabad"}).status_code == 503
+    assert http.post(f"{BASE}/cabs/tripjack/quotes", json={}).status_code == 503
+
+
+def test_tripjack_locations_and_quotes_over_the_mock_supplier(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+
+    places = http.get(f"{BASE}/cabs/tripjack/locations", params={"q": "hyderabad"}).json()
+    assert places and all({"place_id", "label", "name"} <= p.keys() for p in places)
+    origin, destination = places[0], http.get(f"{BASE}/cabs/tripjack/locations", params={"q": "vijayawada"}).json()[0]
+
+    quote_req = {
+        "origin": {"place_id": origin["place_id"], "display_address": origin["label"]},
+        "destination": {"place_id": destination["place_id"], "display_address": destination["label"]},
+        "trip_type": "oneway", "journey_type": "outstation",
+        "pickup_at": _when(days=5), "passengers": 2,
+    }
+    r = http.post(f"{BASE}/cabs/tripjack/quotes", json=quote_req)
+    assert r.status_code == 200, r.text
+    body = r.json()
+    assert body["provider"] == "tripjack"
+    assert body["results"], "the mock supplier should always return at least one vehicle group"
+    first = body["results"][0]
+    assert first["provider"] == "tripjack"
+    assert {"vendor_id", "quotation_id", "quote_child_id"} <= first["quote_key"].keys()
+    assert first["fare"]["total"] > 0
+
+    # No API key, anywhere near the response the browser sees.
+    assert "TRIPJACK_CAB_API_KEY" not in r.text and "api_key" not in r.text.lower()
+
+
+def test_tripjack_quotes_rejects_a_bad_trip_or_journey_type(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    places = http.get(f"{BASE}/cabs/tripjack/locations", params={"q": "hyderabad"}).json()
+    bad = {
+        "origin": {"place_id": places[0]["place_id"], "display_address": places[0]["label"]},
+        "destination": {"place_id": "nowhere", "display_address": "Nowhere"},
+        "trip_type": "return-ish", "journey_type": "outstation",
+        "pickup_at": _when(days=5), "passengers": 2,
+    }
+    assert http.post(f"{BASE}/cabs/tripjack/quotes", json=bad).status_code == 422
+
+
+# ---------------------------------------------------------------------------
+# TripJack booking creation — the customer's side only (a local `pending`
+# row). The vendor itself is booked later, by an admin action, through the
+# state machine in tripjack_cab_booking_lifecycle.py — never from here.
+# ---------------------------------------------------------------------------
+def _tj_quote(http, who="a"):
+    """Search -> quotes -> the first vehicle group's selection fields, the
+    same three-step flow the review screen performs."""
+    origin = http.get(f"{BASE}/cabs/tripjack/locations", params={"q": "hyderabad"},
+                      headers=http.as_(who)).json()[0]
+    destination = http.get(f"{BASE}/cabs/tripjack/locations", params={"q": "vijayawada"},
+                           headers=http.as_(who)).json()[0]
+    quote_req = {
+        "origin": {"place_id": origin["place_id"], "display_address": origin["label"]},
+        "destination": {"place_id": destination["place_id"], "display_address": destination["label"]},
+        "trip_type": "oneway", "journey_type": "outstation",
+        "pickup_at": _when(days=5), "passengers": 2,
+    }
+    body = http.post(f"{BASE}/cabs/tripjack/quotes", json=quote_req, headers=http.as_(who)).json()
+    first = body["results"][0]
+    return quote_req, first
+
+
+def _tj_create(http, who="a", key=None, **kw):
+    quote_req, first = _tj_quote(http, who)
+    payload = {
+        **quote_req,
+        "vendor_id": first["quote_key"]["vendor_id"],
+        "quotation_id": first["quote_key"]["quotation_id"],
+        "quote_child_id": first["quote_key"]["quote_child_id"],
+        "contact_phone": "9000000001", "pickup_address": "Plot 12, Road 4",
+        "idempotency_key": key or f"tj-key-{_next_id()}",
+    }
+    payload.update(kw)
+    return http.post(f"{BASE}/cab-bookings/tripjack", json=payload, headers=http.as_(who))
+
+
+def test_tripjack_booking_creation_writes_a_pending_row_tagged_for_the_vendor(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http)
+    assert r.status_code == 201, r.text
+    body = r.json()
+    assert body["status"] == "pending"
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=body["booking_ref"]).one()
+        assert row.source_supplier == "tripjack"
+        assert row.tripjack_booking_status == "not_started"
+        assert row.vendor_total_fare == row.total_amount
+        assert row.fare_breakdown["vendor_id"] and row.fare_breakdown["quotation_id"]
+
+
+def test_tripjack_booking_creation_is_idempotent(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    key = f"tj-key-{_next_id()}"
+    first = _tj_create(http, key=key)
+    second = _tj_create(http, key=key)
+    assert first.status_code == 201 and second.status_code == 201
+    assert first.json()["booking_ref"] == second.json()["booking_ref"]
+    with http.Session() as s:
+        assert s.query(m.CustomerCabBooking).filter_by(source_supplier="tripjack").count() == 1
+
+
+def test_tripjack_booking_creation_refuses_airport_transfer_and_local(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    for journey_type in ("airport_transfer", "local"):
+        r = _tj_create(http, journey_type=journey_type)
+        assert r.status_code == 400, r.text
+        assert "outstation" in r.json()["detail"].lower()
+
+
+def test_tripjack_booking_creation_rejects_a_stale_or_unmatched_quote(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http, quote_child_id="not-a-real-child-id")
+    assert r.status_code == 400, r.text
+
+
+def test_tripjack_booking_creation_caps_passengers_at_seven(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http, passengers=9)
+    assert r.status_code == 400
+    assert "1 to 7" in r.json()["detail"]
+
+
+# ---------------------------------------------------------------------------
+# Customer-facing supplier status + DEMO labelling, and the HDFC checkout
+# path for a TripJack-sourced (mock) booking.
+# ---------------------------------------------------------------------------
+def test_tripjack_booking_shows_awaiting_confirmation_and_demo_flag(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http)
+    body = r.json()
+    assert body["supplier_status"] == {"status": "awaiting supplier confirmation", "demo": True}
+
+
+def test_tripjack_booking_shows_payment_verified_once_paid_and_not_demo_when_not_mock(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http)
+    ref = r.json()["booking_ref"]
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
+        row.tripjack_booking_status = "paid"
+        s.commit()
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "tripjack")
+    body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
+    assert body["supplier_status"] == {"status": "Supplier payment verified", "demo": False}
+    # Must never read as a ride/booking confirmation — only a payment claim.
+    assert "confirm" not in body["supplier_status"]["status"].lower()
+    assert "ride" not in body["supplier_status"]["status"].lower()
+
+
+def test_fleet_booking_has_no_supplier_status(http):
+    from app.services.customer_cab_booking_service import to_customer_dict
+    r = http.post(f"{BASE}/cab-bookings", json={
+        "trip_type": "oneway", "pickup_code": "hyd-city", "drop_code": "tg-warangal",
+        "pickup_at": _when(days=5), "passengers": 2, "model_code": "dzire",
+        "contact_phone": "9000000001", "idempotency_key": f"fleet-key-{_next_id()}",
+    }, headers=http.as_("a"))
+    assert r.status_code == 201, r.text
+    assert r.json()["supplier_status"] is None
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=r.json()["booking_ref"]).one()
+        assert to_customer_dict(s, row)["supplier_status"] is None
+
+
+def test_tripjack_mock_booking_hdfc_checkout_end_to_end(http, monkeypatch):
+    """The full demo path: TripJack mock booking -> existing HDFC checkout ->
+    customer-visible status, through the SAME shared checkout route a fleet
+    booking uses — proving the shared path takes a TripJack row with no
+    special-casing and no regression."""
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http)
+    assert r.status_code == 201, r.text
+    created = r.json()
+    ref = created["booking_ref"]
+    assert created["status"] == "pending"
+    assert created["supplier_status"]["status"] == "awaiting supplier confirmation"
+
+    checkout = http.post(f"{BASE}/cab-bookings/{ref}/checkout",
+                         json={"idempotency_key": f"tj-checkout-{_next_id()}"}, headers=http.as_("a"))
+    assert checkout.status_code == 201, checkout.text
+    pay_body = checkout.json()
+    assert pay_body["amount"] == int(round(created["fare"]["total"] * 100)), "amount is in paise"
+    assert pay_body["booking_ref"] == ref
+
+    status_body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
+    assert status_body["booking_ref"] == ref
+    assert status_body["status"] == "pending", "payment is only opened, not captured, in this test"
+    assert status_body["supplier_status"]["status"] == "awaiting supplier confirmation"
+    assert status_body["supplier_status"]["demo"] is True
+
+
+def test_tripjack_booking_payment_verified_label_never_implies_ride_confirmation(http, monkeypatch):
+    """Customer-status accuracy correction (post-Phase-3 audit): 'paid' means
+    a human verified the SUPPLIER PAYMENT only — nothing in this lifecycle
+    (mock or real) ever establishes that TripJack confirmed/assigned the
+    ride itself, so the customer-facing text must never claim that, and the
+    payment-pending / payment-verification-pending / payment-verified
+    phrases must all read as distinct from one another."""
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http)
+    ref = r.json()["booking_ref"]
+
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
+        row.tripjack_booking_status = "payment_pending"
+        s.commit()
+    pending = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()["supplier_status"]["status"]
+
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
+        row.tripjack_booking_status = "payment_awaiting_manual_verification"
+        s.commit()
+    awaiting_verification = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()["supplier_status"]["status"]
+    assert awaiting_verification == "Supplier payment received – verification pending"
+
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
+        row.tripjack_booking_status = "paid"
+        s.commit()
+    verified = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()["supplier_status"]["status"]
+    assert verified == "Supplier payment verified"
+
+    # All three distinct from each other.
+    assert len({pending, awaiting_verification, verified}) == 3
+    # None of the three ever claims a ride/booking confirmation.
+    for label in (pending, awaiting_verification, verified):
+        assert "confirm" not in label.lower()
+        assert "ride" not in label.lower()
+
+
+def test_tripjack_booking_failed_never_shown_as_payment_verified(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http)
+    ref = r.json()["booking_ref"]
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
+        row.tripjack_booking_status = "failed_permanent"
+        s.commit()
+    body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
+    assert body["supplier_status"]["status"] != "Supplier payment verified"
+
+
+def test_tripjack_booking_unknown_payment_never_shown_as_payment_verified(http, monkeypatch):
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    r = _tj_create(http)
+    ref = r.json()["booking_ref"]
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
+        row.tripjack_booking_status = "payment_unknown"
+        s.commit()
+    body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
+    assert body["supplier_status"]["status"] != "Supplier payment verified"

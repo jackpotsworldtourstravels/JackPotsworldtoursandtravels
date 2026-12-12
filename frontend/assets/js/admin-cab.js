@@ -61,6 +61,32 @@
   const refundBadge = code => `<span class="cba-ref" data-ref="${esc(code)}">${esc(REFUND[code] || code)}</span>`;
   const availBadge = (code, map) => `<span class="cba-av" data-av="${esc(code)}">${esc((map || DAVAIL)[code] || code)}</span>`;
 
+  /* TripJack — the second cab supplier (cab_supplier_service.py). A booking's
+     own `source_supplier` is "fleet" (our own cars — the vast majority, no
+     badge shown) or "tripjack". `tripjack_demo` is true ONLY when the vendor
+     side ran against the mock supplier (CAB_SUPPLIER=mock), never a real
+     TripJack call — see customer_cab_admin_service._is_demo_run. That demo
+     badge must never be dropped for a TripJack-sourced row: a mock supplier
+     confirmation must never be mistaken for a real one. */
+  const TJ_STATUS = {
+    not_started: 'Awaiting vendor booking', creation_failed: 'Vendor booking failed — retry',
+    booking_creation_unknown: 'Vendor booking status unknown', creating: 'Creating vendor booking…',
+    booking_created: 'Vendor booking created', price_increase_pending_consent: 'Awaiting price-increase consent',
+    payment_pending: 'Awaiting supplier payment', paying: 'Paying supplier…', payment_failed: 'Supplier payment failed — retry',
+    payment_unknown: 'Supplier payment unknown',
+    //: Neither phrase below claims TripJack confirmed the ride itself —
+    //: nothing in this lifecycle (mock or real) ever establishes that. Both
+    //: describe the SUPPLIER PAYMENT only. See the Phase 3 audit.
+    payment_awaiting_manual_verification: 'Supplier payment received — verification pending',
+    paid: 'Supplier payment verified', failed_permanent: 'Supplier booking failed',
+  };
+  const supplierBadge = b => {
+    if (b.source_supplier !== 'tripjack') return '';
+    const demo = b.tripjack_demo ? ' <span class="cba-demo" title="Mock TripJack data — not a real supplier confirmation">DEMO</span>' : '';
+    const st = b.tripjack_booking_status;
+    return ` <span class="cba-tj" data-tj="${esc(st || 'not_started')}">TripJack · ${esc(TJ_STATUS[st] || st || 'awaiting')}</span>${demo}`;
+  };
+
   /* ---------------------------------------------------------------- API */
   function api(method, path, body, params) {
     const headers = typeof authHeaders === 'function' ? authHeaders() : {};
@@ -241,7 +267,7 @@
     + ((b.drop_name || (b.drop && b.drop.name)) ? ' → ' + esc(b.drop_name || b.drop.name) : ' · ' + esc(TRIP[b.trip_type] || 'Rental'));
 
   /* ========================================================== BOOKINGS */
-  const LIST_DEFAULT = () => ({ status: '', q: '', trip: '', cat: '', pay: '', from: '', to: '', unassigned: false, page: 1 });
+  const LIST_DEFAULT = () => ({ status: '', q: '', trip: '', cat: '', pay: '', supplier: '', from: '', to: '', unassigned: false, page: 1 });
   const listState = LIST_DEFAULT();
   let detailRef = null;
   let listSeq = 0;
@@ -259,6 +285,7 @@
         <select id="cbaFTrip" aria-label="Trip type"><option value="">All trip types</option>${opts(Object.keys(TRIP).map(k => [k, TRIP[k]]), listState.trip)}</select>
         <select id="cbaFCat" aria-label="Cab category"><option value="">All categories</option>${opts(CATS, listState.cat)}</select>
         <select id="cbaFPay" aria-label="Payment status"><option value="">Any payment</option>${opts([['captured', 'Paid'], ['unpaid', 'Unpaid'], ['refunded', 'Refunded']], listState.pay)}</select>
+        <select id="cbaFSupplier" aria-label="Supplier"><option value="">All suppliers</option>${opts([['fleet', 'Our fleet'], ['tripjack', 'TripJack']], listState.supplier)}</select>
         <label class="vza-date">Pickup from <input type="date" id="cbaFFrom" value="${esc(listState.from)}"></label>
         <label class="vza-date">to <input type="date" id="cbaFTo" value="${esc(listState.to)}"></label>
         <button type="button" class="btn btn-ghost btn-sm" id="cbaResetF">Reset</button>
@@ -276,7 +303,8 @@
       try {
         res = await api('get', '/bookings', null, {
           search: listState.q.trim() || undefined, status: listState.status || undefined, trip_type: listState.trip || undefined,
-          category: listState.cat || undefined, payment_status: listState.pay || undefined, unassigned: listState.unassigned || undefined,
+          category: listState.cat || undefined, payment_status: listState.pay || undefined, source_supplier: listState.supplier || undefined,
+          unassigned: listState.unassigned || undefined,
           pickup_from: listState.from || undefined, pickup_to: listState.to || undefined, page: listState.page, page_size: PAGE_SIZE,
         });
       } catch (err) {
@@ -295,7 +323,7 @@
           <td>${esc(catLabel(b.category))}<small class="vza-sub">${esc(b.model_name)}</small></td>
           <td>${b.driver ? esc(b.driver.name) + (b.vehicle ? `<small class="vza-sub">${esc(b.vehicle.registration_no)}</small>` : '') : '<span class="vza-muted">Not assigned</span>'}</td>
           <td class="num">${inr(b.total_amount)}<small class="vza-sub">${esc(PAY[b.payment_status] || b.payment_status)}</small></td>
-          <td>${statusBadge(b.status)}</td>
+          <td>${statusBadge(b.status)}${supplierBadge(b)}</td>
           <td class="vza-actions"><button type="button" class="btn btn-ghost btn-sm" data-open="${esc(b.booking_ref)}">View</button></td></tr>`).join('')
         : '<tr><td colspan="9" class="vza-empty">No bookings match these filters.</td></tr>';
       if (typeof renderPagination === 'function') renderPagination('cbaPager', res.page, res.total_pages, res.total, p => { listState.page = p; paint(); });
@@ -306,7 +334,7 @@
     let t;
     document.getElementById('cbaQ').addEventListener('input', e => { clearTimeout(t); t = setTimeout(() => { listState.q = e.target.value; listState.page = 1; paint(); }, 300); });
     const bindF = (id, key) => document.getElementById(id).addEventListener('change', e => { listState[key] = e.target.value; listState.page = 1; paint(); });
-    bindF('cbaFTrip', 'trip'); bindF('cbaFCat', 'cat'); bindF('cbaFPay', 'pay'); bindF('cbaFFrom', 'from'); bindF('cbaFTo', 'to');
+    bindF('cbaFTrip', 'trip'); bindF('cbaFCat', 'cat'); bindF('cbaFPay', 'pay'); bindF('cbaFSupplier', 'supplier'); bindF('cbaFFrom', 'from'); bindF('cbaFTo', 'to');
     document.getElementById('cbaResetF').addEventListener('click', () => { Object.assign(listState, LIST_DEFAULT()); initCabBookings(); });
     const clr = document.getElementById('cbaClrSpecial');
     if (clr) clr.addEventListener('click', () => { listState.unassigned = false; listState.page = 1; initCabBookings(); });
@@ -353,7 +381,7 @@
       <div class="vza-dhead">
         <button type="button" class="btn btn-ghost btn-sm" id="vzaBack">← All bookings</button>
         <div class="vza-dtitle"><h2>${esc(b.booking_ref)}</h2><p>${routeOf(b)} · ${esc(b.trip_label || TRIP[b.trip_type] || b.trip_type)} · booked ${fmtDT(b.times && b.times.created_at)}</p></div>
-        <div class="vza-dstatus">${statusBadge(b.status)} ${payBadge(paid ? paid.status : 'unpaid')}</div>
+        <div class="vza-dstatus">${statusBadge(b.status)} ${payBadge(paid ? paid.status : 'unpaid')}${supplierBadge(b)}</div>
         <div class="vza-dactions">${acts.map(a => `<button type="button" class="btn ${a.cls || 'btn-ghost'} btn-sm" data-act="${a.id}">${esc(a.label)}</button>`).join('')}</div>
       </div>
       ${P.manage ? '' : readOnlyNote('this booking')}

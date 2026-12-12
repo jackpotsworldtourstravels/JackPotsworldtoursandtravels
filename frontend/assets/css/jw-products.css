@@ -1223,6 +1223,10 @@ body.jw-prod .mbc.is-cancelled { opacity: .72; }
 .mbc-status.is-ok { background: var(--ds-success-soft); color: var(--ds-success); }
 .mbc-status.is-wait { background: var(--ds-warning-soft); color: var(--ds-warning); }
 .mbc-status.is-cancelled { background: var(--ds-sand); color: var(--ds-muted); }
+/* TripJack mock-supplier demo badge — never blends in: a mock supplier
+   confirmation must always read as unmistakably not-real at a glance. */
+.mbc-demo { display: inline-flex; align-items: center; margin-left: 6px; padding: 4px 10px; border-radius: var(--ds-r-pill);
+  font-size: 9.5px; font-weight: 800; letter-spacing: .1em; text-transform: uppercase; background: #f59e0b; color: #1a1300; border: 1px solid #b45309; }
 .mbc-total { font-family: var(--ds-display); font-weight: 600; font-size: clamp(24px, 2.2vw, 30px); color: var(--ds-ink); font-variant-numeric: tabular-nums; }
 .mbc-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; align-items: center; gap: 10px 14px; }
 .mbc-link { padding: 4px 0; border: 0; background: none; cursor: pointer; font: 700 10.5px var(--ds-sans); letter-spacing: .14em; text-transform: uppercase;

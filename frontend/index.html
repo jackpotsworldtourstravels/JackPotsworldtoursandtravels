@@ -105,7 +105,11 @@
 <script src="assets/js/rooms-selector.js?v=993822a02a"></script>
 <script src="assets/js/pax-selector.js?v=17e45f0e62"></script>
 <script src="assets/js/search-persist.js?v=89fe7a56d0"></script>
-<script src="assets/js/booking-card.js?v=12e5c206a6"></script>
+<!-- booking-card.js's Cabs panel calls BookingApi (TripJack place search and
+     options) once the page is signed in; it only needs this to exist before
+     then, not before booking-card.js itself. -->
+<script src="assets/js/booking-api.js?v=b15fc78041"></script>
+<script src="assets/js/booking-card.js?v=ee9b84d91d"></script>
 <!-- The header's scroll fade, hamburger and hero parallax. Shared with the
      Flights page, which mounts its whole nav from this file — see its header
      comment. This page keeps its static markup and only borrows the behaviour. -->
@@ -130,7 +134,7 @@
      signature-base.css is the layer this page shares with the flight flow
      (tokens, header, card, popups; scoped to body.sig); home-signature.css is
      this page's own hero and sections (scoped to body.home-sig). -->
-<link rel="stylesheet" href="assets/css/signature-base.css?v=5abd9e2b15">
+<link rel="stylesheet" href="assets/css/signature-base.css?v=dd2e79406b">
 <link rel="stylesheet" href="assets/css/home-signature.css?v=339ab08874">
 <link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
 <link rel="stylesheet" href="assets/css/ad-banner.css?v=61bf915970">

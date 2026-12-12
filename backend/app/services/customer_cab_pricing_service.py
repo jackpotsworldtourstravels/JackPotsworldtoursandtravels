@@ -226,8 +226,10 @@ def policy_snapshot(settings: CustomerCabPricingSettings) -> dict:
 
 
 def options(db: Session) -> dict:
+    from app.services import cab_supplier_service as _cab_supplier  # local: avoid a hard import cycle
     s = settings_row(db)
     return {
+        "tripjack_enabled": _cab_supplier.tripjack_enabled(),
         "trip_types": [{"code": t, "label": TRIP_LABELS[t]} for t in CAB_TRIP_TYPES],
         "rental_packages": [
             {"code": p.code, "hours": p.hours, "included_km": p.included_km,

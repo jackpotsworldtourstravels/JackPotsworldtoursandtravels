@@ -44,8 +44,12 @@ from app.schemas.customer_cab_booking import (
     CabReconcileRequest,
     CabReconcileResponse,
     CabTripCriteria,
+    TripJackBookingCreate,
+    TripJackQuoteRequest,
+    tripjack_quote_criteria,
 )
 from app.services import activity_service, booking_confirmation_service, customer_audit_service
+from app.services import cab_supplier_service as cab_supplier
 from app.services import customer_account_service as acct
 from app.services import customer_cab_booking_service as bookings
 from app.services import customer_cab_pricing_service as pricing
@@ -153,6 +157,78 @@ def cab_coupons(
     db: Session = Depends(get_db),
 ):
     return pricing.available_coupons(db, trip_type)
+
+
+# ---------------------------------------------------------------------------
+# TripJack — the second cab supplier. A customer picks ONE supplier's cards;
+# this never merges TripJack's with the fleet's own (see cab_supplier_service.
+# py). Booking CREATION writes only the customer's own `pending` JPC row —
+# the vendor itself is booked later, by an admin action, through the state
+# machine in tripjack_cab_booking_lifecycle.py, never from here.
+# ---------------------------------------------------------------------------
+def _tripjack_or_503():
+    if not cab_supplier.tripjack_enabled():
+        raise HTTPException(status_code=status.HTTP_503_SERVICE_UNAVAILABLE,
+                            detail="The TripJack cab supplier is not enabled on this deployment.")
+
+
+_tripjack_open = [Depends(registry.require_service_available("cabs")), Depends(_tripjack_or_503)]
+
+
+@router.get("/cabs/tripjack/locations", dependencies=_tripjack_open, summary="TripJack place search")
+@limiter.limit("60/minute")
+def tripjack_locations(request: Request, q: str = Query(..., min_length=2, max_length=120)):
+    try:
+        return cab_supplier.search_locations(q)
+    except cab_supplier.CabSupplierError as exc:
+        raise _bad(exc) from exc
+
+
+@router.post("/cabs/tripjack/quotes", dependencies=_tripjack_open, summary="TripJack cab plans and pricing",
+             description="Public. Vendor-priced plans for a trip between two Google-Places locations.")
+@limiter.limit("30/minute")
+def tripjack_quotes(request: Request, payload: TripJackQuoteRequest):
+    try:
+        criteria = tripjack_quote_criteria(payload.model_dump())
+        return cab_supplier.search(criteria)
+    except cab_supplier.CabSupplierError as exc:
+        raise _bad(exc) from exc
+
+
+@router.post("/cab-bookings/tripjack", dependencies=_tripjack_open, status_code=status.HTTP_201_CREATED,
+             summary="Create a TripJack-sourced cab booking",
+             description=("Requires a customer session. Re-matches the chosen quote against a fresh TripJack "
+                          "quotes call, snapshots the vendor's fare, and writes a `pending` JPC booking — "
+                          "the same HDFC checkout as a fleet booking follows. Sending the same "
+                          "`idempotency_key` again returns the same booking."))
+@limiter.limit("20/minute")
+def create_tripjack_cab_booking(
+    request: Request,
+    payload: TripJackBookingCreate,
+    db: Session = Depends(get_db),
+    customer: Customer = Depends(get_current_customer),
+):
+    try:
+        booking, created = bookings.create_tripjack_booking(db, customer, payload.model_dump())
+    except (bookings.CabBookingError, cab_supplier.CabSupplierError) as exc:
+        db.rollback()
+        raise _bad(exc) from exc
+    if created:
+        customer_audit_service.log(
+            db, customer, "Cab booking created (TripJack)", module="Bookings",
+            description=f"{booking.booking_ref} — {booking.model_name}, {booking.trip_type}",
+            meta=activity_service.request_context(request), commit=False,
+        )
+        acct.notify(
+            db, customer.customer_id, "booking_created",
+            title="Cab booking recorded",
+            message=f"Your {booking.model_name} cab ({booking.booking_ref}) has been recorded. "
+                    "Complete the payment to confirm it.",
+            related_ref=booking.booking_ref,
+        )
+    db.commit()
+    db.refresh(booking)
+    return bookings.to_customer_dict(db, booking, detail=True)
 
 
 # ---------------------------------------------------------------------------

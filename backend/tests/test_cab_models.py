@@ -23,6 +23,10 @@ from app.models_customer import (
     CAB_BOOKING_STATUSES,
     CAB_CATEGORIES,
     CAB_TRIP_TYPES,
+    CAB_TRIPJACK_ATTEMPT_OPERATIONS,
+    CAB_TRIPJACK_ATTEMPT_OUTCOMES,
+    CAB_TRIPJACK_BOOKING_STATUSES,
+    CAB_TRIPJACK_CANCELLATION_STATUSES,
     Base,
     Customer,
     CustomerBookingNotification,
@@ -35,6 +39,7 @@ from app.models_customer import (
     CustomerCabPricingSettings,
     CustomerCabRentalPackage,
     CustomerCabSupplier,
+    CustomerCabTripJackAttempt,
     CustomerCabVehicle,
     CustomerCoupon,
 )
@@ -51,9 +56,19 @@ CAB_TABLES = [
     CustomerCabBooking.__table__,
     CustomerCabBookingPayment.__table__,
     CustomerCabBookingEvent.__table__,
+    CustomerCabTripJackAttempt.__table__,
 ]
 
 MIGRATION = pathlib.Path(__file__).resolve().parents[1] / "alembic" / "versions" / "0110_cab_booking.py"
+#: 0113 is the first of these follow-ups to create a NEW table
+#: (customer_cab_tripjack_attempts), not just add columns to an 0110 one — so
+#: it is excluded from the 0110-vs-CAB_TABLES table-name comparison below,
+#: the same way 0112 never needed to be: that comparison is about what 0110
+#: itself creates in one transaction, not everything the cab product has
+#: grown since.
+MIGRATION_0113 = (
+    pathlib.Path(__file__).resolve().parents[1] / "alembic" / "versions" / "0113_tripjack_cab_state_machine.py"
+)
 FRONTEND_JS = pathlib.Path(__file__).resolve().parents[2] / "frontend" / "assets" / "js"
 
 
@@ -153,10 +168,10 @@ def _rejects(db, fn):
 # ---------------------------------------------------------------------------
 # Schema shape
 # ---------------------------------------------------------------------------
-def test_all_ten_cab_tables_create(cab_db):
+def test_all_eleven_cab_tables_create(cab_db):
     names = set(inspect(cab_db.get_bind()).get_table_names())
     assert {t.name for t in CAB_TABLES} <= names
-    assert len(CAB_TABLES) == 10
+    assert len(CAB_TABLES) == 11
 
 
 def test_coupon_has_nullable_trip_types():
@@ -421,7 +436,21 @@ def test_migration_chain_and_vocabulary_match_models():
     assert mig.CATEGORIES == CAB_CATEGORIES
     assert mig.TRIP_TYPES == CAB_TRIP_TYPES
     assert mig.BOOKING_STATUSES == CAB_BOOKING_STATUSES
-    assert set(mig.TABLES_IN_CREATE_ORDER) == {t.name for t in CAB_TABLES}
+    assert set(mig.TABLES_IN_CREATE_ORDER) == {
+        t.name for t in CAB_TABLES
+    } - {CustomerCabTripJackAttempt.__tablename__}
+
+
+def test_migration_0113_chain_and_tripjack_state_vocabulary_match_models():
+    spec = importlib.util.spec_from_file_location("mig_0113_tripjack_cab_state_machine", MIGRATION_0113)
+    mig = importlib.util.module_from_spec(spec)
+    spec.loader.exec_module(mig)
+    assert mig.revision == "0113_tripjack_cab_state_machine"
+    assert mig.down_revision == "0112_tripjack_cab_supplier"
+    assert mig.TRIPJACK_BOOKING_STATUSES == CAB_TRIPJACK_BOOKING_STATUSES
+    assert mig.TRIPJACK_CANCELLATION_STATUSES == CAB_TRIPJACK_CANCELLATION_STATUSES
+    assert mig.TRIPJACK_ATTEMPT_OPERATIONS == CAB_TRIPJACK_ATTEMPT_OPERATIONS
+    assert mig.TRIPJACK_ATTEMPT_OUTCOMES == CAB_TRIPJACK_ATTEMPT_OUTCOMES
 
 
 def test_migration_widens_shared_checks_and_reuses_payment_enum():
@@ -434,7 +463,13 @@ def test_migration_widens_shared_checks_and_reuses_payment_enum():
 
 
 def test_every_model_constraint_name_appears_in_the_migration():
+    """0110 plus the two later, purely-additive TripJack migrations (0112:
+    source_supplier + vendor columns, 0113: the booking/payment state machine
+    + attempt log) — together these account for every constraint
+    ``CustomerCabBooking``'s table carries now."""
     src = MIGRATION.read_text(encoding="utf-8")
+    for extra in ("0112_tripjack_cab_supplier.py", "0113_tripjack_cab_state_machine.py"):
+        src += (MIGRATION.parent / extra).read_text(encoding="utf-8")
     missing = []
     for table in CAB_TABLES:
         names = [c.name for c in table.constraints if c.name] + [i.name for i in table.indexes]
