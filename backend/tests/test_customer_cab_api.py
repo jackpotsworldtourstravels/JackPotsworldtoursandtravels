@@ -811,7 +811,7 @@ def test_tripjack_booking_shows_awaiting_confirmation_and_demo_flag(http, monkey
     assert body["supplier_status"] == {"status": "awaiting supplier confirmation", "demo": True}
 
 
-def test_tripjack_booking_shows_confirmed_once_paid_and_not_demo_when_not_mock(http, monkeypatch):
+def test_tripjack_booking_shows_payment_verified_once_paid_and_not_demo_when_not_mock(http, monkeypatch):
     import app.config
     monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
     r = _tj_create(http)
@@ -822,7 +822,10 @@ def test_tripjack_booking_shows_confirmed_once_paid_and_not_demo_when_not_mock(h
         s.commit()
     monkeypatch.setattr(app.config.settings, "cab_supplier", "tripjack")
     body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
-    assert body["supplier_status"] == {"status": "confirmed", "demo": False}
+    assert body["supplier_status"] == {"status": "Supplier payment verified", "demo": False}
+    # Must never read as a ride/booking confirmation — only a payment claim.
+    assert "confirm" not in body["supplier_status"]["status"].lower()
+    assert "ride" not in body["supplier_status"]["status"].lower()
 
 
 def test_fleet_booking_has_no_supplier_status(http):
@@ -867,32 +870,47 @@ def test_tripjack_mock_booking_hdfc_checkout_end_to_end(http, monkeypatch):
     assert status_body["supplier_status"]["demo"] is True
 
 
-def test_tripjack_booking_distinguishes_payment_success_from_confirmation(http, monkeypatch):
-    """Phase 3 item 4: 'payment received' (supplier payment succeeded) must
-    read differently from 'confirmed' (supplier booking confirmed) — the
-    customer should never see these two distinct states as the same text."""
+def test_tripjack_booking_payment_verified_label_never_implies_ride_confirmation(http, monkeypatch):
+    """Customer-status accuracy correction (post-Phase-3 audit): 'paid' means
+    a human verified the SUPPLIER PAYMENT only — nothing in this lifecycle
+    (mock or real) ever establishes that TripJack confirmed/assigned the
+    ride itself, so the customer-facing text must never claim that, and the
+    payment-pending / payment-verification-pending / payment-verified
+    phrases must all read as distinct from one another."""
     import app.config
     monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
     r = _tj_create(http)
     ref = r.json()["booking_ref"]
+
+    with http.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
+        row.tripjack_booking_status = "payment_pending"
+        s.commit()
+    pending = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()["supplier_status"]["status"]
+
     with http.Session() as s:
         row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
         row.tripjack_booking_status = "payment_awaiting_manual_verification"
         s.commit()
-    body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
-    awaiting_verification = body["supplier_status"]["status"]
-    assert awaiting_verification not in ("confirmed", "awaiting supplier confirmation")
+    awaiting_verification = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()["supplier_status"]["status"]
+    assert awaiting_verification == "Supplier payment received – verification pending"
 
     with http.Session() as s:
         row = s.query(m.CustomerCabBooking).filter_by(booking_ref=ref).one()
         row.tripjack_booking_status = "paid"
         s.commit()
-    body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
-    assert body["supplier_status"]["status"] == "confirmed"
-    assert body["supplier_status"]["status"] != awaiting_verification
+    verified = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()["supplier_status"]["status"]
+    assert verified == "Supplier payment verified"
+
+    # All three distinct from each other.
+    assert len({pending, awaiting_verification, verified}) == 3
+    # None of the three ever claims a ride/booking confirmation.
+    for label in (pending, awaiting_verification, verified):
+        assert "confirm" not in label.lower()
+        assert "ride" not in label.lower()
 
 
-def test_tripjack_booking_failed_never_shown_as_confirmed(http, monkeypatch):
+def test_tripjack_booking_failed_never_shown_as_payment_verified(http, monkeypatch):
     import app.config
     monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
     r = _tj_create(http)
@@ -902,10 +920,10 @@ def test_tripjack_booking_failed_never_shown_as_confirmed(http, monkeypatch):
         row.tripjack_booking_status = "failed_permanent"
         s.commit()
     body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
-    assert body["supplier_status"]["status"] != "confirmed"
+    assert body["supplier_status"]["status"] != "Supplier payment verified"
 
 
-def test_tripjack_booking_unknown_payment_never_shown_as_confirmed(http, monkeypatch):
+def test_tripjack_booking_unknown_payment_never_shown_as_payment_verified(http, monkeypatch):
     import app.config
     monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
     r = _tj_create(http)
@@ -915,4 +933,4 @@ def test_tripjack_booking_unknown_payment_never_shown_as_confirmed(http, monkeyp
         row.tripjack_booking_status = "payment_unknown"
         s.commit()
     body = http.get(f"{BASE}/cab-bookings/{ref}", headers=http.as_("a")).json()
-    assert body["supplier_status"]["status"] != "confirmed"
+    assert body["supplier_status"]["status"] != "Supplier payment verified"
