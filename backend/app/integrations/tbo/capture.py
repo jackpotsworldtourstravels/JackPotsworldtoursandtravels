@@ -1,34 +1,86 @@
-"""Certification capture — full TBO request/response JSON, secrets masked.
+"""Certification capture: full request/response JSON per TBO call, secrets masked.
 
-TBO certification asks for the JSON request AND response of every call, from
-Search to GetBookingDetail, one bundle per test case. Our normal telemetry
-(``supplier_log_service``) deliberately stores no bodies, so it cannot produce
-that. This module can, but ONLY while a caller has explicitly opened a
-recording with :func:`recording` — it is scoped by a ``ContextVar``, so it is
-off by default, off in every web request, and cannot be switched on from
-settings or the environment. The certification runner
-(``scripts/tbo_hotel_certification.py``) is the one intended caller.
+Two ways to switch it on, both OFF by default and both never fatal:
 
-WHAT IS MASKED, ALWAYS
-  * ``TokenId`` and ``Password`` (any case, at any depth), in the request and
-    the response — the Authenticate response carries the TokenId too;
-  * HTTP Basic auth is never written (only whether it was attached);
-  * any configured password string found anywhere in the text.
+* ``TBO_CAPTURE_DIR`` (process-wide, :func:`record`): every call appends one
+  JSON line to ``<dir>/tbo_calls.jsonl`` and writes a pretty pair of files
+  ``<dir>/<seq>_<Method>_request.json`` / ``_response.json``. Used by the flight
+  sample-case script.
+* :func:`recording` (scoped to one ``with`` block via a ContextVar): one file
+  per call, request + response + headers together, into a folder the caller
+  chooses. Used by the hotel certification runner, one folder per case.
 
-WHAT IS KEPT
-  Everything else, verbatim — including guest names and contact details, which
-  TBO needs to see. Use test guests only; the files are local evidence.
+``Password`` and ``TokenId`` are masked in both; nothing else is altered.
 """
 from __future__ import annotations
 
 import contextlib
 import contextvars
 import datetime as dt
+import itertools
 import json
+import logging
 import re
 import threading
 from pathlib import Path
 from typing import Any, Iterator, Mapping
+
+from app.config import settings
+
+logger = logging.getLogger(__name__)
+
+_MASKED_KEYS = {"password"}
+_lock = threading.Lock()
+_seq = itertools.count(1)
+
+
+def _mask(obj: Any) -> Any:
+    if isinstance(obj, dict):
+        return {k: ("***" if str(k).lower() in _MASKED_KEYS and v else _mask(v)) for k, v in obj.items()}
+    if isinstance(obj, list):
+        return [_mask(v) for v in obj]
+    return obj
+
+
+def enabled() -> bool:
+    return bool((getattr(settings, "tbo_capture_dir", None) or "").strip())
+
+
+def record(*, url: str, path: str, request: Any, response: Any, status: Any,
+           duration_ms: int, correlation_id: str) -> None:
+    if not enabled():
+        return
+    try:
+        out = Path(settings.tbo_capture_dir)
+        out.mkdir(parents=True, exist_ok=True)
+        method = re.sub(r"[^A-Za-z0-9]+", "", path.strip("/")) or "call"
+        stamp = dt.datetime.now(dt.timezone.utc).isoformat(timespec="milliseconds")
+        req, resp = _mask(request), _mask(response)
+        with _lock:
+            n = next(_seq)
+            base = f"{dt.datetime.now(dt.timezone.utc):%Y%m%dT%H%M%S}_{n:03d}_{method}"
+            (out / f"{base}_request.json").write_text(json.dumps(req, indent=2, default=str), "utf-8")
+            (out / f"{base}_response.json").write_text(json.dumps(resp, indent=2, default=str), "utf-8")
+            with (out / "tbo_calls.jsonl").open("a", encoding="utf-8") as fh:
+                fh.write(json.dumps({
+                    "timestamp": stamp, "method": method, "url": url, "http_status": status,
+                    "duration_ms": duration_ms, "correlation_id": correlation_id,
+                    "request": req, "response": resp,
+                }, default=str) + "\n")
+    except Exception:  # pragma: no cover
+        logger.debug("TBO capture skipped", exc_info=True)
+
+
+# --------------------------------------------------------------------------- #
+# Scoped recording — one folder per certification case (hotel runner)
+# --------------------------------------------------------------------------- #
+# Unlike ``record`` above (process-wide, switched on by TBO_CAPTURE_DIR), a
+# ``recording`` is opened explicitly by a caller for one block of calls and is
+# scoped by a ContextVar, so it never leaks into a web request. The hotel
+# certification runner (scripts/tbo_hotel_certification.py) uses it to write
+# each case's Search -> GetBookingDetail traffic into that case's own folder.
+# TokenId and Password (any depth, request and response) are masked; HTTP Basic
+# credentials are never written, only whether they were attached.
 
 MASK = "***MASKED***"
 

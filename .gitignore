@@ -27,5 +27,7 @@ backend/.venv/
 uploads/*
 !uploads/README.md
 
+# TBO certification capture logs
+backend/tbo_cert_logs/
 # TBO certification evidence (test bookings, guest data) — local only
 tbo-certification/

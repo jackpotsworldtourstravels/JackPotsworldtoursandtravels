@@ -7,6 +7,7 @@ import { Pressable, StyleSheet, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { AuthGate, Banner, Button, Card, ListRow, Screen, Text } from '@/components';
+import { OptionSheet } from '@/components/OptionSheet';
 import { env } from '@/config/env';
 import { useTravellers, useWishlist } from '@/features/account/hooks';
 import { useAuthDetour } from '@/features/auth/useReturnTo';
@@ -15,7 +16,8 @@ import { useMyBookings } from '@/features/booking/hooks';
 import { DevStatus } from '@/features/dev/DevStatus';
 import { COMPANY_LINKS, LEGAL_LINKS, type InfoLink } from '@/features/info/links';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontFamily, spacing } from '@/theme';
+import { THEME_LABELS, useTheme } from '@/providers/ThemeProvider';
+import { colors, fontFamily, spacing, themedStyles, type ThemePreference } from '@/theme';
 import type { Customer } from '@/types/api';
 import { formatLongDate, isISODate } from '@/utils/dates';
 
@@ -254,10 +256,50 @@ function SignOut({ guest }: { guest: boolean }) {
   );
 }
 
+const THEME_OPTIONS: { value: ThemePreference; label: string }[] = (['system', 'light', 'dark'] as const).map((value) => ({ value, label: THEME_LABELS[value] }));
+
+/**
+ * Light, dark, or the phone's own setting. A setting of this device, so it is here for everyone, signed in or not.
+ * With System default the row also says which one the phone is showing now.
+ */
+function ThemeSetting() {
+  const { preference, scheme, setPreference } = useTheme();
+  const [open, setOpen] = useState(false);
+  const now = scheme === 'dark' ? 'Dark' : 'Light';
+  return (
+    <View style={styles.group}>
+      <Text variant="label" color="textSecondary" style={styles.groupTitle}>
+        Appearance
+      </Text>
+      <Card style={styles.menu}>
+        <ListRow
+          icon={scheme === 'dark' ? 'moon-outline' : 'sunny-outline'}
+          title="Theme"
+          subtitle={preference === 'system' ? `System default · ${now} now` : THEME_LABELS[preference]}
+          accessibilityHint="Choose light, dark, or the same as your phone"
+          onPress={() => setOpen(true)}
+          last
+        />
+      </Card>
+      <OptionSheet
+        visible={open}
+        title="Theme"
+        options={THEME_OPTIONS}
+        value={preference}
+        onChange={(p) => {
+          setOpen(false);
+          setPreference(p);
+        }}
+        onClose={() => setOpen(false)}
+      />
+    </View>
+  );
+}
+
 /**
  * PROFILE. A navy band with the customer's initials, name and code; a card of three real counts overlapping it; their
  * contact details with whether each is verified; then everything about their account in two short lists, the
- * website's information pages, and signing out. A guest sees how to keep what they have done.
+ * website's information pages, the theme, and signing out. A guest sees how to keep what they have done.
  */
 export default function ProfileScreen() {
   const router = useRouter();
@@ -305,6 +347,7 @@ export default function ProfileScreen() {
           <SignOut guest={guest} />
         </AuthGate>
 
+        <ThemeSetting />
         <LinkGroup title="About" links={COMPANY_LINKS} />
         <LinkGroup title="Legal" links={LEGAL_LINKS} />
         {/* Development builds only: a long press on the version opens the connection diagnostics. */}
@@ -319,7 +362,7 @@ export default function ProfileScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   pressed: { opacity: 0.7 },
   band: { backgroundColor: colors.navy900, paddingBottom: 64, gap: spacing.s4 },
@@ -367,4 +410,4 @@ const styles = StyleSheet.create({
     borderBottomColor: colors.divider,
   },
   linkLast: { borderBottomWidth: 0 },
-});
+}));

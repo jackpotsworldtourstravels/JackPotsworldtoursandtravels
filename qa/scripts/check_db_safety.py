@@ -19,7 +19,7 @@ LOCAL_HOSTS = {"localhost", "127.0.0.1", "::1", ""}
 # Any of these in the URL means it is NOT a throwaway local DB -> refuse hard.
 PROD_MARKERS = (
     "rds.amazonaws.com", "amazonaws.com", "neon.tech", "render.com",
-    "supabase", "azure", "googleapis", "trustbrick", "api.jackpotsworld",
+    "supabase", "azure", "googleapis", "api.jackpotsworld",
     "jackpotsworldtours.com", "prod", "production", "live",
 )
 

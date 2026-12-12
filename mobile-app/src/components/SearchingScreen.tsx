@@ -1,10 +1,11 @@
 import { useEffect, useState } from 'react';
-import { Animated, Modal, Pressable, StyleSheet, View } from 'react-native';
+import { Animated, Modal, Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
-import { TakeoffLoader, useLoop } from './Loader';
+import { useLoop } from './Loader';
+import { SearchLoader, type SearchLoaderId } from './loaders/SearchLoader';
 import { Logo } from './Logo';
 import { Text } from './Text';
 
@@ -41,17 +42,33 @@ function Dot({ delay }: { delay: number }) {
 }
 
 /**
- * THE SEARCHING SCREEN: the take-off over navy, what is being searched for in words, three pulsing dots, a way out
- * and the logo. Full screen, over the results page, while a search's first answer is on its way.
+ * THE SEARCHING SCREEN: an animation over navy (the take-off for flights; a hotel or holiday one for those searches,
+ * see features/loaders/rotation), what is being searched for in words, three pulsing dots, a way out and the logo.
+ * Full screen, over the results page, while a search's first answer is on its way.
  */
-export function SearchingScreen({ visible, title, subtitle, onCancel, cancelLabel = 'Cancel search' }: { visible: boolean; title: string; subtitle?: string; onCancel: () => void; cancelLabel?: string }) {
+export function SearchingScreen({
+  visible,
+  title,
+  subtitle,
+  onCancel,
+  cancelLabel = 'Cancel search',
+  loader = 'takeoff',
+}: {
+  visible: boolean;
+  title: string;
+  subtitle?: string;
+  onCancel: () => void;
+  cancelLabel?: string;
+  /** Which animation to show; the take-off unless the search says otherwise. */
+  loader?: SearchLoaderId;
+}) {
   const insets = useSafeAreaInsets();
   return (
     <Modal visible={visible} animationType="fade" onRequestClose={onCancel} statusBarTranslucent>
       <View style={[styles.root, { paddingTop: insets.top, paddingBottom: insets.bottom + spacing.s6 }]} accessibilityViewIsModal>
         <View style={styles.glow} />
         <View style={styles.middle} accessibilityRole="progressbar" accessibilityLabel={subtitle ? `${title}. ${subtitle}` : title} accessibilityLiveRegion="polite">
-          <TakeoffLoader width={300} tone="onDark" label={title} />
+          <SearchLoader id={loader} width={300} label={title} />
           <Text variant="h2" color="white" align="center">
             {title}
           </Text>
@@ -79,7 +96,7 @@ export function SearchingScreen({ visible, title, subtitle, onCancel, cancelLabe
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   root: { flex: 1, backgroundColor: colors.navy900, alignItems: 'center', paddingHorizontal: spacing.s6 },
   glow: { position: 'absolute', width: 460, height: 460, borderRadius: 230, top: '18%', backgroundColor: colors.navy800 },
   middle: { flex: 1, alignItems: 'center', justifyContent: 'center', gap: spacing.s3 },
@@ -90,4 +107,4 @@ const styles = StyleSheet.create({
   cancelText: { fontFamily: fontFamily.sansBold },
   pressed: { opacity: 0.7 },
   logo: { opacity: 0.9 },
-});
+}));

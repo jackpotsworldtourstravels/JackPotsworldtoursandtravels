@@ -1,7 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 
 import { isApiError } from '@/api/errors';
 import { AuthGate, Banner, Button, Card, EmptyState, ErrorState, LoadingState, Screen, Text } from '@/components';
@@ -9,7 +9,7 @@ import { formatWhen } from '@/features/account/format';
 import { accountKeys, useSupportTicket } from '@/features/account/hooks';
 import { ticketStatusLabel } from '@/features/account/support';
 import { parseId } from '@/features/booking/refs';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, themedStyles } from '@/theme';
 import type { SupportMessage } from '@/types/account';
 
 function Message({ message }: { message: SupportMessage }) {
@@ -48,7 +48,7 @@ function TicketThread({ id }: { id: number }) {
         <Text variant="eyebrow" color="goldInk">
           {ticketStatusLabel(data.status)}
         </Text>
-        <Text variant="h3" color="navy800" accessibilityRole="header">
+        <Text variant="h3" color="navyInk" accessibilityRole="header">
           {data.subject}
         </Text>
         <Text variant="small" color="muted">
@@ -107,10 +107,10 @@ export default function TicketScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   stack: { gap: spacing.s3 },
   head: { gap: spacing.s1 },
   bubble: { gap: spacing.s1, padding: spacing.s4, borderRadius: radius.lg, maxWidth: '92%' },
-  mine: { alignSelf: 'flex-end', backgroundColor: colors.white, borderWidth: 1, borderColor: colors.line },
+  mine: { alignSelf: 'flex-end', backgroundColor: colors.surface, borderWidth: 1, borderColor: colors.line },
   staff: { alignSelf: 'flex-start', backgroundColor: colors.surface2 },
-});
+}));

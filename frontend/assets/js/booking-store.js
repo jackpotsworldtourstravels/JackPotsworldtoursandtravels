@@ -182,6 +182,11 @@ const BookingStore = (function () {
          supplied it. Null for a personal booking. The confirmation and My Trips
          views read this to show the invoice party. */
       gst: b.gst || null,
+      /* Server-computed gates (flights): a Download-ticket action shows only
+         when a genuinely-paid e-ticket exists, and a Download-invoice action
+         only once money was captured. The endpoints re-check independently. */
+      eticketEligible: !!b.eticket_eligible,
+      invoiceAvailable: !!b.invoice_available,
       passengers: pax.map(p => ({
         title: p.title, first: p.first_name, last: p.last_name,
         gender: p.gender, dob: p.date_of_birth, kind: p.traveller_type,
@@ -190,6 +195,9 @@ const BookingStore = (function () {
         nationality: p.nationality, issuingCountry: p.issuing_country,
         frequentFlyerAirline: p.frequent_flyer_airline,
         frequentFlyer: p.frequent_flyer_number,
+        /* The airline ticket number, present only once the supplier (TBO) has
+           ticketed the booking; null otherwise — never invented. */
+        ticketNumber: p.supplier_ticket_number || null,
         mobile: p.mobile, email: p.email, isContact: p.is_contact,
       })),
       seats,

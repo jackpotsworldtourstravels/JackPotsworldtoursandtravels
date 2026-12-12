@@ -35,10 +35,13 @@ from app.models_customer import (
     Customer,
     CustomerAuditLog,
     CustomerBooking,
+    CustomerBookingPassenger,
     CustomerBookingPayment,
     CustomerBookingStatus,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
+    CustomerHotelBookingReservation,
+    CustomerHotelRoomInventory,
     CustomerNotification,
     CustomerPackageBooking,
     CustomerPackageBookingPayment,
@@ -80,8 +83,12 @@ def resume_case(request):
                            connect_args={"check_same_thread": False})
     Base.metadata.create_all(engine, tables=[
         Customer.__table__, CustomerBooking.__table__, CustomerBookingPayment.__table__,
+        CustomerBookingPassenger.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
         CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
+        # H2 Phase 1: a hotel confirm promotes its held reservations (an UPDATE on
+        # this table), so it must exist here.
+        CustomerHotelBookingReservation.__table__, CustomerHotelRoomInventory.__table__,
         CustomerNotification.__table__, CustomerAuditLog.__table__,
     ])
     with engine.begin() as conn:
@@ -148,7 +155,7 @@ def _another_provider_is_configured(monkeypatch):
     """PAYMENT_PROVIDER moved to a different provider while HDFC's settings and
     its old orders remain: the configured provider and the one holding the order
     now differ."""
-    other = SimpleNamespace(name="razorpay", publishable_key="rzp_not_a_real_key")
+    other = SimpleNamespace(name="othergw", publishable_key="pk_not_a_real_key")
     monkeypatch.setattr(P, "get_provider_for_booking", lambda ref: other)
 
 

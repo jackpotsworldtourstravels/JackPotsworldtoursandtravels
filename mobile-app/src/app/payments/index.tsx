@@ -14,7 +14,7 @@ function Entry({ entry }: { entry: PaymentRow }) {
   const body = (
     <Card style={styles.card}>
       <View style={styles.row}>
-        <Text variant="title" color="navy800" style={styles.grow}>
+        <Text variant="title" color="navyInk" style={styles.grow}>
           {formatMoney(entry.amount, { currency: entry.currency })}
         </Text>
         <Text variant="bodyStrong" color={entry.status === 'captured' ? 'success' : entry.status === 'refunded' ? 'info' : 'ink2'}>

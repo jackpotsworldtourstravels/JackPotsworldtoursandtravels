@@ -11,10 +11,16 @@ that address. This migration changes the email to an accessible
 company inbox so the account can be recovered through the normal
 login flow.
 
-PREREQUISITES — checked by the migration itself, which aborts if any fail:
+CONDITIONS — all must hold, or the migration changes NOTHING (it logs why and
+still advances the revision, so CI, staging and developer databases, where
+this account does not exist, migrate cleanly):
   1. User ID 7 exists, has role super_admin, and status active.
-  2. The new email is not already registered to another non-deleted user.
-  3. The old email matches what we expect (guard against running twice).
+  2. Its email is still the old address (already the new one = already done).
+  3. The new email is not already registered to another non-deleted user.
+
+APPLIED IN PRODUCTION 2026-12-09 (by hand, from commit 21cb2d9). The
+no-op-instead-of-abort behaviour was added afterwards so main can carry this
+revision; production's outcome is unchanged and it will not run again there.
 
 WHAT THIS CHANGES:
   - users.email for user_id = 7
@@ -41,8 +47,12 @@ is missing and attempt (harmlessly but noisily) to create a duplicate.
 """
 from typing import Sequence, Union
 
+import logging
+
 from alembic import op
 import sqlalchemy as sa
+
+logger = logging.getLogger("alembic.runtime.migration")
 
 revision: str = "0111_recover_super_admin_email"
 down_revision: Union[str, None] = "0110_cab_booking"
@@ -57,7 +67,12 @@ NEW_EMAIL = "jackpotsworldtours.travel@gmail.com"
 def upgrade() -> None:
     conn = op.get_bind()
 
-    # --- guard 1: the target row exists and is the super admin we expect ---
+    # This migration targets ONE row on ONE database (production's super admin,
+    # user_id 7, still on the unreachable domain address). Everywhere else —
+    # CI's empty Postgres, staging, a developer database — that row does not
+    # exist or is a different account, so the migration must be a NO-OP there,
+    # never an abort: an abort would block every later migration on that DB.
+    # It changes the email only when every condition below holds.
     row = conn.execute(
         sa.text(
             "SELECT user_id, email, role, status "
@@ -67,45 +82,31 @@ def upgrade() -> None:
     ).mappings().first()
 
     if row is None:
-        raise RuntimeError(
-            f"ABORT: user_id {TARGET_USER_ID} does not exist. "
-            "Verify the target account ID before retrying."
-        )
-    if row["role"] != "super_admin":
-        raise RuntimeError(
-            f"ABORT: user_id {TARGET_USER_ID} has role '{row['role']}', "
-            "expected 'super_admin'. Wrong account — do not proceed."
-        )
-    if row["status"] != "active":
-        raise RuntimeError(
-            f"ABORT: user_id {TARGET_USER_ID} has status '{row['status']}', "
-            "expected 'active'. Investigate before proceeding."
-        )
-    if row["email"] == NEW_EMAIL:
-        # Already applied (idempotent).
+        _skip(f"user_id {TARGET_USER_ID} does not exist on this database")
         return
+    if row["email"] == NEW_EMAIL:
+        return  # already applied (idempotent)
     if row["email"] != OLD_EMAIL:
-        raise RuntimeError(
-            f"ABORT: user_id {TARGET_USER_ID} has email '{row['email']}', "
-            f"expected '{OLD_EMAIL}'. The account may have been modified "
-            "outside this migration."
+        _skip(f"user_id {TARGET_USER_ID} is not the {OLD_EMAIL} account")
+        return
+    if row["role"] != "super_admin" or row["status"] != "active":
+        _skip(
+            f"user_id {TARGET_USER_ID} has role '{row['role']}' / status "
+            f"'{row['status']}', expected an active super_admin"
         )
+        return
 
-    # --- guard 2: the new email is not already taken ---
+    # The new address must not already belong to another live account.
     conflict = conn.execute(
         sa.text(
-            "SELECT user_id, role FROM users "
+            "SELECT user_id FROM users "
             "WHERE email = :email AND status != 'deleted'"
         ),
         {"email": NEW_EMAIL},
     ).mappings().first()
-
     if conflict is not None:
-        raise RuntimeError(
-            f"ABORT: email '{NEW_EMAIL}' is already registered to "
-            f"user_id {conflict['user_id']} (role: {conflict['role']}). "
-            "Resolve the conflict before retrying."
-        )
+        _skip(f"{NEW_EMAIL} is already used by user_id {conflict['user_id']}")
+        return
 
     # --- apply the email change and clear stale auth state ---
     conn.execute(
@@ -125,6 +126,11 @@ def upgrade() -> None:
     )
 
 
+def _skip(reason: str) -> None:
+    """Log why the recovery did not apply here; the revision still advances."""
+    logger.warning("0111_recover_super_admin_email: no change (%s).", reason)
+
+
 def downgrade() -> None:
     """Restore the original email. OTP/reset-token state is cleared, not restored."""
     conn = op.get_bind()
@@ -140,10 +146,10 @@ def downgrade() -> None:
         # Already at the old value.
         return
     if row["email"] != NEW_EMAIL:
-        raise RuntimeError(
-            f"ABORT downgrade: user_id {TARGET_USER_ID} has email "
-            f"'{row['email']}', expected '{NEW_EMAIL}'. Manual intervention needed."
-        )
+        # Not the account this migration changed (e.g. CI / staging): nothing
+        # to restore.
+        _skip(f"downgrade: user_id {TARGET_USER_ID} does not hold {NEW_EMAIL}")
+        return
 
     # Restore and clear auth state again.
     conn.execute(

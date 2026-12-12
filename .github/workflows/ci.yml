@@ -109,32 +109,59 @@ jobs:
           JWT_SECRET_KEY: "ci-migration-key"
         run: alembic upgrade head
 
-      - name: Downgrade one step
+      - name: Downgrade the merge revision (merge-aware; no ambiguous -1)
         working-directory: backend
         env:
           DATABASE_URL: "postgresql+psycopg2://ci_user:ci_pass@localhost:5432/ci_migrations"
           JWT_SECRET_KEY: "ci-migration-key"
-        run: alembic downgrade -1
+        # The graph has an intentional merge revision, 0127_merge_platform_heads,
+        # with two parents (0113_hotel_seed_coordinates + 0126_ad_banners).
+        # `alembic downgrade -1` from that head is an "Ambiguous walk": a
+        # relative step cannot choose which parent to walk to. Downgrade the
+        # no-op merge EXPLICITLY by naming a parent revision — this unapplies
+        # ONLY 0127 and restores the two parent heads, exercising the merge
+        # revision's own downgrade() without unwinding any real migration.
+        run: alembic downgrade 0126_ad_banners
 
-      - name: Re-upgrade to head
+      - name: Re-upgrade to head and verify a single head
         working-directory: backend
         env:
           DATABASE_URL: "postgresql+psycopg2://ci_user:ci_pass@localhost:5432/ci_migrations"
           JWT_SECRET_KEY: "ci-migration-key"
-        run: alembic upgrade head
+        # Re-apply 0127 (back to one applied head) and assert the migration graph
+        # resolves to exactly one head — guarding against a future change that
+        # accidentally introduces a second, unmerged head.
+        run: |
+          alembic upgrade head
+          echo "Migration heads after re-upgrade:"
+          alembic heads
+          test "$(alembic heads | grep -c '(head)')" -eq 1
 
       # Refund concurrency needs a real PostgreSQL: SQLite ignores SELECT ... FOR
       # UPDATE. Uses the schema just migrated; the gateway is a fake, so no
       # provider is contacted and no money moves.
-      - name: Refund concurrency tests (PostgreSQL)
+      #
+      # Strategy C integration: the CI-guard (backend/tests/_db_guard.py) permits
+      # JACKPOTS_CI_PG in EXACTLY ONE step of this job, so the refund concurrency
+      # tests (Flights/shared) and the hotel 0105 migration lifecycle (Hotels)
+      # share this one flagged step. The 0105 test resets the schema to drive its
+      # full up/downgrade cycle, so it runs LAST.
+      - name: Postgres migration + refund tests (real PostgreSQL)
         working-directory: backend
         env:
           DATABASE_URL: "postgresql+psycopg2://ci_user:ci_pass@localhost:5432/ci_migrations"
           JWT_SECRET_KEY: "ci-migration-key"
           REFUND_TEST_POSTGRES_URL: "postgresql+psycopg2://ci_user:ci_pass@localhost:5432/ci_migrations"
+          JPW_TEST_PG_URL: "postgresql+psycopg2://ci_user:ci_pass@localhost:5432/ci_migrations"
           # CI-only test-database mode (backend/tests/_db_guard.py): accepted only on a
           # GitHub-hosted runner in THIS job, and only for the service URL above.
           JACKPOTS_CI_PG: "1"
         run: |
           pip install pytest httpx
           python -m pytest tests/test_customer_refunds_postgres.py -q
+          # Hotel structured-attributes migration (0105) end-to-end: columns/defaults/
+          # nullability, the CHECK + <@ array constraints, demo-enrichment gating
+          # (production SKIPS, non-prod runs), supplier-synced rows untouched,
+          # idempotency, then downgrade to 0104 and re-upgrade. Resets the schema,
+          # so it runs last. Without JPW_TEST_PG_URL (set above) it would skip.
+          python -m pytest tests/test_migration_0105_postgres.py -q

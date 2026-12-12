@@ -31,10 +31,10 @@ def test_localhost_and_mock_is_allowed():
     assert S.problems(LOCAL, "mock") == []
 
 
-def test_localhost_and_trustbrick_is_refused():
+def test_localhost_and_hdfc_is_refused():
     """Loopback is not enough: the provider decides whose money moves."""
     with pytest.raises(S.UnsafePaymentEnvironment) as exc:
-        S.enforce(base=LOCAL, provider="trustbrick")
+        S.enforce(base=LOCAL, provider="hdfc")
     assert "PAYMENT_PROVIDER" in str(exc.value)
 
 
@@ -45,9 +45,9 @@ def test_production_url_and_mock_is_refused():
     assert "loopback" in str(exc.value)
 
 
-def test_production_url_and_trustbrick_is_refused():
+def test_production_url_and_hdfc_is_refused():
     with pytest.raises(S.UnsafePaymentEnvironment) as exc:
-        S.enforce(base=PROD, provider="trustbrick")
+        S.enforce(base=PROD, provider="hdfc")
     message = str(exc.value)
     # BOTH reasons, not just the first -- somebody fixing one must not be
     # surprised by the other on the next run.
@@ -70,7 +70,7 @@ def test_refusal_happens_before_any_network_activity(monkeypatch):
     monkeypatch.setattr(socket.socket, "connect", explode)
 
     with pytest.raises(S.UnsafePaymentEnvironment):
-        S.enforce(base=PROD, provider="trustbrick")
+        S.enforce(base=PROD, provider="hdfc")
 
 
 def test_refusal_happens_before_any_database_mutation(monkeypatch):
@@ -85,7 +85,7 @@ def test_refusal_happens_before_any_database_mutation(monkeypatch):
         monkeypatch.setattr(dbsession.engine, "connect", explode, raising=False)
 
     with pytest.raises(S.UnsafePaymentEnvironment):
-        S.enforce(base=PROD, provider="trustbrick")
+        S.enforce(base=PROD, provider="hdfc")
 
 
 # ---------------------------------------------------------------------------
@@ -98,7 +98,7 @@ def test_refusal_happens_before_any_database_mutation(monkeypatch):
     ("http://app.test", True),
     ("http://api.localhost", True),
     ("https://jackpotsworldtours.com", False),
-    ("https://api.trustbrick.org", False),
+    ("https://payments.example.com", False),
     # The one a substring check gets wrong.
     ("http://localhost.evil.com", False),
     ("https://not-localhost.example.com", False),
@@ -121,7 +121,7 @@ def test_there_is_no_override(monkeypatch):
                  "CI", "DEBUG"):
         monkeypatch.setenv(name, "1")
     with pytest.raises(S.UnsafePaymentEnvironment):
-        S.enforce(base=PROD, provider="trustbrick")
+        S.enforce(base=PROD, provider="hdfc")
 
 
 @pytest.mark.parametrize("provider", [None, "", "   ", "Mock ", "MOCK"])

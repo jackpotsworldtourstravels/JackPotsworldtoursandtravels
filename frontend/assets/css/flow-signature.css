@@ -614,8 +614,11 @@ body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .fx-journey .fx-plane { wid
    F1 · 4. THE FILTERS (filter-engine.js) — one surface, sections ruled off.
    ========================================================================== */
 body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col { align-self: start; }
+/* Scrolls inside itself once the filters are taller than the screen: the panel
+   is sticky, so without this its last groups could never be reached (owner, 11 Dec 2026). */
 body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col .tx-filters.ff-scope {
-  margin: 0; padding: 0; border-radius: 18px; overflow: hidden;
+  margin: 0; padding: 0; border-radius: 18px; overflow-x: hidden; overflow-y: auto;
+  max-height: calc(100vh - var(--tx-sticky-top, 92px) - 20px); overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: var(--border) transparent;
   background: var(--surface); border: 1px solid var(--border); box-shadow: none; color: var(--text);
 }
 body.sig.sig-flow.jw-prod[data-sp-service] .ff-scope .ff-top {
@@ -1567,8 +1570,14 @@ body.sig.sig-flow.jw-prod[data-sp-service] #bookingFooter a:hover { color: var(-
      .tx-open to #txFilters); the sheet lives in this column, so the column
      shows while it is open, or the sheet opened into nothing. */
   body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col:has(.tx-filters.tx-open) { display: block; }
+  /* As a sheet it keeps travel-explore.css's height and squared-off foot. */
+  body.sig.sig-flow.jw-prod[data-sp-service] .tx-rail-col .tx-filters.ff-scope { max-height: 86vh; border-radius: 18px 18px 0 0; }
 }
 @media (max-width: 760px) {
+  /* The card runs the phone's width like the landing card's (it sat 39px in
+     from each edge, which cut off Multi City); the pills line up with the boxes. */
+  body.sig.sig-flow.jw-prod[data-sp-service] #siteHero .search-dock.sg-dock { padding: 0; }
+  body.sig.sig-flow.jw-prod[data-sp-service] .sg-dock .search-card.is-results .trip-types { margin-left: 0; margin-right: 0; }
   body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.hero.is-compact { padding-top: 112px; }
   body.sig.sig-flow.jw-prod[data-sp-service] #siteHero.jp-jh .tx-head h1 { font-size: 40px; }
   body.sig.sig-flow.jw-prod[data-sp-service] #fxDates .fx-dates-track { grid-template-columns: repeat(7, minmax(64px, 1fr)); overflow-x: auto; scrollbar-width: none; }

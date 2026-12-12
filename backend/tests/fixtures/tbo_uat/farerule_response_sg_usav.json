@@ -1,0 +1,123 @@
+{
+  "Response": {
+    "Error": {
+      "ErrorCode": 0,
+      "ErrorMessage": ""
+    },
+    "FareRules": [
+      {
+        "Airline": "SG",
+        "DepartureTime": "2027-01-15T05:45:00",
+        "Destination": "BOM",
+        "FareBasisCode": "USAV",
+        "FareInclusions": [],
+        "FareRestriction": null,
+        "FareRuleDetail": "The FareBasisCode is: USAV<br /> \r\n\r\n Changes and cancellations are permitted as per applicable rules and charges.\r <br/> <br/>",
+        "FlightId": 0,
+        "MiniFareRules": {
+          "Currency": "",
+          "Rules": [
+            {
+              "DepartureType": "BEFORE DEPARTURE",
+              "FromDuration": "PT4H",
+              "PaxPenalties": [
+                {
+                  "AirlineFee": 4899,
+                  "Currency": "INR",
+                  "PassengerType": 1
+                },
+                {
+                  "AirlineFee": 4899,
+                  "Currency": "INR",
+                  "PassengerType": 2
+                },
+                {
+                  "AirlineFee": 4899,
+                  "Currency": "INR",
+                  "PassengerType": 3
+                }
+              ],
+              "ToDuration": "P4D",
+              "Type": 0
+            },
+            {
+              "DepartureType": "BEFORE DEPARTURE",
+              "FromDuration": "P4D",
+              "PaxPenalties": [
+                {
+                  "AirlineFee": 3899,
+                  "Currency": "INR",
+                  "PassengerType": 1
+                },
+                {
+                  "AirlineFee": 3899,
+                  "Currency": "INR",
+                  "PassengerType": 2
+                },
+                {
+                  "AirlineFee": 3899,
+                  "Currency": "INR",
+                  "PassengerType": 3
+                }
+              ],
+              "ToDuration": null,
+              "Type": 0
+            },
+            {
+              "DepartureType": "BEFORE DEPARTURE",
+              "FromDuration": "PT4H",
+              "PaxPenalties": [
+                {
+                  "AirlineFee": 2999,
+                  "Currency": "INR",
+                  "PassengerType": 1
+                },
+                {
+                  "AirlineFee": 2999,
+                  "Currency": "INR",
+                  "PassengerType": 2
+                },
+                {
+                  "AirlineFee": 2999,
+                  "Currency": "INR",
+                  "PassengerType": 3
+                }
+              ],
+              "ToDuration": "P4D",
+              "Type": 1
+            },
+            {
+              "DepartureType": "BEFORE DEPARTURE",
+              "FromDuration": "P4D",
+              "PaxPenalties": [
+                {
+                  "AirlineFee": 2999,
+                  "Currency": "INR",
+                  "PassengerType": 1
+                },
+                {
+                  "AirlineFee": 2999,
+                  "Currency": "INR",
+                  "PassengerType": 2
+                },
+                {
+                  "AirlineFee": 2999,
+                  "Currency": "INR",
+                  "PassengerType": 3
+                }
+              ],
+              "ToDuration": null,
+              "Type": 1
+            }
+          ]
+        },
+        "NonRefundable": false,
+        "Origin": "DEL",
+        "ReturnDate": "0001-01-01T00:00:00"
+      }
+    ],
+    "ResponseStatus": 1,
+    "TraceId": "ae53c721-5005-43ef-97e5-8a61ce7dcca6",
+    "NonRefundable": false
+  }
+}

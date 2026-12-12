@@ -193,14 +193,14 @@ PAY = "/api/admin/customer-payments"
 # ================================================================== visibility
 def test_payment_list_filters_pagination_and_sort(env, admin):
     a = _flight_payment(env, "JPF1", status="captured", provider="hdfc", age=3)
-    b = _flight_payment(env, "JPF2", status="failed", provider="razorpay", age=1)
+    b = _flight_payment(env, "JPF2", status="failed", provider="mock", age=1)
     c = _flight_payment(env, "JPF3", status="captured", provider="hdfc", age=2)
     r = env.client.get(PAY, headers=admin["headers"])
     assert r.status_code == 200, r.text
     body = r.json()
     assert body["total"] == 3 and [i["payment_id"] for i in body["items"]] == [b, c, a], "newest first"
     got = lambda **p: [i["payment_id"] for i in env.client.get(PAY, params=p, headers=admin["headers"]).json()["items"]]
-    assert got(status="captured") == [c, a] and got(provider="razorpay") == [b]
+    assert got(status="captured") == [c, a] and got(provider="mock") == [b]
     assert got(product="hotel") == [] and got(search="jpf3") == [c]
     assert got(page=2, page_size=2) == [a]
     assert got(date_from=(NOW - dt.timedelta(days=1)).date().isoformat()) == [b] or got(date_from=(NOW - dt.timedelta(days=1)).date().isoformat())

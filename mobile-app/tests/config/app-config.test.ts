@@ -40,8 +40,8 @@ describe('app.json', () => {
     expect(config.ios.bundleIdentifier).toBe(config.android.package);
   });
 
-  it('keeps the light theme on Android, which needs expo-system-ui to apply', () => {
-    expect(config.userInterfaceStyle).toBe('light');
+  it("follows the phone's light or dark setting (Profile → Theme → System default), which needs expo-system-ui on Android", () => {
+    expect(config.userInterfaceStyle).toBe('automatic');
     expect(pkg.dependencies['expo-system-ui']).toBeDefined();
   });
 });

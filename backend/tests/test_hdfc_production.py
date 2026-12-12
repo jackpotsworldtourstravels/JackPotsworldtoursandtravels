@@ -306,7 +306,7 @@ def _uat_settings(monkeypatch):
          hdfc_sg_base_url=BASE, hdfc_sg_merchant_id=MERCHANT, hdfc_sg_api_key=API_KEY,
          hdfc_sg_client_id=None, hdfc_sg_webhook_username=WEBHOOK_USER,
          hdfc_sg_webhook_password=WEBHOOK_PASS, hdfc_sg_response_key=RESPONSE_KEY,
-         hdfc_sg_return_url=None, trustbrick_pilot_booking_refs="")
+         hdfc_sg_return_url=None)
 
 
 def _customer_of(hdb, booking):
@@ -480,7 +480,7 @@ def test_the_sweep_rejects_an_amount_that_does_not_match_the_booking(
 
 def test_the_sweep_never_touches_other_providers(monkeypatch, hdb, booking, provider):
     _, pay = booking
-    pay.provider = "razorpay"
+    pay.provider = "othergw"
     _age(hdb, pay, minutes=10)
     fake = _status_api(monkeypatch)
     assert verification.reconcile_stale_pending(hdb)["seen"] == 0

@@ -147,9 +147,36 @@ const BookingApi = (function () {
   const addons = (productType) =>
     get('/api/customer/addons', { product_type: productType || 'flight' });
 
+  /* ---------------------------------------------------------------------
+     Live-supplier (TBO) selected-offer calls. Keyed by the offer HANDLE —
+     ``flight_key`` on a live-supplier result, i.e. "<TraceId>|<ResultIndex>".
+     Each 404s under the demo provider (no offer to ask about), so a caller
+     guards on the active supplier before using them. Purely additive: the
+     demo seat map / add-on catalogue above are untouched.
+       fareRules       GET /api/customer/flights/fare-rules  (airline rules text)
+       revalidateOffer GET /api/customer/flights/revalidate   (FareQuote re-price)
+       flightAncillaries GET /api/customer/flights/ancillaries (SSR seats/meals/baggage)
+     NOTE: the figures revalidateOffer returns are the SUPPLIER's own; what the
+     customer is charged is still priced by /bookings/quote (TBO FareQuote-based
+     pricing — bug B5 — and the selling basis — B8 — are a pending decision). */
+  const fareRules = (offerId) =>
+    get('/api/customer/flights/fare-rules', { offer_id: offerId });
+
+  const revalidateOffer = (offerId, shownAmount) =>
+    get('/api/customer/flights/revalidate',
+        { offer_id: offerId, ...(shownAmount != null ? { shown_amount: shownAmount } : {}) });
+
+  const flightAncillaries = (offerId) =>
+    get('/api/customer/flights/ancillaries', { offer_id: offerId });
+
   const reference = () => get('/api/customer/reference');
 
   const paymentMethods = () => get('/api/customer/payment-methods');
+
+  /* Product D — the honest, mode-aware Special Fares category availability.
+     The booking flow uses it only to decide which categories to SHOW; the
+     server stays authoritative for eligibility and price. */
+  const specialFareCategories = () => get('/api/customer/special-fares/categories');
 
   /* ---------------------------------------------------------------------
      Pricing
@@ -254,6 +281,45 @@ const BookingApi = (function () {
   const cancelBooking = (ref) =>
     post(`/api/customer/bookings/${encodeURIComponent(ref)}/cancel`, {});
 
+  /* Phase 3 — the reviewed cancellation path: a DEMO estimate before you ask,
+     a desk-reviewed request (not an instant cancel), then tracking. */
+  const cancellationQuote = (ref) =>
+    get(`/api/customer/bookings/${encodeURIComponent(ref)}/cancellation-quote`);
+  const requestCancellation = (ref, reason) =>
+    post('/api/customer/cancellation-requests', { booking_ref: ref, reason: reason || null });
+  const listCancellationRequests = () =>
+    get('/api/customer/cancellation-requests');
+
+  /* Phase 3B — flight rescheduling (date change): priced DEMO alternatives,
+     a desk-reviewed request, then tracking. A reschedule is payable, never a refund. */
+  const rescheduleOptions = (ref, date) =>
+    get(`/api/customer/bookings/${encodeURIComponent(ref)}/reschedule-options`, date ? { date } : undefined);
+  const requestReschedule = (ref, flightNumber, newDate, reason) =>
+    post('/api/customer/reschedule-requests', {
+      booking_ref: ref, new_flight_number: flightNumber, new_travel_date: newDate, reason: reason || null,
+    });
+  const listRescheduleRequests = () =>
+    get('/api/customer/reschedule-requests');
+
+  /* Phase 3C — Contact support from a booking. Reuses the existing customer
+     support-ticket system (POST /api/customer/support-tickets); the booking reference and
+     issue category are carried in the subject/description, since that endpoint
+     has no dedicated fields for them. */
+  /* Download the tax-invoice PDF for one of the customer's own bookings.
+     Reuses the same auth headers as every other call; a 409 means the booking
+     has no captured payment yet (no invoice), surfaced to the caller as
+     ``err.status`` so it can show an honest message rather than a failure. */
+  const downloadInvoice = async (ref) => {
+    const res = await fetch(`${base()}/api/customer/bookings/${encodeURIComponent(ref)}/invoice`, {
+      headers: authHeaders(),
+    });
+    if (!res.ok) { const e = new Error('invoice ' + res.status); e.status = res.status; throw e; }
+    return { blob: await res.blob(), filename: `invoice-${ref}.pdf` };
+  };
+
+  const createSupportTicket = (subject, description) =>
+    post('/api/customer/support-tickets', { subject, description, priority: 'normal' });
+
   /* ---------------------------------------------------------------------
      Hotels — its own path, its own table, its own reference series (JPH######).
      Mirrors the flight functions above one-for-one; kept separate rather than
@@ -262,7 +328,47 @@ const BookingApi = (function () {
      --------------------------------------------------------------------- */
   const searchHotels = () => get('/api/customer/hotels');
 
-  const getHotelDetail = (hotelId) => get(`/api/customer/hotels/${encodeURIComponent(hotelId)}`);
+  const getHotelDetail = (hotelId, params) => {
+    const qs = params && Object.keys(params).length
+      ? '?' + new URLSearchParams(params).toString() : '';
+    return get(`/api/customer/hotels/${encodeURIComponent(hotelId)}${qs}`);
+  };
+
+  /* Demo Activities & Experiences for a hotel's destination (Feature 1). Returns
+     { city, is_demo, count, groups:[{category,label,experiences:[…]}] }. Demo
+     content — the UI labels it so and never treats it as bookable inventory. */
+  const hotelExperiences = (hotelId) =>
+    get(`/api/customer/hotels/${encodeURIComponent(hotelId)}/experiences`);
+
+  /* Demo gallery videos for a hotel's destination (Feature 2). Returns
+     { city, is_demo, count, videos:[{video_id,title,video_url,poster_url,…}] }.
+     Sample footage — the gallery labels it so and never claims it is the
+     property's own video. */
+  const hotelVideos = (hotelId) =>
+    get(`/api/customer/hotels/${encodeURIComponent(hotelId)}/videos`);
+
+  /* Travel Tips for a hotel's destination (Feature 5). Returns
+     { city, is_demo, has_tips, tips:{overview,best_time,getting_around,
+     nearby_attractions:[…], practical:[…], is_demo} | null }. Demo editorial
+     guidance — the UI labels it and tells the reader to verify before travel. */
+  const hotelTravelTips = (hotelId) =>
+    get(`/api/customer/hotels/${encodeURIComponent(hotelId)}/travel-tips`);
+
+  /* Curated For You (Feature 4): themed demo collections over the real catalogue. */
+  const hotelsCurated = () => get('/api/customer/hotels/curated');
+
+  /* DEMO Loyalty & Rewards (Feature 3), customer-scoped. Demo points only. */
+  const loyaltySummary = () => get('/api/customer/loyalty');
+  const loyaltyHistory = () => get('/api/customer/loyalty/history');
+  const loyaltySimulateEarn = (amountInr, reference) =>
+    post('/api/customer/loyalty/simulate-earn', { amount_inr: amountInr, reference: reference || null });
+
+  /* Real date-based availability per room for a stay (H2 Phase 1). Returns
+     [{room_id, available, sold_out}] — the Room Selection step uses it so a
+     sold-out room cannot be chosen. The booking call re-checks under a lock. */
+  const getHotelAvailability = (hotelId, checkIn, checkOut) =>
+    get('/api/customer/hotels/availability',
+        { hotel: hotelId, check_in: checkIn, check_out: checkOut });
 
   const hotelAddons = () => get('/api/customer/hotels/addons');
 
@@ -282,6 +388,17 @@ const BookingApi = (function () {
 
   const cancelHotelBooking = (ref) =>
     post(`/api/customer/hotel-bookings/${encodeURIComponent(ref)}/cancel`, {});
+
+  /* Public reviews for one catalogue item (approved only). `reviews` takes an
+     optional { limit, offset } page; `reviewSummary` returns { count, average,
+     distribution }. Used by the hotel Details "Guest Reviews" tab. */
+  const reviews = (itemType, itemId, opts = {}) => get('/api/customer/reviews', {
+    item_type: itemType, item_id: itemId,
+    ...(opts.limit != null ? { limit: opts.limit } : {}),
+    ...(opts.offset != null ? { offset: opts.offset } : {}),
+  });
+  const reviewSummary = (itemType, itemId) =>
+    get('/api/customer/reviews/summary', { item_type: itemType, item_id: itemId });
 
   /** The stay, in the shape StayInput wants. ``ctx.room.id`` is the string
    *  form of the real room id (see getHotelDetail/hotelRoomsPayload) — Number()
@@ -308,6 +425,12 @@ const BookingApi = (function () {
       hotel_id: Number(ctx.item && ctx.item.id),
       room_id: Number(picks.length ? picks[0].id : (ctx.room && ctx.room.id)),
       ...(picks.length === roomsCount ? { room_ids: picks.map(p => Number(p.id)) } : {}),
+      /* EXPLICIT room→rate-plan mapping (H2 Phase 2): only when a plan was chosen
+         for some room, so plan-less flows send nothing new and are unchanged. */
+      ...(picks.length === roomsCount && picks.some(p => p && p.ratePlan)
+        ? { room_selections: picks.map(p => ({
+            room_id: Number(p.id), rate_plan_id: p.ratePlan ? Number(p.ratePlan.id) : null })) }
+        : {}),
       check_in: ctx.checkIn,
       check_out: ctx.checkOut,
       rooms_count: roomsCount,
@@ -431,9 +554,9 @@ const BookingApi = (function () {
      booking sits at "pending" forever. */
   const reconcilePackageBooking = (ref, handler) =>
     post(`/api/customer/package-bookings/${encodeURIComponent(ref)}/reconcile`, {
-      provider_payment_id: (handler && handler.razorpay_payment_id) || null,
-      provider_order_id: (handler && handler.razorpay_order_id) || null,
-      signature: (handler && handler.razorpay_signature) || null,
+      provider_payment_id: (handler && handler.provider_payment_id) || null,
+      provider_order_id: (handler && handler.provider_order_id) || null,
+      signature: (handler && handler.signature) || null,
     });
 
   const cancelPackageBooking = (ref) =>
@@ -569,16 +692,23 @@ const BookingApi = (function () {
 
   return {
     isLive, isSignedIn, errorText,
-    seatMap, addons, reference, paymentMethods,
+    seatMap, addons, reference, paymentMethods, specialFareCategories,
+    fareRules, revalidateOffer, flightAncillaries,
     quote, validateCoupon, coupons,
     travellers, profile, lookupPassport, saveTraveller, ocrAvailability, extractPassport,
     createBooking, createMultiSegmentBooking, listBookings, getBooking, payBooking, cancelBooking,
+    cancellationQuote, requestCancellation, listCancellationRequests,
+    rescheduleOptions, requestReschedule, listRescheduleRequests,
+    createSupportTicket,
+    downloadInvoice,
     flightPayload, flightPayloadFor, seatPayload, addonPayload,
     seatPayloadForLeg, addonPayloadForLeg, seatsForLeg, addonsForLeg, passengerTypes,
     isInternational, durationMinutes,
-    searchHotels, getHotelDetail, hotelAddons, quoteHotel,
+    searchHotels, getHotelDetail, hotelExperiences, hotelVideos, hotelTravelTips, hotelsCurated, getHotelAvailability, hotelAddons, quoteHotel,
+    loyaltySummary, loyaltyHistory, loyaltySimulateEarn,
     createHotelBooking, listHotelBookings, getHotelBooking,
     payHotelBooking, cancelHotelBooking, hotelPayload, hotelAddonPayload,
+    reviews, reviewSummary,
     paymentConfig, startPackageCheckout, reconcilePackageBooking,
     startFlightCheckout, reconcileFlightBooking,
     startHotelCheckout, reconcileHotelBooking,

@@ -49,7 +49,7 @@ def test_without_the_flag_a_local_host_is_unrestricted(monkeypatch):
 def test_with_the_flag_a_local_hdfc_host_is_restricted(monkeypatch):
     _local(monkeypatch)
     assert G.restricted("hdfc") is True
-    assert G.restricted("razorpay") is False         # only HDFC is judged here
+    assert G.restricted("othergw") is False         # only HDFC is judged here
 
 
 def test_flag_alone_opens_nothing(monkeypatch):

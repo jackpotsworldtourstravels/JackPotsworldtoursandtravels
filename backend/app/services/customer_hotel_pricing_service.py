@@ -70,6 +70,7 @@ def quote(
     nights: int,
     rooms_count: int,
     rooms: list[CustomerHotelRoom] | None = None,
+    plans: list[dict] | None = None,
     addon_selections: list[dict] | None = None,
     coupon_code: str | None = None,
 ) -> dict:
@@ -81,15 +82,28 @@ def quote(
     is priced at its own nightly rate. ``room``/``rooms_count`` remain the
     single-type form and are what every existing caller passes, so nothing
     that predates migration 0058 changes behaviour.
+
+    ``plans`` is the per-room RESOLVED rate plan (H2 Phase 2), parallel to
+    ``rooms``: each carries ``price_per_night`` (the plan's authoritative nightly
+    rate), ``name``, ``meal_plan`` and ``code``. When given, each room is priced
+    at its plan's rate and the fare line names the plan. When omitted (every
+    pre-Phase-2 caller), each room is priced at its own ``base_price_per_night``
+    and labelled exactly as before — byte-for-byte unchanged.
     """
     selected = list(rooms) if rooms else [room] * rooms_count
     if not selected:
         raise HotelPricingError("A stay needs at least one room.")
 
+    # Effective per-room nightly price and (optional) plan, parallel to ``selected``.
+    if plans is not None and len(plans) == len(selected):
+        unit_prices = [Decimal(str(p["price_per_night"])) for p in plans]
+        unit_plans: list[dict | None] = list(plans)
+    else:
+        unit_prices = [Decimal(str(r.base_price_per_night)) for r in selected]
+        unit_plans = [None] * len(selected)
+
     # Supplier base for the rooms, before our markup.
-    supplier_subtotal = _money(
-        sum(Decimal(str(r.base_price_per_night)) for r in selected) * nights
-    )
+    supplier_subtotal = _money(sum(unit_prices) * nights)
     # + markup = selling, - festival = the charged subtotal. Inert config
     # (no markup, no active festival) returns selling == supplier and festival 0,
     # so everything below is byte-for-byte what it was.
@@ -115,30 +129,33 @@ def quote(
 
     total = _money(room_subtotal + taxes + addon_total - discount)
 
-    # One line per DISTINCT room type, so a mixed booking reads
-    # "Deluxe Room × 4 nights" / "Premium Room × 4 nights" rather than
-    # collapsing two different rooms into one meaningless total.
+    # One line per DISTINCT (room type, rate plan): a mixed booking reads
+    # "Deluxe Room × 4 nights" / "Premium Room × 4 nights", and two plans on one
+    # room type read "Deluxe Room — Breakfast Included" / "Deluxe Room — Room
+    # Only" rather than collapsing different prices into one meaningless total.
     nightword = "night" if nights == 1 else "nights"
-    grouped: list[tuple[CustomerHotelRoom, int]] = []
-    for r in selected:
-        if grouped and grouped[-1][0].customer_hotel_room_id == r.customer_hotel_room_id:
-            grouped[-1] = (grouped[-1][0], grouped[-1][1] + 1)
+    grouped: list[dict] = []
+    for r, up, pl in zip(selected, unit_prices, unit_plans):
+        code = pl.get("code") if pl else None
+        key = (r.customer_hotel_room_id, code)
+        found = next((g for g in grouped if g["key"] == key), None)
+        if found:
+            found["count"] += 1
         else:
-            found = next((g for g in grouped if g[0].customer_hotel_room_id == r.customer_hotel_room_id), None)
-            if found:
-                grouped[grouped.index(found)] = (found[0], found[1] + 1)
-            else:
-                grouped.append((r, 1))
+            grouped.append({"key": key, "room": r, "plan": pl, "unit": up, "count": 1})
 
     # Room lines are shown at the SELLING rate (markup baked in — it is never a
     # visible line). Scale each by the markup factor, then nudge the last line so
     # the lines sum EXACTLY to the authoritative selling subtotal despite rounding.
     factor = (selling_subtotal / supplier_subtotal) if supplier_subtotal > 0 else Decimal("1")
-    lines = [
-        {"label": f"{r.name} × {nights} {nightword}" + (f" × {count} rooms" if count > 1 else ""),
-         "amount": _money(Decimal(str(r.base_price_per_night)) * nights * count * factor)}
-        for r, count in grouped
-    ]
+    lines = []
+    for g in grouped:
+        r, pl, count = g["room"], g["plan"], g["count"]
+        label = r.name
+        if pl and pl.get("name") and pl.get("code") not in (None, "DEFAULT"):
+            label = f"{r.name} — {pl['name']}"
+        label = f"{label} × {nights} {nightword}" + (f" × {count} rooms" if count > 1 else "")
+        lines.append({"label": label, "amount": _money(g["unit"] * nights * count * factor)})
     if lines:
         drift = selling_subtotal - sum(l["amount"] for l in lines)
         lines[-1]["amount"] = _money(lines[-1]["amount"] + drift)
@@ -155,6 +172,13 @@ def quote(
         "currency": "INR",
         "nights": nights,
         "room_subtotal": room_subtotal,
+        "supplier_subtotal": supplier_subtotal,
+        "markup_detail": {
+            "supplier_subtotal": str(supplier_subtotal),
+            "selling_subtotal": str(selling_subtotal),
+            "festival_percent": pricing_mk["festival_percent"],
+            "festival_name": pricing_mk["festival_name"],
+        },
         "taxes": taxes,
         "addon_total": addon_total,
         "discount": discount,

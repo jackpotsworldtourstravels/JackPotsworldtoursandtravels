@@ -1,0 +1,12 @@
+{
+  "Response": {
+    "B2B2BStatus": false,
+    "Error": {
+      "ErrorCode": 2,
+      "ErrorMessage": "Booking already exists for the same criteria (PNR: G42V3Y). Rebooking with the same criteria is restricted for 7 days."
+    },
+    "ResponseStatus": 2,
+    "TraceId": "694a2d5c-b551-40d6-b342-6dbd60d192a3",
+    "Response": null
+  }
+}

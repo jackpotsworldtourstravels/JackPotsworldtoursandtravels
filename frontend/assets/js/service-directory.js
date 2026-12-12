@@ -19,7 +19,7 @@
     { code: 'flights', name: 'Flights', href: '/flights', icon: 'flights' },
     { code: 'hotels', name: 'Hotels', href: '/hotels', icon: 'hotels' },
     { code: 'villas', name: 'Villas & Homestays', href: '/villas', icon: 'home' },
-    { code: 'packages', name: 'Holiday Packages', href: '/packages', icon: 'packages' },
+    { code: 'packages', name: 'Tour Packages', href: '/packages', icon: 'packages' },
     { code: 'trains', name: 'Trains', href: '/trains', icon: 'trains' },
     { code: 'buses', name: 'Buses', href: '/buses', icon: 'buses' },
     { code: 'cabs', name: 'Cabs', href: '/cabs', icon: 'cabs' },

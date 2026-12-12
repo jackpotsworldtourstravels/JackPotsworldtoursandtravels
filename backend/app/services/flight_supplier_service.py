@@ -63,6 +63,22 @@ def tbo_available() -> bool:
     return active_provider() == TBO and TBOFlightClient.is_configured()
 
 
+def active_flight_client():
+    """The booking-path client for the provider in force.
+
+    Under ``FLIGHT_SUPPLIER=mock`` this is the credential-free
+    :class:`MockTBOFlightClient`, so the full selection flow (FareRule,
+    FareQuote, SSR) can be exercised end to end with no TBO account — the same
+    stand-in the search path already uses. Under ``tbo`` it is the real
+    :class:`TBOFlightClient` (which raises ``TBONotConfigured`` without
+    credentials). ``demo`` never reaches here (callers gate on the provider).
+    """
+    if active_provider() == MOCK:
+        from app.integrations.tbo.mock import MockTBOFlightClient
+        return MockTBOFlightClient()
+    return TBOFlightClient()
+
+
 # --------------------------------------------------------------------------- #
 # Search
 # --------------------------------------------------------------------------- #
@@ -119,6 +135,15 @@ def _search_tbo(
     if not (origin and destination and date):
         raise ValueError("search requires 'from', 'to' and 'date'")
 
+    # Optional, supplier-supported filters from the query. Only the clearly
+    # documented ones are forwarded; anything absent is left to TBO's default.
+    def _truthy(v) -> bool:
+        return str(v).strip().lower() in ("1", "true", "yes", "on")
+
+    direct_only = _truthy(params.get("direct") or params.get("nonstop") or params.get("non_stop"))
+    pref_raw = params.get("preferred_airlines") or params.get("airlines")
+    preferred = [a.strip().upper() for a in str(pref_raw).split(",") if a.strip()] if pref_raw else None
+
     resp = client.search(
         segments=[{
             "origin": origin, "destination": destination, "departure_date": date,
@@ -127,6 +152,8 @@ def _search_tbo(
         adults=int(params.get("adults") or 1),
         children=int(params.get("children") or 0),
         infants=int(params.get("infants") or 0),
+        direct_only=direct_only,
+        preferred_airlines=preferred,
     )
     results = tbo_mapper.results_to_flights(resp.results, resp.trace_id)
     if provider_label == MOCK:
@@ -172,7 +199,7 @@ def revalidate_offer_tbo(
     the fresh :class:`TBOFareQuote` otherwise.
     """
     trace_id, result_index = tbo_mapper.parse_offer_handle(offer_id)
-    client = client or TBOFlightClient()
+    client = client or active_flight_client()
     quote = client.fare_quote(trace_id, result_index)
     if shown_amount is not None and quote.fare.offered_fare is not None:
         if _norm_amount(shown_amount) != _norm_amount(quote.fare.offered_fare):
@@ -201,7 +228,36 @@ def seat_map(offer_id: str) -> dict:
     The demo path never reaches here (its seat map is client-side).
     """
     from app.services import tbo_flight_booking_service as tbo
-    return tbo.ancillaries(offer_id)
+    return tbo.ancillaries(offer_id, client=active_flight_client())
+
+
+#: SSR answers cached per offer handle for a few minutes. /bookings/quote is
+#: re-read on every seat or add-on change, and a TBO TraceId lives ~15 minutes,
+#: so one SSR call per offer per window is enough. Process-local; bounded.
+_SSR_TTL_SECONDS = 300
+_SSR_MAX = 256
+_ssr_cache: dict[str, tuple[float, dict]] = {}
+
+
+def is_supplier_offer(flight_key: str | None) -> bool:
+    """True when ``flight_key`` is a live-supplier offer handle under an active
+    live provider (tbo or mock). A demo flight key never is."""
+    return bool(flight_key) and "|" in str(flight_key) and active_provider() in (TBO, MOCK)
+
+
+def cached_ssr(offer_id: str) -> dict:
+    """``seat_map(offer_id)`` with a short TTL cache (see above)."""
+    import time
+
+    now = time.monotonic()
+    hit = _ssr_cache.get(offer_id)
+    if hit and now - hit[0] < _SSR_TTL_SECONDS:
+        return hit[1]
+    data = seat_map(offer_id)
+    if len(_ssr_cache) >= _SSR_MAX:
+        _ssr_cache.clear()
+    _ssr_cache[offer_id] = (now, data)
+    return data
 
 
 def fare_rules(offer_id: str) -> dict:
@@ -209,7 +265,7 @@ def fare_rules(offer_id: str) -> dict:
 
     Returns the supplier's rules verbatim (never our own promise).
     """
-    if active_provider() == TBO:
+    if active_provider() in (TBO, MOCK):
         from app.services import tbo_flight_booking_service as tbo
-        return tbo.fare_rules(offer_id)
+        return tbo.fare_rules(offer_id, client=active_flight_client())
     raise ValueError(f"fare rules are not available for supplier {active_provider()!r}")

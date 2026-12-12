@@ -4,7 +4,7 @@ import type { ReactNode } from 'react';
 import { Pressable, StyleSheet, View, useWindowDimensions } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { colors, spacing } from '@/theme';
+import { colors, spacing, themedStyles } from '@/theme';
 
 import { Text } from './Text';
 
@@ -80,7 +80,7 @@ export function BrandHeader({ title, subtitle, right, back = false, backIcon = '
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   bar: { flexDirection: 'row', alignItems: 'center', paddingBottom: spacing.s3, gap: spacing.s2, minHeight: 56 },
   navy: { backgroundColor: colors.navy900 },
   // The light bar is separated from the page by a hairline, not a shadow.
@@ -91,4 +91,4 @@ const styles = StyleSheet.create({
   action: { minHeight: 44, justifyContent: 'center', paddingHorizontal: spacing.s1 },
   right: { alignItems: 'flex-end', justifyContent: 'center' },
   pressed: { opacity: 0.6 },
-});
+}));

@@ -1,0 +1,368 @@
+{
+  "Response": {
+    "Error": {
+      "ErrorCode": 0,
+      "ErrorMessage": ""
+    },
+    "FlightDetailChangeInfo": null,
+    "IsPriceChanged": true,
+    "ItineraryChangeList": [
+      8
+    ],
+    "ResponseStatus": 1,
+    "Results": {
+      "FareInclusions": [],
+      "FirstNameFormat": "For Rest Country : Repeat the same last name\r\n</br> For UAE Sector : If there is a space in the passenger's last name, then split it (i.e., put the name before the space in the first name).\r\n</br> If the passenger has a single-word name in the last name so put father name will be the first name as per passport",
+      "IsBookableIfSeatNotAvailable": true,
+      "IsExclusiveFare": false,
+      "IsFreeMealAvailable": false,
+      "IsHoldAllowedWithSSR": false,
+      "IsHoldMandatoryWithSSR": false,
+      "LastNameFormat": "For Rest Country : Repeat the same given name\r\n</br> For UAE Sector : If there is a space in the passenger's given name, then split it(i.e., put the name after the space in the last name).\r\n</br> If the passenger has a single-word name in the given name so put father name will be the last name as per passport",
+      "ResultIndex": "OB1[TBO]aMYEQVkajbQZ5NW+2j2jK1MxCwOPrgW8u3STpVoMeHhPXBqw5TqmDV+RLtbNBpNsiQpkEFkgSRC4QkoX1piFUnC4B60mawQfAr1M8reYwU2ZqoqK+7NJ9+aeJC6iG4zygkXddGpNeWqH0PWQjqI01EEbmr0xKd7BfvrJw5zX7WHy3SRDAL4e+UCRZ7REyIzmq8KjHjwYB/q6GBhUfCdC84P5OjMlvHglxZGQJGbVam6167QT0NZWymC3pWY1ruf87c1V2NEbpJ6Lfy5w4KgQPKi5StleQwZUJy2Zb8hrzHvqh24p/+0Aq9UkBblb9Kd6JG84x91jaohTHwYdZpOhFNGAf4VgANHOd0zoMBWRUk932NMrxxJ0g24by1u8BszdpXQZkuPHJnJJtOwJ3O9k5BB7oIB58uExBKmIXXoMEmj84ojyjeBt/Jnxm/65NNOtf2PRvfammaAHDkxQJTUWdq7Q9VAUc5eHHu/aJTb/28JMiLNWSqHZp2Lc12EfLVBZ+lmPwP0FMEqJ6Rdc+02qjJAEENJfz4G5g3FcS7B8hQ2HGBoWq9ADrkrHv3rrTlIElNOz3sdOd9/nPlaEbh6VPHgcVt90UMP5Vr2jX8Wv2VT99x8RW9WzVAuZ9lWZHHkD7SxCotnjBfxdNwdfhDvT7cNdDkzew6YvSEpsHA2xFUgdvwK+9U/cjFaC3FwNIODWsQ0q8aq783jh3KlVtOsERAevFVCJIVZQ+TCYE7tY/dgHmu1hFIYQs2Iqo1PHsbIDQ/qAR9+RWx+DOQhJp6ikEVY0FnzLoLEMOkdsIrZxtrE3/E0mFeqNj2mq3EdFXyhY1v79e5pl/RIeriVOdDx8nRNOqlXi0rw4OhVrhX3vd/et+aeGf4bn7OCSfOYZ0/4TK284oXyyfkJ3TP9qI6YEXpcJdkmev1yzlRL/cZpP/qQbiDavtBXXa4j9KAGcc5CaphPmfS0msDPGE17op2ZB4YHAJvs2BL4BVdI6WJmkEtffRo4jsTIeUv44RxL0iPGaTjfgWmCNiCx9mBFrVpm9BcqTxA7D9fSA+OdKpvFBNqkEh0mMPf49LGCGWDz+koE0nq80V1QZ+bonDwA6n6gUkp1c1lqgJwQ+iY/99PF3z8ID7e99dIbw1rf1rpXvh/tzytOCLwoeVbXovm+3l0J8BA==",
+      "Source": 3,
+      "IsLCC": true,
+      "IsRefundable": true,
+      "IsPanRequiredAtBook": false,
+      "IsPanRequiredAtTicket": false,
+      "IsPassportRequiredAtBook": false,
+      "IsPassportRequiredAtTicket": false,
+      "GSTAllowed": true,
+      "IsCouponAppilcable": true,
+      "IsGSTMandatory": false,
+      "IsHoldAllowed": true,
+      "AirlineRemark": "SpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet MainSpiceJet Main.",
+      "IsPassportFullDetailRequiredAtBook": false,
+      "ResultFareType": "RegularFare",
+      "Fare": {
+        "CFARAmount": 0.0,
+        "DCFARAmount": 0.0,
+        "ServiceFeeDisplayType": 0,
+        "Currency": "INR",
+        "BaseFare": 9808,
+        "Tax": 3680,
+        "TaxBreakup": [
+          {
+            "key": "K3",
+            "value": 630.0
+          },
+          {
+            "key": "PSF",
+            "value": 273.0
+          },
+          {
+            "key": "UDF",
+            "value": 36.0
+          },
+          {
+            "key": "YR",
+            "value": 195.0
+          },
+          {
+            "key": "YQTax",
+            "value": 1797.0
+          },
+          {
+            "key": "OtherTaxes",
+            "value": 50.0
+          },
+          {
+            "key": "RcfTax",
+            "value": 100.0
+          }
+        ],
+        "YQTax": 1797.0,
+        "AdditionalTxnFeeOfrd": 0,
+        "AdditionalTxnFeePub": 0.0,
+        "PGCharge": 0,
+        "OtherCharges": 5.31,
+        "ChargeBU": [
+          {
+            "key": "TBOMARKUP",
+            "value": 0
+          },
+          {
+            "key": "GLOBALPROCUREMENTCHARGE",
+            "value": 0
+          },
+          {
+            "key": "CONVENIENCECHARGE",
+            "value": 0
+          },
+          {
+            "key": "OTHERCHARGE",
+            "value": 5.31
+          }
+        ],
+        "Discount": 0,
+        "PublishedFare": 13493.31,
+        "CommissionEarned": 0,
+        "PLBEarned": 0,
+        "IncentiveEarned": 0,
+        "OfferedFare": 13493.31,
+        "TdsOnCommission": 0,
+        "TdsOnPLB": 0,
+        "TdsOnIncentive": 0,
+        "ServiceFee": 0,
+        "TotalBaggageCharges": 0,
+        "TotalMealCharges": 0,
+        "TotalSeatCharges": 0,
+        "TotalSpecialServiceCharges": 0
+      },
+      "FareBreakdown": [
+        {
+          "CFARAmount": 0,
+          "DCFARAmount": 0,
+          "SegmentDetails": [
+            {
+              "CabinBaggage": {
+                "FreeText": "7 KG",
+                "NoOfPiece": "1",
+                "Unit": "KG",
+                "Value": "7"
+              },
+              "CheckedInBaggage": {
+                "FreeText": "15 KG",
+                "Unit": "KG",
+                "Value": "15"
+              },
+              "FlightInfoIndex": "1"
+            }
+          ],
+          "Currency": "INR",
+          "PassengerType": 1,
+          "PassengerCount": 2,
+          "BaseFare": 5816,
+          "Tax": 1998,
+          "TransactionFee": 0,
+          "YQTax": 1198.0,
+          "TaxBreakUp": [
+            {
+              "key": "PSF",
+              "value": 182
+            },
+            {
+              "key": "UDF",
+              "value": 24
+            },
+            {
+              "key": "YR",
+              "value": 130
+            },
+            {
+              "key": "YQTax",
+              "value": 1198
+            },
+            {
+              "key": "SGST",
+              "value": 182
+            },
+            {
+              "key": "CGST",
+              "value": 182
+            },
+            {
+              "key": "OtherTaxes",
+              "value": 50
+            },
+            {
+              "key": "RcfTax",
+              "value": 50
+            }
+          ],
+          "AdditionalTxnFeePub": 0.0,
+          "PGCharge": 0,
+          "AdditionalTxnFeeOfrd": 0,
+          "SupplierReissueCharges": 0
+        },
+        {
+          "CFARAmount": 0,
+          "DCFARAmount": 0,
+          "SegmentDetails": [
+            {
+              "CabinBaggage": {
+                "FreeText": "7 KG",
+                "NoOfPiece": "1",
+                "Unit": "KG",
+                "Value": "7"
+              },
+              "CheckedInBaggage": {
+                "FreeText": "15 KG",
+                "Unit": "KG",
+                "Value": "15"
+              },
+              "FlightInfoIndex": "1"
+            }
+          ],
+          "Currency": "INR",
+          "PassengerType": 2,
+          "PassengerCount": 1,
+          "BaseFare": 2326,
+          "Tax": 969,
+          "TransactionFee": 0,
+          "YQTax": 599.0,
+          "TaxBreakUp": [
+            {
+              "key": "PSF",
+              "value": 91
+            },
+            {
+              "key": "UDF",
+              "value": 12
+            },
+            {
+              "key": "YR",
+              "value": 65
+            },
+            {
+              "key": "YQTax",
+              "value": 599
+            },
+            {
+              "key": "SGST",
+              "value": 76
+            },
+            {
+              "key": "CGST",
+              "value": 76
+            },
+            {
+              "key": "RcfTax",
+              "value": 50
+            }
+          ],
+          "AdditionalTxnFeePub": 0.0,
+          "PGCharge": 0,
+          "AdditionalTxnFeeOfrd": 0,
+          "SupplierReissueCharges": 0
+        },
+        {
+          "CFARAmount": 0,
+          "DCFARAmount": 0,
+          "SegmentDetails": [
+            {
+              "CabinBaggage": {
+                "FreeText": "7 KG",
+                "NoOfPiece": "1",
+                "Unit": "KG",
+                "Value": "7"
+              },
+              "CheckedInBaggage": {
+                "FreeText": "15 KG",
+                "Unit": "KG",
+                "Value": "15"
+              },
+              "FlightInfoIndex": "1"
+            }
+          ],
+          "Currency": "INR",
+          "PassengerType": 3,
+          "PassengerCount": 1,
+          "BaseFare": 1666,
+          "Tax": 713,
+          "TransactionFee": 0,
+          "YQTax": 0.0,
+          "TaxBreakUp": [
+            {
+              "key": "SGST",
+              "value": 57
+            },
+            {
+              "key": "CGST",
+              "value": 57
+            }
+          ],
+          "AdditionalTxnFeePub": 0.0,
+          "PGCharge": 0,
+          "AdditionalTxnFeeOfrd": 0,
+          "SupplierReissueCharges": 0
+        }
+      ],
+      "Segments": [
+        [
+          {
+            "Baggage": "15 KG",
+            "CabinBaggage": "7KG (7 KG X 1 pcs)",
+            "CabinClass": 2,
+            "SupplierFareClass": "Spice Saver",
+            "TripIndicator": 1,
+            "SegmentIndicator": 1,
+            "Airline": {
+              "AirlineCode": "SG",
+              "AirlineName": "SpiceJet",
+              "FlightNumber": "603",
+              "FareClass": "RS",
+              "OperatingCarrier": ""
+            },
+            "Origin": {
+              "Airport": {
+                "AirportCode": "DEL",
+                "AirportName": "Indira Gandhi Airport",
+                "Terminal": "1D",
+                "CityCode": "DEL",
+                "CityName": "Delhi",
+                "CountryCode": "IN",
+                "CountryName": "India"
+              },
+              "DepTime": "2027-01-15T05:45:00"
+            },
+            "Destination": {
+              "Airport": {
+                "AirportCode": "BOM",
+                "AirportName": "Chhatrapati Shivaji International Airport",
+                "Terminal": "1",
+                "CityCode": "BOM",
+                "CityName": "Mumbai",
+                "CountryCode": "IN",
+                "CountryName": "India"
+              },
+              "ArrTime": "2027-01-15T08:05:00"
+            },
+            "Duration": 140,
+            "GroundTime": 0,
+            "Mile": 0,
+            "StopOver": false,
+            "FlightInfoIndex": "1",
+            "StopPoint": "",
+            "StopPointArrivalTime": "0001-01-01T00:00:00",
+            "StopPointDepartureTime": "0001-01-01T00:00:00",
+            "Craft": "73H",
+            "Remark": null,
+            "IsETicketEligible": true,
+            "FlightStatus": "Confirmed",
+            "Status": "",
+            "FareClassification": {
+              "Color": "rgb(182,215,228)",
+              "Type": "Spice Saver"
+            }
+          }
+        ]
+      ],
+      "LastTicketDate": "",
+      "TicketAdvisory": null,
+      "FareRules": [
+        {
+          "Origin": "DEL",
+          "Destination": "BOM",
+          "Airline": "SG",
+          "FareBasisCode": "USAV",
+          "FareRuleDetail": "",
+          "FareRestriction": "",
+          "FareFamilyCode": "",
+          "FareRuleIndex": "",
+          "MiniFareRules": {
+            "Currency": null,
+            "Rules": []
+          }
+        }
+      ],
+      "AirlineCode": "SG",
+      "ValidatingAirline": "SG",
+      "FareClassification": {
+        "Color": "rgb(182,215,228)",
+        "Type": "Spice Saver"
+      }
+    },
+    "TraceId": "ae53c721-5005-43ef-97e5-8a61ce7dcca6"
+  }
+}

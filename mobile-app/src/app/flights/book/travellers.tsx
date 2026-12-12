@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Banner, Card, PriceTag, Screen, StepIndicator, StickyFooter, Text, TextField } from '@/components';
 import { useTravellers } from '@/features/account/hooks';
@@ -12,7 +12,7 @@ import { FLIGHT_STEPS } from '@/features/flights/preview/flow';
 import { isInternational, legsOf } from '@/features/flights/preview/sample';
 import { NoTrip, SampleNotice } from '@/features/flights/preview/ui';
 import { useAuth } from '@/providers/AuthProvider';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 import type { SavedTraveller } from '@/types/account';
 
 const KIND_AGES = { adult: '12+ years', child: '2–11 years', infant: 'Under 2, on a lap' } as const;
@@ -227,7 +227,7 @@ export default function FlightTravellersScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   pressed: { opacity: 0.8 },
@@ -238,13 +238,14 @@ const styles = StyleSheet.create({
   card: { gap: spacing.s3 },
   cardOpen: { borderWidth: 1.5, borderColor: colors.primary },
   cardHead: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s2 },
-  titles: { flexDirection: 'row', flexWrap: 'wrap', gap: spacing.s2 },
-  titleBtn: { minWidth: 52, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: spacing.s3 },
-  titleOn: { borderWidth: 2, borderColor: colors.primary, backgroundColor: '#F1F4F9' },
+  // Narrow enough that Mr · Ms · Mrs · Miss · Dr sit on one row on a 360dp phone.
+  titles: { flexDirection: 'row', flexWrap: 'wrap', gap: 6 },
+  titleBtn: { minWidth: 52, minHeight: 40, borderRadius: 12, borderWidth: 1, borderColor: colors.line, alignItems: 'center', justifyContent: 'center', paddingHorizontal: 10 },
+  titleOn: { borderWidth: 2, borderColor: colors.primary, backgroundColor: colors.navyTint },
   pair: { flexDirection: 'row', gap: spacing.s2 },
   done: { alignSelf: 'flex-end', minHeight: 40, justifyContent: 'center', paddingHorizontal: spacing.s2 },
   collapsed: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3, backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.divider, padding: spacing.s3, minHeight: 64 },
   collapsedBad: { borderColor: colors.danger },
   initials: { width: 36, height: 36, borderRadius: 18, backgroundColor: colors.surface2, alignItems: 'center', justifyContent: 'center' },
   initialsOk: { backgroundColor: colors.success },
-});
+}));

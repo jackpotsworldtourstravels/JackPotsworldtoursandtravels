@@ -108,23 +108,23 @@
 <!-- booking-card.js's Cabs panel calls BookingApi (TripJack place search and
      options) once the page is signed in; it only needs this to exist before
      then, not before booking-card.js itself. -->
-<script src="assets/js/booking-api.js?v=00394f0fa4"></script>
-<script src="assets/js/booking-card.js?v=cce833b309"></script>
+<script src="assets/js/booking-api.js?v=b15fc78041"></script>
+<script src="assets/js/booking-card.js?v=ee9b84d91d"></script>
 <!-- The header's scroll fade, hamburger and hero parallax. Shared with the
      Flights page, which mounts its whole nav from this file — see its header
      comment. This page keeps its static markup and only borrows the behaviour. -->
 <!-- The one definition of the company footer. BEFORE hero-shell.js, whose
      mountFooter() delegates to it. -->
-<script src="assets/js/site-footer.js?v=66aefe27d0"></script>
+<script src="assets/js/site-footer.js?v=d6c173c43e"></script>
 <script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <!-- Explore band (flights/hotels/cruises/packages). Its own file and its own
      `tx-` namespace — main.css is untouched by that feature. -->
-<link rel="stylesheet" href="assets/css/payment.css?v=b3a38396fc">
+<link rel="stylesheet" href="assets/css/payment.css?v=c367680534">
 <!-- THE DESIGN SYSTEM, last in <head>: its token bridge repoints the older
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
      the reveal pre-states are set before the first paint. -->
-<link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
+<link rel="stylesheet" href="assets/css/jw-system.css?v=a22ba55001">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
 <script src="assets/js/jw-header.js?v=5690082753"></script>
 <link rel="stylesheet" href="assets/css/jw-select.css?v=cb1e15259b">
@@ -134,8 +134,10 @@
      signature-base.css is the layer this page shares with the flight flow
      (tokens, header, card, popups; scoped to body.sig); home-signature.css is
      this page's own hero and sections (scoped to body.home-sig). -->
-<link rel="stylesheet" href="assets/css/signature-base.css?v=ee0638ea45">
-<link rel="stylesheet" href="assets/css/home-signature.css?v=1721591759">
+<link rel="stylesheet" href="assets/css/signature-base.css?v=dd2e79406b">
+<link rel="stylesheet" href="assets/css/home-signature.css?v=339ab08874">
+<link rel="stylesheet" href="assets/css/service-directory.css?v=6c7929cb05">
+<link rel="stylesheet" href="assets/css/ad-banner.css?v=61bf915970">
 </head>
 <!-- data-jw-home-search: THIS is the page with the booking card in it, so the
      footer's Travel links scroll to that card and open the matching tab instead
@@ -880,10 +882,10 @@
         <div class="acct-tab" data-tab="wishlist"><i data-jp-icon="heart" class="dd-icon"></i>Wishlist<span class="acct-tab-count" data-wishlist-count hidden aria-hidden="true"></span></div>
         <div class="acct-tab" data-tab="recently"><i data-jp-icon="clock" class="dd-icon"></i>Recently Viewed</div>
         <div class="acct-tab" data-tab="travellers"><i data-jp-icon="usersRound" class="dd-icon"></i>Saved Travellers</div>
-        <div class="acct-tab" data-tab="payments"><i data-jp-icon="creditCard" class="dd-icon"></i>Payment History</div>
         <div class="acct-tab" data-tab="notifications"><i data-jp-icon="bell" class="dd-icon"></i>Notifications</div>
         <div class="acct-tab" data-tab="support"><i data-jp-icon="circleHelp" class="dd-icon"></i>Support Center</div>
         <div class="acct-tab" data-tab="reviews"><i data-jp-icon="star" class="dd-icon"></i>Reviews</div>
+        <div class="acct-tab" data-tab="rewards"><i data-jp-icon="crown" class="dd-icon"></i>Rewards</div>
         <div class="acct-tab" data-tab="settings"><i data-jp-icon="settings" class="dd-icon"></i>Settings</div>
       </nav>
       <div class="acct-panels">
@@ -967,12 +969,23 @@
 
         <div class="acct-panel" id="acctPanel-travellers">
           <div class="acct-section-head">
-            <h2>Saved Travellers</h2>
-            <button type="button" class="btn btn-navy btn-sm" id="acctTravellerAddBtn">Add traveller</button>
+            <h2>Saved Travelers</h2>
+            <button type="button" class="btn btn-navy btn-sm" id="acctTravellerAddBtn"><i data-jp-icon="userPlus" class="btn-ic"></i>Add Traveler</button>
           </div>
-          <p class="acct-sub-note">Saved travellers let you fill a booking without re-entering passport details. Only you can see them.</p>
-          <form id="acctTravellerForm" hidden novalidate>
+          <p class="acct-sub-note">Saved travelers let you fill a booking without re-entering passport details. Only you can see them.</p>
+          <form id="acctTravellerForm" class="acct-traveller-form" hidden novalidate>
             <input type="hidden" id="acctTravellerId">
+            <input type="hidden" id="acctTravellerType">
+            <fieldset class="acct-ttype">
+              <legend>Who is this traveler?</legend>
+              <div class="acct-ttype-opts">
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="adult"><span class="tt-ico"><i data-jp-icon="userRound"></i></span><span class="tt-txt"><b>Adult</b><small>12 years and above</small></span></label>
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="child"><span class="tt-ico"><i data-jp-icon="usersRound"></i></span><span class="tt-txt"><b>Child</b><small>2–11 years</small></span></label>
+                <label class="acct-ttype-opt"><input type="radio" name="acctTravellerTypeOpt" value="infant"><span class="tt-ico"><i data-jp-icon="baby"></i></span><span class="tt-txt"><b>Infant</b><small>Under 2 years</small></span></label>
+              </div>
+              <p class="acct-ttype-hint" id="acctTravellerTypeHint" aria-live="polite"><i data-jp-icon="info"></i><span class="tt-hint-text">Choose Adult, Child or Infant to fill in the details.</span></p>
+            </fieldset>
+            <fieldset class="acct-tfields" id="acctTravellerFields" disabled>
             <div class="acct-form-grid">
               <div class="acct-form-field af-float af-req"><input id="acctTravellerFirst" type="text" placeholder=" " maxlength="100" required><label for="acctTravellerFirst">First name</label></div>
               <div class="acct-form-field af-float"><input id="acctTravellerMiddle" type="text" placeholder=" " maxlength="100"><label for="acctTravellerMiddle">Middle name (optional)</label></div>
@@ -981,26 +994,21 @@
                 <select id="acctTravellerGender"><option value="">Not specified</option><option value="female">Female</option><option value="male">Male</option><option value="other">Other</option></select>
                 <label for="acctTravellerGender">Gender</label>
               </div>
-              <div class="acct-form-field af-float af-filled"><input id="acctTravellerDob" type="date" placeholder=" "><label for="acctTravellerDob">Date of birth</label></div>
+              <div class="acct-form-field af-float af-filled" id="acctTravellerDobField"><input id="acctTravellerDob" type="date" placeholder=" " aria-describedby="acctTravellerDobErr"><label for="acctTravellerDob">Date of birth</label><small class="af-err" id="acctTravellerDobErr" hidden></small></div>
               <div class="acct-form-field af-float"><input id="acctTravellerNationality" type="text" placeholder=" " maxlength="100"><label for="acctTravellerNationality">Nationality</label></div>
               <div class="acct-form-field af-float"><input id="acctTravellerPassport" type="text" placeholder=" " maxlength="40" autocomplete="off"><label for="acctTravellerPassport">Passport number</label></div>
               <div class="acct-form-field af-float af-filled"><input id="acctTravellerPassportExpiry" type="date" placeholder=" "><label for="acctTravellerPassportExpiry">Passport expiry</label></div>
-              <div class="acct-form-field af-float"><input id="acctTravellerMobile" type="tel" inputmode="tel" placeholder=" " maxlength="20" autocomplete="off"><label for="acctTravellerMobile">Traveller phone (optional)</label></div>
-              <div class="acct-form-field af-float"><input id="acctTravellerEmail" type="email" placeholder=" " maxlength="255" autocomplete="off"><label for="acctTravellerEmail">Traveller email (optional)</label></div>
+              <div class="acct-form-field af-float"><input id="acctTravellerMobile" type="tel" inputmode="tel" placeholder=" " maxlength="20" autocomplete="off"><label for="acctTravellerMobile">Traveler phone (optional)</label></div>
+              <div class="acct-form-field af-float"><input id="acctTravellerEmail" type="email" placeholder=" " maxlength="255" autocomplete="off"><label for="acctTravellerEmail">Traveler email (optional)</label></div>
             </div>
-            <div class="ar-note-actions" style="display:flex;gap:.5rem;flex-wrap:wrap;margin-top:.35rem;">
-              <button type="submit" class="btn btn-primary btn-sm" id="acctTravellerSaveBtn">Save traveller</button>
+            </fieldset>
+            <div class="acct-form-actions">
+              <button type="submit" class="btn btn-primary btn-sm" id="acctTravellerSaveBtn" disabled>Save Traveler</button>
               <button type="button" class="btn btn-sm" id="acctTravellerCancelBtn">Cancel</button>
             </div>
             <div class="acct-msg" id="acctTravellerMsg" role="status" aria-live="polite"></div>
           </form>
           <div id="acctTravellersList"><div class="acct-empty">Loading…</div></div>
-        </div>
-
-        <div class="acct-panel" id="acctPanel-payments">
-          <h2>Payment History</h2>
-          <div class="acct-table-wrap"><table class="acct-table" id="acctPaymentsTable"><thead><tr><th>Service</th><th>Date</th><th>Amount</th><th>Method</th><th>Status</th><th>Transaction Ref</th></tr></thead><tbody></tbody></table></div>
-          <div class="acct-pager" id="acctPaymentsPager" hidden></div>
         </div>
 
         <div class="acct-panel" id="acctPanel-notifications">
@@ -1040,6 +1048,11 @@
         <div class="acct-panel" id="acctPanel-reviews">
           <h2>My Reviews</h2>
           <div id="acctReviewsList"><div class="acct-empty">Loading…</div></div>
+        </div>
+
+        <div class="acct-panel" id="acctPanel-rewards">
+          <h2>Rewards <span class="acct-demo-badge">Demo</span></h2>
+          <div id="acctRewardsBody" class="acct-rewards"><div class="acct-empty">Loading…</div></div>
         </div>
 
         <div class="acct-panel" id="acctPanel-settings">
@@ -1083,6 +1096,7 @@
      Before app.js, which fills the select during start-up. -->
 <script src="assets/js/country-codes.js?v=0da0d4e363"></script>
 <script src="assets/js/api.js?v=852b235569"></script>
+<script src="assets/js/hotel-ad-banner.js?v=7fff47daf1"></script>
 <!-- The icon family. Loaded before app.js so JPIcon exists when the
      Account Center renders its empty states. -->
 <!-- jp-icons.js is in <head>, ahead of the search card that needs it. -->
@@ -1091,7 +1105,7 @@
      so the module skips injecting a second copy. -->
 <!-- The profile chip + dropdown. Before account-center.js, whose Logout it
      calls, and before app.js, whose renderAuthNav() asks it to re-render. -->
-<script src="assets/js/profile-menu.js?v=b2287f2400"></script>
+<script src="assets/js/profile-menu.js?v=63cfa898e2"></script>
 <script src="assets/js/notification-bell.js?v=e10ed027c4"></script>
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
 <script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
@@ -1100,7 +1114,7 @@
      account-center.js because Support and My Bookings hand off to both. -->
 <script src="assets/js/assistant-results.js?v=206b51809c"></script>
 <script src="assets/js/travel-assistant.js?v=17619a44ed"></script>
-<script src="assets/js/account-center.js?v=a37ba0eb22"></script>
+<script src="assets/js/account-center.js?v=e66e417d3c"></script>
 <!-- Where a Group Deals hotel enquiry goes. Before app.js, whose search
      handler is what calls it. -->
 <script src="assets/js/group-enquiry.js?v=8c3d2bb1c6"></script>
@@ -1124,15 +1138,16 @@
      pages (flights/hotels/cruises/packages), which are the only places that
      render inventory. The landing page carries none of that weight. -->
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
-<script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
+<script src="assets/js/payment-screen.js?v=8612e01ad3"></script>
+<script src="assets/js/booking-pay.js?v=9207e341cb"></script>
 
 <!-- The Signature page's behaviour: the theme switch, the route buttons, the
      live offers and journeys. After app.js, so BookingCard is bound. -->
 <!-- Supplier markup + festival discount on the journeys' "from" prices
      (display only), exactly as the Tour Packages page shows them. -->
 <script src="assets/js/jpw-pricing.js?v=28ffaaaff6"></script>
-<script src="assets/js/signature-base.js?v=6c49847c40"></script>
-<script src="assets/js/home-signature.js?v=d2664e3f09"></script>
+<script src="assets/js/signature-base.js?v=0843f09c18"></script>
+<script src="assets/js/home-signature.js?v=ae873b7732"></script>
+<script src="assets/js/service-directory.js?v=44d46ce4af"></script>
 </body>
 </html>

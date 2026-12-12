@@ -26,8 +26,13 @@ from app.routers import (
     booking_ops,
     change_requests,
     customer_account,
+    customer_loyalty,
     admin_cancellations,
     admin_b2c_dashboard,
+    admin_price_drop_claims,
+    admin_price_drop_notifications,
+    admin_price_drop_protections,
+    admin_zero_cancellation_claims,
     admin_b2c_reports,
     admin_cab,
     admin_catalogue,
@@ -37,14 +42,23 @@ from app.routers import (
     admin_communication,
     admin_coupons,
     admin_customer_bookings,
+    admin_fare_alerts,
+    admin_flight_products,
     admin_pricing,
     admin_reconciliation,
+    admin_reschedules,
     admin_reviews,
     admin_services,
     admin_user_activity,
+    admin_ad_banners,
     b2c_audit,
     customer_admin,
     customer_cancellations,
+    customer_price_drop_claims,
+    customer_price_drop_protections,
+    customer_special_fares,
+    customer_fare_alerts,
+    customer_reschedules,
     customer_assistant,
     customer_auth,
     customer_bookings,
@@ -53,6 +67,7 @@ from app.routers import (
     customer_chat,
     customer_destinations,
     customer_hotel_bookings,
+    customer_ad_banners,
     customer_package_bookings,
     customer_profile,
     customer_recommendations,
@@ -184,22 +199,22 @@ _SECURITY_HEADERS = {
     # script; what it does do is stop script from any origin not listed, plugins
     # (object-src), <base> hijacking, framing, and form posts to other sites.
     # Every origin below is one the frontend really loads: jsDelivr (axios and
-    # Chart.js, pinned with SRI), Google Identity Services, Razorpay Checkout and
+    # Chart.js, pinned with SRI), Google Identity Services and
     # Google Fonts. Tightening script-src to nonces means moving those inline
     # blocks into files first. Images and media allow any https host because
     # catalogue photos come from Wikimedia, Unsplash and others.
     "Content-Security-Policy": "; ".join([
         "default-src 'self'",
-        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com https://checkout.razorpay.com",
+        "script-src 'self' 'unsafe-inline' https://cdn.jsdelivr.net https://accounts.google.com",
         "style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com",
         "font-src 'self' data: https://fonts.gstatic.com",
         "img-src 'self' data: blob: https:",
         "media-src 'self' blob: https:",
-        "connect-src 'self' ws: wss: https://accounts.google.com https://api.razorpay.com https://lumberjack.razorpay.com"
+        "connect-src 'self' ws: wss: https://accounts.google.com"
         # Local only: the frontend falls back to http://127.0.0.1:8000 for the API
         # when it is not served from the API's own origin.
         + ("" if settings.deployed else " http://127.0.0.1:* http://localhost:*"),
-        "frame-src https://accounts.google.com https://api.razorpay.com https://checkout.razorpay.com",
+        "frame-src https://accounts.google.com",
         "object-src 'none'",
         "base-uri 'self'",
         "form-action 'self' https:",
@@ -422,7 +437,15 @@ app.include_router(customer_payment_admin.router)
 app.include_router(customer_admin.router)
 app.include_router(admin_customer_bookings.router)
 app.include_router(admin_cancellations.router)
+app.include_router(admin_price_drop_claims.router)
+app.include_router(admin_price_drop_notifications.router)
+app.include_router(admin_price_drop_protections.router)
+app.include_router(admin_zero_cancellation_claims.router)
 app.include_router(customer_cancellations.router)
+app.include_router(admin_reschedules.router)
+app.include_router(admin_flight_products.router)
+app.include_router(admin_fare_alerts.router)
+app.include_router(customer_reschedules.router)
 app.include_router(admin_reconciliation.router)
 # B2C Reviews & Ratings (Phase 6): moderation, admin reply, rating analytics.
 app.include_router(admin_reviews.router)
@@ -434,6 +457,12 @@ app.include_router(admin_cab.router)
 # B2C Service Management (Phase 1): the customer-facing service registry —
 # enable/disable, nav + home visibility, order, maintenance, provider status.
 app.include_router(admin_services.router)
+# Advertisement Banners (Demo Enhancement Pack, Feature 6): admin-managed
+# storefront promotions + the public live feed and aggregate click/impression
+# tracking. Admin writes are gated on b2c.advertisements.manage; the public feed
+# and tracking are unauthenticated and store no per-viewer data.
+app.include_router(admin_ad_banners.router)
+app.include_router(customer_ad_banners.router)
 # B2C Communication + User Activity (Phase 7): read-only records over the
 # customer notification, ticket, chat, audit-log and session tables.
 app.include_router(admin_communication.router)
@@ -483,6 +512,7 @@ app.include_router(eticket.public_router)
 # tickets. Same customer scope; `GET /reviews` (by item) is the one public
 # route in it, for the same reason the catalogue above is public.
 app.include_router(customer_account.router)
+app.include_router(customer_loyalty.router)
 # Live chat (CR-9). Customer side only in slice 2; the admin queue and the
 # WebSocket gateway land in slices 3-4.
 app.include_router(customer_chat.router)
@@ -508,6 +538,10 @@ app.include_router(customer_hotel_bookings.router)
 # the catalogue routes (`/packages`, `/packages/{id}`, `/packages/departures`,
 # `/packages/addons`) are public for the same reason the hotel ones are.
 app.include_router(customer_package_bookings.router)
+app.include_router(customer_price_drop_claims.router)
+app.include_router(customer_price_drop_protections.router)
+app.include_router(customer_special_fares.router)
+app.include_router(customer_fare_alerts.router)
 # Cab bookings (Stage 2): its own tables and reference series (JPC######) —
 # see migration 0110. Search/quote are public; bookings need a customer session.
 app.include_router(customer_cab_bookings.router)
@@ -654,6 +688,21 @@ def _run_payment_sweep() -> None:
             except Exception:                              # noqa: BLE001
                 db.rollback()
                 logger.exception("Refund reconciliation sweep failed; will retry next tick.")
+        # Held TBO flight bookings: captured-but-not-ticketed. Reserve+ticket
+        # each with the supplier and confirm it. Isolated and fail-closed — a
+        # no-op unless FLIGHT_SUPPLIER=tbo with credentials, so nothing changes
+        # for a demo/HDFC-UAT host. A supplier fault never costs the recovery above.
+        try:
+            from app.services import tbo_reservation_service
+
+            held = tbo_reservation_service.resolve_held_tbo_bookings(
+                db, limit=settings.payment_sweep_batch_size,
+            )
+            if held.get("seen"):
+                logger.info("Held TBO booking resolution sweep: %s", held)
+        except Exception:                                  # noqa: BLE001
+            db.rollback()
+            logger.exception("Held TBO resolution sweep failed; will retry next tick.")
     finally:
         db.close()
         activity_service.bind_request(None)
@@ -723,6 +772,24 @@ def reconcile_stale_tripjack_cab_attempts() -> None:
         logger.exception("TripJack cab lease reconciliation failed at boot; will not retry until next boot.")
     finally:
         db.close()
+
+
+@app.on_event("startup")
+def log_b2c_audit_readiness() -> None:
+    """Announce whether the B2C admin audit store is usable (Stage 3 M0).
+
+    Log-only — does NOT block startup. When not ready, the audited B2C admin
+    operations fail closed with 503 (readiness gate) until migration 0095 is
+    applied; unaudited reads and all B2B functionality are unaffected."""
+    from app.database.session import engine
+    from app.services import b2c_admin_readiness
+    if b2c_admin_readiness.is_ready(engine):
+        logger.info("B2C admin audit store ready (customer_admin_audit_logs present and compatible).")
+    else:
+        logger.warning(
+            "B2C admin audit store NOT ready: %s — audited B2C admin operations will return 503 "
+            "until migration 0095 is applied.", b2c_admin_readiness.reason(engine),
+        )
 
 
 @app.on_event("startup")

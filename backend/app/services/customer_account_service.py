@@ -341,11 +341,18 @@ def clear_read(db: Session, customer: Customer) -> None:
 # ---------------------------------------------------------------------------
 # Reviews
 # ---------------------------------------------------------------------------
-def list_reviews_for_item(db: Session, item_type: str, item_id: int) -> list[dict]:
+def list_reviews_for_item(
+    db: Session, item_type: str, item_id: int, *,
+    limit: int | None = None, offset: int = 0,
+) -> list[dict]:
     """The PUBLIC list for one item: approved reviews only (0090). A pending or
     rejected review is visible to its author on ``/reviews/mine`` and to the
-    admin desk, and to nobody else."""
-    rows = db.execute(
+    admin desk, and to nobody else.
+
+    ``limit``/``offset`` bound the page. Both default to "no bound" so every
+    existing caller (the flight details page) is unchanged; the hotel details
+    page passes a page size and offset for a bounded, paged list."""
+    q = (
         select(CustomerReview, Customer.customer_id, Customer.full_name)
         .join(Customer, Customer.customer_id == CustomerReview.customer_id)
         .where(
@@ -353,7 +360,10 @@ def list_reviews_for_item(db: Session, item_type: str, item_id: int) -> list[dic
             CustomerReview.status == "approved",
         )
         .order_by(CustomerReview.created_at.desc())
-    ).all()
+    )
+    if limit is not None:
+        q = q.offset(max(0, int(offset))).limit(max(0, int(limit)))
+    rows = db.execute(q).all()
     return [
         {
             "id": review.customer_review_id, "user_id": customer_id, "user_name": full_name,
@@ -363,6 +373,36 @@ def list_reviews_for_item(db: Session, item_type: str, item_id: int) -> list[dic
         }
         for review, customer_id, full_name in rows
     ]
+
+
+def review_summary_for_item(db: Session, item_type: str, item_id: int) -> dict:
+    """PUBLIC aggregate for one catalogue item, from APPROVED reviews only.
+
+    Returns the real count, the average rounded to one decimal, and the 1–5 star
+    distribution — all computed from ``customer_reviews`` rows that moderation
+    has approved, never from a seeded catalogue rating. With no approved review
+    the count is 0, the average is None and every band is 0, so the caller shows
+    an honest empty state rather than a borrowed number (see HV-06/HV-07 policy
+    in the hotel details page: the catalogue's ``guest_rating`` and the real
+    review aggregate are shown separately and never merged)."""
+    approved = (
+        CustomerReview.item_type == item_type,
+        CustomerReview.item_id == item_id,
+        CustomerReview.status == "approved",
+    )
+    count = int(db.scalar(select(func.count()).select_from(CustomerReview).where(*approved)) or 0)
+    distribution = {star: 0 for star in range(1, 6)}
+    for star, n in db.execute(
+        select(CustomerReview.rating, func.count()).where(*approved).group_by(CustomerReview.rating)
+    ).all():
+        if star in distribution:
+            distribution[int(star)] = int(n)
+    average = None
+    if count:
+        avg = db.scalar(select(func.avg(CustomerReview.rating)).where(*approved))
+        average = round(float(avg), 1) if avg is not None else None
+    return {"item_type": item_type, "item_id": item_id,
+            "count": count, "average": average, "distribution": distribution}
 
 
 def list_reviews_for_customer(db: Session, customer: Customer) -> list[CustomerReview]:

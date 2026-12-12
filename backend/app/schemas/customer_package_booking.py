@@ -452,7 +452,7 @@ class PackageCheckoutResponse(BaseModel):
     #: Display detail and prefill for the widget. Non-secret by construction.
     options: dict = Field(default_factory=dict)
     #: A hosted payment page to send the browser to (HDFC SmartGateway), or
-    #: null for a drop-in checkout (Razorpay). It comes from the provider's
+    #: null when the provider needs no redirect. It comes from the provider's
     #: own API response and is checked server-side to be on the provider's
     #: https domain; the browser never chooses it.
     redirect_url: str | None = None
@@ -477,12 +477,12 @@ class PackageReconcileRequest(BaseModel):
     ``PackageCheckoutRequest``: nothing a browser says about money is read.
     """
 
-    #: Razorpay's ``razorpay_payment_id`` from the handler callback.
+    #: The provider's payment id from the checkout callback.
     provider_payment_id: str | None = Field(default=None, max_length=120)
-    #: ``razorpay_order_id``. Compared against the order WE stored, never
+    #: The provider's order id. Compared against the order WE stored, never
     #: substituted for it -- see the note on ``verify_checkout_signature``.
     provider_order_id: str | None = Field(default=None, max_length=120)
-    #: ``razorpay_signature``. Corroboration only; never sufficient on its own.
+    #: The provider's checkout signature. Corroboration only; never sufficient on its own.
     signature: str | None = Field(default=None, max_length=256)
 
 
@@ -514,8 +514,7 @@ class PackageReconcileResponse(BaseModel):
     #: success screen shows. None when no payment exists yet; never invented.
     amount: float | None = None
     currency: str | None = None
-    #: The payment GATEWAY's own order id (HDFC's "JP"+18 hex, Razorpay's
-    #: order id) off the persisted payment row -- our deterministic merchant
+    #: The payment GATEWAY's own order id (HDFC's "JP"+18 hex) off the persisted payment row -- our deterministic merchant
     #: order reference, which HDFC asks the success page to display. Populated
     #: ONLY when the payment is captured, i.e. only after the server-side
     #: verifier has confirmed the money against this booking; None for a

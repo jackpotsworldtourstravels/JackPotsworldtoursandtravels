@@ -521,10 +521,8 @@ def start_checkout(
        the adapter LOOK THE ORDER UP BEFORE CREATING ONE.
 
     (3) is the one that matters and the one that used to be missing. It was
-    written as "Razorpay rejects a repeated receipt and the adapter fetches the
-    original", and neither half is true: receipt uniqueness is an opt-in account
-    setting that is off by default, and the receipt filter does not filter. Both
-    verified against a live test account on 2026-09-02. Until this was fixed, a
+    written as "the provider rejects a repeated receipt and the adapter fetches
+    the original", and neither half was true for the gateway in use then. Until this was fixed, a
     checkout whose provider call timed out opened a SECOND order on retry, with
     nothing to notice it.
 
@@ -560,12 +558,7 @@ def start_checkout(
             "A payment needs an idempotency key of at least 8 characters."
         )
 
-    # WHICH ADAPTER COLLECTS FOR THIS BOOKING.
-    # Almost always the configured provider. A booking named in
-    # TRUSTBRICK_PILOT_BOOKING_REFS goes through TrustBrick instead, which is
-    # how that path is exercised against one real booking without moving the
-    # live Razorpay flow. Empty pilot list — the default — makes this exactly
-    # ``get_provider()``.
+    # WHICH ADAPTER COLLECTS FOR THIS BOOKING: the configured provider.
     provider = payment_providers.get_provider_for_booking(booking.booking_ref)
     # A sandbox gateway on a deployed host opens only for allowlisted customers,
     # decided from the authenticated session. Before the idempotent resume below

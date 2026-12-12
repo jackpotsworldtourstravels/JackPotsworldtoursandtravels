@@ -3,14 +3,14 @@ import { Children, useState, type ReactNode } from 'react';
 import { Pressable, StyleSheet, View } from 'react-native';
 
 import { PARTY_LIMITS, normaliseParty, partySummary, type Party } from '@/features/search/party';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import { formatShortDate, parseISODate, type ISODate } from '@/utils/dates';
 
 import { BottomSheet } from './BottomSheet';
 import { Button } from './Button';
 import { CalendarScreen } from './CalendarScreen';
 import { Text } from './Text';
-import { FieldCard } from './ui';
+import { FieldCard, IconField } from './ui';
 
 type IconName = keyof typeof Ionicons.glyphMap;
 
@@ -242,11 +242,11 @@ export function GuestsField({ value, onChange, appearance = 'tile' }: { value: P
   const [open, setOpen] = useState(false);
   const update = (patch: Partial<Party>) => onChange(normaliseParty({ ...value, ...patch }));
   const rooms = `${value.rooms} Room${value.rooms === 1 ? '' : 's'}`;
-  const guests = [`${value.adults} Adult${value.adults === 1 ? '' : 's'}`, value.children ? `${value.children} Child${value.children === 1 ? '' : 'ren'}` : null].filter(Boolean).join(', ');
+  const guests = [`${value.adults} Adult${value.adults === 1 ? '' : 's'}`, value.children ? `${value.children} Child${value.children === 1 ? '' : 'ren'}` : null].filter(Boolean).join(' · ');
   return (
     <>
       {appearance === 'card' ? (
-        <FieldCard label="Rooms & Guests" value={rooms} sub={guests} accessibilityLabel={`Guests and rooms: ${partySummary(value)}`} onPress={() => setOpen(true)} />
+        <IconField icon="people-outline" label="Rooms & guests" value={`${rooms} · ${guests}`} accessibilityLabel={`Guests and rooms: ${partySummary(value)}`} chevron onPress={() => setOpen(true)} />
       ) : (
         <FieldButton label="Guests and rooms" value={partySummary(value)} icon="people-outline" onPress={() => setOpen(true)} />
       )}
@@ -283,7 +283,7 @@ export function FieldRow({ children }: { children: ReactNode }) {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   formField: { gap: 6 },
   formLabel: { fontFamily: fontFamily.sansSemiBold, fontSize: 11, lineHeight: 14, letterSpacing: 0.8, textTransform: 'uppercase', color: colors.textSecondary },
   formBox: {
@@ -332,4 +332,4 @@ const styles = StyleSheet.create({
   },
   stepOff: { borderColor: colors.line, opacity: 0.45 },
   stepValue: { minWidth: 28, textAlign: 'center' },
-});
+}));

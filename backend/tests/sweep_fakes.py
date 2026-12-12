@@ -1,6 +1,6 @@
 """Shared fakes for the deferred-payment-sweep tests.
 
-A provider stub named "razorpay" (a drop-in provider, unlike HDFC's hosted page)
+A provider stub named "mock" (a drop-in provider, unlike HDFC's hosted page)
 plus the database and row builders both sweep test files use. Nothing here
 contacts a gateway: the stub answers from memory and the database is SQLite.
 
@@ -28,6 +28,8 @@ from app.models_customer import (
     CustomerBookingStatus,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
+    CustomerHotelBookingReservation,
+    CustomerHotelRoomInventory,
     CustomerNotification,
     CustomerPackageBooking,
     CustomerPackageBookingPayment,
@@ -67,7 +69,7 @@ class StubProvider:
     deliberately do not catch.
     """
 
-    name = "razorpay"
+    name = "mock"
     publishable_key = "stub"
 
     def __init__(self, status: str = CAPTURED, amount_minor: int = 5600) -> None:
@@ -105,6 +107,9 @@ def make_db():
         # Cabs (0110): find_payment looks in every product's table.
         CustomerCabBookingPayment.__table__,
         CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
+        # H2 Phase 1: a hotel deferred-sweep confirm promotes its held reservations
+        # (an UPDATE on this table), so it must exist here.
+        CustomerHotelBookingReservation.__table__, CustomerHotelRoomInventory.__table__,
         CustomerNotification.__table__, CustomerAuditLog.__table__,
     ])
     with engine.begin() as conn:
@@ -164,11 +169,11 @@ def add_deferred(db, stub: StubProvider, kind: str) -> SimpleNamespace:
     n = next(_IDS)
     pay_id, order_id = f"pay_{kind}_{n}", f"order_{kind}_{n}"
     _customer(db, n)
-    _booking_and_payment(db, kind, n, ref=f"JP{kind[:1].upper()}{n}", provider="razorpay",
+    _booking_and_payment(db, kind, n, ref=f"JP{kind[:1].upper()}{n}", provider="mock",
                          pay_id=pay_id, order_id=order_id, key=f"k{n}", created=_now())
     stub.orders[pay_id] = order_id
     db.add(PaymentProviderEvent(
-        provider="razorpay", provider_event_id=f"evt_{n}", event_type="payment.captured",
+        provider="mock", provider_event_id=f"evt_{n}", event_type="payment.captured",
         provider_payment_id=pay_id, provider_order_id=order_id, payload={},
         processing_status="deferred",
         received_at=_EPOCH + dt.timedelta(seconds=next(_SEQ))))
@@ -180,7 +185,7 @@ def add_deferred_event_without_payment(db) -> SimpleNamespace:
     """A deferred event naming a payment this deployment has no row for."""
     n = next(_IDS)
     db.add(PaymentProviderEvent(
-        provider="razorpay", provider_event_id=f"evt_{n}", event_type="payment.captured",
+        provider="mock", provider_event_id=f"evt_{n}", event_type="payment.captured",
         provider_payment_id=f"pay_unknown_{n}", provider_order_id=f"order_unknown_{n}",
         payload={}, processing_status="deferred",
         received_at=_EPOCH + dt.timedelta(seconds=next(_SEQ))))
@@ -220,15 +225,15 @@ def confirmations(db) -> int:
 
 
 def use_providers(monkeypatch, *, stub: StubProvider | None = None, hdfc=None,
-                  razorpay_unconfigured: bool = False) -> None:
+                  mock_unconfigured: bool = False) -> None:
     """Resolve provider names to these fakes; anything else goes to the real lookup."""
     real = P.get_provider_named
 
     def named(name):
         wanted = (name or "").lower()
-        if wanted == "razorpay":
-            if razorpay_unconfigured or stub is None:
-                raise PaymentNotConfigured("razorpay is not the configured provider")
+        if wanted == "mock":
+            if mock_unconfigured or stub is None:
+                raise PaymentNotConfigured("mock is not the configured provider")
             return stub
         if wanted == "hdfc" and hdfc is not None:
             return hdfc

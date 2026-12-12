@@ -18,10 +18,12 @@
      live here and service-page.css reads them. -->
 <link rel="stylesheet" href="assets/css/booking-shell.css?v=8fd75ece43">
 <link rel="stylesheet" href="assets/css/service-page.css?v=6be5bda616">
-<link rel="stylesheet" href="assets/css/account-center.css?v=637c834af5">
-<link rel="stylesheet" href="assets/css/booking.css?v=a48fa3276d">
-<link rel="stylesheet" href="assets/css/payment.css?v=b3a38396fc">
+<link rel="stylesheet" href="assets/css/account-center.css?v=11bed25f57">
+<link rel="stylesheet" href="assets/css/booking.css?v=b7955a0019">
+<link rel="stylesheet" href="assets/css/payment.css?v=c367680534">
 <link rel="stylesheet" href="assets/css/travel-explore.css?v=bf6c77c5cb">
+<link rel="stylesheet" href="assets/css/flight-price-hold.css?v=a17a2f0466">
+<link rel="stylesheet" href="assets/css/flight-price-drop.css?v=f5f3c4ead7">
 <!-- The profile chip + dropdown, shared by every page with a header. -->
 <link rel="stylesheet" href="assets/css/profile-menu.css?v=3442d0b80a">
 <!-- The company footer, one stylesheet for every page that renders it. -->
@@ -34,7 +36,7 @@
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
      the reveal pre-states are set before the first paint. -->
-<link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
+<link rel="stylesheet" href="assets/css/jw-system.css?v=a22ba55001">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
 <!-- The product pages' layer: the payment screen, the buttons and the
      cards' arrival ([data-ds-results]). Scoped to body.jw-prod. -->
@@ -86,6 +88,34 @@
     <p class="mb-note" id="mbNote" hidden></p>
     <div class="mb-list" id="mbList" data-ds-results></div>
   </section>
+
+  <!-- Held prices (Phase 5 Product A — Internal Price Hold). Lists the
+       customer's holds with status, expiry and the fee; each held price can be
+       re-checked (live fare) or released. Mounted only for a signed-in customer
+       with at least one hold, so it stays invisible otherwise. See
+       flight-price-hold.js. -->
+  <section class="tx-section mb-section" id="heldPricesSection" hidden
+           aria-labelledby="heldPricesHead">
+    <div class="mb-bar"><div><h2 id="heldPricesHead" class="mb-h2">Held prices</h2></div></div>
+    <div id="heldPricesPanel"></div>
+  </section>
+
+  <!-- Price Drop Protections (Phase 5 Product B). Lists the customer's
+       protections with status, expiry and benefit cap. Mounted only for a
+       signed-in customer. -->
+  <section class="tx-section mb-section" id="priceDropSection" hidden
+           aria-labelledby="priceDropHead">
+    <div class="mb-bar"><div><h2 id="priceDropHead" class="mb-h2">Price drop protections</h2></div></div>
+    <div id="priceDropPanel"></div>
+  </section>
+
+  <!-- Price Drop Claims (Phase 5 Product B). Shows the customer's claims
+       and refund history. -->
+  <section class="tx-section mb-section" id="priceDropClaimsSection" hidden
+           aria-labelledby="priceDropClaimsHead">
+    <div class="mb-bar"><div><h2 id="priceDropClaimsHead" class="mb-h2">Price drop claims</h2></div></div>
+    <div id="priceDropClaimsPanel"></div>
+  </section>
 </main>
 
 <div class="mb-overlay" id="mbOverlay" role="dialog" aria-modal="true" aria-label="Booking details"></div>
@@ -105,29 +135,73 @@
 <script src="assets/js/auth.js?v=6d3a266434"></script>
 <!-- The profile chip + dropdown. Before account-center.js, whose Logout
      it calls, and after auth.js, whose session it reads. -->
-<script src="assets/js/profile-menu.js?v=b2287f2400"></script>
+<script src="assets/js/profile-menu.js?v=63cfa898e2"></script>
 <script src="assets/js/notification-bell.js?v=e10ed027c4"></script>
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
 <script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
 <script src="assets/js/live-chat.js?v=5c1fc26dee"></script>
-<script src="assets/js/account-center.js?v=a37ba0eb22"></script>
+<script src="assets/js/account-center.js?v=e66e417d3c"></script>
 <script src="components/toast.js?v=88ab32edff"></script>
 <script src="assets/js/jp-icons.js?v=4f07b31ef1"></script>
-<script src="assets/js/booking-api.js?v=00394f0fa4"></script>
-<script src="assets/js/booking-store.js?v=ebdfc503b2"></script>
-<script src="assets/js/booking-ticket.js?v=60fc120e74"></script>
+<script src="assets/js/booking-api.js?v=b15fc78041"></script>
+<script src="assets/js/booking-store.js?v=3637a5f83a"></script>
+<script src="assets/js/booking-ticket.js?v=6bb119c66f"></script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
-<script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
-<script src="assets/js/my-bookings.js?v=1ad6a534f0"></script>
+<script src="assets/js/payment-screen.js?v=8612e01ad3"></script>
+<script src="assets/js/my-bookings.js?v=45ce6b40a0"></script>
+<!-- Held prices (Phase 5 Product A). Mounts the customer's Internal Price Holds
+     and reveals the section only when there is at least one, so it never shows
+     for the customers who have not used it. -->
+<script src="assets/js/flight-price-hold.js?v=68b7c8f76f"></script>
+<script>
+  (function () {
+    var signedIn = (typeof getCustomerSession === 'function' && getCustomerSession() && getCustomerSession().access)
+      || (typeof getCustomerAuth === 'function' && getCustomerAuth() && getCustomerAuth().access);
+    if (!signedIn || typeof FlightPriceHold === 'undefined') return;
+    var section = document.getElementById('heldPricesSection');
+    var panel = document.getElementById('heldPricesPanel');
+    if (!section || !panel) return;
+    FlightPriceHold.mountList(panel, {
+      bookHref: function (ref) { return '/flights?hold=' + encodeURIComponent(ref); },
+      onLoad: function (locks) { section.hidden = !(locks && locks.length); },
+    });
+  })();
+</script>
+<!-- Price Drop Protection (Phase 5 Product B). Mounts the customer's
+     protections and claims, revealing each section only when there is data. -->
+<script src="assets/js/flight-price-drop.js?v=bdec41ec10"></script>
+<script>
+  (function () {
+    var signedIn = (typeof getCustomerSession === 'function' && getCustomerSession() && getCustomerSession().access)
+      || (typeof getCustomerAuth === 'function' && getCustomerAuth() && getCustomerAuth().access);
+    if (!signedIn || typeof FlightPriceDrop === 'undefined') return;
+
+    var protSection = document.getElementById('priceDropSection');
+    var protPanel = document.getElementById('priceDropPanel');
+    if (protSection && protPanel) {
+      FlightPriceDrop.mountList(protPanel, {
+        onLoad: function (prots) { protSection.hidden = !(prots && prots.length); },
+      });
+    }
+
+    var claimSection = document.getElementById('priceDropClaimsSection');
+    var claimPanel = document.getElementById('priceDropClaimsPanel');
+    if (claimSection && claimPanel) {
+      FlightPriceDrop.mountClaims(claimPanel, {
+        onLoad: function (claims) { claimSection.hidden = !(claims && claims.length); },
+      });
+    }
+  })();
+</script>
 <!-- service-shell.js still runs: it owns this page's theme toggle and its
      .sp-* furniture. It renders NO header here any more - there is no
      #spHeader on the page - so the one nav bar is hero-shell.js's below,
      the same one every other page wears. -->
-<script src="assets/js/site-footer.js?v=66aefe27d0"></script>
+<script src="assets/js/site-footer.js?v=d6c173c43e"></script>
 <script src="assets/js/service-shell.js?v=b760958358"></script>
 <script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <script>HeroShell.mountHeader('/my-bookings');</script>
 <script>HeroShell.mountFooter();</script>
-<script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
+<script src="assets/js/booking-pay.js?v=9207e341cb"></script>
 </body>
 </html>

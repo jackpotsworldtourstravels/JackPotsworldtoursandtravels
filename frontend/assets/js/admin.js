@@ -190,11 +190,13 @@ const sectionTitles = {
   'manual-request': 'Manual Booking',
   /* ---- B2C Management (2026-09-29) ---- */
   'b2c-customers': 'Customers', 'b2c-bookings': 'Bookings',
-  'b2c-refunds': 'Cancellations & Refunds', 'b2c-reviews': 'Reviews & Ratings',
+  'b2c-refunds': 'Cancellations & Refunds', 'b2c-price-drop-claims': 'Price Drop Claims', 'b2c-reschedules': 'Reschedules', 'b2c-reviews': 'Reviews & Ratings',
   'b2c-communication': 'Communication', 'b2c-activity': 'User Activity',
   'b2c-reconciliation': 'Payment Reconciliation',
   'b2c-cat-flights': 'Flights', 'b2c-cat-hotels': 'Hotels', 'b2c-cat-packages': 'Tour Packages',
   'b2c-cat-destinations': 'Destinations',
+  'b2c-flight-products': 'Flight Products',
+  'b2c-fare-alerts': 'Fare Alerts',
   'b2c-reports': 'B2C Reports', 'b2c-analytics': 'B2C Analytics',
   'b2c-dashboard': 'B2C Dashboard',
   'b2c-coupons': 'Offers & Coupons', 'b2c-suppliers': 'Suppliers & Pricing',
@@ -204,6 +206,8 @@ const sectionTitles = {
   'ins-plans': 'Insurers & Plans',
   'visa-dashboard': 'Visa Dashboard', 'visa-enquiries': 'Visa Enquiries',
   'visa-destinations': 'Visa Destinations', 'visa-types': 'Visa Types', 'visa-documents': 'Document Requirements', 'visa-support': 'Visa Support',
+  'b2c-services': 'Service Management',
+  'b2c-advertisements': 'Advertisement Banners',
   'cab-dashboard': 'Cab Dashboard', 'cab-bookings': 'Cab Bookings', 'cab-drivers': 'Drivers',
   'cab-vehicles': 'Vehicles', 'cab-suppliers': 'Cab Suppliers', 'cab-pricing': 'Cab Pricing',
   /* Four buckets of one queue — see SECTION_ALIAS below and the header of
@@ -238,12 +242,13 @@ const loadedSections = new Set();
    own "wired" flag, so calling one again only refetches. (Customer Payments is
    left on load-once: its init re-attaches its own handlers on every call.) */
 const B2C_RELOAD_ON_VISIT = new Set([
-  'b2c-customers', 'b2c-bookings', 'b2c-refunds', 'b2c-reconciliation', 'b2c-reviews',
+  'b2c-customers', 'b2c-bookings', 'b2c-refunds', 'b2c-reschedules', 'b2c-flight-products', 'b2c-fare-alerts', 'b2c-reconciliation', 'b2c-reviews',
   'b2c-communication', 'b2c-activity', 'b2c-cat-flights', 'b2c-cat-hotels', 'b2c-cat-packages',
   'b2c-cat-destinations', 'b2c-reports', 'b2c-analytics', 'b2c-dashboard',
   'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-insurance',
   /* Visa Management (admin-visa.js) re-renders from VisaService on each visit. */
   'visa-dashboard', 'visa-enquiries', 'visa-destinations', 'visa-types', 'visa-documents', 'visa-support',
+  'b2c-coupons', 'b2c-suppliers', 'b2c-services', 'b2c-advertisements',
   /* Cab Management (admin-cab.js) re-reads /api/admin/cabs on each visit. */
   'cab-dashboard', 'cab-bookings', 'cab-drivers', 'cab-vehicles', 'cab-suppliers', 'cab-pricing',
 ]);
@@ -425,6 +430,18 @@ function loadSection(name) {
   /* Phase 3. Defined in admin-b2c-refunds.js, loaded after this file.
      Read + the approve/reject/refund state machine. */
   if (name === 'b2c-refunds') return initB2CRefunds();
+  /* Phase 3C. Defined in admin-b2c-reschedules.js, loaded after this file.
+     Read + approve/reject (approve rewrites the booking's date). */
+  /* Price Drop Claims (Increment 5). Claim review desk; panel defined in
+     admin-price-drop-claims-panel.js, loaded after this file. pdcWire() is
+     idempotent. No client gate (portal convention); the server refuses
+     without refund.view / refund.execute / refund.authorize. */
+  if (name === 'b2c-price-drop-claims') return pdcWire();
+  if (name === 'b2c-reschedules') return initB2CReschedules();
+  /* Phase 5. Defined in admin-b2c-flight-products.js, loaded after this file.
+     Config (enable/fee/duration/policy) + read-only holds desk + audit. */
+  if (name === 'b2c-flight-products') return initB2CFlightProducts();
+  if (name === 'b2c-fare-alerts') return initB2CFareAlerts();
   /* Phase 4. Defined in admin-b2c-reconciliation.js, loaded after this file.
      Read + one live, unstored action (Verify). */
   if (name === 'b2c-reconciliation') return initB2CReconciliation();
@@ -469,6 +486,10 @@ function loadSection(name) {
   if (name === 'visa-types') return initVisaTypes();
   if (name === 'visa-documents') return initVisaDocuments();
   if (name === 'visa-support') return initVisaSupport();
+  /* Advertisement Banners (Demo Enhancement Pack, Feature 6). Defined in
+     admin-b2c-advertisements.js, loaded after this file. CRUD + lifecycle +
+     preview + aggregate stats; writes need b2c.advertisements.manage. */
+  if (name === 'b2c-advertisements') return initB2CAdvertisements();
   /* Cab Management. Defined in admin-cab.js, loaded after this file; every
      screen reads /api/admin/cabs. */
   if (name === 'cab-dashboard') return initCabDashboard();

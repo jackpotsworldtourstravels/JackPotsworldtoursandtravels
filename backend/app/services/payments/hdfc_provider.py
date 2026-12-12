@@ -56,7 +56,7 @@ HDFC's ``order_id`` is OURS to choose ("less than 21 characters", "should not
 contain any special characters", "should be non-sequential"). It is derived
 deterministically from the booking reference and the idempotency key, so a
 retry after a timeout sends the SAME order id rather than opening a second
-order. That is stronger than Razorpay's position (see ``razorpay_provider``),
+order. That is stronger than a gateway that only offers an order listing,
 where a retry inside the listing lag opens an orphan order.
 
 THE PAYMENT IS THE ORDER
@@ -416,8 +416,8 @@ class HDFCSmartGatewayProvider:
         environment: str = "test",
         timeout_seconds: float = 20.0,
     ) -> None:
-        # REFUSE AT CONSTRUCTION, NOT ON THE FIRST PAYMENT — same rule as the
-        # Razorpay adapter. The webhook credentials are required because the
+        # REFUSE AT CONSTRUCTION, NOT ON THE FIRST PAYMENT — same rule as every
+        # adapter. The webhook credentials are required because the
         # docs call configuring webhooks "mandatory", and an adapter that could
         # not authenticate them would reject every delivery.
         missing = [

@@ -1,7 +1,7 @@
 import { Ionicons } from '@expo/vector-icons';
 import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { isApiError } from '@/api/errors';
 import { Accordion, Button, Card, EmptyState, ErrorState, GoldBadge, ImageCarousel, ListSkeleton, PriceTag, Screen, StatusPill, StickyFooter, Text } from '@/components';
@@ -15,7 +15,7 @@ import { bookableDepartures, maxTravellers } from '@/features/booking/packageReq
 import { parseId } from '@/features/booking/refs';
 import { packageDuration, packagePlace } from '@/features/discovery/packages';
 import { packagePhotoUrl } from '@/features/media/mediaUrl';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import { formatLongDate, formatShortDate } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
 
@@ -348,7 +348,7 @@ export default function PackageDetailScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   grow: { flex: 1, minWidth: 0 },
   row: { flexDirection: 'row', alignItems: 'center', gap: 6 },
   chips: { flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', gap: 6 },
@@ -377,4 +377,4 @@ const styles = StyleSheet.create({
   priceCol: { alignItems: 'flex-end' },
   amount: { fontFamily: fontFamily.sansExtraBold },
   policies: { paddingVertical: 0 },
-});
+}));

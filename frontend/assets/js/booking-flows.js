@@ -63,6 +63,54 @@ const BookingFlows = (function () {
     return 'available';
   }
 
+  /** The airline fare-rule text out of a TBO FareRule response, joined for
+   *  display. Reads only documented fields; empty string when none. */
+  function extractFareRuleText(fr) {
+    if (!fr) return '';
+    /* The real UAT FareRule text carries HTML line breaks ("<br />") and
+       \r\n; turn breaks into newlines and drop any other tag, so the panel
+       (which escapes and prints as preformatted text) never shows markup. */
+    const plain = v => String(v)
+      .replace(/<br\s*\/?>/gi, '\n').replace(/<[^>]*>/g, '')
+      .replace(/\r\n?/g, '\n').replace(/[ \t]+\n/g, '\n').replace(/\n{3,}/g, '\n\n').trim();
+    const list = fr.FareRules || fr.fareRules || (Array.isArray(fr) ? fr : []);
+    const parts = [];
+    (list || []).forEach(r => {
+      if (!r) return;
+      if (r.FareRuleDetail) parts.push(plain(r.FareRuleDetail));
+      // TBO sends FareRestriction as a string, sometimes the literal "None".
+      if (r.FareRestriction && String(r.FareRestriction).trim() !== 'None') parts.push(plain(r.FareRestriction));
+    });
+    if (!parts.length && typeof fr.FareRuleDetail === 'string') parts.push(plain(fr.FareRuleDetail));
+    return parts.filter(Boolean).join('\n\n').trim();
+  }
+
+  /** The supplier re-price + fare-rules strip shown at the top of the first
+   *  booking step for a live-supplier offer. Empty for a demo flight. */
+  function supplierStrip(ctx) {
+    const rev = ctx.revalidation;
+    if (!rev && !ctx.fareRules && !ctx.revalidationError) return '';
+    const flags = [];
+    if (rev && rev.pan_required_at_book) flags.push('PAN');
+    if (rev && rev.gst_mandatory) flags.push('GST details');
+    if (rev && (rev.passport_required_at_book || rev.passport_required_at_ticket)) flags.push('passport');
+    const changed = !!(rev && rev.is_price_changed) || ctx.revalidationError === 'price_changed';
+    const total = (rev && rev.total != null) ? money(rev.total) : '';
+    const ruleText = extractFareRuleText(ctx.fareRules);
+    const head = changed ? 'Fare updated by the airline' : 'Fare confirmed with the airline';
+    return `
+      <div class="bkf-strip ${changed ? 'is-warn' : 'is-info'}" style="margin:0 0 12px">
+        ${P.svg(changed ? 'warn' : 'info')}
+        <span><b>${esc(head)}</b>${total ? ` — airline total ${esc(total)}.` : ''}${
+          flags.length ? ` This fare needs: ${esc(flags.join(', '))}.` : ''}${
+          changed ? ' Please review the updated price before paying.' : ''}</span>
+      </div>
+      ${ruleText ? `<details class="bkf-farerules" style="margin:0 0 12px">
+        <summary>Airline fare rules</summary>
+        <pre style="white-space:pre-wrap;margin:8px 0 0;font:inherit">${esc(ruleText)}</pre>
+      </details>` : ''}`;
+  }
+
   /* A multi-leg journey's flights in order: multi-city supplies ctx.legs, a
      round trip is [item, returnItem], everything else is the single flight. */
   function legFlights(ctx) {
@@ -84,7 +132,27 @@ const BookingFlows = (function () {
         ctx.seats = ctx.seatsByLeg[ctx.activeSeatLeg] = (ctx.seatsByLeg[ctx.activeSeatLeg] || []);
       }
       const which = legs.length > 1 ? ctx.activeSeatLeg : 0;
-      ctx.seatMap = await BookingData.seatMap(legs[which] || ctx.item);
+      const legItem = legs[which] || ctx.item;
+      ctx.seatMap = await BookingData.seatMap(legItem);
+
+      /* Live-supplier (TBO) offer: re-price it with the airline (FareQuote) and
+         pull its fare rules, ONCE, the first time the booking flow is entered.
+         This surfaces the requirement flags (PAN / GST / passport), the fare
+         rules, and a "price updated" notice. The authoritative price-change
+         guard is still server-side at checkout; this only informs the customer.
+         Fail-soft: any error leaves the demo-style flow intact. */
+      const handle = (BookingData.offerHandle && BookingData.offerHandle(legItem)) || null;
+      if (handle && !ctx._revalidated && typeof BookingApi !== 'undefined' && BookingApi.revalidateOffer) {
+        ctx._revalidated = true;
+        try {
+          ctx.revalidation = await BookingApi.revalidateOffer(handle);
+        } catch (e) {
+          if (e && e.status === 409) { ctx.revalidation = { is_price_changed: true }; ctx.revalidationError = 'price_changed'; }
+          else { ctx.revalidationError = 'unavailable'; }
+        }
+        try { ctx.fareRules = (BookingApi.fareRules ? await BookingApi.fareRules(handle) : null); }
+        catch { ctx.fareRules = null; }
+      }
     },
     render(ctx) {
       /* Indexed by passenger, sparse, so seats[2] is traveller 3's whatever
@@ -214,6 +282,7 @@ const BookingFlows = (function () {
             </div>
           </div>
           <div class="bkf-card-body">
+            ${supplierStrip(ctx)}
             <div class="bkf-seatwrap">
               <div class="bkf-seatside">
                 <div class="bkf-box">

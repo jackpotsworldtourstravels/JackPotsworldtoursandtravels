@@ -1,8 +1,7 @@
 """Where a hosted payment page sends the customer back — ``/api/payments/*/return``.
 
 WHAT THIS ROUTE IS, AND WHAT IT IS NOT
-A drop-in checkout (Razorpay) never leaves our page, so it has no return. A
-hosted page (HDFC SmartGateway) does: the customer's BROWSER is redirected here
+A hosted page (HDFC SmartGateway) does: the customer's BROWSER is redirected here
 with the order id and a status. That makes this the least trustworthy input in
 the payment flow — it is a URL anyone can type — and so it decides nothing:
 

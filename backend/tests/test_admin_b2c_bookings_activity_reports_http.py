@@ -31,6 +31,7 @@ from app.database.session import get_db
 from app.models_customer import (
     AdminAuditOutcome, Base, Customer, CustomerAdminAuditLog, CustomerAuditLog, CustomerBooking, CustomerBookingPassenger,
     CustomerBookingPayment, CustomerHotelBooking, CustomerHotelBookingGuest, CustomerHotelBookingPayment,
+    CustomerHotelBookingReservation, CustomerHotelRoomInventory,
     CustomerNotification, CustomerPackageBooking, CustomerPackageBookingPayment, CustomerPackageBookingTraveller,
     CustomerSession,
 )
@@ -86,6 +87,7 @@ def env(monkeypatch):
         Customer, CustomerAdminAuditLog, CustomerAuditLog, CustomerNotification, CustomerSession, CustomerBooking,
         CustomerBookingPassenger,
         CustomerBookingPayment, CustomerHotelBooking, CustomerHotelBookingGuest, CustomerHotelBookingPayment,
+        CustomerHotelBookingReservation, CustomerHotelRoomInventory,
         CustomerPackageBooking, CustomerPackageBookingPayment, CustomerPackageBookingTraveller)])
     md = MetaData()
     users = User.__table__.to_metadata(md)

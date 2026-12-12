@@ -1,5 +1,6 @@
 import { fireEvent, screen, waitFor } from '@testing-library/react-native';
 
+import { notificationsApi } from '@/api/endpoints/account';
 import { engagementApi } from '@/api/endpoints/engagement';
 import { ApiError } from '@/api/errors';
 import FlightsScreen from '@/app/flights/index';
@@ -8,24 +9,51 @@ import { FLIGHT_QUOTE_SUBJECT } from '@/features/flights/flightQuote';
 import { UNAVAILABLE_BODY, UNAVAILABLE_TITLE } from '@/features/flights/FlightsUnavailable';
 import { todayISO } from '@/utils/dates';
 
-import { deferred, renderWithClient, resetNavigation, signOut } from '../helpers/mocks';
+import { deferred, renderWithClient, resetNavigation, router, signOut } from '../helpers/mocks';
 
 jest.mock('expo-router', () => require('../helpers/mocks').routerModule);
 jest.mock('@/providers/AuthProvider', () => require('../helpers/mocks').authModule);
 jest.mock('@/api/endpoints/engagement', () => ({ engagementApi: { subscribeNewsletter: jest.fn(), sendContactMessage: jest.fn() } }));
+jest.mock('@/api/endpoints/account', () => ({
+  notificationsApi: { unreadCount: jest.fn(), list: jest.fn(), markAllRead: jest.fn() },
+}));
+jest.mock('expo-web-browser', () => ({ openBrowserAsync: jest.fn() }));
 jest.mock('@/api/endpoints/system', () => ({
   FLIGHTS_OFF: { enabled: false, provider: null },
   systemApi: { health: jest.fn(), flightCapability: jest.fn() },
 }));
 
 const engagement = engagementApi as jest.Mocked<typeof engagementApi>;
+const notifications = notificationsApi as jest.Mocked<typeof notificationsApi>;
 const today = todayISO();
 const searchParam = (over: Partial<FlightSearch> = {}) => JSON.stringify({ ...defaultFlightSearch(today), ...over });
 const searchFlights = () => fireEvent.press(screen.getByRole('button', { name: 'Search Flights' }));
 
 beforeEach(() => {
   engagement.sendContactMessage.mockReset().mockResolvedValue(undefined);
+  notifications.unreadCount.mockReset().mockResolvedValue(0);
   resetNavigation({}, { pathname: '/flights', segments: ['flights'] });
+});
+
+describe('the Flights top bar', () => {
+  it('has the menu, notifications and profile, and no back arrow: Home is in the menu', async () => {
+    notifications.unreadCount.mockResolvedValue(2);
+    await renderWithClient(<FlightsScreen />);
+    expect(screen.getByRole('header', { name: 'Flights' })).toBeOnTheScreen();
+    expect(screen.queryByRole('button', { name: 'Go back' })).toBeNull();
+    expect(await screen.findByRole('button', { name: 'Notifications, 2 unread' })).toBeOnTheScreen();
+    await fireEvent.press(screen.getByRole('button', { name: 'Notifications, 2 unread' }));
+    expect(router.push).toHaveBeenLastCalledWith('/notifications');
+    await fireEvent.press(screen.getByRole('button', { name: 'Your profile' }));
+    expect(router.push).toHaveBeenLastCalledWith('/profile');
+  });
+
+  it('goes back Home through the menu, unwinding to it rather than stacking another', async () => {
+    await renderWithClient(<FlightsScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Open menu' }));
+    await fireEvent.press(screen.getByText('Home'));
+    expect(router.dismissTo).toHaveBeenLastCalledWith('/');
+  });
 });
 
 describe('the Flights screen asks what the website asks', () => {
@@ -90,6 +118,14 @@ describe('the Flights screen asks what the website asks', () => {
 
     await fireEvent.press(screen.getByRole('tab', { name: 'One Way' }));
     expect(screen.queryByRole('button', { name: /^Return:/ })).toBeNull();
+  });
+
+  it('“+ Add” under Return makes it a round trip and opens the calendar for the return', async () => {
+    await renderWithClient(<FlightsScreen />);
+    await fireEvent.press(screen.getByRole('button', { name: 'Add a return flight' }));
+    expect(screen.getByRole('tab', { name: 'Round Trip' })).toBeSelected();
+    expect(screen.getByRole('button', { name: 'Return: Choose a date' })).toBeOnTheScreen();
+    expect(screen.getByRole('header', { name: 'Return' })).toBeOnTheScreen();
   });
 
   it('multi city: two flights to start, up to five, each checked by number', async () => {

@@ -7,7 +7,7 @@
 >
 > **#10 logout-merge confirmation (2026-11-25):** the subsequent surgical #10 logout/chat-teardown consolidation likewise changed **no payment code** (only `account-center.js`, `app.js`, `live-chat.js`, `profile-menu.js` + one frontend test) — `services/payments/*` and every HDFC/Razorpay/TrustBrick adapter are byte-for-byte untouched. HDFC live UAT remains **BLOCKED and NOT claimed as passed**.
 
-> HDFC SmartGateway is the **only** payment gateway intended for production. Razorpay and TrustBrick adapters exist in the codebase but are **not defaulted or active** (`PAYMENT_PROVIDER` default is `none`). No new gateway was introduced.
+> HDFC SmartGateway is the **only** payment gateway intended for production. It is the only gateway adapter in the codebase (`PAYMENT_PROVIDER` default is `none`). No new gateway was introduced.
 
 ## 1. Code readiness — PASS
 

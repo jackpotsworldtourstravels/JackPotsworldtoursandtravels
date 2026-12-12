@@ -13,7 +13,7 @@ export function TrustStrip() {
       {TRUST.map((t) => (
         <View key={t.title} style={styles.item} accessible accessibilityLabel={`${t.title}. ${t.sub}`}>
           <Ionicons name={t.icon} size={22} color={colors.goldInk} />
-          <Text variant="caption" color="navy800" align="center" chrome style={styles.title}>
+          <Text variant="caption" color="navyInk" align="center" chrome style={styles.title}>
             {t.title}
           </Text>
           <Text variant="caption" color="muted" align="center" chrome>

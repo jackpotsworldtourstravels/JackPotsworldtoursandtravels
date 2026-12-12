@@ -7,7 +7,7 @@ import { Text } from '@/components';
 import { RemoteImage } from '@/components/RemoteImage';
 import { destinationPhotoUrl } from '@/features/media/mediaUrl';
 import { mapTo, Reveal, useElementTop, useScrub } from '@/features/motion/ScrollMotion';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 import { FINALE } from './copy';
 import { Kicker } from './Kicker';
@@ -167,7 +167,7 @@ export function Finale() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   wrap: {
     marginTop: spacing.s8,
     overflow: 'hidden',
@@ -224,4 +224,4 @@ const styles = StyleSheet.create({
     color: 'rgba(255,255,255,0.6)',
     marginBottom: spacing.s3,
   },
-});
+}));

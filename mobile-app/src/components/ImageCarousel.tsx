@@ -1,7 +1,7 @@
 import { useState } from 'react';
-import { FlatList, StyleSheet, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
+import { FlatList, View, useWindowDimensions, type NativeScrollEvent, type NativeSyntheticEvent } from 'react-native';
 
-import { colors, spacing } from '@/theme';
+import { colors, spacing, themedStyles } from '@/theme';
 
 import { RemoteImage } from './RemoteImage';
 
@@ -45,8 +45,8 @@ export function ImageCarousel({ photos, height }: { photos: CarouselPhoto[]; hei
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   dots: { position: 'absolute', bottom: spacing.s3, left: 0, right: 0, flexDirection: 'row', justifyContent: 'center', gap: 6 },
   dot: { width: 6, height: 6, borderRadius: 3, backgroundColor: 'rgba(255,255,255,0.55)' },
   dotOn: { width: 18, backgroundColor: colors.white },
-});
+}));

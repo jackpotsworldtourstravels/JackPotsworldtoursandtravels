@@ -39,7 +39,7 @@ from typing import Any, Mapping
 import requests
 
 from app.config import settings
-from app.integrations.tbo import capture as tbo_capture
+from app.integrations.tbo import capture
 from app.integrations.tbo.exceptions import (
     TBOAPIError,
     TBONotConfigured,
@@ -252,7 +252,7 @@ class TBOSession:
         A no-op unless :func:`app.integrations.tbo.capture.recording` is active
         (never in a web request). Never fatal.
         """
-        sink = tbo_capture.active()
+        sink = capture.active()
         if sink is None:
             return
         try:
@@ -328,6 +328,14 @@ class TBOSession:
                     raise last_exc
             else:
                 self._log(path, str(resp.status_code), started, corr)
+                try:
+                    _parsed = resp.json()
+                except ValueError:
+                    _parsed = {"non_json_body": self._safe(resp.text[:2000])}
+                capture.record(
+                    url=url, path=path, request=body, response=_parsed, status=resp.status_code,
+                    duration_ms=int((time.perf_counter() - started) * 1000), correlation_id=corr,
+                )
                 self._capture(method, url, path, body, auth, started, started_at, resp=resp)
                 if resp.status_code < 400:
                     try:

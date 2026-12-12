@@ -77,7 +77,7 @@ const HotelConfirm = (function () {
 
      A provider collects now, and the switch started describing money that had
      not moved. JPH000007 was shown "Payment Received" and "Hotel Booking
-     Confirmed" while Razorpay held zero payment attempts against its order and
+     Confirmed" while the gateway held zero payment attempts against its order and
      the booking sat pending -- the screen and the ledger disagreed, and the
      screen was the one the customer believed.
 
@@ -255,11 +255,17 @@ const HotelConfirm = (function () {
         <div class="hr-rv-room">
           <div class="hr-rv-room-head">
             <b>Room ${idx + 1}</b>
-            <span class="hr-rv-room-type">${esc(r.room_name)}</span>
+            <span class="hr-rv-room-type">${esc(r.room_name)}${
+              r.rate_plan_id && r.rate_plan_name ? ` — ${esc(r.rate_plan_name)}` : ''}</span>
           </div>
           <dl class="hr-rv-facts">
             <div><dt>Guests</dt><dd>${a} adult${a === 1 ? '' : 's'}${c ? `, ${c} child${c === 1 ? '' : 'ren'}` : ''}</dd></div>
+            ${r.rate_plan_id && r.rate_plan_name ? `<div><dt>Rate plan</dt><dd>${esc(r.rate_plan_name)}</dd></div>` : ''}
             ${r.meal_plan ? `<div><dt>Meal plan</dt><dd>${esc(r.meal_plan)}</dd></div>` : ''}
+            ${r.rate_cancellation_policy
+              ? `<div><dt>Cancellation</dt><dd>${esc(r.rate_cancellation_policy)}</dd></div>`
+              : (r.rate_is_refundable === true ? '<div><dt>Cancellation</dt><dd>Refundable</dd></div>'
+                : r.rate_is_refundable === false ? '<div><dt>Cancellation</dt><dd>Non-refundable</dd></div>' : '')}
             ${r.price_per_night != null
               ? `<div><dt>Rate</dt><dd>${esc(rupees(r.price_per_night))} per night</dd></div>` : ''}
           </dl>
@@ -332,6 +338,24 @@ const HotelConfirm = (function () {
         Passed to the property. Requests are not guaranteed and are subject to
         availability on arrival.
       </p>`);
+  }
+
+  /* GST invoice details, shown only when the customer supplied them at checkout
+     (P2/HB-04). Read straight off the booking's ``gst`` block — the same five
+     fields the tax invoice is billed to. Absent for a personal booking. */
+  function gstSection() {
+    const g = booking.gst;
+    if (!g || !g.gst_number) return '';
+    const fact = (label, val) => val ? `<div><dt>${esc(label)}</dt><dd>${esc(val)}</dd></div>` : '';
+    return section('gst', 'GST Invoice Details', `
+      <dl class="hr-rv-facts">
+        ${fact('GSTIN', g.gst_number)}
+        ${fact('Company', g.company_name)}
+        ${fact('Address', g.company_address)}
+        ${fact('Email', g.company_email)}
+        ${fact('Contact', g.company_contact)}
+      </dl>
+      <p class="hr-panel-note">These details appear on your GST tax invoice.</p>`);
   }
 
   function nextStepsSection() {
@@ -470,6 +494,7 @@ const HotelConfirm = (function () {
         ${roomsSection()}
         ${guestsSection()}
         ${paymentSection()}
+        ${gstSection()}
         ${requestsSection()}
         ${nextStepsSection()}
         ${actionsHtml()}`;

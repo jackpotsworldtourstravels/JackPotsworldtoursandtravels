@@ -11,7 +11,7 @@ import { tripDraft, useTripDraft } from '@/features/flights/preview/draft';
 import { tripTotals } from '@/features/flights/preview/extras';
 import { durationLabel, legsOf, sampleDayPrices, sampleFlights, type SampleFlight } from '@/features/flights/preview/sample';
 import { AirlineBadge, LegTabs, NoTrip, SampleNotice } from '@/features/flights/preview/ui';
-import { colors, fontFamily, radius, spacing } from '@/theme';
+import { colors, fontFamily, radius, spacing, themedStyles } from '@/theme';
 import { formatShortDate, type ISODate } from '@/utils/dates';
 import { formatMoney } from '@/utils/money';
 
@@ -208,7 +208,7 @@ export default function FlightResultsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   pressed: { opacity: 0.85 },
@@ -220,7 +220,7 @@ const styles = StyleSheet.create({
   sorts: { flexDirection: 'row', gap: spacing.s2 },
   legHead: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2, marginTop: spacing.s1 },
   card: { backgroundColor: colors.surface, borderRadius: 18, borderWidth: 1, borderColor: colors.divider, padding: spacing.s3, gap: spacing.s3 },
-  cardOn: { borderWidth: 2, borderColor: colors.gold, backgroundColor: '#FFFCF4' },
+  cardOn: { borderWidth: 2, borderColor: colors.gold, backgroundColor: colors.goldTintSoft },
   cardTop: { flexDirection: 'row', alignItems: 'center', gap: spacing.s2 },
   pickedPill: { backgroundColor: colors.primary, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
   mealPill: { backgroundColor: colors.successSoft, borderRadius: 8, paddingHorizontal: 8, paddingVertical: 3 },
@@ -232,4 +232,4 @@ const styles = StyleSheet.create({
   right: { alignItems: 'flex-end' },
   price: { alignItems: 'flex-end', minWidth: 78, marginLeft: spacing.s1 },
   amount: { borderRadius: radius.md },
-});
+}));

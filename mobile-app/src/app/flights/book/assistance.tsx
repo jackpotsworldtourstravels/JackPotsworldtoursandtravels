@@ -1,11 +1,11 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
-import { Pressable, StyleSheet, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 
 import { Button, Card, Checkbox, Screen, Text, TextField } from '@/components';
 import { emptyAssistance, passengerName, tripDraft, useTripDraft, type AssistanceDraft, type Wheelchair } from '@/features/flights/preview/draft';
 import { NoTrip, PassengerTabs } from '@/features/flights/preview/ui';
-import { colors, fontFamily, spacing } from '@/theme';
+import { colors, fontFamily, spacing, themedStyles } from '@/theme';
 
 /** The three wheelchair levels airlines use (WCHR, WCHS, WCHC), in plain words. */
 const LEVELS: { value: Exclude<Wheelchair, null>; label: string }[] = [
@@ -78,15 +78,15 @@ export default function FlightAssistanceScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   bold: { fontFamily: fontFamily.sansBold },
   card: { gap: spacing.s2 },
-  cardOn: { borderWidth: 2, borderColor: colors.gold, backgroundColor: '#FFFCF4' },
+  cardOn: { borderWidth: 2, borderColor: colors.gold, backgroundColor: colors.goldTintSoft },
   levels: { gap: spacing.s2, paddingLeft: spacing.s2 },
   level: { flexDirection: 'row', alignItems: 'center', gap: spacing.s3, minHeight: 48, borderRadius: 12, borderWidth: 1, borderColor: colors.divider, backgroundColor: colors.surface, paddingHorizontal: spacing.s3 },
   levelOn: { borderWidth: 1.5, borderColor: colors.primary },
   radio: { width: 20, height: 20, borderRadius: 10, borderWidth: 2, borderColor: colors.textDisabled, alignItems: 'center', justifyContent: 'center' },
   radioOn: { borderColor: colors.primary },
   radioDot: { width: 10, height: 10, borderRadius: 5, backgroundColor: colors.primary },
-});
+}));

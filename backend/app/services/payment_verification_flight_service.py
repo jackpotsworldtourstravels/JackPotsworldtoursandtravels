@@ -327,12 +327,12 @@ def verify_and_capture(
     _record_remote(payment, remote)
 
     if remote.status == payment_providers.CAPTURED:
-        # RECONCILE, DO NOT CAPTURE AGAIN. Razorpay auto-captures by default and
+        # RECONCILE, DO NOT CAPTURE AGAIN. A provider that auto-captures
         # refuses a second capture with "the order is already paid".
         return _capture_locally(db, payment, booking, remote, "reconciled")
 
     # AUTHORIZED and every check passed. An authorised payment that is never
-    # captured is auto-refunded by Razorpay after five days, so a late-authorised
+    # captured is auto-refunded by the provider after a few days, so a late-authorised
     # payment would silently give the money back and leave the traveller with
     # nothing.
     try:
@@ -392,6 +392,13 @@ def _capture_locally(db: Session, payment, booking, remote, code: str) -> Verifi
     # SAME TRANSACTION, SAME LOCK ORDER. The payment row is already locked;
     # confirm_booking() takes the booking row next, so this path is
     # payment -> booking and can never be the other way round.
+    #
+    # A live-supplier (TBO) flight HOLDS here (reservation_missing): capture must
+    # stay fast and money-safe, so it never books/tickets inline. Ticketing is a
+    # SEPARATE, retryable step — the held-booking resolution sweep
+    # (``tbo_reservation_service.resolve_held_tbo_bookings``) and the admin
+    # reconciliation desk both call ``resolve_reservation``, which confirms the
+    # booking through ``complete_reservation`` once TBO reports it ticketed.
     confirmed_now = confirm_booking(db, payment, booking)
 
     return _v(

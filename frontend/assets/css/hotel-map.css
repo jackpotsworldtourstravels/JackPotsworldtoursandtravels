@@ -1,0 +1,173 @@
+/* ===========================================================================
+   hotel-map.css — the Map view of Hotel Results (H3.2).
+   ===========================================================================
+   JackpotsWorld premium identity: black ink, metallic gold, white. No blue.
+   Tokens come from the page's hotel theme (var(--gold)/--ink/...) with literal
+   fallbacks so the map still reads correctly if loaded on its own.
+   =========================================================================== */
+
+/* ---- List / Map toggle -------------------------------------------------- */
+.hr-viewtoggle {
+  display: inline-flex;
+  border: 1px solid var(--gold-line, rgba(201,150,44,.35));
+  border-radius: 999px;
+  overflow: hidden;
+  background: var(--white, #fff);
+}
+.hr-viewtoggle button {
+  appearance: none;
+  border: 0;
+  background: transparent;
+  color: var(--ink, #122338);
+  font: inherit;
+  font-weight: 600;
+  padding: 7px 16px;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  line-height: 1;
+}
+.hr-viewtoggle button[aria-pressed="true"] {
+  background: var(--ink, #122338);
+  color: #fff;
+}
+.hr-viewtoggle button:focus-visible {
+  outline: 2px solid var(--gold, #C9962C);
+  outline-offset: -2px;
+}
+.hr-viewtoggle svg { width: 16px; height: 16px; fill: none; stroke: currentColor; stroke-width: 2; }
+
+/* ---- Map container + split layout -------------------------------------- */
+#hrMap {
+  height: 520px;
+  width: 100%;
+  border: 1px solid var(--gold-line, rgba(201,150,44,.35));
+  border-radius: 14px;
+  overflow: hidden;
+  background: #e9eef2;           /* tile backdrop while tiles load */
+  margin-bottom: 14px;
+}
+#hrMap[hidden] { display: none; }
+
+/* When map mode is on, the results column becomes map-over-list on phones and
+   map-beside-list on wide screens. In list mode nothing here applies. */
+.hr-mapmode #hrMap { display: block; }
+
+.hr-mapnote {
+  font-size: 13px;
+  color: var(--muted, #64738A);
+  margin: -6px 0 12px;
+}
+.hr-mapnote[hidden] { display: none; }
+
+.hr-maptools {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin: 0 0 10px;
+  font-size: 13.5px;
+  color: var(--ink, #122338);
+}
+.hr-maptools[hidden] { display: none; }
+.hr-maptools label { display: inline-flex; align-items: center; gap: 7px; cursor: pointer; user-select: none; }
+.hr-maptools input[type="checkbox"] { accent-color: var(--gold, #C9962C); width: 16px; height: 16px; }
+
+@media (min-width: 1024px) {
+  .hr-mapmode .hr-mapsplit {
+    display: grid;
+    grid-template-columns: minmax(0, 1.15fr) minmax(0, 1fr);
+    gap: 18px;
+    align-items: start;
+  }
+  .hr-mapmode #hrMap {
+    position: sticky;
+    top: 84px;
+    height: calc(100vh - 120px);
+    max-height: 760px;
+    margin-bottom: 0;
+  }
+  /* List sits in the right column and scrolls with the page. */
+  .hr-mapmode .hr-cards { max-height: none; }
+}
+
+/* ---- Price pin (Leaflet divIcon) --------------------------------------- */
+.hm-pin-wrap { background: transparent !important; border: 0 !important; }
+.hm-pin {
+  display: inline-block;
+  transform: translate(-50%, -100%);   /* anchor the pill's bottom-centre on the point */
+  white-space: nowrap;
+  background: var(--ink, #122338);
+  color: #fff;
+  font-weight: 700;
+  font-size: 12.5px;
+  line-height: 1;
+  padding: 6px 10px;
+  border-radius: 999px;
+  border: 1.5px solid var(--gold, #C9962C);
+  box-shadow: 0 3px 10px rgba(0,0,0,.28);
+  cursor: pointer;
+  position: relative;
+}
+.hm-pin::after {                         /* the little stem pointing down to the spot */
+  content: "";
+  position: absolute;
+  left: 50%; bottom: -5px;
+  width: 8px; height: 8px;
+  background: var(--ink, #122338);
+  border-right: 1.5px solid var(--gold, #C9962C);
+  border-bottom: 1.5px solid var(--gold, #C9962C);
+  transform: translateX(-50%) rotate(45deg);
+}
+.hm-pin.is-selected,
+.hm-pin-wrap:hover .hm-pin {
+  background: var(--gold, #C9962C);
+  color: var(--ink, #122338);
+  border-color: var(--ink, #122338);
+  z-index: 1000;
+}
+.hm-pin.is-selected::after,
+.hm-pin-wrap:hover .hm-pin::after {
+  background: var(--gold, #C9962C);
+  border-color: var(--ink, #122338);
+}
+
+/* ---- Popup preview ------------------------------------------------------ */
+.hm-pop { min-width: 180px; }
+.hm-pop-name { font-weight: 700; color: var(--ink, #122338); margin: 0 0 2px; font-size: 14px; }
+.hm-pop-stars { color: var(--gold, #C9962C); font-size: 12px; letter-spacing: 1px; }
+.hm-pop-loc { color: var(--muted, #64738A); font-size: 12px; margin: 2px 0; }
+.hm-pop-price { color: var(--ink, #122338); font-weight: 700; margin: 4px 0 0; }
+.hm-pop-price span { font-weight: 500; color: var(--muted, #64738A); font-size: 11px; }
+.hm-pop-air { color: var(--muted, #64738A); font-size: 11px; margin: 2px 0 0; }
+.hm-pop-cta {
+  margin-top: 8px;
+  display: inline-block;
+  background: var(--ink, #122338);
+  color: #fff;
+  border: 0;
+  border-radius: 8px;
+  padding: 7px 14px;
+  font-weight: 600;
+  cursor: pointer;
+}
+.hm-pop-cta:hover { background: var(--gold, #C9962C); color: var(--ink, #122338); }
+
+/* ---- Load more (server pagination) ------------------------------------- */
+.hr-more {
+  display: block;
+  margin: 18px auto 4px;
+  padding: 11px 26px;
+  font-weight: 600;
+  color: var(--ink, #122338);
+  background: var(--white, #fff);
+  border: 1.5px solid var(--gold, #C9962C);
+  border-radius: 999px;
+  cursor: pointer;
+}
+.hr-more:hover { background: var(--gold-soft, #FBF1DD); }
+.hr-more[disabled] { opacity: .6; cursor: default; }
+.hr-more[hidden] { display: none; }
+
+/* Leaflet attribution must stay visible (OSM licence) — just make it quiet. */
+.leaflet-container .leaflet-control-attribution { font-size: 10px; background: rgba(255,255,255,.75); }

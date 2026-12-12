@@ -80,7 +80,9 @@ check(/const esc = /.test(ESC) && /function escapeHtml/.test(ESC), 'the real esc
 /* bkfGstHtml is included because bkfTravellersHtml renders the optional GST
    block through it; readGstInto is included below because readInto captures that
    block. Both are extracted exactly as they are defined in the source. */
-const CARDFNS = ['bkfField', 'bkfTelField', 'bkfKindNo', 'bkfScanHtml', 'bkfPaxCard', 'bkfGstHtml', 'bkfTravellersHtml']
+// bkfSpecialFareField is included because bkfPaxCard now renders the per-passenger
+// Special Fares selector through it (Product D).
+const CARDFNS = ['bkfField', 'bkfTelField', 'bkfKindNo', 'bkfScanHtml', 'bkfSpecialFareField', 'bkfPaxCard', 'bkfGstHtml', 'bkfTravellersHtml']
   .map(n => extractFn(SRC, 'function ' + n + '(')).join('\n');
 const COUNTRYCODES = (/const COUNTRY_CODES = \[[\s\S]*?\];/.exec(SRC) || [''])[0];
 const READINTO = extractFn(SRC, 'function readInto(');
@@ -354,7 +356,7 @@ const fakeRoot = fields => ({ querySelector: sel => fields[sel] || null });
       'while loading -> the empty slot only, nothing visible (no flicker)');
 
     const empty = harness({ list: [] }).m.bkfSavedPickerHtml(0);
-    check(/no saved travellers/i.test(empty), 'loaded but empty -> an invite to save');
+    check(/no saved travelers/i.test(empty), 'loaded but empty -> an invite to save');
 
     const loaded = harness({ list: [TRAVELLER] }).m.bkfSavedPickerHtml(2);
     check(loaded.includes('data-saved-pick="2"'), 'the select is bound to this passenger index');

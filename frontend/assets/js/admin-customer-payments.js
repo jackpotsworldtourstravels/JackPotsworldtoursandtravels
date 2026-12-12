@@ -13,7 +13,7 @@
 
    READ-ONLY, DELIBERATELY
    There is no approve, capture or refund control here and there must not be
-   one. A customer payment becomes `captured` because Razorpay says so and the
+   one. A customer payment becomes `captured` because the gateway says so and the
    server's verification agrees — a button that could do it from a list would
    be a second path to the money-state that skips every one of those checks.
 

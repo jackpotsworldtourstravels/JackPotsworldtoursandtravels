@@ -1,9 +1,9 @@
 import { Ionicons } from '@expo/vector-icons';
-import { RefreshControl, StyleSheet, View } from 'react-native';
+import { RefreshControl, View } from 'react-native';
 
 import { AuthGate, EmptyState, ErrorState, ListSkeleton, Screen, Text } from '@/components';
 import { useMarkAllRead, useNotifications } from '@/features/account/hooks';
-import { colors, radius, spacing } from '@/theme';
+import { colors, radius, spacing, themedStyles } from '@/theme';
 import type { AppNotification } from '@/types/account';
 
 type IconName = keyof typeof Ionicons.glyphMap;
@@ -121,7 +121,7 @@ export default function NotificationsScreen() {
   );
 }
 
-const styles = StyleSheet.create({
+const styles = themedStyles(() => ({
   flex: { flex: 1, minWidth: 0 },
   list: { gap: spacing.s4 },
   group: { gap: spacing.s2 },
@@ -140,4 +140,4 @@ const styles = StyleSheet.create({
   icon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center' },
   titleRow: { flexDirection: 'row', alignItems: 'baseline', gap: spacing.s2 },
   dot: { width: 9, height: 9, borderRadius: 5, backgroundColor: colors.gold, marginTop: 6 },
-});
+}));

@@ -134,7 +134,7 @@ const HotelPayment = (function () {
      Reading the second case as the first is what sent JPH000007 to the
      confirmation screen having paid nothing: the action bar saw a reference,
      announced "already submitted", and offered View booking where the Pay
-     button belonged. Razorpay recorded zero attempts against that order. */
+     button belonged. The gateway recorded zero attempts against that order. */
   const submittedRef = () => (gatewayLive && !gatewayPaid) ? null : existingRef();
 
   function nights() {
@@ -416,6 +416,12 @@ const HotelPayment = (function () {
         hotel_id: Number(detail.id),
         room_id: Number(picks[0].id),
         room_ids: picks.map(p => Number(p.id)),
+        /* EXPLICIT room→rate-plan mapping (H2 Phase 2); sent only when a plan was
+           chosen, so a plan-less booking is byte-for-byte as before. */
+        ...(picks.some(p => p && p.ratePlan)
+          ? { room_selections: picks.map(p => ({
+              room_id: Number(p.id), rate_plan_id: p.ratePlan ? Number(p.ratePlan.id) : null })) }
+          : {}),
         check_in: shell.checkIn,
         check_out: shell.checkOut,
         rooms_count: picks.length,
@@ -428,6 +434,9 @@ const HotelPayment = (function () {
       special_requests: guestData.special_requests || [],
       notes: guestData.notes || null,
       coupon_code: couponCode || null,
+      /* Optional GST business-invoice details (P2/HB-04); null for a personal
+         booking. Collected on the Guest step; the server validates the GSTIN. */
+      gst: guestData.gst || null,
       },
     });
     /* Remember what this submission produced BEFORE navigating, so a Back

@@ -19,6 +19,7 @@ import {
   type HotelSort,
 } from '@/features/discovery/hotels';
 import type { HotelPhoto } from '@/features/media/hotelPhoto';
+import { hotelLoaderForVisit } from '@/features/loaders/rotation';
 import { findDestination } from '@/features/search/destinations';
 import { normaliseParty } from '@/features/search/party';
 import { stayFromParams } from '@/features/search/stay';
@@ -83,6 +84,8 @@ export default function HotelsScreen() {
   const query = destinationId ? mapped : all;
   // The first answer gets the full-screen take-off; later refreshes get the skeleton.
   const searching = useFirstSearch(query.isPending);
+  // This visit's hotel animation, fixed for as long as this screen is open.
+  const [loader] = useState(hotelLoaderForVisit);
 
   // A few dozen rows at most, so this is computed on render rather than memoised.
   const rows: Row[] = destinationId
@@ -184,6 +187,7 @@ export default function HotelsScreen() {
 
       <SearchingScreen
         visible={searching}
+        loader={loader}
         title={destination ? `Finding the best stays in ${destination.name}` : 'Finding the best stays for you'}
         subtitle={subtitle}
         onCancel={() => (router.canGoBack() ? router.back() : router.replace('/search/hotels'))}

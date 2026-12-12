@@ -45,7 +45,7 @@
      live here and service-page.css reads them. -->
 <link rel="stylesheet" href="assets/css/booking-shell.css?v=8fd75ece43">
 <link rel="stylesheet" href="assets/css/service-page.css?v=6be5bda616">
-<link rel="stylesheet" href="assets/css/account-center.css?v=637c834af5">
+<link rel="stylesheet" href="assets/css/account-center.css?v=11bed25f57">
 <!-- The profile chip + dropdown, shared by every page with a header. -->
 <link rel="stylesheet" href="assets/css/profile-menu.css?v=3442d0b80a">
 <!-- The company footer, one stylesheet for every page that renders it. -->
@@ -54,12 +54,12 @@
      renders the same on this page and inside the Account Center. -->
 <link rel="stylesheet" href="assets/css/live-chat.css?v=9f9caf5e5e">
 <script>try{var t=localStorage.getItem('jpc_theme');if(t&&!document.documentElement.hasAttribute('data-theme-lock'))document.documentElement.setAttribute('data-theme',t);}catch(e){}</script>
-<link rel="stylesheet" href="assets/css/payment.css?v=b3a38396fc">
+<link rel="stylesheet" href="assets/css/payment.css?v=c367680534">
 <!-- THE DESIGN SYSTEM, last in <head>: its token bridge repoints the older
      palettes this page's own sheets declare, and its components (.ds-*) are
      the site's one visual language. jw-system.js is small and runs first so
      the reveal pre-states are set before the first paint. -->
-<link rel="stylesheet" href="assets/css/jw-system.css?v=1eea691bc5">
+<link rel="stylesheet" href="assets/css/jw-system.css?v=a22ba55001">
 <script src="assets/js/jw-system.js?v=984b118582"></script>
 <script src="assets/js/jw-header.js?v=5690082753"></script>
 
@@ -67,14 +67,14 @@
 <link rel="stylesheet" href="assets/css/marketplace-services.css?v=ad384f5b75">
 <!-- Cab Booking: cabs.js draws the cab screens with the marketplace page's
      classes plus its own cb-* ones (cabs.css). -->
-<link rel="stylesheet" href="assets/css/cabs.css?v=b64d3dfdb5">
+<link rel="stylesheet" href="assets/css/cabs.css?v=20ba48824c">
 
 <!-- THE SIGNATURE SHEETS, LAST: signature-base.css is the layer shared with
      the landing page and the other Signature pages (tokens, header, popups;
      body.sig); mkt-signature.css dresses the preview-services markup
      (body.sig-mkt), which cabs.js reuses for its hero, fields and buttons. -->
-<link rel="stylesheet" href="assets/css/signature-base.css?v=ee0638ea45">
-<link rel="stylesheet" href="assets/css/mkt-signature.css?v=980e92cea4">
+<link rel="stylesheet" href="assets/css/signature-base.css?v=dd2e79406b">
+<link rel="stylesheet" href="assets/css/mkt-signature.css?v=24dcd0f6e3">
 </head>
 <body class="mkt-page sig sig-mkt" data-sp-service="cabs" data-marketplace-service="cabs">
 <a href="#spMain" class="skip-link">Skip to content</a>
@@ -100,24 +100,24 @@
 <script src="assets/js/auth.js?v=6d3a266434"></script>
 <!-- The profile chip + dropdown. Before account-center.js, whose Logout
      it calls, and after auth.js, whose session it reads. -->
-<script src="assets/js/profile-menu.js?v=b2287f2400"></script>
+<script src="assets/js/profile-menu.js?v=63cfa898e2"></script>
 <script src="assets/js/notification-bell.js?v=e10ed027c4"></script>
 <script src="assets/js/webrtc-call.js?v=16e8848788"></script>
 <script src="assets/js/chat-outbox.js?v=e2f73026ef"></script>
 <script src="assets/js/live-chat.js?v=5c1fc26dee"></script>
-<script src="assets/js/account-center.js?v=a37ba0eb22"></script>
+<script src="assets/js/account-center.js?v=e66e417d3c"></script>
 <script src="assets/js/jp-icons.js?v=4f07b31ef1"></script>
-<script src="assets/js/site-footer.js?v=66aefe27d0"></script>
+<script src="assets/js/site-footer.js?v=d6c173c43e"></script>
 <script src="assets/js/hero-shell.js?v=65cc75cdf0"></script>
 <script src="assets/js/service-shell.js?v=b760958358"></script>
 <script>HeroShell.mountHeader('/cabs');</script>
 <script src="assets/js/jw-loader.js?v=65e9ba655f"></script>
-<script src="assets/js/payment-screen.js?v=d1e2dbd937"></script>
+<script src="assets/js/payment-screen.js?v=8612e01ad3"></script>
 <!-- booking-api.js: the cab calls (search, quote, coupons, bookings, checkout,
      reconcile). booking-pay.js needs it to open the payment for a booking. -->
-<script src="assets/js/booking-api.js?v=00394f0fa4"></script>
-<script src="assets/js/booking-pay.js?v=c0ba4e141d"></script>
-<script src="assets/js/service-directory.js?v=ebf839850d"></script>
+<script src="assets/js/booking-api.js?v=b15fc78041"></script>
+<script src="assets/js/booking-pay.js?v=9207e341cb"></script>
+<script src="assets/js/service-directory.js?v=44d46ce4af"></script>
 <!-- CAB BOOKING replaces the generic marketplace renderer on this page only
      (marketplace-services.js still serves the other service pages).
      cabs.js renders the customer screens from /api/customer/cabs/* and
@@ -126,7 +126,7 @@
 <script src="assets/js/cabs.js?v=7d710e1224"></script>
 <!-- Last, so everything they arrange already exists: the Light/Dark switch
      (shared) and the Signature header/headline arrangement (mkt-signature.js). -->
-<script src="assets/js/signature-base.js?v=6c49847c40"></script>
+<script src="assets/js/signature-base.js?v=0843f09c18"></script>
 <script src="assets/js/mkt-signature.js?v=1065f6071d"></script>
 </body>
 </html>
