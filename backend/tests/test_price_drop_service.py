@@ -108,7 +108,7 @@ def _make_booking(db, customer, *, ref="JPH-PD-001", total="10000.00", status="c
 
 
 def _make_payment(db, booking, *, amount="10000.00", status=CustomerPaymentStatus.CAPTURED.value,
-                  provider="razorpay", order_id="order_PD1", payment_id="pay_PD1"):
+                  provider="mock", order_id="order_PD1", payment_id="pay_PD1"):
     return make_payment(db, booking, amount=amount, status=status,
                         provider=provider, order_id=order_id, payment_id=payment_id)
 

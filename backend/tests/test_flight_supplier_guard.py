@@ -176,7 +176,7 @@ def test_live_hdfc_refuses_a_demo_supplier_flight(pdb, monkeypatch, env):
 def test_the_live_rule_is_for_hdfc_only(pdb, monkeypatch):
     _settings(monkeypatch, payment_environment="live", flight_supplier="demo")
     _, b, _, _ = _flight(pdb)
-    G.assert_checkout_allowed(b, "razorpay")                # untouched: not this task
+    G.assert_checkout_allowed(b, "othergw")                # untouched: not this task
 
 
 def test_start_checkout_under_live_hdfc_and_demo_supplier_opens_nothing(pdb, monkeypatch):

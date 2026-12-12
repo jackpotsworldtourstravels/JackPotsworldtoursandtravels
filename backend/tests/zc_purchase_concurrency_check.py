@@ -65,7 +65,7 @@ def run(url: str, threads: int = 8) -> int:
     s.flush()
     s.add(CustomerBookingPayment(customer_booking_id=b.customer_booking_id, method="gateway",
                                  status=CustomerPaymentStatus.CAPTURED.value, amount=10000,
-                                 currency="INR", provider="razorpay",
+                                 currency="INR", provider="mock",
                                  provider_order_id=f"o_{tag}", provider_payment_id=f"p_{tag}"))
     s.commit()
     cust_id = cust.customer_id

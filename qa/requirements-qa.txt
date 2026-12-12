@@ -20,13 +20,3 @@ httpx>=0.27
 # schemathesis>=3.36
 # axe-playwright-python>=0.1.4
 #
-# httpx2  -- BLOCKED, intentionally NOT installed.
-#   Only `tests/verify_trustbrick_payments.py` needs it: it builds a
-#   starlette.testclient.TestClient, and Starlette imports `httpx2` first (falling
-#   back to `httpx` with a deprecation warning). Without it the TestClient raises at
-#   construction, so that one script FAILS rather than skips, and its in-process mock
-#   TrustBrick server never comes up (seen as "TrustBrick timed out: POST
-#   /api/partner/v1/payments" -- a LOCAL mock, no external/production contact).
-#   TrustBrick is dormant by default (trustbrick_base_url=None); no live sandbox or
-#   credentials are required for the script's own mock-based checks. Install ONLY in
-#   the test environment if approved -- NEVER in backend/requirements.txt.

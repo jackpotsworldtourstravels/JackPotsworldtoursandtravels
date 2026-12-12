@@ -1,8 +1,8 @@
 """Admin B2C payment reconciliation — ``/api/admin/payment-reconciliation/*``.
 Phase 4 of the B2C Admin Portal build-out. See
 ``customer_reconciliation_service``'s module docstring for what this reuses
-(Customer Payments' own row data and query logic, the existing Razorpay/HDFC/
-TrustBrick provider adapters) and what it deliberately does not do (create a
+(Customer Payments' own row data and query logic, the existing provider
+adapters) and what it deliberately does not do (create a
 new table, a new payment system, or touch Customer Payments' own endpoints).
 
 GATED ON `payment.verify`, THE SAME CODE CUSTOMER PAYMENTS USES — not
@@ -69,7 +69,7 @@ def list_reconciliation(
     summary="Ask the gateway, live, what it says about one payment",
     description=(
         "Requires `payment.verify` (admin only). Calls the payment's own "
-        "provider (Razorpay/HDFC/TrustBrick, whichever collected it) right "
+        "provider (whichever collected it) right "
         "now and compares the amount it reports against what we recorded. "
         "Creates nothing and moves no money — a read against the gateway, "
         "the same call `fetch_payment()` makes for the return-page and "

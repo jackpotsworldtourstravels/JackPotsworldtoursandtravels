@@ -113,7 +113,7 @@ def _captured(db, booking, *, amount="10000.00"):
     p = CustomerBookingPayment(
         customer_booking_payment_id=_next_id(), customer_booking_id=booking.customer_booking_id,
         method="gateway", status=CustomerPaymentStatus.CAPTURED.value,
-        amount=decimal.Decimal(amount), currency="INR", provider="razorpay",
+        amount=decimal.Decimal(amount), currency="INR", provider="mock",
         provider_order_id=f"order_{_next_id()}", provider_payment_id=f"pay_{_next_id()}",
     )
     db.add(p)
@@ -453,7 +453,7 @@ def test_activate_live_requires_real_capture(db, customer):
     live = CustomerZeroCancellationProtection(
         protection_id=_next_id(), protection_ref="JZC-LIVE", customer_id=customer.customer_id,
         booking_ref="JPH-LIVE", product="flight", purchase_mode="live", purchase_fee_minor=50000,
-        currency="INR", purchase_status="pending", fee_provider="razorpay", fee_paid_at=None,
+        currency="INR", purchase_status="pending", fee_provider="mock", fee_paid_at=None,
     )
     with pytest.raises(ZeroCancellationError) as e:
         svc._activate(live, cfg, now)

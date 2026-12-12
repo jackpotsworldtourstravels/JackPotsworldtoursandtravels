@@ -25,7 +25,7 @@ be selected on a deployment that looks like production — see ``__init__``.
 
 THE SIGNATURE IS REAL
 HMAC-SHA256 over the raw bytes with a configured secret, verified with
-``hmac.compare_digest``, exactly like Razorpay's. A mock that skipped
+``hmac.compare_digest``, as a real gateway's would be. A mock that skipped
 verification would leave the one security-critical branch in the webhook
 handler untested, which is the branch most worth testing.
 """
@@ -56,7 +56,7 @@ from app.services.payments.base import (
     WebhookVerificationError,
 )
 
-#: The header the mock signs into, mirroring Razorpay's shape.
+#: The headers the mock signs into and reads its event id from.
 SIGNATURE_HEADER = "x-mock-signature"
 EVENT_ID_HEADER = "x-mock-event-id"
 
@@ -175,10 +175,10 @@ class MockPaymentProvider:
             # means whoever holds the secret sent nonsense. Still not processed.
             raise WebhookVerificationError(f"Signed body is not JSON: {exc}") from exc
 
-        # THE HEADER, NOT THE BODY — because that is where Razorpay puts it.
+        # THE HEADER, NOT THE BODY — because that is where real gateways put it.
         # This used to fall back to body["event_id"], which made the mock MORE
         # permissive than the real adapter: a delivery with no event-id header
-        # was refused by Razorpay and accepted here, so a CI run against the
+        # would be refused by a real gateway and was accepted here, so a CI run against the
         # mock could pass a case that fails in production. A test double whose
         # security branches are laxer than the thing it stands in for is worse
         # than no double at all.
@@ -223,12 +223,12 @@ class MockPaymentProvider:
     def capture(
         self, *, provider_payment_id: str, amount_minor: int, currency: str
     ) -> ProviderPayment:
-        """Mirrors Razorpay: only an AUTHORIZED payment may be captured."""
+        """Mirrors a real gateway: only an AUTHORIZED payment may be captured."""
         payment = self._payments.get(provider_payment_id)
         if payment is None:
             raise PaymentFailed(f"No mock payment {provider_payment_id!r} to capture.")
         if payment.status == CAPTURED:
-            # The same refusal Razorpay gives, so the caller's "check before
+            # The same refusal a real gateway gives, so the caller's "check before
             # capturing" logic is exercised rather than assumed.
             raise PaymentFailed("The order is already paid.")
         if payment.status != AUTHORIZED:
@@ -346,8 +346,7 @@ class MockPaymentProvider:
         }
 
 
-#: The event types this mock claims to handle — the same six the Razorpay
-#: adapter maps, so a test that exercises one exercises the other's shape.
+#: The event types this mock claims to handle.
 SUPPORTED_EVENTS = frozenset({
     "payment.authorized", "payment.captured", "payment.failed",
     "order.paid", "refund.created", "refund.processed",

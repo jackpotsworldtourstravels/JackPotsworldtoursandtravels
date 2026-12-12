@@ -67,7 +67,7 @@ def _captured_payment(db, booking, *, pid):
     p = CustomerHotelBookingPayment(
         hotel_booking_id=booking.customer_hotel_booking_id, method="gateway",
         status=CustomerPaymentStatus.CAPTURED.value, amount=booking.total_amount,
-        currency=booking.currency, provider="razorpay",
+        currency=booking.currency, provider="mock",
         provider_payment_id=pid, provider_order_id="ord_" + pid,
     )
     db.add(p)

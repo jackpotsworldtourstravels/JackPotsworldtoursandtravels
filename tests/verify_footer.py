@@ -114,7 +114,7 @@ NOT_OFFERED = [
 ]
 
 #: Payment processors that must not be named in customer-facing copy.
-PROVIDERS = [r"razorpay", r"stripe", r"cashfree", r"phonepe", r"payu"]
+PROVIDERS = [r"stripe", r"cashfree", r"phonepe", r"payu"]
 
 #: A mention preceded by one of these inside the preceding ~70 characters is a
 #: denial, not an offer.

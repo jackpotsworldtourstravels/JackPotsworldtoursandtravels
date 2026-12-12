@@ -75,7 +75,7 @@ def _confirmable(db, *, ref="JPH000555", total="900.00"):
     p = CustomerHotelBookingPayment(
         customer_hotel_booking_payment_id=_id(), hotel_booking_id=b.customer_hotel_booking_id,
         method="gateway", amount=D(total), currency="INR",
-        status=CustomerPaymentStatus.CAPTURED.value, provider="trustbrick",
+        status=CustomerPaymentStatus.CAPTURED.value, provider="mock",
         provider_order_id="order_X", provider_payment_id="pay_X",
     )
     db.add(p)

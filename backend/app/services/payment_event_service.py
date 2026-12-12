@@ -16,7 +16,7 @@ message, not that the message is about the right booking for the right amount.
 
 WHY THE DATABASE DECIDES DUPLICATES, NOT PYTHON
 
-Razorpay documents at-least-once delivery with retries for 24 hours. Two
+Payment providers deliver webhooks at least once, with retries for hours. Two
 retries can arrive at the same instant, and:
 
     if db.query(Event).filter_by(event_id=x).first(): return   # both pass
@@ -151,7 +151,7 @@ def record_event(
 def _safe_payload(raw: Any) -> dict[str, Any]:
     """The event body, minus anything that should not be kept.
 
-    Razorpay does not put card numbers or UPI PINs in an event — those never
+    A provider does not put card numbers or UPI PINs in an event — those never
     reach any merchant — but ``notes`` is a free-text map WE populate, and a
     body is stored here permanently and read by staff. Stripping known-sensitive
     keys is cheap; discovering later that something was retained is not.
@@ -260,7 +260,7 @@ def apply_event(
 
     Never raises for an ordinary outcome — an unknown event, an unmatched
     payment and a stale status are all normal and all answer 2xx, because a
-    non-2xx makes Razorpay retry a delivery that would fail identically.
+    non-2xx makes the provider retry a delivery that would fail identically.
     """
     provider = event_row.provider
     payment = event.payment
@@ -363,8 +363,8 @@ def apply_event(
         return IGNORED, f"{event.event_type}: status {incoming!r} is not applied here."
 
     if not payment_providers.is_forward(current, incoming):
-        # An out-of-order or repeated delivery. Razorpay documents that
-        # payment.authorized can arrive after payment.captured, so this is
+        # An out-of-order or repeated delivery. An "authorised" notice can
+        # arrive after a "captured" one, so this is
         # expected traffic and not a fault.
         db.flush()
         return PROCESSED, (
@@ -392,8 +392,8 @@ def handle(db: Session, provider: str, event: ProviderEvent) -> tuple[str, str]:
     try:
         row = record_event(db, provider, event)
     except DuplicateEvent:
-        # ALREADY SEEN. Answered as success so Razorpay stops retrying — a
-        # non-2xx here would make it redeliver for 24 hours an event that has
+        # ALREADY SEEN. Answered as success so the provider stops retrying — a
+        # non-2xx here would make it redeliver for hours an event that has
         # already been handled correctly.
         logger.info(
             "Duplicate webhook ignored: provider=%s event_id=%s",

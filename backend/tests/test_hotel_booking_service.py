@@ -186,7 +186,7 @@ def _pay(env, booking, *, status="captured", amount=None):
     p = CustomerHotelBookingPayment(
         hotel_booking_id=booking.customer_hotel_booking_id, method="gateway",
         status=status, amount=D(str(amount if amount is not None else booking.total_amount)),
-        currency="INR", provider="razorpay", provider_payment_id="pay_x", provider_order_id="ord_x",
+        currency="INR", provider="mock", provider_payment_id="pay_x", provider_order_id="ord_x",
     )
     db.add(p)
     db.commit()

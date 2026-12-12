@@ -29,7 +29,7 @@ def _run(db, payment, provider, monkeypatch):
     monkeypatch.setattr(verify.payment_providers, "get_provider_named",
                         lambda *a, **k: provider)
     return verify.verify_and_capture(
-        db, payment.customer_hotel_booking_payment_id, provider_name="trustbrick"
+        db, payment.customer_hotel_booking_payment_id, provider_name="mock"
     )
 
 

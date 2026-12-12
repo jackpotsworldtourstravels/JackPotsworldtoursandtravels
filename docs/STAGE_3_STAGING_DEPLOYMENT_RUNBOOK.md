@@ -246,7 +246,7 @@ docker compose -f docker-compose.staging.yml --env-file stack.env \
 
 **Payments — HDFC UAT only (staging‑specific; never live):** `PAYMENT_PROVIDER` (`hdfc`), `PAYMENT_ENVIRONMENT` (`test`, compose‑forced), `PAYMENT_MODE`, `ALLOW_SANDBOX_PAYMENTS` (`true`), `SANDBOX_PAYMENT_CUSTOMER_IDS` (**staging** customer id, set after it exists), `HDFC_SG_BASE_URL` (UAT host), `HDFC_SG_MERCHANT_ID`, `HDFC_SG_CLIENT_ID`, `HDFC_SG_API_KEY` (secret), `HDFC_SG_RESPONSE_KEY` (secret, if issued), `HDFC_SG_RETURN_URL` (staging), `HDFC_SG_WEBHOOK_USERNAME`, `HDFC_SG_WEBHOOK_PASSWORD` (secret), `PAYMENT_SWEEP_ENABLED`.
 
-**Optional / feature‑gated (leave default unless deliberately testing):** `ADMIN_SEED_PASSWORD` (else a random one is printed once to the app log on first boot), OCR (`OCR_PROVIDER` …), assistant (`ASSISTANT_*`), `TRAVEL_AI_*`, Hotelbeds (`HOTELBEDS_*`), Duffel/flights (`FLIGHT_SUPPLIER`, `DUFFEL_*`), Razorpay/TrustBrick keys, Google OAuth (`GOOGLE_CLIENT_*`), company/invoice metadata.
+**Optional / feature‑gated (leave default unless deliberately testing):** `ADMIN_SEED_PASSWORD` (else a random one is printed once to the app log on first boot), OCR (`OCR_PROVIDER` …), assistant (`ASSISTANT_*`), `TRAVEL_AI_*`, Hotelbeds (`HOTELBEDS_*`), Duffel/flights (`FLIGHT_SUPPLIER`, `DUFFEL_*`), Google OAuth (`GOOGLE_CLIENT_*`), company/invoice metadata.
 
 **Must stay UNSET:** `GAMING_TOUR_PACKAGES_ENABLED` (any explicit truthy token would enable Gaming — do not set it).
 

@@ -547,9 +547,9 @@ const BookingApi = (function () {
      booking sits at "pending" forever. */
   const reconcilePackageBooking = (ref, handler) =>
     post(`/api/customer/package-bookings/${encodeURIComponent(ref)}/reconcile`, {
-      provider_payment_id: (handler && handler.razorpay_payment_id) || null,
-      provider_order_id: (handler && handler.razorpay_order_id) || null,
-      signature: (handler && handler.razorpay_signature) || null,
+      provider_payment_id: (handler && handler.provider_payment_id) || null,
+      provider_order_id: (handler && handler.provider_order_id) || null,
+      signature: (handler && handler.signature) || null,
     });
 
   const cancelPackageBooking = (ref) =>

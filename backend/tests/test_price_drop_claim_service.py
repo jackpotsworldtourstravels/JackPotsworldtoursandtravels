@@ -157,7 +157,7 @@ def _make_claim(db, protection, customer, *, status_val="confirmed",
     return c
 
 
-def _make_booking_and_payment(db, customer, booking_ref, *, amount="1000.00", provider="razorpay"):
+def _make_booking_and_payment(db, customer, booking_ref, *, amount="1000.00", provider="mock"):
     bk = make_booking(db, customer, ref=booking_ref, total=amount, status="confirmed")
     pay = make_payment(db, bk, amount=amount, status=CustomerPaymentStatus.CAPTURED.value,
                        provider=provider, payment_id=f"pay_{_next_id()}")
@@ -580,7 +580,7 @@ class TestRecalculation:
             attempt_number=1,
             payment_table="customer_booking_payments",
             payment_row_id=pay.customer_hotel_booking_payment_id,
-            provider="razorpay",
+            provider="mock",
             amount_minor=10000,
             currency="INR",
             status="succeeded",
@@ -795,7 +795,7 @@ class TestAlreadyPaid:
             attempt_number=1,
             payment_table="customer_booking_payments",
             payment_row_id=pay.customer_hotel_booking_payment_id,
-            provider="razorpay",
+            provider="mock",
             amount_minor=20000,
             currency="INR",
             status="succeeded",

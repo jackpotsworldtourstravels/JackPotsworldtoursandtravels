@@ -109,7 +109,7 @@ def _make_booking_and_payment(db, customer, *, booking_ref="FLT-TEST-001", amoun
         status=CustomerPaymentStatus.CAPTURED.value,
         amount=amount,
         currency="INR",
-        provider="razorpay",
+        provider="mock",
         provider_order_id=f"order_{pid}",
         provider_payment_id=f"pay_{pid}",
     )

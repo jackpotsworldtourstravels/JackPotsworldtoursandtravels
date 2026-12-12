@@ -6,11 +6,11 @@ it takes the provider from live settings::
 
     self.provider = (C.settings.payment_provider or "mock")
 
-So with ``PAYMENT_PROVIDER=trustbrick`` it drives Tours -> TrustBrick -> Razorpay
-and opens orders on the live merchant account. Nothing stopped that except an
+So with a real ``PAYMENT_PROVIDER`` it drives a real gateway and opens orders
+on the live merchant account. Nothing stopped that except an
 unset environment variable: ``config.BASE`` defaults to localhost, but honours
 ``JPW_BASE``, and one exported variable was the whole distance between a suite
-run and live Razorpay orders.
+run and live gateway orders.
 
 THE TWO CONDITIONS, BOTH REQUIRED
     * the target is loopback -- a machine that cannot be production;
@@ -18,7 +18,7 @@ THE TWO CONDITIONS, BOTH REQUIRED
       can pay and that moves no money by construction.
 
 Either alone is not enough. Loopback with a real provider still reaches
-Razorpay, because the provider is chosen by configuration and not by the address
+the real gateway, because the provider is chosen by configuration and not by the address
 the test posts to. A real host with the mock provider still writes bookings and
 holds inventory in a database customers are using.
 

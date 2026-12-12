@@ -211,7 +211,7 @@ def make_booking(db, customer, *, ref="JPH000999", total="56.00", currency="INR"
 
 def make_payment(db, booking, *, amount="56.00", currency="INR",
                  status=CustomerPaymentStatus.FAILED.value,
-                 provider="trustbrick", order_id="order_TEST",
+                 provider="mock", order_id="order_TEST",
                  payment_id="pay_declined"):
     p = CustomerHotelBookingPayment(
         customer_hotel_booking_payment_id=_next_id(),
@@ -246,14 +246,14 @@ class FakeRemote:
 
 
 class FakeProvider:
-    """A provider that can forget a payment id, exactly as TrustBrick does.
+    """A provider that can forget a payment id, as some gateways do.
 
     ``known`` maps payment id -> FakeRemote. An id absent from it raises the
     same error the real adapter raises for a 404, which is the situation this
     whole fix exists for.
     """
 
-    name = "trustbrick"
+    name = "mock"
 
     def __init__(self, *, known=None, order=None):
         self.known = dict(known or {})
@@ -268,7 +268,7 @@ class FakeProvider:
         self.fetch_payment_calls.append(payment_id)
         if payment_id not in self.known:
             raise payment_providers.PaymentProviderError(
-                f"TrustBrick has no such payment: {payment_id}"
+                f"The gateway has no such payment: {payment_id}"
             )
         return self.known[payment_id]
 

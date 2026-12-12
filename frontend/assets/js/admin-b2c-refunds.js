@@ -12,7 +12,7 @@
 
      * "Refunded" is shown only when the SERVER says refunded, which it does only
        after the payment provider confirmed the refund, or an audited manual
-       record exists (TrustBrick has no refund API). There is no "mark refund
+       record exists (for a provider with no gateway refund). There is no "mark refund
        completed" button any more.
      * A refund is started against the ORIGINAL captured payment. The panel shows
        what was captured, what has already gone back (across every cancellation

@@ -7,7 +7,7 @@
    DOES NOT TOUCH CUSTOMER PAYMENTS. Reads the same three payment tables that
    screen reads, through the same admin-side query; nothing here writes to a
    payment row, creates a refund, or moves money. The one action (Verify)
-   calls the payment's own gateway adapter live — Razorpay, HDFC or whichever
+   calls the payment's own gateway adapter live — HDFC or whichever
    collected it — and reports what it says, matched or not.
 
    EVERY ROW STARTS "Not Checked". Reconciliation status is never guessed

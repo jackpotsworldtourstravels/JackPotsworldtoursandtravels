@@ -99,7 +99,7 @@ def _captured(db, booking, *, amount="10000.00"):
     p = CustomerBookingPayment(customer_booking_payment_id=_next_id(),
                                customer_booking_id=booking.customer_booking_id, method="gateway",
                                status=CustomerPaymentStatus.CAPTURED.value, amount=decimal.Decimal(amount),
-                               currency="INR", provider="razorpay",
+                               currency="INR", provider="mock",
                                provider_order_id=f"o_{_next_id()}", provider_payment_id=f"p_{_next_id()}")
     db.add(p)
     db.flush()
@@ -143,7 +143,7 @@ def _airline_attempt(db, cancellation, payment, *, status, amount_minor, number=
         refund_attempt_id=_next_id(), source_type="cancellation",
         cancellation_ref=cancellation.cancellation_ref, attempt_number=number,
         payment_table="customer_booking_payments", payment_row_id=payment.customer_booking_payment_id,
-        provider="razorpay", idempotency_key=f"rfnd-{_next_id()}", amount_minor=amount_minor,
+        provider="mock", idempotency_key=f"rfnd-{_next_id()}", amount_minor=amount_minor,
         currency="INR", status=status, approval_required=True)
     db.add(a)
     db.flush()

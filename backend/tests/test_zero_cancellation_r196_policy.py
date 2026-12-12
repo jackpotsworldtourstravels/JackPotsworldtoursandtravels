@@ -129,7 +129,7 @@ def _setup(db, customer, *, claim_status="approved", benefit=240000, reviewed_by
     db.add(CustomerBookingPayment(customer_booking_payment_id=_next_id(),
                                   customer_booking_id=b.customer_booking_id, method="gateway",
                                   status=CustomerPaymentStatus.CAPTURED.value, amount=decimal.Decimal("10000"),
-                                  currency="INR", provider="razorpay",
+                                  currency="INR", provider="mock",
                                   provider_order_id=f"o_{_next_id()}", provider_payment_id=f"p_{_next_id()}"))
     prot = CustomerZeroCancellationProtection(
         protection_id=_next_id(), protection_ref=f"JZC-{_next_id():06d}", customer_id=customer.customer_id,

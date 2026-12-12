@@ -91,7 +91,7 @@ def _now():
 
 
 class Gateway:
-    def __init__(self, name="razorpay", mode="ok"):
+    def __init__(self, name="mock", mode="ok"):
         self.name = name
         self.mode = mode
         self.calls = []
@@ -163,7 +163,7 @@ def _captured(db, booking, *, amount="10000.00"):
     p = CustomerBookingPayment(customer_booking_payment_id=_next_id(),
                                customer_booking_id=booking.customer_booking_id, method="gateway",
                                status=CustomerPaymentStatus.CAPTURED.value, amount=decimal.Decimal(amount),
-                               currency="INR", provider="razorpay",
+                               currency="INR", provider="mock",
                                provider_order_id=f"o_{_next_id()}", provider_payment_id=f"p_{_next_id()}")
     db.add(p)
     db.flush()
@@ -348,7 +348,7 @@ def test_dispatch_headroom_recheck_fails_closed(db, customer, gateway, monkeypat
     db.add(CustomerRefundAttempt(
         refund_attempt_id=_next_id(), source_type="price_drop_benefit",
         price_drop_claim_ref="PD-DUMMY-1", attempt_number=1,
-        payment_table="customer_booking_payments", payment_row_id=pay_id, provider="razorpay",
+        payment_table="customer_booking_payments", payment_row_id=pay_id, provider="mock",
         idempotency_key=f"rfnd-pd-{_next_id()}", amount_minor=500000, currency="INR", status="succeeded"))
     db.commit()
     out_attempt, outcome = svc.authorize_refund(db, attempt.refund_attempt_id, _admin(6, AUTH))

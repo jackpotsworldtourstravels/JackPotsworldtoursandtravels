@@ -74,7 +74,7 @@ def _seed(Session, *, with_cancellation=None, cxl_refund=None):
     s.add(b); s.flush()
     pay = CustomerBookingPayment(customer_booking_id=b.customer_booking_id, method="gateway",
                                  status=CustomerPaymentStatus.CAPTURED.value, amount=10000, currency="INR",
-                                 provider="razorpay", provider_order_id=f"o_{tag}", provider_payment_id=f"p_{tag}")
+                                 provider="mock", provider_order_id=f"o_{tag}", provider_payment_id=f"p_{tag}")
     s.add(pay); s.flush()
     prot = CustomerZeroCancellationProtection(
         protection_ref=f"JZC-{tag}", customer_id=cust.customer_id, booking_ref=bref, product="flight",
@@ -194,7 +194,7 @@ def case_2_3(Session) -> bool:
         CustomerCancellationRequest.cancellation_ref == ids["cxl_ref"]))
     s.add(CustomerRefundAttempt(source_type="cancellation", cancellation_ref=ids["cxl_ref"],
                                 attempt_number=99, payment_table="customer_booking_payments",
-                                payment_row_id=ids["payment_id"], provider="razorpay",
+                                payment_row_id=ids["payment_id"], provider="mock",
                                 idempotency_key=f"pend_{uuid.uuid4().hex[:8]}", amount_minor=500000,
                                 currency="INR", status="pending", approval_required=True))
     s.commit()

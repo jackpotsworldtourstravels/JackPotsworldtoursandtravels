@@ -119,7 +119,7 @@ def test_a_provider_that_is_not_configured_leaves_the_event_deferred(monkeypatch
     """The state of a deployment that moved from one provider to another while
     events were queued: the payment is not wrong, the sweep just cannot ask yet."""
     case = add_deferred(sdb, stub, kind)
-    use_providers(monkeypatch, stub=stub, razorpay_unconfigured=True)
+    use_providers(monkeypatch, stub=stub, mock_unconfigured=True)
 
     tally = verification.process_deferred_events(sdb)
 

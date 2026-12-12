@@ -7,13 +7,13 @@ NO NEW TABLE, NO NEW PAYMENT SYSTEM. This module reads the same three
 ``customer_*_booking_payments`` tables Customer Payments already reads — it
 calls straight into ``customer_payment_admin_service.list_payments`` /
 ``get_payment`` for the row data rather than a second query shape — and its
-one live action calls the SAME provider adapters (Razorpay/HDFC/TrustBrick)
+one live action calls the SAME provider adapters (HDFC, or whichever collected the payment)
 every other payment path already uses, through the same
 ``get_provider_named()`` factory. Nothing here creates a payment, a refund,
 or a row; it only asks a question and reports the answer.
 
 WHY VERIFICATION IS ON DEMAND, NOT PRECOMPUTED FOR THE WHOLE LIST. Comparing
-against the gateway means calling it — Razorpay's or HDFC's own API, over the
+against the gateway means calling it — the provider's own API, over the
 network, per payment. Doing that for every row on every page load would be
 slow, would hit rate limits on a real account, and would be reconciling
 against a number that is already stale by the time an admin reads it. Every

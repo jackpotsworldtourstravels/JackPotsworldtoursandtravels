@@ -112,9 +112,9 @@ CHECKER_2 = actor(4, "refund.authorize", B2C)
 
 
 class Gateway:
-    """A fake Razorpay/HDFC that records every call and honours idempotency."""
+    """A fake gateway that records every call and honours idempotency."""
 
-    def __init__(self, name="razorpay", mode="ok"):
+    def __init__(self, name="mock", mode="ok"):
         self.name = name
         self.mode = mode
         self.calls: list[dict] = []
@@ -186,7 +186,7 @@ def customer(db):
     return c
 
 
-def captured_payment(db, customer, *, ref="JPH100001", amount="100.00", provider="razorpay", pid="pay_R1"):
+def captured_payment(db, customer, *, ref="JPH100001", amount="100.00", provider="mock", pid="pay_R1"):
     booking = make_booking(db, customer, ref=ref, total=amount, status="cancelled")
     pay = make_payment(db, booking, amount=amount, status=CustomerPaymentStatus.CAPTURED.value,
                        provider=provider, order_id=f"order_{ref}", payment_id=pid)
@@ -281,9 +281,9 @@ def test_unset_amount_with_explicit_target_still_refunds(db, customer, gateway):
 
 
 def test_manual_refund_blocked_when_no_amount_set(db, customer, gateway):
-    """The manual (TrustBrick) path also flows through the same guard: with no
+    """The manual path (a provider with no refund adapter) also flows through the same guard: with no
     amount set, preparing the manual attempt is rejected, not defaulted to full."""
-    booking, pay = captured_payment(db, customer, provider="trustbrick")
+    booking, pay = captured_payment(db, customer, provider="legacygw")
     c = cancellation(db, booking, customer, refund_amount=None)
 
     with pytest.raises(svc.RefundError) as ei:
@@ -517,7 +517,7 @@ def test_uncertain_and_unconfirmed_needs_an_operator_to_close(db, customer, gate
     assert e.value.code == "forbidden"
     with pytest.raises(svc.RefundError):
         svc.resolve_uncertain_as_failed(db, a.refund_attempt_id, MAKER, "  ")
-    svc.resolve_uncertain_as_failed(db, a.refund_attempt_id, MAKER, "Checked Razorpay dashboard: none")
+    svc.resolve_uncertain_as_failed(db, a.refund_attempt_id, MAKER, "Checked gateway dashboard: none")
     refresh(db, a)
     assert a.status == svc.FAILED and "operator" in a.failure_reason.lower()
 
@@ -545,7 +545,7 @@ def test_provider_reporting_a_different_amount_is_flagged_not_trusted(db, custom
 # ---------------------------------------------------------------------------
 def test_no_captured_payment_cannot_be_refunded(db, customer, gateway):
     booking = make_booking(db, customer, ref="JPH300001", status="cancelled")
-    make_payment(db, booking, amount="56.00", status=CustomerPaymentStatus.PENDING.value, provider="razorpay")
+    make_payment(db, booking, amount="56.00", status=CustomerPaymentStatus.PENDING.value, provider="mock")
     db.commit()
     c = cancellation(db, booking, customer, refund_amount="56.00")
     with pytest.raises(svc.RefundError) as e:
@@ -650,23 +650,23 @@ def test_balance_that_shrinks_while_waiting_for_approval_fails_it_cleanly(db, cu
 
 
 # ---------------------------------------------------------------------------
-# TrustBrick: a controlled MANUAL workflow, never a pretend gateway refund
+# Providers with no refund adapter: a controlled MANUAL workflow, never a pretend gateway refund
 # ---------------------------------------------------------------------------
-class ExplodingTrustBrick:
-    name = "trustbrick"
+class ExplodingLegacyGateway:
+    name = "legacygw"
 
     def refund(self, **kw):
-        raise AssertionError("TrustBrick has no refund API; it must never be called")
+        raise AssertionError("This provider has no refund API; it must never be called")
 
 
-def trustbrick_cancellation(db, customer, monkeypatch, *, ref="JPH400001", amount="100.00", refund="100.00"):
-    monkeypatch.setattr(payment_providers, "get_provider_named", lambda name: ExplodingTrustBrick())
-    booking, pay = captured_payment(db, customer, ref=ref, amount=amount, provider="trustbrick", pid="tb_pay_1")
+def legacy_cancellation(db, customer, monkeypatch, *, ref="JPH400001", amount="100.00", refund="100.00"):
+    monkeypatch.setattr(payment_providers, "get_provider_named", lambda name: ExplodingLegacyGateway())
+    booking, pay = captured_payment(db, customer, ref=ref, amount=amount, provider="legacygw", pid="lg_pay_1")
     return booking, pay, cancellation(db, booking, customer, refund_amount=refund)
 
 
-def test_trustbrick_refund_is_manual_required_and_calls_no_gateway(db, customer, monkeypatch):
-    _, pay, c = trustbrick_cancellation(db, customer, monkeypatch)
+def test_legacy_refund_is_manual_required_and_calls_no_gateway(db, customer, monkeypatch):
+    _, pay, c = legacy_cancellation(db, customer, monkeypatch)
     a, outcome = go(db, c.cancellation_ref)
     assert outcome == "manual_required" and a.status == svc.MANUAL_REQUIRED and a.is_manual
     refresh(db, c, pay)
@@ -676,8 +676,8 @@ def test_trustbrick_refund_is_manual_required_and_calls_no_gateway(db, customer,
     assert ov["manual_only"] and ov["previously_refunded"] == 0 and ov["remaining_refundable"] == decimal.Decimal("100.00")
 
 
-def test_trustbrick_manual_record_needs_override_reference_and_reason(db, customer, monkeypatch):
-    _, _, c = trustbrick_cancellation(db, customer, monkeypatch)
+def test_legacy_manual_record_needs_override_reference_and_reason(db, customer, monkeypatch):
+    _, _, c = legacy_cancellation(db, customer, monkeypatch)
     go(db, c.cancellation_ref)
     for kw, code in [
         (dict(admin_override=False, reference="UTR1", reason="paid"), "override_required"),
@@ -690,8 +690,8 @@ def test_trustbrick_manual_record_needs_override_reference_and_reason(db, custom
     assert attempts(db)[0].status == svc.MANUAL_REQUIRED
 
 
-def test_trustbrick_manual_record_audited_with_operator_and_maker_checker(db, customer, monkeypatch, maker_checker):
-    _, pay, c = trustbrick_cancellation(db, customer, monkeypatch)
+def test_legacy_manual_record_audited_with_operator_and_maker_checker(db, customer, monkeypatch, maker_checker):
+    _, pay, c = legacy_cancellation(db, customer, monkeypatch)
     go(db, c.cancellation_ref)                                       # maker = user 1
     args = dict(amount_minor=None, reference="UTR-778899", reason="Bank transfer to customer", admin_override=True)
 
@@ -712,8 +712,8 @@ def test_trustbrick_manual_record_audited_with_operator_and_maker_checker(db, cu
     assert c.status == "refunded" and pay.status == CustomerPaymentStatus.REFUNDED.value
 
 
-def test_trustbrick_manual_amount_is_checked_against_the_cumulative_balance(db, customer, monkeypatch):
-    booking, pay, c1 = trustbrick_cancellation(db, customer, monkeypatch, refund="80.00")
+def test_legacy_manual_amount_is_checked_against_the_cumulative_balance(db, customer, monkeypatch):
+    booking, pay, c1 = legacy_cancellation(db, customer, monkeypatch, refund="80.00")
     go(db, c1.cancellation_ref)
     svc.record_manual_refund(db, c1.cancellation_ref, MAKER, amount_minor=None, reference="U1",
                              reason="paid", admin_override=True)
@@ -731,16 +731,13 @@ def test_trustbrick_manual_amount_is_checked_against_the_cumulative_balance(db, 
     assert e.value.code in ("exceeds_cancellation", "exceeds_remaining")
 
 
-def test_trustbrick_adapter_never_pretends(monkeypatch):
-    from app.services.payments.trustbrick_provider import TrustBrickProvider
-
-    tb = TrustBrickProvider.__new__(TrustBrickProvider)
-    with pytest.raises(P.PaymentProviderError) as e:
-        tb.refund(provider_payment_id="x", amount_minor=100, idempotency_key="k")
-    assert e.value.code == "refund_unsupported"
-    with pytest.raises(P.PaymentProviderError) as e:
-        tb.fetch_refund(provider_payment_id="x", provider_refund_id="r")
-    assert e.value.code == "refund_unsupported"          # unsupported, not "no refund exists"
+def test_only_providers_with_a_refund_adapter_refund_through_a_gateway():
+    """A payment from a provider with no refund adapter (for example one since
+    removed) is manual-only; HDFC and the mock refund through their APIs."""
+    assert not svc.is_manual_only("hdfc")
+    assert not svc.is_manual_only("mock")
+    assert svc.is_manual_only("legacygw")
+    assert svc.is_manual_only(None)
 
 
 # ---------------------------------------------------------------------------
@@ -801,7 +798,7 @@ def webhook_event(pay, reports, event_id="evt_1", event_type="refund.processed")
     return P.ProviderEvent(event_id=event_id, event_type=event_type, payment=payment, supported=True)
 
 
-def deliver(db, ev, provider="razorpay"):
+def deliver(db, ev, provider="mock"):
     return payment_event_service.apply_event(db, SimpleNamespace(provider=provider), ev)
 
 
@@ -894,10 +891,10 @@ def test_event_correlated_by_the_providers_echo_of_our_idempotency_key(db, custo
     assert status == "processed" and a.status == svc.SUCCEEDED and a.provider_refund_id == rep.provider_refund_id
 
 
-def test_trustbrick_refund_event_is_deferred_and_never_completes_a_manual_refund(db, customer, monkeypatch):
-    _, pay, c = trustbrick_cancellation(db, customer, monkeypatch, ref="JPH600001")
+def test_legacy_refund_event_is_deferred_and_never_completes_a_manual_refund(db, customer, monkeypatch):
+    _, pay, c = legacy_cancellation(db, customer, monkeypatch, ref="JPH600001")
     a, _ = go(db, c.cancellation_ref)
-    status, _ = deliver(db, webhook_event(pay, [report("rfnd_tb")]), provider="trustbrick")
+    status, _ = deliver(db, webhook_event(pay, [report("rfnd_lg")]), provider="legacygw")
     refresh(db, a, c)
     assert status == "deferred" and a.status == svc.MANUAL_REQUIRED and c.status == "refund_processing"
 
@@ -977,7 +974,7 @@ def test_late_processed_report_for_a_locally_failed_attempt_is_flagged_not_flipp
 def _attempt(c, pay_id, *, n, key, status="processing", refund_id=None):
     return CustomerRefundAttempt(
         refund_attempt_id=_next_id(), cancellation_ref=c.cancellation_ref, attempt_number=n, payment_table="customer_hotel_booking_payments",
-        payment_row_id=pay_id, provider="razorpay", idempotency_key=key, amount_minor=100, status=status,
+        payment_row_id=pay_id, provider="mock", idempotency_key=key, amount_minor=100, status=status,
         provider_refund_id=refund_id,
     )
 

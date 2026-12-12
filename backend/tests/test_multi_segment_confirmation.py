@@ -95,7 +95,7 @@ def _round_trip(db, *, ref="JPB000777", leg_total="5500.00", n_legs=2):
     p = CustomerBookingPayment(
         customer_booking_payment_id=_id(), customer_booking_id=b.customer_booking_id,
         method="gateway", amount=total, currency="INR",
-        status=CustomerPaymentStatus.CAPTURED.value, provider="trustbrick",
+        status=CustomerPaymentStatus.CAPTURED.value, provider="mock",
         provider_order_id="order_RT", provider_payment_id="pay_RT",
         created_at=now, updated_at=now,
     )

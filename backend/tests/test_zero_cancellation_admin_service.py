@@ -223,7 +223,7 @@ def test_submit_live_inconclusive_is_refused(db, customer):
     db.add(CustomerBookingPayment(customer_booking_payment_id=_next_id(),
                                   customer_booking_id=b.customer_booking_id, method="gateway",
                                   status=CustomerPaymentStatus.CAPTURED.value,
-                                  amount=decimal.Decimal("10000"), currency="INR", provider="razorpay",
+                                  amount=decimal.Decimal("10000"), currency="INR", provider="mock",
                                   provider_order_id=f"o_{_next_id()}", provider_payment_id=f"p_{_next_id()}"))
     cxl = _cancellation(db, customer, prot)
     claim = _claim(db, customer, prot, cxl, status="pending_review", benefit=0)

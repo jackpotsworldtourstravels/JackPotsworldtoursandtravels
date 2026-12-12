@@ -101,14 +101,14 @@ def _seed_baseline(engine) -> None:
               (refund_attempt_id, source_type, cancellation_ref, attempt_number, payment_table,
                payment_row_id, provider, idempotency_key, amount_minor, currency, status, approval_required)
             VALUES (910001, 'cancellation', 'CXL-ZCD-1', 1, 'customer_booking_payments',
-               111, 'razorpay', 'rfnd-zcd-canc-1', 500000, 'INR', 'succeeded', true)
+               111, 'mock', 'rfnd-zcd-canc-1', 500000, 'INR', 'succeeded', true)
         """))
         c.execute(text("""
             INSERT INTO customer_refund_attempts
               (refund_attempt_id, source_type, price_drop_claim_ref, attempt_number, payment_table,
                payment_row_id, provider, idempotency_key, amount_minor, currency, status, approval_required)
             VALUES (910002, 'price_drop_benefit', 'JPDC-ZCD-1', 1, 'customer_booking_payments',
-               111, 'razorpay', 'rfnd-zcd-pdp-1', 50000, 'INR', 'succeeded', true)
+               111, 'mock', 'rfnd-zcd-pdp-1', 50000, 'INR', 'succeeded', true)
         """))
 
 
@@ -150,7 +150,7 @@ def _insert_zc_refund(engine) -> None:
               (refund_attempt_id, source_type, zero_cancellation_claim_ref, attempt_number, payment_table,
                payment_row_id, provider, idempotency_key, amount_minor, currency, status, approval_required)
             VALUES (910003, 'zero_cancellation_benefit', 'JZCC-ZCD-1', 1, 'customer_booking_payments',
-               111, 'razorpay', 'rfnd-zcd-zc-1', 150000, 'INR', 'pending', true)
+               111, 'mock', 'rfnd-zcd-zc-1', 150000, 'INR', 'pending', true)
         """))
 
 

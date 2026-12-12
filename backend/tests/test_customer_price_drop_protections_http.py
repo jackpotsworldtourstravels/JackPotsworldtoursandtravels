@@ -103,7 +103,7 @@ def customer_b(db):
 def booking_a(db, customer_a):
     b = make_booking(db, customer_a, ref="JPH-PD-HTTP-A1", total="10000.00", status="confirmed")
     make_payment(db, b, amount="10000.00", status=CustomerPaymentStatus.CAPTURED.value,
-                 provider="trustbrick", order_id="o_A1", payment_id="p_A1")
+                 provider="legacygw", order_id="o_A1", payment_id="p_A1")
     return b
 
 
@@ -111,7 +111,7 @@ def booking_a(db, customer_a):
 def booking_b(db, customer_b):
     b = make_booking(db, customer_b, ref="JPH-PD-HTTP-B1", total="8000.00", status="confirmed")
     make_payment(db, b, amount="8000.00", status=CustomerPaymentStatus.CAPTURED.value,
-                 provider="trustbrick", order_id="o_B1", payment_id="p_B1")
+                 provider="legacygw", order_id="o_B1", payment_id="p_B1")
     return b
 
 

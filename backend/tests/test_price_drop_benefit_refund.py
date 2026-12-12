@@ -85,7 +85,7 @@ def _defaults(monkeypatch):
 
 
 class Gateway:
-    def __init__(self, name="razorpay", mode="ok"):
+    def __init__(self, name="mock", mode="ok"):
         self.name = name
         self.mode = mode
         self.calls = []
@@ -145,7 +145,7 @@ def customer(db):
     return c
 
 
-def captured_payment(db, customer, *, ref="JPH200001", amount="10000.00", provider="razorpay", pid="pay_PD1"):
+def captured_payment(db, customer, *, ref="JPH200001", amount="10000.00", provider="mock", pid="pay_PD1"):
     booking = make_booking(db, customer, ref=ref, total=amount, status="confirmed")
     pay = make_payment(db, booking, amount=amount, status=CustomerPaymentStatus.CAPTURED.value,
                        provider=provider, order_id=f"order_{ref}", payment_id=pid)
@@ -402,10 +402,10 @@ def test_benefit_refund_maker_checker(db, customer, gateway, monkeypatch):
 
 
 # ---------------------------------------------------------------------------
-# Tests — trustbrick manual benefit
+# Tests — manual benefit (provider with no refund adapter)
 # ---------------------------------------------------------------------------
-def test_trustbrick_benefit_is_manual_required(db, customer, gateway):
-    booking, pay = captured_payment(db, customer, provider="trustbrick", pid="pay_TB1")
+def test_legacy_provider_benefit_is_manual_required(db, customer, gateway):
+    booking, pay = captured_payment(db, customer, provider="legacygw", pid="pay_LG1")
     prot = protection(db, customer, booking)
     cl = claim(db, prot, customer, benefit=50000, drop=60000)
 

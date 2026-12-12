@@ -134,7 +134,7 @@ const HotelPayment = (function () {
      Reading the second case as the first is what sent JPH000007 to the
      confirmation screen having paid nothing: the action bar saw a reference,
      announced "already submitted", and offered View booking where the Pay
-     button belonged. Razorpay recorded zero attempts against that order. */
+     button belonged. The gateway recorded zero attempts against that order. */
   const submittedRef = () => (gatewayLive && !gatewayPaid) ? null : existingRef();
 
   function nights() {

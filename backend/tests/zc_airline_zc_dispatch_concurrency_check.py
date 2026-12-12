@@ -96,7 +96,7 @@ def _seed(Session, tag, *, captured, airline_target, benefit):
     s.flush()
     s.add(CustomerBookingPayment(customer_booking_id=b.customer_booking_id, method="gateway",
                                  status=CustomerPaymentStatus.CAPTURED.value, amount=captured / 100,
-                                 currency="INR", provider="razorpay",
+                                 currency="INR", provider="mock",
                                  provider_order_id=f"o_{tag}", provider_payment_id=f"p_{tag}"))
     prot = CustomerZeroCancellationProtection(
         protection_ref=f"JZC-{tag}", customer_id=cust.customer_id, booking_ref=bref, product="flight",

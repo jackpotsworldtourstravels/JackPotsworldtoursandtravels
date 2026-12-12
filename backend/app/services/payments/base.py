@@ -4,7 +4,7 @@ WHY THIS FILE EXISTS AT ALL
 The booking flow must not know which payment provider is configured. Everything
 above this line — the Pay Now endpoint, the checkout page, the webhook handler,
 the admin screen — is written against :class:`CheckoutSession`,
-:class:`ProviderPayment` and :class:`ProviderEvent`, and swapping Razorpay for
+:class:`ProviderPayment` and :class:`ProviderEvent`, and adding
 Cashfree, PayU or anyone else is a new module in this package plus one
 environment variable. Nothing in ``customer_package_booking_service`` imports a
 vendor SDK, and no vendor status word reaches the database's ``status`` column.
@@ -13,7 +13,7 @@ Same shape as ``app/services/passport_ocr/`` deliberately: a Protocol here, one
 module per vendor, a cached factory in ``__init__``. One pattern to learn.
 
 THE MONEY IS AN INTEGER NUMBER OF PAISE, EVERYWHERE BELOW THIS LINE
-Razorpay, and every Indian aggregator, takes and returns the minor unit. Our
+Every Indian payment aggregator takes and returns the minor unit. Our
 tables store ``Numeric(12, 2)`` rupees, which is right for a ledger. The
 conversion happens in exactly two functions — :func:`to_minor` and
 :func:`from_minor` — because a float rupee that has been through
@@ -273,7 +273,7 @@ class ProviderPayment:
     #: The untouched provider object, for the event log.
     raw: Mapping[str, Any] = dataclasses.field(default_factory=dict)
     #: Refunds this payload reports, normalised. Filled only for REFUND events
-    #: (Razorpay ``refund.*``, HDFC ``ORDER_REFUNDED``); empty for every other
+    #: (HDFC ``ORDER_REFUNDED``); empty for every other
     #: event, which is how the webhook handler tells a refund notice from a
     #: capture notice. A report is a CLAIM: nothing is recorded as refunded on
     #: its strength -- the refund service re-reads the refund from the provider.
@@ -325,7 +325,7 @@ class ProviderRefund:
     currency: str
     raw: Mapping[str, Any] = dataclasses.field(default_factory=dict)
     #: The provider's own idempotency token for this refund as it echoes it
-    #: back (Razorpay ``receipt``, HDFC ``unique_request_id``). It is what lets
+    #: back (HDFC ``unique_request_id``). It is what lets
     #: a refund whose HTTP response we never saw be FOUND again afterwards.
     request_ref: str | None = None
     #: The payment the refund belongs to, when the report carries one.
@@ -373,8 +373,7 @@ class PaymentProvider(Protocol):
         ``may_exist`` tells the adapter that an order for this key may ALREADY
         have been opened by an attempt that failed before recording its id. An
         adapter whose provider genuinely honours the key can ignore it; one
-        whose provider does not — Razorpay does not, see
-        ``razorpay_provider``'s module docstring — must look the order up
+        whose provider does not must look the order up
         BEFORE creating, because after a timeout neither side knows whether one
         exists, and creating one to find out is what opens the second order.
         """

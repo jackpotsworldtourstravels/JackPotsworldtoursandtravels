@@ -328,12 +328,12 @@ def verify_and_capture(
     _record_remote(payment, remote)
 
     if remote.status == payment_providers.CAPTURED:
-        # RECONCILE, DO NOT CAPTURE AGAIN. Razorpay auto-captures by default and
+        # RECONCILE, DO NOT CAPTURE AGAIN. A provider that auto-captures
         # refuses a second capture with "the order is already paid".
         return _capture_locally(db, payment, booking, remote, "reconciled")
 
     # AUTHORIZED and every check passed. An authorised payment that is never
-    # captured is auto-refunded by Razorpay after five days, so a late-authorised
+    # captured is auto-refunded by the provider after a few days, so a late-authorised
     # payment would silently give the money back and leave the traveller with
     # nothing.
     try:

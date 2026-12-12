@@ -116,11 +116,11 @@ const detailWithAttempts = pdcDetailHtml({
   detected_fare_minor: 420000, created_at: '2026-11-27T08:00:00Z',
   refund_attempts: [
     { attempt_number: 1, status: 'succeeded', amount_minor: 80000,
-      provider: 'trustbrick', created_at: '2026-11-27T12:00:00Z' },
+      provider: 'legacygw', created_at: '2026-11-27T12:00:00Z' },
   ],
 });
 check(/Refund attempts/.test(detailWithAttempts), 'detail(with attempts): shows refund section');
-check(/trustbrick/.test(detailWithAttempts), 'detail(with attempts): shows provider');
+check(/legacygw/.test(detailWithAttempts), 'detail(with attempts): shows provider');
 check(/succeeded/.test(detailWithAttempts), 'detail(with attempts): shows attempt status');
 
 // === XSS ESCAPING ===========================================================
