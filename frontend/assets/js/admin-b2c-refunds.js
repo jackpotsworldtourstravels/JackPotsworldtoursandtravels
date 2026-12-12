@@ -300,6 +300,42 @@ function cxlInfoItem(label, value) {
   return `<div class="info-item"><label>${escapeHtml(label)}</label><div>${value}</div></div>`;
 }
 
+/* The immutable rate-plan terms a hotel booking froze at booking time (H2
+   Phase 2) — what the desk judges the refund against. Rendered only when the
+   request carries them (hotels; empty for flight/package). A later plan edit or
+   deactivation never changes these, so they are the terms the guest agreed to. */
+function cxlRateTerm(t) {
+  const cancel = t.is_refundable === true
+    ? (t.free_cancellation_deadline
+        ? `Free cancellation until ${fmtDateTime(t.free_cancellation_deadline)}`
+        : (t.cancellation_policy || 'Refundable'))
+    : t.is_refundable === false
+      ? (t.cancellation_policy || 'Non-refundable')
+      : (t.cancellation_policy || '—');
+  const refundBadge = t.is_refundable === true ? '<span class="badge confirmed">Refundable</span>'
+    : t.is_refundable === false ? '<span class="badge inactive">Non-refundable</span>' : '';
+  return `
+    <div class="cxl-rateterm" style="padding:10px 0; border-top:1px dashed rgba(10,37,64,.12);">
+      <div style="display:flex; justify-content:space-between; gap:12px; align-items:baseline;">
+        <strong>${escapeHtml(t.room_name)}${t.rate_plan_name ? ` — ${escapeHtml(t.rate_plan_name)}` : ''}</strong>
+        ${t.price_per_night != null ? `<span>${moneyStr(t.price_per_night)} / night</span>` : ''}
+      </div>
+      <div class="cell-sub" style="margin-top:3px;">
+        ${t.meal_plan ? escapeHtml(t.meal_plan) + ' · ' : ''}${escapeHtml(cancel)} ${refundBadge}
+      </div>
+    </div>`;
+}
+
+function cxlRateTermsHtml(d) {
+  const terms = Array.isArray(d.rate_plans) ? d.rate_plans : [];
+  if (!terms.length) return '';
+  return `
+    <div class="cxl-rateterms" style="margin:14px 0 4px;">
+      <label style="font-size:11px; letter-spacing:.08em; text-transform:uppercase; color:var(--muted,#6b7280);">Booked rate &amp; cancellation terms</label>
+      ${terms.map(cxlRateTerm).join('')}
+    </div>`;
+}
+
 function cxlErrorText(err, fallback) {
   const d = err && err.response && err.response.data && err.response.data.detail;
   if (d && typeof d === 'object') return d.message || fallback;
@@ -383,6 +419,7 @@ function renderCancellationDetail(d, overview) {
         ${cxlInfoItem('Reason', d.reason ? escapeHtml(d.reason) : '<span class="cell-sub">No reason given</span>')}
         ${d.admin_notes ? cxlInfoItem('Admin Notes', escapeHtml(d.admin_notes)) : ''}
       </div>
+      ${cxlRateTermsHtml(d)}
       <div class="msg" id="cxlActionMsg"></div>
       ${actionsHtml}
       ${refundHtml}

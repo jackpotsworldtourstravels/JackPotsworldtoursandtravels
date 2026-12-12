@@ -5,7 +5,6 @@ from pydantic_settings import BaseSettings, SettingsConfigDict
 
 BACKEND_DIR = Path(__file__).resolve().parent.parent
 
-
 class Settings(BaseSettings):
     #: The RUNTIME application database URL — used ONLY by the application engine
     #: in app/database/session.py. In a role-separated deployment this is the
@@ -94,6 +93,13 @@ class Settings(BaseSettings):
     #: permanently failed and surfaced to staff. Keeps a dead address or a
     #: misconfigured provider from being retried forever.
     booking_confirmation_max_attempts: int = 5
+
+    #: H2 Phase 1 — how long a hotel room-night HOLD survives before it lapses.
+    #: A booking is written with its nights held; payment confirmation turns the
+    #: hold permanent, and an unpaid/abandoned booking's holds expire after this
+    #: many minutes and free the night again (so a dropped checkout never blocks
+    #: inventory forever). Must comfortably exceed a normal checkout.
+    hotel_reservation_hold_minutes: int = 30
 
     # THIS IS A DEV/TEST HOST: never email login OTPs, return them in the API
     # response instead. Local and CI only.
@@ -218,7 +224,6 @@ class Settings(BaseSettings):
     #: a scanned expiry exactly as it does to a typed one.
     passport_validity_months: int = 6
 
-
     # -----------------------------------------------------------------------
     # Taking money from a customer (B2C package/flight/hotel checkout).
     # -----------------------------------------------------------------------
@@ -327,6 +332,30 @@ class Settings(BaseSettings):
     refund_stale_hours: int = 24
 
     # -----------------------------------------------------------------------
+    # DEMO flight cancellation policy (flight_cancellation_policy.py).
+    # -----------------------------------------------------------------------
+    # The configurable rules behind the customer cancellation QUOTE in demo
+    # supplier mode. They decide how much of the base fare the airline keeps as a
+    # cancellation charge by how far ahead of departure the cancellation is made,
+    # and which components come back. They compute an ESTIMATE only — no money
+    # moves here; the real refund is customer_refund_service's job and is capped
+    # at the captured amount. A live supplier (TBO) returns its own charges
+    # through its adapter and never consults these.
+    flight_cancel_far_days: int = 7          # >= this many days before departure: cheapest slab
+    flight_cancel_mid_days: int = 2          # mid slab applies between mid and far days
+    flight_cancel_base_pct_far: float = 25   # % of base fare kept as the charge, far slab
+    flight_cancel_base_pct_mid: float = 50
+    flight_cancel_base_pct_near: float = 100  # inside mid_days: base fare forfeited
+    flight_cancel_taxes_refundable: bool = True
+    flight_cancel_service_fee: float = 0      # flat platform fee kept from the refund
+
+    # DEMO flight RESCHEDULE policy (flight_reschedule_policy.py). The flat change
+    # fee kept on a date change; the fare difference (new - original, never
+    # negative into the payable) is added on top. A reschedule is payable, never a
+    # refund. A live supplier prices a reissue from its own offer instead.
+    flight_reschedule_change_fee: float = 1500
+
+    # -----------------------------------------------------------------------
     # HDFC SmartGateway (API integration, Basic Auth). PAYMENT_PROVIDER=hdfc.
     # See services/payments/hdfc_provider.py and docs/HDFC_SMARTGATEWAY.md.
     #
@@ -414,7 +443,6 @@ class Settings(BaseSettings):
         """The lowercased hostnames the UAT password login may be served on."""
         raw = self.uat_login_allowed_hosts or ""
         return frozenset(part.strip().lower() for part in raw.split(",") if part.strip())
-
 
     # -----------------------------------------------------------------------
     # Which emails actually leave the building.
@@ -746,6 +774,25 @@ class Settings(BaseSettings):
     #: not provide — a mobile number) stays valid.
     google_pending_signup_ttl_minutes: int = 20
 
+    # ------------------------------------------------ Loyalty & Rewards (DEMO) --
+    #: Feature 3 "simulate-earn" is a DEMO-ONLY trigger that awards SIMULATED
+    #: points with no monetary value. It is ON for local/dev so the demo works,
+    #: but it is FORCED OFF on any deployed host (``deployed=True``) regardless of
+    #: this flag — so a production host can never accidentally let a customer
+    #: award themselves points. See ``loyalty_demo_earn_enabled`` and
+    #: customer_loyalty.simulate_earn (which returns 404 when it is off).
+    loyalty_demo_earn: bool = True
+
+    @property
+    def loyalty_demo_earn_enabled(self) -> bool:
+        """True only when demo earning is enabled AND this is not a deployed host.
+
+        The ``deployed`` term is the hard stop: setting LOYALTY_DEMO_EARN=true in a
+        production environment still yields False, satisfying "production config
+        cannot accidentally enable demo earning".
+        """
+        return bool(self.loyalty_demo_earn) and not self.deployed
+
     model_config = SettingsConfigDict(env_file=BACKEND_DIR / ".env", env_file_encoding="utf-8", extra="ignore")
 
     @model_validator(mode="after")
@@ -899,6 +946,5 @@ class Settings(BaseSettings):
                 "migration step (see deploy/migrate.sh)."
             )
         return self.database_url
-
 
 settings = Settings()

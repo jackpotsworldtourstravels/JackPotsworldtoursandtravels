@@ -218,18 +218,22 @@ const BookingCard = (function () {
      is what sets it, and the value rides along in the search criteria as
      `fare`, so nothing new has to be invented on the results side.
 
-     THE SUB-LINES ARE THE BUSINESS'S OWN COMMERCIAL COPY, supplied in the
-     reference and reproduced verbatim. Nothing in this application applies
-     them: there is no fare rule, coupon or supplier response that discounts a
-     student or an armed-forces fare, so choosing one changes what is SEARCHED
-     FOR and does not change a price at checkout. Wiring that up is a pricing
-     change, not a UI one. */
+     THIS IS A SEARCH PREFERENCE, NOT A PASSENGER-LEVEL SELECTION. It only sets
+     the `fare` value carried in the search criteria; it does not choose a
+     per-passenger Special Fare and does not change a price at checkout. The
+     ACTUAL Product D Special Fares selection is per passenger on the Traveller
+     Details step (see bkfSpecialFareField in booking-products.js), which the
+     server validates and prices.
+
+     Earlier this list also advertised "Armed Forces" and "Marine Fare" with a
+     fabricated "Up to ₹600 off" — categories Product D v1 does NOT support and a
+     discount nothing applies. Those were removed, and the remaining sub-lines no
+     longer claim a specific discount, so the search tiles cannot mislead. v1
+     supports Student and Senior only (validated per passenger server-side). */
   const SPECIAL_FARES = [
-    { id: 'regular', label: 'Regular',        note: 'Regular fares',           icon: 'circleDot' },
-    { id: 'student', label: 'Student',        note: 'Extra discounts/baggage', icon: 'graduationCap' },
-    { id: 'armed',   label: 'Armed Forces',   note: 'Up to ₹ 600 off',         icon: 'shieldCheck' },
-    { id: 'senior',  label: 'Senior Citizen', note: 'Up to ₹ 600 off',         icon: 'userRound' },
-    { id: 'marine',  label: 'Marine Fare',    note: 'Up to ₹ 600 off',         icon: 'ship' },
+    { id: 'regular', label: 'Regular',        note: 'Regular fares',        icon: 'circleDot' },
+    { id: 'student', label: 'Student',        note: 'Search student fares', icon: 'graduationCap' },
+    { id: 'senior',  label: 'Senior Citizen', note: 'Search senior fares',  icon: 'userRound' },
   ];
 
   function specialFaresHtml() {
@@ -1668,15 +1672,24 @@ const BookingCard = (function () {
     });
   }
 
-  /** What a destination box means. Same contract as an airport box: a picked
-   *  row sets data-key, free text counts only when it names something exactly. */
+  /** What a destination box means. A picked row sets data-key and wins. For
+   *  free text, an exact destination match resolves to its key (so "goa" becomes
+   *  the seeded Goa), and anything else falls through as the raw text — unlike an
+   *  airport, which must be one of a fixed set, a hotel search accepts a typed
+   *  property name. The hotels backend searches name/location/city via ``?q=``,
+   *  so "Taj" typed and submitted without picking is a real search that returns
+   *  the Taj (or an honest empty set), never a rejected destination and never a
+   *  silent fall-back to the whole catalogue. An empty box still returns '' so
+   *  the validator can ask where the traveller is going. */
   function readDestination() {
     const el = $('hDest');
     if (!el) return '';
     if (el.dataset.key) return el.dataset.key;
+    const typed = el.value.trim();
+    if (!typed) return '';
     return (typeof JPDestinations !== 'undefined')
-      ? JPDestinations.keyOf(el.value)
-      : el.value.trim();
+      ? (JPDestinations.keyOf(typed) || typed)
+      : typed;
   }
 
   const intOf = (id, dflt) => {

@@ -42,15 +42,46 @@ from typing import Any, Mapping, Sequence
 
 from app.integrations.tbo import mapper
 from app.integrations.tbo.client import TBOFlightClient
-from app.integrations.tbo.exceptions import TBOTimeout
-from app.integrations.tbo.schemas import BOOKING_STATUS, TBOItinerary
+from app.integrations.tbo.exceptions import TBOAPIError, TBOError, TBOTimeout
+from app.integrations.tbo.schemas import BOOKING_STATUS, TBOItinerary, TBOTicketInfo
 
 logger = logging.getLogger(__name__)
 
-#: TBO FlightItinerary.Status == 1 means "Successful".
-_STATUS_SUCCESSFUL = 1
-#: A per-passenger ticket Status TBO reports as issued.
-_TICKET_OK = {"Ticketed", "Success", "Successful", "Confirmed"}
+#: ``FlightItinerary.Status`` values that can mean "ticketed". EVIDENCE: every
+#: issued UAT Ticket and GetBookingDetails (tbo_cert_logs/sample_full*, 9 Dec
+#: 2026) returned **5**; 1 ("Successful") is what both doc tables give for
+#: Book/Ticket and is kept. The old check accepted ONLY 1, so a genuinely
+#: ticketed booking read as not ticketed.
+_STATUS_TICKETED = frozenset({1, 5})
+#: Ticket's top-level ``TicketStatus`` on success (1 on every issued UAT ticket).
+_TICKET_STATUS_OK = 1
+#: Per-passenger ``Ticket.Status`` values meaning issued. UAT returns "OK"; the
+#: rest are kept from the docs.
+_TICKET_OK = {"OK", "Ticketed", "Success", "Successful", "Confirmed"}
+#: Ticket refusal TBO sends when the same booking was already made (UAT:
+#: ErrorCode 2, "Booking already exists for the same criteria (PNR: ...)").
+#: Matched on the code AND the wording, since one sample is all we have.
+_ERR_DUPLICATE_BOOKING = 2
+
+#: TBO ``GetChangeRequestStatus`` → ``ChangeRequestStatus`` enum, verbatim from
+#: the Air API docs (read 8 Dec 2026). Bug B6: the previous labels for 1–3 were
+#: wrong (they read 1/2/3 as requested/in_progress/pending) and 6–8 were
+#: missing entirely, so a refund's reported state could be wrong or unknown.
+#: Only ``completed`` (4) settles a refund; every other code is in-flight.
+CHANGE_REQUEST_STATUS = {
+    0: "not_set",
+    1: "unassigned",
+    2: "assigned",
+    3: "acknowledged",
+    4: "completed",
+    5: "rejected",
+    6: "closed",
+    7: "pending",
+    8: "other",
+}
+#: The one terminal "money settled" code. Kept as a named constant so callers
+#: never hard-code the integer.
+CHANGE_REQUEST_COMPLETED = 4
 
 
 # --------------------------------------------------------------------------- #
@@ -72,6 +103,13 @@ class TBOReservation:
     ticketed: bool
     is_lcc: bool | None = None
     raw_status: int | None = None
+    #: Per-passenger (PaxId, TicketId, TicketNumber) straight from TBO. TicketId
+    #: is REQUIRED by SendChangeRequest (bug B7), so it must be persisted.
+    passenger_tickets: tuple[TBOTicketInfo, ...] = field(default_factory=tuple)
+    #: Every TicketId TBO issued — passed verbatim to a full cancellation.
+    ticket_ids: tuple[int, ...] = field(default_factory=tuple)
+    #: TBO InvoiceNo (finance/admin). ``None`` until TBO issues one.
+    invoice_no: str | None = None
 
 
 @dataclass(frozen=True)
@@ -107,9 +145,15 @@ class TBOCancellation:
 # Helpers
 # --------------------------------------------------------------------------- #
 def _client(client: TBOFlightClient | None) -> TBOFlightClient:
-    # Construction raises TBONotConfigured when credentials/hosts are absent —
-    # that is the fail-closed boundary for every entry point here.
-    return client or TBOFlightClient()
+    # An explicit client (tests, or the caller's own) always wins. Otherwise use
+    # the client for the provider in force: the credential-free mock stand-in
+    # under FLIGHT_SUPPLIER=mock, else the real TBOFlightClient (whose
+    # construction raises TBONotConfigured when credentials/hosts are absent —
+    # the fail-closed boundary for every live entry point here).
+    if client is not None:
+        return client
+    from app.services.flight_supplier_service import active_flight_client
+    return active_flight_client()
 
 
 def _num(value: Any) -> float | None:
@@ -129,7 +173,17 @@ def _amounts_differ(shown: Any, now: Any) -> bool:
 
 
 def _is_ticketed(itin: TBOItinerary) -> bool:
-    if itin.booking_id is None or itin.status != _STATUS_SUCCESSFUL:
+    """True only when TBO shows a finished, issued ticket for every passenger:
+    a BookingId and a PNR, an itinerary status that means ticketed, a successful
+    ``TicketStatus`` when TBO sends one, and a ticket number with an issued
+    status on every passenger. Read from real UAT Ticket/GetBookingDetails
+    answers (status 5, ``TicketStatus`` 1, ``Ticket.Status`` "OK")."""
+    if itin.booking_id is None or not itin.pnr:
+        return False
+    if itin.status not in _STATUS_TICKETED:
+        return False
+    ticket_status = getattr(itin, "ticket_status", None)
+    if ticket_status is not None and ticket_status != _TICKET_STATUS_OK:
         return False
     if not itin.tickets:
         return False
@@ -145,6 +199,9 @@ def _reservation_from(itin: TBOItinerary) -> TBOReservation:
         ticketed=_is_ticketed(itin),
         is_lcc=itin.is_lcc,
         raw_status=itin.status,
+        passenger_tickets=tuple(itin.tickets),
+        ticket_ids=tuple(t.ticket_id for t in itin.tickets if t.ticket_id is not None),
+        invoice_no=itin.invoice_no,
     )
 
 
@@ -228,6 +285,46 @@ def ancillaries(offer_handle: str, *, client: TBOFlightClient | None = None) -> 
 # --------------------------------------------------------------------------- #
 # Item 4 — Book / Ticket / GetBookingDetails
 # --------------------------------------------------------------------------- #
+def _price_changed(itin: TBOItinerary) -> bool:
+    """TBO refused to issue at the old fare (Ticket ``IsPriceChanged`` or
+    ``TicketStatus`` 8) and did not issue a ticket."""
+    from app.integrations.tbo.schemas import TICKET_STATUS_PRICE_CHANGED
+
+    changed = bool(itin.is_price_changed) or itin.ticket_status == TICKET_STATUS_PRICE_CHANGED
+    return changed and not _is_ticketed(itin)
+
+
+def issue_ticket(ticket_call, *, shown_amount: Any = None, label: str = "") -> TBOItinerary:
+    """Run a Ticket call; on a price change, re-send it ONCE accepting the new price.
+
+    ``ticket_call(price_change_accepted)`` is the bound LCC or Non-LCC Ticket
+    call. TBO's Ticket doc: when the price changed, call Ticket again with
+    ``IsPriceChangeAccepted=true`` and the new price applies.
+
+    NEVER OVER-CHARGE, NEVER LOSE MONEY SILENTLY: when ``shown_amount`` (what the
+    customer paid for the fare) is known and TBO's new fare is ABOVE it, we do
+    not accept — :class:`TBOPriceChanged` is raised and the caller keeps the
+    booking held for an operator. A new fare at or below it is accepted. With no
+    ``shown_amount`` (the UAT certification script) the change is accepted once.
+    A second price change is not chased: that answer is returned as-is.
+    """
+    itin = ticket_call(False)
+    if not _price_changed(itin):
+        return itin
+    new_fare = itin.fare.offered_fare if itin.fare.offered_fare is not None else itin.fare.published_fare
+    if shown_amount is not None and new_fare is not None:
+        try:
+            higher = Decimal(str(new_fare)) > Decimal(str(shown_amount))
+        except (InvalidOperation, ValueError):
+            higher = True
+        if higher:
+            from app.integrations.tbo.exceptions import TBOPriceChanged
+            raise TBOPriceChanged(label, str(shown_amount), str(new_fare), itin.fare.currency or "")
+    logger.info("TBO price changed at Ticket for %s (new fare %s); re-sending once with "
+                "IsPriceChangeAccepted=true.", label, new_fare)
+    return ticket_call(True)
+
+
 def reserve(
     *,
     offer_handle: str,
@@ -270,18 +367,34 @@ def reserve(
 
     pax = mapper.passengers_to_book(passengers, quote.fare_breakdown)
 
+    # The customer's chosen seats / meals / extra baggage go into the request
+    # itself (LCC: SeatDynamic/MealDynamic/Baggage on Ticket; non-LCC: Meal/Seat
+    # on Book), echoed from a fresh SSR read of this same offer. A selection the
+    # SSR no longer offers raises TBOError BEFORE any write, so nothing paid for
+    # is silently dropped — the caller leaves the booking held.
+    if any((p.get("seat_code") or p.get("ssr_codes")) for p in passengers):
+        ssr_raw = c.ssr(trace_id, result_index)
+        pax = mapper.attach_ssr(pax, passengers, ssr_raw, is_lcc=bool(quote.is_lcc))
+
     # 2. LCC books AND issues in one Ticket call; Non-LCC holds a PNR then issues.
     try:
         if quote.is_lcc:
-            itin = c.ticket_lcc(trace_id=trace_id, result_index=result_index, passengers=pax)
+            itin = issue_ticket(
+                lambda accept: c.ticket_lcc(trace_id=trace_id, result_index=result_index,
+                                            passengers=pax, price_change_accepted=accept),
+                shown_amount=shown_amount, label=offer_handle,
+            )
         else:
             booked = c.book(trace_id=trace_id, result_index=result_index, passengers=pax)
             if booked.booking_id is None:
                 # Book did not return a handle — nothing to ticket; surface the state.
                 return _reservation_from(booked)
-            itin = c.ticket_non_lcc(
-                trace_id=trace_id, pnr=booked.pnr or "", booking_id=booked.booking_id,
-                passport=passport,
+            itin = issue_ticket(
+                lambda accept: c.ticket_non_lcc(
+                    trace_id=trace_id, pnr=booked.pnr or "", booking_id=booked.booking_id,
+                    passport=passport, price_change_accepted=accept,
+                ),
+                shown_amount=shown_amount, label=offer_handle,
             )
     except TBOTimeout:
         # The write's outcome is UNKNOWN. Do NOT retry it. Ask the authority.
@@ -290,6 +403,17 @@ def reserve(
         resolved = c.get_booking_details(trace_id=trace_id)
         if resolved.booking_id is None:
             raise  # genuinely unknown: let the caller hold the booking
+        itin = resolved
+    except TBOAPIError as exc:
+        # TBO refused because THIS booking already exists (an earlier attempt -
+        # e.g. a sweep that crashed after Ticket - already issued it). Never
+        # re-send; find the existing booking and report its real state.
+        if not _is_duplicate_booking(exc):
+            raise
+        logger.warning("TBO says the booking for %s already exists; looking it up.", offer_handle)
+        resolved = _find_existing_booking(c, trace_id, exc, passengers)
+        if resolved is None:
+            raise  # could not identify it: hold for an operator
         itin = resolved
 
     # 3. GetBookingDetails is the authority on the final state.
@@ -300,6 +424,37 @@ def reserve(
             logger.info("GetBookingDetails timed out post-ticket for %s; using the ticket response.",
                         offer_handle)
     return _reservation_from(itin)
+
+
+def _is_duplicate_booking(exc: TBOAPIError) -> bool:
+    """TBO's "Booking already exists for the same criteria (PNR: ...)" refusal."""
+    return exc.code == _ERR_DUPLICATE_BOOKING and "already exists" in str(exc.detail or "").lower()
+
+
+def _find_existing_booking(c, trace_id: str, exc: TBOAPIError, passengers) -> TBOItinerary | None:
+    """Look up the booking TBO says already exists, using GetBookingDetails'
+    documented lookups: by TraceId first (the same search session), then by
+    the PNR quoted in TBO's message plus the lead passenger's name. Returns
+    ``None`` when neither finds a booking id."""
+    import re
+
+    try:
+        found = c.get_booking_details(trace_id=trace_id)
+        if found.booking_id is not None:
+            return found
+    except TBOError:
+        pass
+    m = re.search(r"PNR:\s*([A-Z0-9]{5,8})", str(exc.detail or ""))
+    lead = next((p for p in passengers if p.get("is_lead")), passengers[0] if passengers else {})
+    if m and lead.get("first_name") and lead.get("last_name"):
+        try:
+            found = c.get_booking_details(pnr=m.group(1), first_name=lead["first_name"],
+                                          last_name=lead["last_name"])
+            if found.booking_id is not None:
+                return found
+        except TBOError:
+            pass
+    return None
 
 
 def reconcile_booking(order_id: str, *, client: TBOFlightClient | None = None) -> TBOReservation:
@@ -321,14 +476,46 @@ def cancellation_charges(order_id: str, *, client: TBOFlightClient | None = None
 
 
 def request_cancellation(
-    order_id: str, *, remarks: str = "Customer cancellation", client: TBOFlightClient | None = None,
+    order_id: str,
+    *,
+    ticket_ids: Sequence[int] | None = None,
+    request_type: int = 1,
+    cancellation_type: int = 3,
+    sectors: Sequence[Mapping[str, str]] | None = None,
+    remarks: str = "Customer cancellation",
+    client: TBOFlightClient | None = None,
 ) -> TBOCancellation:
     """SendChangeRequest — raise a cancellation (item 5).
 
     Cannot be withdrawn once raised; the caller must persist the returned
     ``change_request_id`` so the refund can be reconciled against it.
+
+    BUG B7: TBO requires ``TicketId`` on the request — ALL of a booking's
+    ticket ids for a full cancellation (``RequestType=1``), the affected
+    ``Sectors`` for a partial one (``RequestType=2``). A request with no
+    ``TicketId`` is rejected by TBO, so the ids must be stored at ticketing and
+    passed here. ``request_type``/``cancellation_type`` default to a full
+    customer-initiated cancellation (1 / 3 = "others"), matching the docs.
+
+    FAIL LOUD, NOT SILENT: a full cancellation with no ticket ids raises rather
+    than sending an invalid body TBO will reject — the caller (which stores the
+    ids) must supply them.
     """
-    raw = _client(client).send_change_request(int(order_id), remarks=remarks)
+    ids = [int(t) for t in (ticket_ids or []) if t is not None]
+    if request_type == 1 and not ids:
+        raise ValueError(
+            "A full cancellation (RequestType=1) requires every TicketId of the "
+            "booking; none were supplied. Store the ticket ids at ticketing "
+            "(GetBookingDetails Passenger[].Ticket.TicketId) and pass them here."
+        )
+    raw = _client(client).send_change_request(
+        int(order_id),
+        remarks=remarks,
+        request_type=request_type,
+        cancellation_type=cancellation_type,
+        ticket_ids=ids or None,
+        sectors=sectors,
+    )
     crid = raw.get("ChangeRequestId") if isinstance(raw, Mapping) else None
     return TBOCancellation(
         change_request_id=int(crid) if crid is not None else None,
@@ -347,11 +534,11 @@ def reconcile_cancellation(
     raw = _client(client).get_change_request_status(int(change_request_id))
     status = raw.get("ChangeRequestStatus") if isinstance(raw, Mapping) else None
     refunded = raw.get("RefundedAmount") if isinstance(raw, Mapping) else None
-    labels = {1: "requested", 2: "in_progress", 3: "pending", 4: "completed", 5: "rejected"}
+    status_code = int(status) if status is not None else None
     return TBOCancellation(
         change_request_id=change_request_id,
-        status_code=int(status) if status is not None else None,
-        status_label=labels.get(status) if status is not None else None,
+        status_code=status_code,
+        status_label=CHANGE_REQUEST_STATUS.get(status_code) if status_code is not None else None,
         refund_amount=_num(refunded),
         currency=(raw.get("Currency") if isinstance(raw, Mapping) else None),
     )

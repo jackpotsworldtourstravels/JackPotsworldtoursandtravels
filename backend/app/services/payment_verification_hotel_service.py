@@ -38,6 +38,7 @@ from app.models_customer import (
 )
 from app.services import booking_confirmation_service
 from app.services import customer_account_service as account_service
+from app.services import customer_hotel_inventory_service as inventory
 from app.services import payments as payment_providers
 
 # The model-agnostic half. Imported, not copied -- importing changes nothing in
@@ -411,12 +412,12 @@ def confirm_booking(db: Session, payment, booking) -> bool:
     Nothing else confirms a booking: not a webhook body, not a redirect, not a
     browser, not an admin screen.
 
-    WHY IT DOES NOT TOUCH ROOMS OR THE GUESTS
-    Because ``create_booking`` already did. Room inventory is decremented when
-    the booking is written -- that is what stops two people taking the last room
-    while one of them is still typing. Confirming again here would decrement a
-    second time. This function adds exactly one thing to the booking (its status)
-    and one thing to the customer (a notification saying so).
+    WHY IT DOES NOT RE-DECREMENT ROOMS OR TOUCH THE GUESTS
+    Because ``create_booking`` already HELD the room-nights (H2 Phase 1) — that is
+    what stops two people taking the last room while one of them is still typing.
+    This function does not decrement anything a second time; it only PROMOTES the
+    held nights to confirmed (so the hold can no longer expire), sets the booking
+    status and sends one notification. The promotion is idempotent.
     """
     # LOCK ORDER: payment -> booking. The caller holds the payment row lock.
     locked = db.execute(
@@ -498,6 +499,23 @@ def confirm_booking(db: Session, payment, booking) -> bool:
         )
         return False
 
+    # ---- FINALISE THE INVENTORY HOLD FIRST, UNDER A LOCK ------------------
+    # H2 Phase 1 safety. create_booking HELD the room-nights; this PROMOTES them
+    # to confirmed. But a hold that LAPSED before this payment confirmed (slow,
+    # async, manual or deferred-sweep) may have been handed to another booking.
+    # confirm_reservations re-validates every night under a FOR UPDATE lock and
+    # promotes all-or-none; a lost night raises rather than overselling. Done
+    # BEFORE the status flip so an unfulfillable booking is never marked
+    # confirmed. Only the controlled unfulfillable signal is caught — a real DB
+    # error still poisons-and-rolls-back, as before.
+    try:
+        inventory.confirm_reservations(db, locked.customer_hotel_booking_id)
+    except inventory.HotelReservationUnfulfillable as exc:
+        # CAPTURED BUT UNFULFILLABLE. Real money, no room. Preserve the capture,
+        # do not confirm, void the booking and route to maker-checker refund
+        # review. No refund is issued here and no approval is bypassed.
+        return _route_captured_but_unfulfillable(db, locked, payment, exc)
+
     # ---- confirm ----------------------------------------------------------
     previous = locked.status
     locked.status = CustomerBookingStatus.CONFIRMED.value
@@ -531,6 +549,63 @@ def confirm_booking(db: Session, payment, booking) -> bool:
         locked.booking_ref, payment.customer_hotel_booking_payment_id,
     )
     return True
+
+
+def _route_captured_but_unfulfillable(db: Session, booking, payment, exc) -> bool:
+    """A captured payment whose room can no longer be given (an expired hold was
+    taken by another booking). Do NOT confirm. Preserve the capture record, void
+    the booking, free any lingering holds and open a maker-checker refund-review
+    request. No refund is issued and no approval is bypassed. Returns False so the
+    verification result reports captured-but-not-confirmed.
+
+    The SAME rules therefore apply on every confirmation path (customer redirect,
+    webhook, admin/manual and the deferred sweep), because all of them reach here
+    through confirm_booking.
+    """
+    # Local import avoids a module-load cycle (the booking service imports this
+    # module's siblings); the refund-request helper is designed to run inside the
+    # caller's transaction (commit=False) — exactly where we are.
+    from app.services import customer_hotel_booking_service as hotel_bookings
+
+    booking.status = CustomerBookingStatus.CANCELLED.value
+    booking.cancelled_at = dt.datetime.now(dt.timezone.utc)
+    # Free this booking's nights (the lost/lapsed holds) so nothing lingers. Safe
+    # and idempotent: release flips only still-active rows.
+    inventory.release_reservations(db, booking.customer_hotel_booking_id)
+    db.flush()
+
+    ref = hotel_bookings._open_refund_request(
+        db, booking, payment,
+        reason=(
+            "Hotel payment was captured but the booking could not be confirmed: the "
+            "held room-night was no longer available (an expired hold taken by another "
+            "booking). Routed for refund review; the amount is set by the Cancellations "
+            "desk and released under maker-checker. Nothing is refunded automatically."
+        ),
+    )
+    account_service.notify(
+        db, booking.customer_id, "booking_unfulfillable",
+        title="Booking could not be confirmed",
+        message=(
+            f"We received your payment for {booking.hotel_name or 'your stay'}, but "
+            f"{booking.booking_ref} could not be confirmed because the room was no "
+            f"longer available. A refund is being reviewed (ref {ref})."
+        ),
+        related_ref=booking.booking_ref,
+    )
+    _audit(
+        db, booking, "Booking not confirmed — captured but unfulfillable",
+        f"{booking.booking_ref}: payment {payment.provider_payment_id} captured for "
+        f"{payment.currency} {payment.amount}, but room {exc.room_id} on {exc.stay_date} "
+        f"was no longer available; booking voided and routed to refund review {ref}. "
+        f"No refund issued automatically.",
+        ok=False,
+    )
+    logger.error(
+        "CAPTURED-BUT-UNFULFILLABLE HOTEL BOOKING %s: %s (payment_id=%s refund_review=%s)",
+        booking.booking_ref, exc, payment.customer_hotel_booking_payment_id, ref,
+    )
+    return False
 
 
 def _apply_non_capture(db: Session, payment, remote, code: str) -> Verification:

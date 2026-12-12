@@ -66,7 +66,11 @@ from app.models_customer import (
     CustomerHotelBookingPayment,
     CustomerPackageBookingPayment,
     CustomerPaymentStatus,
+    CustomerPriceDropClaim,
+    CustomerPriceDropProtection,
     CustomerRefundAttempt,
+    CustomerZeroCancellationClaim,
+    CustomerZeroCancellationProtection,
 )
 from app.services import customer_booking_admin_service as booking_service
 from app.services import payments as payment_providers
@@ -105,6 +109,33 @@ GATEWAY_REFUND_PROVIDERS = frozenset({"hdfc", "mock"})
 def is_manual_only(provider: str | None) -> bool:
     """True when this provider's payments can only be refunded manually."""
     return (provider or "").strip().lower() not in GATEWAY_REFUND_PROVIDERS
+
+
+def _notify_benefit_failure(db: Session, attempt: "CustomerRefundAttempt") -> None:
+    """Notify customer + admin when a price-drop benefit refund fails."""
+    if attempt.source_type != "price_drop_benefit" or not attempt.price_drop_claim_ref:
+        return
+    try:
+        from app.services import price_drop_notification_service as _pd_notif
+        claim = db.execute(
+            select(CustomerPriceDropClaim)
+            .where(CustomerPriceDropClaim.claim_ref == attempt.price_drop_claim_ref)
+        ).scalars().first()
+        if claim is None:
+            return
+        prot = db.get(CustomerPriceDropProtection, claim.protection_id)
+        if prot is None:
+            return
+        _pd_notif.notify_refund_failed(
+            db, claim, prot.booking_ref, claim.customer_id,
+            is_demo=(prot.purchase_mode == "demo"),
+        )
+        _pd_notif.notify_admin_refund_failure(
+            db, claim.claim_ref,
+            attempt.failure_reason or "Refund attempt failed",
+        )
+    except Exception:
+        pass
 
 #: payment table name -> model, and each model's primary-key attribute.
 _PAYMENT_MODELS = {
@@ -276,6 +307,151 @@ def _require(actor: Any, code: str) -> None:
         raise RefundError("forbidden", f"Missing required permission: {code}", 403)
 
 
+
+# ---------------------------------------------------------------------------
+# Price-drop benefit refund helpers (Product B)
+# ---------------------------------------------------------------------------
+def _lock_claim(db: Session, claim_ref: str) -> CustomerPriceDropClaim:
+    c = db.execute(
+        select(CustomerPriceDropClaim)
+        .where(CustomerPriceDropClaim.claim_ref == claim_ref)
+        .with_for_update()
+    ).scalars().first()
+    if c is None:
+        raise RefundError("not_found", "No such price-drop claim.", 404)
+    return c
+
+
+def _resolve_payment_for_claim(
+    db: Session, claim: CustomerPriceDropClaim, *, include_refunded: bool = False,
+) -> _PaymentContext:
+    """The ONE captured payment on the booking that this claim's protection covers."""
+    protection = db.get(CustomerPriceDropProtection, claim.protection_id)
+    if protection is None:
+        raise RefundError("not_found", "The protection for this claim no longer exists.", 404)
+    product, booking, payments = booking_service.booking_payment_rows(db, protection.booking_ref)
+    if booking is None:
+        raise RefundError("not_found", "The booking for this protection no longer exists.", 404)
+    wanted = {CustomerPaymentStatus.CAPTURED.value}
+    if include_refunded:
+        wanted.add(CustomerPaymentStatus.REFUNDED.value)
+    captured = [p for p in payments if str(getattr(p.status, "value", p.status)) in wanted]
+    if not captured:
+        refunded = [p for p in payments if str(getattr(p.status, "value", p.status)) == CustomerPaymentStatus.REFUNDED.value]
+        if refunded:
+            raise RefundError("fully_refunded", "This booking's payment is already fully refunded.", 409)
+        raise RefundError(
+            "no_captured_payment",
+            "No captured payment exists for this booking, so there is nothing to refund.", 409,
+        )
+    if len(captured) > 1:
+        raise RefundError(
+            "ambiguous_payment",
+            "More than one captured payment exists for this booking.", 409,
+        )
+    ctx = _PaymentContext(product, booking, captured[0])
+    if not ctx.provider:
+        raise RefundError("no_provider", "This payment has no provider, so it cannot be refunded.", 409)
+    return ctx
+
+
+def _next_claim_attempt_number(db: Session, claim_ref: str) -> int:
+    return int(db.execute(
+        select(func.coalesce(func.max(CustomerRefundAttempt.attempt_number), 0))
+        .where(CustomerRefundAttempt.price_drop_claim_ref == claim_ref)
+    ).scalar() or 0) + 1
+
+
+def _claim_committed_minor(db: Session, claim_ref: str, statuses: Sequence[str] = COMMITTED) -> int:
+    return int(db.execute(
+        select(func.coalesce(func.sum(CustomerRefundAttempt.amount_minor), 0)).where(
+            CustomerRefundAttempt.price_drop_claim_ref == claim_ref,
+            CustomerRefundAttempt.status.in_(tuple(statuses)),
+        )
+    ).scalar() or 0)
+
+
+# ---------------------------------------------------------------------------
+# Zero Cancellation benefit refund helpers (Product C — Increment 3D)
+#
+# The ZC benefit rides the SAME CustomerRefundAttempt pipeline as the airline
+# refund and the price-drop benefit; it is anchored on ``zero_cancellation_claim_ref``
+# (source_type='zero_cancellation_benefit'). A ZC claim ALWAYS has a backing
+# ``CustomerCancellationRequest``, so the ZC payout resolves the SAME captured
+# payment the airline refund uses (``_resolve_payment`` via the cancellation) —
+# that shared payment-row lock is what makes "airline + ZC <= captured" hold.
+# ---------------------------------------------------------------------------
+#: ZC claim statuses that hold a durable reservation against the cancellation —
+#: i.e. an approved benefit that an airline-target raise must not consume.
+ZC_RESERVED_CLAIM_STATUSES = (
+    "approved", "benefit_pending", "benefit_processing", "benefit_paid",
+)
+
+
+def _lock_zc_claim(db: Session, claim_ref: str) -> CustomerZeroCancellationClaim:
+    c = db.execute(
+        select(CustomerZeroCancellationClaim)
+        .where(CustomerZeroCancellationClaim.claim_ref == claim_ref)
+        .with_for_update()
+    ).scalars().first()
+    if c is None:
+        raise RefundError("not_found", "No such Zero Cancellation claim.", 404)
+    return c
+
+
+def _next_zc_attempt_number(db: Session, claim_ref: str) -> int:
+    return int(db.execute(
+        select(func.coalesce(func.max(CustomerRefundAttempt.attempt_number), 0))
+        .where(CustomerRefundAttempt.zero_cancellation_claim_ref == claim_ref)
+    ).scalar() or 0) + 1
+
+
+def _zc_committed_minor(db: Session, claim_ref: str, statuses: Sequence[str] = COMMITTED) -> int:
+    return int(db.execute(
+        select(func.coalesce(func.sum(CustomerRefundAttempt.amount_minor), 0)).where(
+            CustomerRefundAttempt.zero_cancellation_claim_ref == claim_ref,
+            CustomerRefundAttempt.status.in_(tuple(statuses)),
+        )
+    ).scalar() or 0)
+
+
+def _zc_reservation_on_cancellation(db: Session, cancellation_ref: str) -> bool:
+    """True when a Zero Cancellation benefit is RESERVED against this cancellation
+    — an approved/in-flight/paid ZC claim, OR an open/succeeded ZC refund attempt.
+    Used by the ``reservation_locked`` guard (R1.9.2): the airline refund target
+    may not be RAISED into an amount the ZC benefit has reserved."""
+    by_claim = db.execute(
+        select(func.count()).select_from(CustomerZeroCancellationClaim).where(
+            CustomerZeroCancellationClaim.cancellation_ref == cancellation_ref,
+            CustomerZeroCancellationClaim.status.in_(ZC_RESERVED_CLAIM_STATUSES),
+        )
+    ).scalar() or 0
+    if by_claim:
+        return True
+    by_attempt = db.execute(
+        select(func.count()).select_from(CustomerRefundAttempt)
+        .join(
+            CustomerZeroCancellationClaim,
+            CustomerZeroCancellationClaim.claim_ref == CustomerRefundAttempt.zero_cancellation_claim_ref,
+        )
+        .where(
+            CustomerZeroCancellationClaim.cancellation_ref == cancellation_ref,
+            CustomerRefundAttempt.status.in_((PENDING, PROCESSING, SUCCEEDED)),
+        )
+    ).scalar() or 0
+    return bool(by_attempt)
+
+
+def _zc_airline_outstanding_minor(db: Session, cancellation: CustomerCancellationRequest, currency: str) -> int:
+    """The airline refund's DECIDED-but-not-yet-committed slice (R1.1-b): the
+    amount the airline is still owed on its anchor, which the ZC benefit must
+    reserve out of its headroom. ``refund_amount`` must be set (R1.1-a), so
+    callers check that first."""
+    target_minor = to_minor(Decimal(str(cancellation.refund_amount)), currency)
+    committed = _cancellation_committed_minor(db, cancellation.cancellation_ref)
+    return max(target_minor - committed, 0)
+
+
 # ---------------------------------------------------------------------------
 # Initiating
 # ---------------------------------------------------------------------------
@@ -337,6 +513,23 @@ def initiate_refund(
                 raise RefundError(
                     "target_locked", "Money has already been refunded or is in progress, so the refund "
                     "amount can no longer be changed.", 409,
+                )
+            # RESERVATION_LOCKED (R1.9.2): a Zero Cancellation benefit may have
+            # reserved headroom against this cancellation. Raising the airline
+            # target could consume what the ZC benefit reserved, so a RAISE is
+            # refused while a ZC reservation exists. Lowering is always allowed
+            # (it only frees ZC headroom). Enforced here — the sole mutable
+            # raise path — under the cancellation FOR UPDATE lock held above.
+            current_minor = (
+                to_minor(Decimal(str(c.refund_amount)), ctx.currency)
+                if c.refund_amount is not None else 0
+            )
+            if target_minor > current_minor and _zc_reservation_on_cancellation(db, cancellation_ref):
+                raise RefundError(
+                    "reservation_locked",
+                    "A Zero Cancellation benefit is reserved against this cancellation, so the airline "
+                    "refund amount cannot be raised; it would consume reserved funds. Lower it or resolve "
+                    "the Zero Cancellation claim first.", 409,
                 )
             c.refund_amount = from_minor(target_minor, ctx.currency)
         target = _cancellation_target_minor(db, c, ctx)
@@ -419,6 +612,326 @@ def _check_against_payment(db: Session, ctx: _PaymentContext, amount: int, *, ex
         )
 
 
+
+
+def initiate_benefit_refund(
+    db: Session, claim_ref: str, actor: Any, *,
+    amount_minor: int | None = None, audit=None,
+) -> tuple[CustomerRefundAttempt, str]:
+    """The maker's step for a price-drop benefit payout. Returns ``(attempt, outcome)``.
+
+    Parallel to :func:`initiate_refund` but anchored on a price-drop claim
+    instead of a cancellation. The benefit amount comes from the claim's
+    ``benefit_minor``; it may never exceed the configured cap or the remaining
+    eligible captured amount on the payment.
+
+    Uses the SAME dispatch pipeline, maker-checker, payment-level guards and
+    reconciliation as cancellation refunds.
+    """
+    _require(actor, "refund.execute")
+    try:
+        claim = _lock_claim(db, claim_ref)
+        if claim.status not in ("confirmed", "benefit_pending"):
+            raise RefundError("wrong_state", f"A benefit refund cannot start from claim status {claim.status!r}.", 409)
+
+        open_attempt = db.execute(
+            select(CustomerRefundAttempt).where(
+                CustomerRefundAttempt.price_drop_claim_ref == claim_ref,
+                CustomerRefundAttempt.status.in_(OPEN),
+            ).order_by(CustomerRefundAttempt.attempt_number.desc())
+        ).scalars().first()
+        if open_attempt is not None:
+            db.rollback()
+            return open_attempt, "existing"
+
+        ctx = _resolve_payment_for_claim(db, claim)
+        _lock_payment(db, ctx)
+
+        benefit_target = int(claim.benefit_minor)
+        already = _claim_committed_minor(db, claim_ref)
+        remaining_for_claim = benefit_target - already
+        if remaining_for_claim <= 0:
+            raise RefundError("fully_refunded", "This claim's benefit has already been paid.", 409)
+
+        amount = remaining_for_claim if amount_minor is None else int(amount_minor)
+        if amount <= 0:
+            raise RefundError("invalid_amount", "A benefit refund must be for a positive amount.", 400)
+        if amount > remaining_for_claim:
+            raise RefundError(
+                "exceeds_benefit",
+                f"Requested {from_minor(amount, ctx.currency)} but only "
+                f"{from_minor(remaining_for_claim, ctx.currency)} of this claim's benefit is left.", 409,
+            )
+        _check_against_payment(db, ctx, amount)
+
+        number = _next_claim_attempt_number(db, claim_ref)
+        attempt = CustomerRefundAttempt(
+            source_type="price_drop_benefit",
+            cancellation_ref=None,
+            price_drop_claim_ref=claim_ref,
+            attempt_number=number,
+            payment_table=ctx.table,
+            payment_row_id=ctx.row_id,
+            provider=ctx.provider,
+            idempotency_key=f"rfnd-pdp-{claim_ref}-{ctx.row_id}-{number}"[:80],
+            amount_minor=amount,
+            currency=ctx.currency,
+            status=PENDING,
+            approval_required=approval_required(amount),
+            initiated_by_user_id=getattr(actor, "user_id", None),
+        )
+        if is_manual_only(ctx.provider):
+            attempt.status = MANUAL_REQUIRED
+            attempt.is_manual = True
+            attempt.provider_status = "manual_required"
+        db.add(attempt)
+        if attempt.status == MANUAL_REQUIRED:
+            try:
+                from app.services import price_drop_notification_service as _pd_notif
+                _pd_notif.notify_admin_refund_manual_intervention(
+                    db, claim_ref,
+                )
+            except Exception:
+                pass
+        if claim.status == "confirmed":
+            claim.status = "benefit_pending"
+        db.commit()
+    except RefundError:
+        db.rollback()
+        raise
+    except IntegrityError:
+        db.rollback()
+        winner = db.execute(
+            select(CustomerRefundAttempt).where(
+                CustomerRefundAttempt.price_drop_claim_ref == claim_ref,
+                CustomerRefundAttempt.status.in_(OPEN),
+            )
+        ).scalars().first()
+        if winner is None:
+            raise RefundError("conflict", "A concurrent benefit refund request changed this claim; try again.", 409)
+        return winner, "existing"
+
+    if attempt.status == MANUAL_REQUIRED:
+        return attempt, "manual_required"
+    if attempt.approval_required:
+        return attempt, "awaiting_approval"
+    return attempt, dispatch_attempt(db, attempt.refund_attempt_id, actor, audit=audit)
+
+
+def _zc_recompute(db: Session, claim: CustomerZeroCancellationClaim,
+                  protection: CustomerZeroCancellationProtection,
+                  cancellation: CustomerCancellationRequest) -> dict:
+    """Authoritative benefit recompute via the ZC claim service — NEVER a local
+    re-implementation. Lazy import avoids the claim-service ↔ refund-service
+    circular import (the claim service imports this module)."""
+    from app.services import zero_cancellation_claim_service as _zc
+    return _zc.calculate_benefit(db, protection, cancellation,
+                                 reason_code=claim.cancellation_reason)
+
+
+def _zc_predispatch_guard(db: Session, attempt: CustomerRefundAttempt,
+                          zc_claim: CustomerZeroCancellationClaim,
+                          cancellation: CustomerCancellationRequest,
+                          ctx: _PaymentContext) -> None:
+    """R1.9.1 / R1.10.3 fail-closed pre-dispatch guard for a Zero Cancellation
+    benefit, run under the cancellation + payment locks held by ``dispatch_attempt``
+    (lock order claim→cancellation→payment). Raises ``RefundError`` — caught by
+    the dispatcher's fail-closed arm, so nothing is sent — when:
+
+      * the claim is no longer payable (not benefit_pending/benefit_processing),
+        is demo, or its protection is gone;
+      * the airline refund is no longer decided (``refund_amount`` unset);
+      * the authoritative recompute is not ``valid`` or no longer equals the
+        attempt's amount (``benefit_changed`` — never dispatch a stale amount);
+      * the reserved headroom (captured − committed − airline-outstanding) can no
+        longer cover the amount (``zc_headroom_exhausted``).
+    """
+    protection = db.get(CustomerZeroCancellationProtection, zc_claim.protection_id)
+    if protection is None:
+        raise RefundError("not_found", "The protection for this Zero Cancellation claim no longer exists.", 404)
+    if protection.purchase_mode == "demo" or zc_claim.status == "demo_confirmed":
+        raise RefundError("demo_not_payable", "Demo Zero Cancellation claims never pay out.", 409)
+    if zc_claim.status not in ("benefit_pending", "benefit_processing"):
+        raise RefundError(
+            "wrong_state", f"The claim is {zc_claim.status!r}, not in a payable state.", 409)
+    if cancellation.refund_amount is None:
+        raise RefundError(
+            "airline_refund_undecided", "The airline refund amount is no longer decided.", 409)
+    calc = _zc_recompute(db, zc_claim, protection, cancellation)
+    if calc.get("outcome") != "valid":
+        raise RefundError(
+            "benefit_not_finalized",
+            "The benefit can no longer be finalized: " + (calc.get("reason") or "covered loss unavailable."), 409)
+    recomputed = int(calc.get("final_benefit_minor") or 0)
+    if recomputed != int(attempt.amount_minor):
+        raise RefundError(
+            "benefit_changed",
+            f"The benefit changed before dispatch (authorized {int(attempt.amount_minor)}, now {recomputed}); "
+            "payout refused.", 409)
+    airline_outstanding = _zc_airline_outstanding_minor(db, cancellation, ctx.currency)
+    zc_headroom = remaining_refundable_minor(db, ctx, exclude_id=attempt.refund_attempt_id) - airline_outstanding
+    if attempt.amount_minor > zc_headroom:
+        raise RefundError(
+            "zc_headroom_exhausted",
+            f"Only {from_minor(max(zc_headroom, 0), ctx.currency)} of headroom remains after reserving the "
+            f"airline refund; cannot dispatch {from_minor(attempt.amount_minor, ctx.currency)}.", 409)
+
+
+def initiate_zero_cancellation_benefit_refund(
+    db: Session, claim_ref: str, actor: Any, *,
+    amount_minor: int | None = None, audit=None,
+) -> tuple[CustomerRefundAttempt, str]:
+    """The maker's step for a Zero Cancellation benefit payout. Returns
+    ``(attempt, outcome)``.
+
+    Sibling of :func:`initiate_benefit_refund`, anchored on a ZC claim. It is
+    the DURABLE RESERVATION: the ``CustomerRefundAttempt`` it creates (status
+    ``pending``) occupies the per-claim one-in-flight slot
+    (``uq_refund_attempt_one_zc_in_flight``) and carries the reserved amount.
+
+    Safety (R1.1 / R1.8 / R1.9 / R1.10):
+      * LOCK ORDER claim → cancellation → payment (payment last).
+      * R1.1-a: the backing cancellation's airline refund must be DECIDED
+        (``refund_amount`` set), else ``airline_refund_undecided``.
+      * Benefit is RECOMPUTED server-side (``calculate_benefit``); a demo claim,
+        an inconclusive/ineligible recompute, or a figure that no longer matches
+        the approved benefit (``benefit_changed``) is refused — never a stale pay.
+      * R1.1-b reservation ceiling: the airline's decided-but-uncommitted slice
+        is carved out, so the benefit can only consume headroom the airline does
+        not need (``zc_headroom_exhausted``), on top of the shared
+        captured-payment ceiling.
+    It NEVER marks the claim paid; that happens only on authoritative provider
+    success in :func:`_finalise_zc_benefit_success`.
+    """
+    _require(actor, "refund.execute")
+    try:
+        claim = _lock_zc_claim(db, claim_ref)                               # 1. lock claim
+        if claim.status not in ("approved", "benefit_pending"):
+            raise RefundError(
+                "wrong_state",
+                f"A Zero Cancellation payout can only start from an approved claim (current: {claim.status!r}).",
+                409,
+            )
+        protection = db.get(CustomerZeroCancellationProtection, claim.protection_id)
+        if protection is None:
+            raise RefundError("not_found", "The protection for this claim no longer exists.", 404)
+        if protection.purchase_mode == "demo" or claim.status == "demo_confirmed":
+            raise RefundError("demo_not_payable", "Demo Zero Cancellation claims never pay out.", 409)
+
+        open_attempt = db.execute(
+            select(CustomerRefundAttempt).where(
+                CustomerRefundAttempt.zero_cancellation_claim_ref == claim_ref,
+                CustomerRefundAttempt.status.in_(OPEN),
+            ).order_by(CustomerRefundAttempt.attempt_number.desc())
+        ).scalars().first()
+        if open_attempt is not None:
+            db.rollback()
+            return open_attempt, "existing"
+
+        cancellation = _lock_cancellation(db, claim.cancellation_ref)        # 2. lock cancellation
+        if cancellation.refund_amount is None:                               # R1.1-a
+            raise RefundError(
+                "airline_refund_undecided",
+                "The airline refund amount for the backing cancellation is not decided yet, so the "
+                "Zero Cancellation benefit cannot be finalized.", 409,
+            )
+
+        calc = _zc_recompute(db, claim, protection, cancellation)            # authoritative recompute
+        if calc.get("outcome") != "valid":
+            raise RefundError(
+                "benefit_not_finalized",
+                "The Zero Cancellation benefit cannot be finalized: "
+                + (calc.get("reason") or "covered loss unavailable."), 409,
+            )
+        recomputed = int(calc.get("final_benefit_minor") or 0)
+        if recomputed <= 0:
+            raise RefundError("zero_benefit", "The recomputed Zero Cancellation benefit is zero.", 409)
+        if recomputed != int(claim.benefit_minor):
+            raise RefundError(
+                "benefit_changed",
+                f"The benefit changed since approval (approved {int(claim.benefit_minor)}, now {recomputed}); "
+                "it must be re-reviewed before payout.", 409,
+            )
+
+        ctx = _resolve_payment(db, cancellation)                             # same captured payment as the airline refund
+        _lock_payment(db, ctx)                                               # 3. lock payment (last)
+        if ctx.currency.upper() != (claim.currency or "INR").upper():
+            raise RefundError("currency_mismatch", "Claim and payment currencies differ.", 409)
+
+        benefit_target = int(claim.benefit_minor)
+        already = _zc_committed_minor(db, claim_ref)
+        remaining_for_claim = benefit_target - already
+        if remaining_for_claim <= 0:
+            raise RefundError("fully_refunded", "This claim's benefit has already been paid.", 409)
+        amount = remaining_for_claim if amount_minor is None else int(amount_minor)
+        if amount <= 0:
+            raise RefundError("invalid_amount", "A benefit refund must be for a positive amount.", 400)
+        if amount > remaining_for_claim:
+            raise RefundError(
+                "exceeds_benefit",
+                f"Requested {from_minor(amount, ctx.currency)} but only "
+                f"{from_minor(remaining_for_claim, ctx.currency)} of this claim's benefit is left.", 409,
+            )
+        _check_against_payment(db, ctx, amount)                              # shared captured-payment ceiling
+        # R1.1-b: reserve the airline's decided-but-uncommitted entitlement.
+        airline_outstanding = _zc_airline_outstanding_minor(db, cancellation, ctx.currency)
+        zc_headroom = remaining_refundable_minor(db, ctx) - airline_outstanding
+        if amount > zc_headroom:
+            raise RefundError(
+                "zc_headroom_exhausted",
+                f"Only {from_minor(max(zc_headroom, 0), ctx.currency)} of headroom remains after reserving the "
+                f"airline refund; cannot pay {from_minor(amount, ctx.currency)}.", 409,
+            )
+
+        number = _next_zc_attempt_number(db, claim_ref)
+        attempt = CustomerRefundAttempt(
+            source_type="zero_cancellation_benefit",
+            cancellation_ref=None,
+            price_drop_claim_ref=None,
+            zero_cancellation_claim_ref=claim_ref,
+            attempt_number=number,
+            payment_table=ctx.table,
+            payment_row_id=ctx.row_id,
+            provider=ctx.provider,
+            idempotency_key=f"rfnd-zc-{claim_ref}-{ctx.row_id}-{number}"[:80],
+            amount_minor=amount,
+            currency=ctx.currency,
+            status=PENDING,
+            approval_required=approval_required(amount),
+            initiated_by_user_id=getattr(actor, "user_id", None),
+        )
+        if is_manual_only(ctx.provider):
+            attempt.status = MANUAL_REQUIRED
+            attempt.is_manual = True
+            attempt.provider_status = "manual_required"
+        db.add(attempt)
+        if claim.status == "approved":
+            claim.status = "benefit_pending"
+            claim.refund_initiated_at = _now()
+        db.commit()
+    except RefundError:
+        db.rollback()
+        raise
+    except IntegrityError:
+        db.rollback()
+        winner = db.execute(
+            select(CustomerRefundAttempt).where(
+                CustomerRefundAttempt.zero_cancellation_claim_ref == claim_ref,
+                CustomerRefundAttempt.status.in_(OPEN),
+            )
+        ).scalars().first()
+        if winner is None:
+            raise RefundError(
+                "conflict", "A concurrent Zero Cancellation payout changed this claim; try again.", 409)
+        return winner, "existing"
+
+    if attempt.status == MANUAL_REQUIRED:
+        return attempt, "manual_required"
+    if attempt.approval_required:
+        return attempt, "awaiting_approval"
+    return attempt, dispatch_attempt(db, attempt.refund_attempt_id, actor, audit=audit)
+
+
 # ---------------------------------------------------------------------------
 # Approving (the checker) and sending
 # ---------------------------------------------------------------------------
@@ -462,13 +975,49 @@ def dispatch_attempt(db: Session, attempt_id: int, actor: Any = None, audit=None
     ).scalars().first()
     if attempt is None or attempt.status != PENDING:
         return attempt.status if attempt is not None else "missing"
-    cancellation = db.execute(
-        select(CustomerCancellationRequest).where(CustomerCancellationRequest.cancellation_ref == attempt.cancellation_ref)
-    ).scalars().first()
+    # Resolve the payment from the correct source anchor.
+    zc_claim = None
+    if attempt.source_type == "price_drop_benefit":
+        claim = db.execute(
+            select(CustomerPriceDropClaim)
+            .where(CustomerPriceDropClaim.claim_ref == attempt.price_drop_claim_ref)
+        ).scalars().first()
+        cancellation = None
+    elif attempt.source_type == "zero_cancellation_benefit":
+        zc_claim = db.execute(
+            select(CustomerZeroCancellationClaim)
+            .where(CustomerZeroCancellationClaim.claim_ref == attempt.zero_cancellation_claim_ref)
+        ).scalars().first()
+        cancellation = db.execute(
+            select(CustomerCancellationRequest).where(
+                CustomerCancellationRequest.cancellation_ref == (zc_claim.cancellation_ref if zc_claim else None))
+        ).scalars().first()
+        claim = None
+    else:
+        cancellation = db.execute(
+            select(CustomerCancellationRequest)
+            .where(CustomerCancellationRequest.cancellation_ref == attempt.cancellation_ref)
+        ).scalars().first()
+        claim = None
     try:
-        ctx = _resolve_payment(db, cancellation)
-        _lock_payment(db, ctx)
-        _check_against_payment(db, ctx, attempt.amount_minor, exclude_id=attempt.refund_attempt_id)
+        if attempt.source_type == "zero_cancellation_benefit":
+            # R1.10.3 lock order: cancellation BEFORE payment (claim→cancellation→payment).
+            if zc_claim is None or cancellation is None:
+                raise RefundError(
+                    "not_found", "The Zero Cancellation claim or its backing cancellation no longer exists.", 404)
+            cancellation = _lock_cancellation(db, cancellation.cancellation_ref)
+            ctx = _resolve_payment(db, cancellation)
+            _lock_payment(db, ctx)
+            _check_against_payment(db, ctx, attempt.amount_minor, exclude_id=attempt.refund_attempt_id)
+            _zc_predispatch_guard(db, attempt, zc_claim, cancellation, ctx)
+        elif cancellation is not None:
+            ctx = _resolve_payment(db, cancellation)
+            _lock_payment(db, ctx)
+            _check_against_payment(db, ctx, attempt.amount_minor, exclude_id=attempt.refund_attempt_id)
+        else:
+            ctx = _resolve_payment_for_claim(db, claim)
+            _lock_payment(db, ctx)
+            _check_against_payment(db, ctx, attempt.amount_minor, exclude_id=attempt.refund_attempt_id)
     except RefundError as exc:
         # The balance moved while the attempt waited for approval. Fail it
         # cleanly -- nothing was sent.
@@ -477,6 +1026,7 @@ def dispatch_attempt(db: Session, attempt_id: int, actor: Any = None, audit=None
         attempt.status = FAILED
         attempt.failure_reason = f"Not sent: {exc}"[:2000]
         attempt.completed_at = _now()
+        _notify_benefit_failure(db, attempt)
         db.commit()
         return FAILED
 
@@ -497,7 +1047,14 @@ def dispatch_attempt(db: Session, attempt_id: int, actor: Any = None, audit=None
             provider_payment_id=provider_payment_id,
             amount_minor=attempt.amount_minor,
             idempotency_key=attempt.idempotency_key,
-            notes={"cancellation_ref": attempt.cancellation_ref, "booking_ref": cancellation.booking_ref},
+            notes={
+                "source_type": attempt.source_type,
+                "cancellation_ref": attempt.cancellation_ref,
+                "price_drop_claim_ref": attempt.price_drop_claim_ref,
+                "booking_ref": cancellation.booking_ref if cancellation else (
+                    db.get(CustomerPriceDropProtection, claim.protection_id).booking_ref if claim else None
+                ),
+            },
         )
     except PaymentProviderError as exc:
         return _record_provider_exception(db, attempt_id, exc)
@@ -515,6 +1072,14 @@ def _record_provider_exception(db: Session, attempt_id: int, exc: PaymentProvide
         attempt.is_manual = True
         attempt.provider_status = "manual_required"
         attempt.failure_reason = "This provider has no refund API; refund it manually and record it."
+        if attempt.source_type == "price_drop_benefit" and attempt.price_drop_claim_ref:
+            try:
+                from app.services import price_drop_notification_service as _pd_notif
+                _pd_notif.notify_admin_refund_manual_intervention(
+                    db, attempt.price_drop_claim_ref,
+                )
+            except Exception:
+                pass
         db.commit()
         return MANUAL_REQUIRED
     clean = getattr(exc, "definitive", False) or isinstance(exc, (PaymentMisconfigured, PaymentNotConfigured))
@@ -523,6 +1088,7 @@ def _record_provider_exception(db: Session, attempt_id: int, exc: PaymentProvide
         attempt.provider_status = getattr(exc, "code", "failed")
         attempt.failure_reason = str(exc)[:2000]
         attempt.completed_at = _now()
+        _notify_benefit_failure(db, attempt)
         db.commit()
         return FAILED
     return _record_uncertain(db, attempt_id, str(exc))
@@ -606,6 +1172,7 @@ def apply_provider_refund(db: Session, attempt_id: int, refund: ProviderRefund, 
         attempt.status = FAILED
         attempt.completed_at = _now()
         attempt.failure_reason = (refund.failure_reason or f"Provider reports the refund as {refund.provider_status}.")[:2000]
+        _notify_benefit_failure(db, attempt)
         db.commit()
         return FAILED
     attempt.status = PROCESSING
@@ -626,9 +1193,16 @@ def _clip(raw: dict) -> dict:
 
 
 def _finalise_success(db: Session, attempt: CustomerRefundAttempt) -> None:
-    """After an attempt succeeded: finish the cancellation if its refund is
-    complete, and close the payment row if the whole payment has gone back."""
+    """After an attempt succeeded: finish the source (cancellation or claim) if
+    its refund is complete, and close the payment row if the whole payment has
+    gone back."""
     db.flush()
+    if attempt.source_type == "price_drop_benefit":
+        _finalise_benefit_success(db, attempt)
+        return
+    if attempt.source_type == "zero_cancellation_benefit":
+        _finalise_zc_benefit_success(db, attempt)
+        return
     c = db.execute(
         select(CustomerCancellationRequest)
         .where(CustomerCancellationRequest.cancellation_ref == attempt.cancellation_ref).with_for_update()
@@ -643,6 +1217,82 @@ def _finalise_success(db: Session, attempt: CustomerRefundAttempt) -> None:
         done = _cancellation_committed_minor(db, c.cancellation_ref, (SUCCEEDED,))
         if done >= target and c.status == "refund_processing":
             c.status = "refunded"
+    captured = to_minor(Decimal(str(pay.amount)), currency)
+    paid_back = int(db.execute(
+        select(func.coalesce(func.sum(CustomerRefundAttempt.amount_minor), 0)).where(
+            CustomerRefundAttempt.payment_table == attempt.payment_table,
+            CustomerRefundAttempt.payment_row_id == attempt.payment_row_id,
+            CustomerRefundAttempt.status == SUCCEEDED,
+        )
+    ).scalar() or 0)
+    if paid_back >= captured:
+        pay.status = CustomerPaymentStatus.REFUNDED.value
+
+
+
+
+def _finalise_benefit_success(db: Session, attempt: CustomerRefundAttempt) -> None:
+    """After a price-drop benefit attempt succeeded: mark the claim as paid if
+    the full benefit has been disbursed, and close the payment row if the whole
+    payment has gone back."""
+    claim = db.execute(
+        select(CustomerPriceDropClaim)
+        .where(CustomerPriceDropClaim.claim_ref == attempt.price_drop_claim_ref).with_for_update()
+    ).scalars().first()
+    model, pk_attr = _PAYMENT_MODELS[attempt.payment_table]
+    pay = db.execute(
+        select(model).where(getattr(model, pk_attr) == attempt.payment_row_id).with_for_update()
+    ).scalar_one()
+    currency = (pay.currency or "INR").upper()
+    if claim is not None:
+        target = int(claim.benefit_minor)
+        done = _claim_committed_minor(db, claim.claim_ref, (SUCCEEDED,))
+        if done >= target and claim.status in ("benefit_pending", "benefit_processing"):
+            claim.status = "benefit_paid"
+            try:
+                prot = db.get(CustomerPriceDropProtection, claim.protection_id)
+                if prot:
+                    from app.services import price_drop_notification_service as _pd_notif
+                    _pd_notif.notify_refund_completed(
+                        db, claim, prot.booking_ref, claim.customer_id,
+                        int(claim.benefit_minor), prot.currency,
+                        is_demo=(prot.purchase_mode == "demo"),
+                    )
+            except Exception:
+                pass
+    captured = to_minor(Decimal(str(pay.amount)), currency)
+    paid_back = int(db.execute(
+        select(func.coalesce(func.sum(CustomerRefundAttempt.amount_minor), 0)).where(
+            CustomerRefundAttempt.payment_table == attempt.payment_table,
+            CustomerRefundAttempt.payment_row_id == attempt.payment_row_id,
+            CustomerRefundAttempt.status == SUCCEEDED,
+        )
+    ).scalar() or 0)
+    if paid_back >= captured:
+        pay.status = CustomerPaymentStatus.REFUNDED.value
+
+
+def _finalise_zc_benefit_success(db: Session, attempt: CustomerRefundAttempt) -> None:
+    """After a Zero Cancellation benefit attempt SUCCEEDED (the ONLY place a ZC
+    claim becomes ``benefit_paid``): mark the claim paid once the full benefit
+    has been disbursed, and close the payment row if the whole payment has gone
+    back. Mirrors ``_finalise_benefit_success`` but for the ZC claim. No money
+    decision is made here — it only records an already-confirmed success."""
+    claim = db.execute(
+        select(CustomerZeroCancellationClaim)
+        .where(CustomerZeroCancellationClaim.claim_ref == attempt.zero_cancellation_claim_ref).with_for_update()
+    ).scalars().first()
+    model, pk_attr = _PAYMENT_MODELS[attempt.payment_table]
+    pay = db.execute(
+        select(model).where(getattr(model, pk_attr) == attempt.payment_row_id).with_for_update()
+    ).scalar_one()
+    currency = (pay.currency or "INR").upper()
+    if claim is not None:
+        target = int(claim.benefit_minor)
+        done = _zc_committed_minor(db, claim.claim_ref, (SUCCEEDED,))
+        if done >= target and claim.status in ("benefit_pending", "benefit_processing"):
+            claim.status = "benefit_paid"
+            claim.paid_at = _now()
     captured = to_minor(Decimal(str(pay.amount)), currency)
     paid_back = int(db.execute(
         select(func.coalesce(func.sum(CustomerRefundAttempt.amount_minor), 0)).where(

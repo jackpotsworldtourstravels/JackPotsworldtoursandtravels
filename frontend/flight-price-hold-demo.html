@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Internal Price Hold — Product A demo</title>
+<link rel="stylesheet" href="assets/css/flight-price-hold.css?v=a17a2f0466">
+<style>
+  body { font-family: system-ui, -apple-system, Segoe UI, Roboto, sans-serif;
+         background: #0d0f14; color: #f6f1e7; margin: 0; padding: 32px; }
+  h1 { font-size: 20px; letter-spacing: 0.02em; }
+  p.lead { color: #cfc6ae; max-width: 60ch; }
+  .grid { display: grid; gap: 22px; grid-template-columns: repeat(auto-fit, minmax(300px, 1fr)); margin-top: 24px; }
+  .cell h2 { font-size: 13px; text-transform: uppercase; letter-spacing: 0.08em; color: #c9a227; }
+  .note { font-size: 12px; color: #8a8372; margin-top: 28px; }
+</style>
+</head>
+<body>
+  <h1>Internal Price Hold — Product A (demo)</h1>
+  <p class="lead">A reviewable gallery of the honest states the customer component renders.
+  Every number comes from the server; this page feeds the <em>pure render functions</em>
+  sample data (no backend). It is always labelled <b>Internal Price Hold</b>, never a
+  “guaranteed fare lock”.</p>
+
+  <div class="grid">
+    <div class="cell"><h2>Offer (enabled, demo mode)</h2><div id="d-offer"></div></div>
+    <div class="cell"><h2>Unavailable (default / disabled)</h2><div id="d-off"></div></div>
+    <div class="cell"><h2>Held</h2><div id="d-held"></div></div>
+    <div class="cell"><h2>Held — re-checked, fare changed</h2><div id="d-reval"></div></div>
+    <div class="cell"><h2>Converted (fee credited)</h2><div id="d-conv"></div></div>
+    <div class="cell"><h2>Expired</h2><div id="d-exp"></div></div>
+    <div class="cell"><h2>My Trips — held prices</h2><div id="d-list"></div></div>
+  </div>
+
+  <p class="note">Live behaviour: the component calls
+  <code>/api/customer/flights/price-lock/*</code>; on a results page it renders nothing
+  when the product is unavailable, so a disabled product never clutters the page.</p>
+
+  <script src="assets/js/flight-price-hold.js?v=68b7c8f76f"></script>
+  <script>
+    var FPH = window.FlightPriceHold;
+    var quote = {
+      available: true, mode: 'demo', label: 'Internal Price Hold',
+      fee_minor: 19900, currency: 'INR', duration_hours: 48, fee_refundable_on_expiry: false,
+      terms: [
+        'This is an Internal Price Hold, not a guaranteed fare lock — we hold the price we showed, not an airline guarantee.',
+        'The hold fee is ₹199 and holds the price for 48 hours.',
+        'If you book before the hold expires, the fee is credited toward your booking amount.',
+        'The fee is forfeited if it expires unused.',
+        'We re-check the live fare before you book; if it has changed you will see the new amount and must confirm.',
+        'If we cannot honour the hold, the fee is refunded through our normal refund process.'
+      ]
+    };
+    document.getElementById('d-offer').innerHTML = FPH.renderOffer(quote);
+    document.getElementById('d-off').innerHTML = FPH.renderOffer({ available: false,
+      message: 'Internal Price Hold is not currently available.' });
+    document.getElementById('d-held').innerHTML = FPH.renderHeld({
+      lock_ref: 'JPL-20261127-000001', status: 'held', expired: false, from: 'HYD', to: 'CJB',
+      locked_price_minor: 500000, currency: 'INR', fee_minor: 19900, expires_at: '2099-01-20T10:00:00Z' });
+    document.getElementById('d-reval').innerHTML = FPH.renderHeld(
+      { lock_ref: 'JPL-20261127-000009', status: 'held', expired: false, from: 'HYD', to: 'CJB',
+        locked_price_minor: 500000, currency: 'INR', fee_minor: 19900, expires_at: '2099-01-20T10:00:00Z' },
+      { changed: true, held_price_minor: 500000, new_price_minor: 560000, currency: 'INR' });
+    document.getElementById('d-conv').innerHTML = FPH.renderHeld({
+      lock_ref: 'JPL-20261127-000002', status: 'converted', converted_booking_ref: 'JPB000777',
+      credited_minor: 19900, currency: 'INR', locked_price_minor: 500000 });
+    document.getElementById('d-exp').innerHTML = FPH.renderHeld({
+      lock_ref: 'JPL-20261127-000003', status: 'held', expired: true, from: 'HYD', to: 'DEL',
+      locked_price_minor: 400000, currency: 'INR', expires_at: '2000-01-01T00:00:00Z' });
+    document.getElementById('d-list').innerHTML = FPH.renderHeldList([
+      { lock_ref: 'JPL-A', status: 'held', from: 'HYD', to: 'CJB', locked_price_minor: 500000,
+        currency: 'INR', expires_at: '2099-01-20T10:00:00Z' },
+      { lock_ref: 'JPL-B', status: 'converted', converted_booking_ref: 'JPB000777',
+        credited_minor: 19900, currency: 'INR', locked_price_minor: 480000 }
+    ]);
+  </script>
+</body>
+</html>

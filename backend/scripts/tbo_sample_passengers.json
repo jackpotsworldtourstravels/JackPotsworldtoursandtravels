@@ -1,6 +1,6 @@
 [
  {"title":"Mr","first_name":"Test","last_name":"Adultone","pax_type":"adult","date_of_birth":"1988-04-10","gender":"M","address_line1":"Test Address","city":"Hyderabad","country_code":"IN","country_name":"India","nationality":"IN","mobile":"9999999999","email":"test@example.com"},
  {"title":"Mrs","first_name":"Test","last_name":"Adulttwo","pax_type":"adult","date_of_birth":"1990-06-15","gender":"F","address_line1":"Test Address","city":"Hyderabad","country_code":"IN","country_name":"India","nationality":"IN","mobile":"9999999999","email":"test@example.com"},
- {"title":"Master","first_name":"Test","last_name":"Child","pax_type":"child","date_of_birth":"2018-01-20","gender":"M","address_line1":"Test Address","city":"Hyderabad","country_code":"IN","country_name":"India","nationality":"IN","mobile":"9999999999","email":"test@example.com"},
+ {"title":"Mstr","first_name":"Test","last_name":"Child","pax_type":"child","date_of_birth":"2018-01-20","gender":"M","address_line1":"Test Address","city":"Hyderabad","country_code":"IN","country_name":"India","nationality":"IN","mobile":"9999999999","email":"test@example.com"},
  {"title":"Miss","first_name":"Test","last_name":"Infant","pax_type":"infant","date_of_birth":"2025-09-01","gender":"F","address_line1":"Test Address","city":"Hyderabad","country_code":"IN","country_name":"India","nationality":"IN","mobile":"9999999999","email":"test@example.com"}
 ]

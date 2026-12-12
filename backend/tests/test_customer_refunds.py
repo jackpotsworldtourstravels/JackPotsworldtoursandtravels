@@ -29,10 +29,13 @@ from app.models_customer import (
     CustomerCancellationRequest,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
+    CustomerHotelBookingRoom,
     CustomerPackageBooking,
     CustomerPackageBookingPayment,
     CustomerPaymentStatus,
     CustomerRefundAttempt,
+    CustomerZeroCancellationClaim,
+    CustomerZeroCancellationProtection,
 )
 from app.models_v2 import UserRole
 from app.services import customer_refund_service as svc
@@ -50,12 +53,19 @@ KEY_PREFIX = "rfnd-"
 def _tables():
     return [
         Customer.__table__, CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
+        # H2 Phase 2: the cancellation desk detail (get_request) reads each booked
+        # room's frozen rate-plan snapshot, so a hotel refund resolves this table.
+        CustomerHotelBookingRoom.__table__,
         CustomerBooking.__table__, CustomerBookingPayment.__table__,
         CustomerPackageBooking.__table__, CustomerPackageBookingPayment.__table__,
         CustomerCancellationRequest.__table__, CustomerRefundAttempt.__table__,
         # Stage 2: the refund success-hook (Approach C) writes a SUCCESS audit row
         # into this transaction, so the harness must create the table it lands in.
         CustomerAdminAuditLog.__table__,
+        # Increment 3D: the airline-refund target-raise path now consults the ZC
+        # reservation guard (reservation_locked), which reads these tables, so the
+        # harness must create them to mirror the real (post-0112) schema.
+        CustomerZeroCancellationProtection.__table__, CustomerZeroCancellationClaim.__table__,
     ]
 
 

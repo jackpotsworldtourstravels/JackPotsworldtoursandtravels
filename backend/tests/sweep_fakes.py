@@ -28,6 +28,8 @@ from app.models_customer import (
     CustomerBookingStatus,
     CustomerHotelBooking,
     CustomerHotelBookingPayment,
+    CustomerHotelBookingReservation,
+    CustomerHotelRoomInventory,
     CustomerNotification,
     CustomerPackageBooking,
     CustomerPackageBookingPayment,
@@ -105,6 +107,9 @@ def make_db():
         # Cabs (0110): find_payment looks in every product's table.
         CustomerCabBookingPayment.__table__,
         CustomerHotelBooking.__table__, CustomerHotelBookingPayment.__table__,
+        # H2 Phase 1: a hotel deferred-sweep confirm promotes its held reservations
+        # (an UPDATE on this table), so it must exist here.
+        CustomerHotelBookingReservation.__table__, CustomerHotelRoomInventory.__table__,
         CustomerNotification.__table__, CustomerAuditLog.__table__,
     ])
     with engine.begin() as conn:

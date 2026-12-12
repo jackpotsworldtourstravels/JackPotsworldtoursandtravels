@@ -193,9 +193,36 @@ def test_reconcile_booking_reads_state_without_writing():
 
 # ------------------------------------------------------------------ item 5
 def test_request_cancellation_returns_change_request_id():
+    # B7: a full cancellation now sends every TicketId; the body carries them.
     c = FakeTBOClient()
-    out = svc.request_cancellation("98765", client=c)
+    out = svc.request_cancellation("98765", ticket_ids=[11, 12], client=c)
     assert out.change_request_id == 4242 and out.status_label == "requested"
+
+
+def test_request_cancellation_without_ticket_ids_refuses(monkeypatch):
+    # B7: a full cancellation (RequestType=1) with no TicketId is invalid at TBO,
+    # so we fail loud rather than send a body TBO will reject.
+    c = FakeTBOClient()
+    with pytest.raises(ValueError):
+        svc.request_cancellation("98765", client=c)
+    assert c.calls == []  # never reached the client
+
+
+def test_request_cancellation_sends_ticket_ids_in_body():
+    # The builder must place the ids under "TicketId"; prove the orchestration
+    # forwards them (so a real SendChangeRequest body is valid).
+    captured = {}
+
+    class Recorder(FakeTBOClient):
+        def send_change_request(self, bid, **k):
+            captured["bid"] = bid
+            captured["kwargs"] = k
+            return {"ChangeRequestId": 4242}
+
+    svc.request_cancellation("98765", ticket_ids=[11, 12], client=Recorder())
+    assert captured["bid"] == 98765
+    assert captured["kwargs"]["ticket_ids"] == [11, 12]
+    assert captured["kwargs"]["request_type"] == 1
 
 
 def test_reconcile_cancellation_settles_refund_on_completed():
@@ -206,7 +233,16 @@ def test_reconcile_cancellation_settles_refund_on_completed():
     assert out.refund_amount == 4800.0 and out.currency == "INR"
 
 
-def test_reconcile_cancellation_pending_has_no_refund():
-    c = FakeTBOClient(get_change_request_status={"ChangeRequestStatus": 2})
-    out = svc.reconcile_cancellation(4242, client=c)
-    assert out.status_label == "in_progress" and out.refund_amount is None
+def test_reconcile_cancellation_uses_documented_enum_labels():
+    # B6: the GetChangeRequestStatus enum is {0 NotSet,1 Unassigned,2 Assigned,
+    # 3 Acknowledged,4 Completed,5 Rejected,6 Closed,7 Pending,8 Other}. The old
+    # labels read 1/2/3 as requested/in_progress/pending and lacked 6–8.
+    cases = {
+        1: "unassigned", 2: "assigned", 3: "acknowledged",
+        6: "closed", 7: "pending", 8: "other",
+    }
+    for code, label in cases.items():
+        c = FakeTBOClient(get_change_request_status={"ChangeRequestStatus": code})
+        out = svc.reconcile_cancellation(4242, client=c)
+        assert out.status_code == code and out.status_label == label
+        assert out.refund_amount is None  # only 4 (Completed) settles

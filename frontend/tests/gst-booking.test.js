@@ -36,13 +36,18 @@ function extractFn(src, sig) {
 
 const GSTHTML = extractFn(SRC, 'function bkfGstHtml(');
 const READGST = extractFn(SRC, 'function readGstInto(');
+const RVGST = extractFn(SRC, 'function bkfRvGstHtml(');
 check(GSTHTML !== '' && READGST !== '', 'both GST helpers were extracted from booking-products.js');
+check(RVGST !== '', 'the Review GST card (bkfRvGstHtml) was extracted from booking-products.js');
 
 /* A faithful HTML escaper so the real bkfGstHtml runs unchanged. */
 const ESC = `function esc(v){return String(v==null?'':v).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));}`;
 const sb = {};
 vm.createContext(sb);
 vm.runInContext(`${ESC}\n${GSTHTML}\n${READGST}\nglobalThis.gstHtml=bkfGstHtml;globalThis.readGst=readGstInto;`, sb);
+/* bkfRvGstHtml references bkfIc (an icon glyph) and an `edit` callback; stub the
+   glyph so the real markup runs unchanged in the VM. */
+vm.runInContext(`function bkfIc(){return '';}\n${RVGST}\nglobalThis.rvGst=bkfRvGstHtml;`, sb);
 
 const VALID = '29ABCDE1234F1Z5';
 
@@ -109,8 +114,25 @@ function rootWith(fields) {
   check(ctx.gst === 'untouched', 'no GST block present ⇒ readGstInto leaves the draft alone');
 }
 
+/* ---------- bkfRvGstHtml: the Review screen echoes the GST party ---------- */
+{
+  const edit = () => '<<edit>>';
+  check(sb.rvGst({}, edit) === '', 'the Review GST card is empty for a personal booking (no ctx.gst)');
+  check(sb.rvGst({ gst: {} }, edit) === '', 'the Review GST card is empty when no GSTIN was supplied');
+  const card = sb.rvGst({ gst: {
+    gst_number: VALID, company_name: 'Acme Travels Pvt Ltd', company_address: '1 MG Road',
+    company_email: 'accounts@acmetravels.com', company_contact: '+919000000002',
+  } }, edit);
+  check(/GST details/.test(card), 'the Review GST card has the "GST details" heading');
+  check(card.includes(VALID), 'the Review GST card shows the GSTIN');
+  check(/Acme Travels Pvt Ltd/.test(card), 'the Review GST card shows the company name');
+  check(/tax invoice/.test(card), 'the Review GST card notes the details appear on the tax invoice');
+  check(card.includes('<<edit>>'), 'the Review GST card offers an Edit control back to Traveller Details');
+}
+
 /* ---------- the GSTIN-uppercase affordance is styled ---------- */
 check(/#bkGstNumber\s*\{[^}]*text-transform:\s*uppercase/.test(CSS), 'the GSTIN field is styled uppercase in booking-ref.css');
+check(/\.bkf-gstrv\b/.test(CSS), 'the Review GST card (.bkf-gstrv) is styled in booking-ref.css');
 
 if (failures.length) {
   console.error('FAIL - gst-booking.test.js');

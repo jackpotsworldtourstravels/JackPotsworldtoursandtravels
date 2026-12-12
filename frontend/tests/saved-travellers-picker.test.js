@@ -80,7 +80,9 @@ check(/const esc = /.test(ESC) && /function escapeHtml/.test(ESC), 'the real esc
 /* bkfGstHtml is included because bkfTravellersHtml renders the optional GST
    block through it; readGstInto is included below because readInto captures that
    block. Both are extracted exactly as they are defined in the source. */
-const CARDFNS = ['bkfField', 'bkfTelField', 'bkfKindNo', 'bkfScanHtml', 'bkfPaxCard', 'bkfGstHtml', 'bkfTravellersHtml']
+// bkfSpecialFareField is included because bkfPaxCard now renders the per-passenger
+// Special Fares selector through it (Product D).
+const CARDFNS = ['bkfField', 'bkfTelField', 'bkfKindNo', 'bkfScanHtml', 'bkfSpecialFareField', 'bkfPaxCard', 'bkfGstHtml', 'bkfTravellersHtml']
   .map(n => extractFn(SRC, 'function ' + n + '(')).join('\n');
 const COUNTRYCODES = (/const COUNTRY_CODES = \[[\s\S]*?\];/.exec(SRC) || [''])[0];
 const READINTO = extractFn(SRC, 'function readInto(');

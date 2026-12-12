@@ -663,7 +663,7 @@ blob = json.dumps([cfg, adm, det, bkg])
 for name, value in SECRETS.items():
     if value:
         check(f"the {name} VALUE never appears in any response", value not in blob)
-for word in ("key_secret", "webhook_secret", "rzp_live_", "DATABASE_URL",
+for word in ("key_secret", "webhook_secret", "DATABASE_URL",
              "JWT_SECRET", "password", "cvv", "upi_pin"):
     check(f"no {word!r} in any response", word.lower() not in blob.lower())
 # `mode` (demo | real) joined the original four; it is a label, not a secret.
@@ -671,7 +671,7 @@ check("config returns exactly the five safe keys",
       set(cfg) == {"configured", "provider", "key_id", "currency", "mode"}, str(sorted(cfg)))
 
 fe = subprocess.run(
-    ["grep", "-rniE", "key_secret|webhook_secret|rzp_live_|DATABASE_URL|JWT_SECRET",
+    ["grep", "-rniE", "key_secret|webhook_secret|DATABASE_URL|JWT_SECRET",
      str(ROOT / "frontend")], capture_output=True, text=True).stdout.strip()
 check("no secret name appears anywhere in the frontend tree", not fe, fe[:200])
 

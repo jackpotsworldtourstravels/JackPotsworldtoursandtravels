@@ -56,6 +56,14 @@ Push-Location backend
 alembic upgrade head
 Pop-Location
 
+# 4b. Provision the Playwright suite's expected staff/merchant test accounts
+#     (idempotent, QA DB only). 'alembic upgrade head' seeds ONLY the Super Admin
+#     plus two merchant admins; the suite (tests/config.py) ALSO signs in as an
+#     Admin, a second Admin, a Manager and a demo Merchant. Without these a fresh
+#     QA database 401s every staff-authentication spec. Safe to re-run.
+python qa/scripts/seed_qa_accounts.py
+if ($LASTEXITCODE -ne 0) { throw "QA account provisioning failed - aborting." }
+
 # 5. Launch the app on :8099 (no --reload; schema edits need a restart)
 Write-Host "Starting uvicorn on http://127.0.0.1:$Port ..."
 Push-Location backend

@@ -29,7 +29,7 @@ from app.config import settings
 
 logger = logging.getLogger(__name__)
 
-_MASKED_KEYS = {"password", "tokenid"}
+_MASKED_KEYS = {"password"}
 _lock = threading.Lock()
 _seq = itertools.count(1)
 

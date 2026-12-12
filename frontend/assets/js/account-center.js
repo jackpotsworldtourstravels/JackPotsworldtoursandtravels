@@ -98,6 +98,7 @@ const AccountCenter = (function () {
         <div class="acct-tab" data-tab="notifications"><i data-jp-icon="bell" class="dd-icon"></i>Notifications</div>
         <div class="acct-tab" data-tab="support"><i data-jp-icon="circleHelp" class="dd-icon"></i>Support Center</div>
         <div class="acct-tab" data-tab="reviews"><i data-jp-icon="star" class="dd-icon"></i>Reviews</div>
+        <div class="acct-tab" data-tab="rewards"><i data-jp-icon="crown" class="dd-icon"></i>Rewards</div>
         <div class="acct-tab" data-tab="settings"><i data-jp-icon="settings" class="dd-icon"></i>Settings</div>
       </nav>
       <div class="acct-panels">
@@ -267,6 +268,11 @@ const AccountCenter = (function () {
         <div class="acct-panel" id="acctPanel-reviews">
           <h2>My Reviews</h2>
           <div id="acctReviewsList"><div class="acct-empty">Loading…</div></div>
+        </div>
+
+        <div class="acct-panel" id="acctPanel-rewards">
+          <h2>Rewards <span class="acct-demo-badge">Demo</span></h2>
+          <div id="acctRewardsBody" class="acct-rewards"><div class="acct-empty">Loading…</div></div>
         </div>
 
         <div class="acct-panel" id="acctPanel-settings">
@@ -466,6 +472,99 @@ function loadAcctTab(name) {
   if (name === 'notifications') return loadAcctNotifications();
   if (name === 'support') return loadAcctSupportCenter();
   if (name === 'reviews') return loadAcctReviews();
+  if (name === 'rewards') return loadAcctRewards();
+}
+
+/* ---------------------------------------------------------------------
+   Rewards (Feature 3) — DEMO loyalty programme. Simulated points with no
+   monetary value; nothing here is money, redeemable or wired to payments.
+   --------------------------------------------------------------------- */
+function acctRewardsPoints(n) { return Number(n || 0).toLocaleString('en-IN'); }
+
+function renderAcctRewards(summary, history) {
+  const body = document.getElementById('acctRewardsBody');
+  if (!body) return;
+  const progress = summary.next_tier
+    ? `<div class="rw-progress">
+         <div class="rw-progress-head"><span>${escapeHtml(summary.tier)}</span><span>${escapeHtml(summary.next_tier)}</span></div>
+         <div class="rw-bar"><span style="width:${Math.max(2, summary.progress_pct)}%"></span></div>
+         <p class="rw-progress-note">${acctRewardsPoints(summary.points_to_next)} more points to ${escapeHtml(summary.next_tier)}</p>
+       </div>`
+    : '<p class="rw-progress-note">You’re at our top demo tier.</p>';
+  const rewards = (summary.rewards || []).map(r => `
+    <li class="rw-reward ${r.can_redeem ? 'is-ready' : ''}">
+      <span class="rw-reward-title">${escapeHtml(r.title)}</span>
+      <span class="rw-reward-pts">${acctRewardsPoints(r.points)} pts</span>
+      <span class="rw-reward-state">${r.can_redeem ? 'Available' : `${acctRewardsPoints(r.points - summary.points_balance)} more`}</span>
+    </li>`).join('');
+  const rows = (history.entries || []).map(e => `
+    <tr>
+      <td>${escapeHtml(e.description)}${e.reference ? `<span class="rw-ref">${escapeHtml(e.reference)}</span>` : ''}</td>
+      <td>${fmtDate(e.created_at)}</td>
+      <td class="rw-delta ${e.delta >= 0 ? 'pos' : 'neg'}">${e.delta >= 0 ? '+' : ''}${acctRewardsPoints(e.delta)}</td>
+      <td>${acctRewardsPoints(e.balance_after)}</td>
+    </tr>`).join('');
+  body.innerHTML = `
+    <p class="rw-note"><span class="acct-demo-badge">Demo</span> A demo rewards experience — points are simulated and have no monetary value. They can’t be redeemed for money and don’t affect any price, payment or refund.</p>
+    <div class="rw-top">
+      <div class="rw-tier">
+        <i data-jp-icon="crown" class="rw-crown"></i>
+        <div><span class="rw-tier-label">Your tier</span><b class="rw-tier-name">${escapeHtml(summary.tier)}</b></div>
+      </div>
+      <div class="rw-balance">
+        <span class="rw-balance-label">Points balance</span>
+        <b class="rw-balance-value">${acctRewardsPoints(summary.points_balance)}</b>
+        <span class="rw-balance-sub">${acctRewardsPoints(summary.lifetime_points)} lifetime</span>
+      </div>
+    </div>
+    ${progress}
+    <h3 class="rw-h3">Rewards overview <small>preview only</small></h3>
+    <ul class="rw-rewards">${rewards}</ul>
+    <h3 class="rw-h3">Earn points (demo)</h3>
+    <div class="rw-earn">
+      <label class="rw-earn-label" for="rwEarnAmount">Simulate an eligible booking amount (₹)</label>
+      <div class="rw-earn-row">
+        <input id="rwEarnAmount" type="number" min="0" max="10000000" step="500" value="12000" inputmode="numeric">
+        <button type="button" class="btn btn-primary btn-sm" id="rwEarnBtn">Earn demo points</button>
+      </div>
+      <p class="rw-earn-note">Earns ${summary.earn_per_100} demo points per ₹100 — a simulation, no booking or payment is made.</p>
+    </div>
+    <h3 class="rw-h3">Points history</h3>
+    <div class="acct-table-wrap"><table class="acct-table rw-table">
+      <thead><tr><th>Activity</th><th>Date</th><th>Points</th><th>Balance</th></tr></thead>
+      <tbody>${rows || '<tr><td colspan="4" class="acct-empty">No activity yet.</td></tr>'}</tbody>
+    </table></div>`;
+  if (window.JPIcon && JPIcon.mount) JPIcon.mount(body);
+  const btn = document.getElementById('rwEarnBtn');
+  if (btn) btn.addEventListener('click', acctRewardsEarn);
+}
+
+async function acctRewardsEarn() {
+  const input = document.getElementById('rwEarnAmount');
+  const btn = document.getElementById('rwEarnBtn');
+  const amount = Math.max(0, Math.min(10000000, Number(input && input.value) || 0));
+  if (btn) { btn.disabled = true; btn.textContent = 'Earning…'; }
+  try {
+    await axios.post(`${API_BASE}/api/customer/loyalty/simulate-earn`,
+      { amount_inr: amount, reference: null }, { headers: customerHeaders() });
+    await loadAcctRewards();   // re-render with the new balance + history
+  } catch {
+    if (btn) { btn.disabled = false; btn.textContent = 'Earn demo points'; }
+  }
+}
+
+async function loadAcctRewards() {
+  const body = document.getElementById('acctRewardsBody');
+  if (body && window.DS && DS.skeleton) DS.skeleton(body, 'row', 3);
+  try {
+    const [sum, hist] = await Promise.all([
+      axios.get(`${API_BASE}/api/customer/loyalty`, { headers: customerHeaders() }),
+      axios.get(`${API_BASE}/api/customer/loyalty/history`, { headers: customerHeaders() }),
+    ]);
+    renderAcctRewards(sum.data, hist.data);
+  } catch (err) {
+    if (body) body.innerHTML = '<div class="acct-empty">Could not load your rewards. Please try again.</div>';
+  }
 }
 
 /* Every dropdown item (desktop + mobile) and profile-chip toggle */

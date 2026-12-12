@@ -29,6 +29,7 @@ from sqlalchemy import and_, or_, select, union_all
 from sqlalchemy.orm import Session
 
 from app.auth.deps import get_current_admin
+from app.auth.rbac import B2C_SCOPES
 from app.auth.rate_limit import limiter
 from app.config import settings
 from app.database.session import get_db
@@ -40,7 +41,7 @@ from app.models_customer import (
     CustomerHotelBooking,
     CustomerPackageBooking,
 )
-from app.models_v2 import User
+from app.models_v2 import User, UserRole
 from app.schemas.customer_chat import (
     CallHistoryResponse,
     CallResponse,

@@ -41,6 +41,17 @@ const HotelReview = (function () {
   const icon = (name, cls) => (typeof HotelResults !== 'undefined' && HotelResults.icon)
     ? HotelResults.icon(name, cls) : '';
 
+  /* A human cancellation line for a chosen rate plan (H2 Phase 2). */
+  function cancelLine(plan) {
+    if (plan.is_refundable) {
+      if (plan.free_cancellation_until_hours != null) {
+        return `Free cancellation until ${plan.free_cancellation_until_hours}h before check-in`;
+      }
+      return plan.cancellation_policy || 'Free cancellation';
+    }
+    return plan.cancellation_policy || 'Non-refundable';
+  }
+
   let detail = null;
   let shell = null;
   let picks = [];
@@ -106,6 +117,10 @@ const HotelReview = (function () {
       hotel_id: Number(detail.id),
       room_id: Number(picks[0].id),
       room_ids: picks.map(p => Number(p.id)),
+      ...(picks.some(p => p && p.ratePlan)
+        ? { room_selections: picks.map(p => ({
+            room_id: Number(p.id), rate_plan_id: p.ratePlan ? Number(p.ratePlan.id) : null })) }
+        : {}),
       check_in: shell.checkIn,
       check_out: shell.checkOut,
       rooms_count: picks.length,
@@ -211,25 +226,33 @@ const HotelReview = (function () {
       const members = guests().filter(g => g.roomIndex === i);
       const a = members.filter(g => g.kind === 'adult').length;
       const c = members.filter(g => g.kind === 'child').length;
+      /* The chosen rate plan (H2 Phase 2) decides the meal, the cancellation
+         terms and the nightly price shown here; without a plan the room's own
+         fields apply, exactly as before. */
+      const plan = p.ratePlan || null;
+      const mealPlan = plan ? plan.meal_plan : p.mealPlan;
+      const cancel = plan ? cancelLine(plan) : p.cancellationPolicy;
+      const nightly = Number(plan ? plan.price : p.price) || 0;
       return `
         <div class="hr-rv-room">
           <div class="hr-rv-room-head">
             <b>Room ${i + 1}</b>
-            <span class="hr-rv-room-type">${esc(p.name)}</span>
+            <span class="hr-rv-room-type">${esc(p.name)}${plan ? ` — ${esc(plan.name)}` : ''}</span>
           </div>
           <dl class="hr-rv-facts">
             ${p.beds ? `<div><dt>Bed</dt><dd>${esc(p.beds)}</dd></div>` : ''}
             ${p.size ? `<div><dt>Room size</dt><dd>${esc(p.size)}</dd></div>` : ''}
             <div><dt>Guests</dt><dd>${a} adult${a === 1 ? '' : 's'}${c ? `, ${c} child${c === 1 ? '' : 'ren'}` : ''}</dd></div>
-            ${p.mealPlan ? `<div><dt>Meal plan</dt><dd>${esc(p.mealPlan)}</dd></div>` : ''}
+            ${plan ? `<div><dt>Rate plan</dt><dd>${esc(plan.name)}</dd></div>` : ''}
+            ${mealPlan ? `<div><dt>Meal plan</dt><dd>${esc(mealPlan)}</dd></div>` : ''}
           </dl>
           ${(p.perks || []).length ? `<div class="hr-roomcard-perks">${
             p.perks.map(x => `<i>${esc(x)}</i>`).join('')}</div>` : ''}
-          ${p.cancellationPolicy
-            ? `<p class="hr-note-plain">${esc(p.cancellationPolicy)}</p>` : ''}
+          ${cancel
+            ? `<p class="${plan && plan.is_refundable ? 'hr-note-ok' : 'hr-note-plain'}">${esc(cancel)}</p>` : ''}
           <div class="hr-rv-room-price">
-            <span>${esc(rupees(p.price))} per night × ${n} night${n > 1 ? 's' : ''}</span>
-            <b>${esc(rupees(Number(p.price) * n))}</b>
+            <span>${esc(rupees(nightly))} per night × ${n} night${n > 1 ? 's' : ''}</span>
+            <b>${esc(rupees(nightly * n))}</b>
           </div>
         </div>`;
     }).join(''), 'rooms', 'Edit rooms');
