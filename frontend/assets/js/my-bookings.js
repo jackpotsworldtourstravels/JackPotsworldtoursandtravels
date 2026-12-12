@@ -45,11 +45,20 @@ const MyBookings = (function () {
       const from = (b.pickup && b.pickup.name) || '—';
       const to = b.trip_type === 'rental' ? 'Local rental' : ((b.drop && b.drop.name) || '—');
       const pay = b.payment ? (CAB_PAY[b.payment.status] || '') : '';
+      /* b.supplier_status (TripJack-sourced bookings only — null for our own
+         fleet) carries a friendly supplier-side status and `demo: true`
+         ONLY when it ran against the mock TripJack supplier, never a real
+         vendor call — see customer_cab_booking_service._tripjack_customer_
+         status. NOT the same `demo` field below (that one is BookingStore's
+         unrelated "exclude demo-mode bookings from the list" filter, which
+         must never be set from this). */
+      const supplierStatus = b.supplier_status && b.supplier_status.status;
+      const supplierDemo = !!(b.supplier_status && b.supplier_status.demo);
       return {
         id: 'cab:' + b.booking_ref, kind: 'cab', kindLabel: 'Cab', icon: 'cabs', demo: false,
-        ref: b.booking_ref, cabStatus: b.status,
+        ref: b.booking_ref, cabStatus: b.status, supplierStatus, supplierDemo,
         title: from + ' → ' + to,
-        subtitle: [CAB_TRIP[b.trip_type] || b.trip_type, b.car && b.car.model_name, pay].filter(Boolean).join(' · '),
+        subtitle: [CAB_TRIP[b.trip_type] || b.trip_type, b.car && b.car.model_name, pay, supplierStatus].filter(Boolean).join(' · '),
         travelDate: String(b.pickup_at || '').slice(0, 10),
         passengers: Array.from({ length: +b.passengers || 1 }, () => ({})),
         bookedAt: b.created_at,
@@ -249,7 +258,7 @@ const MyBookings = (function () {
       </div>
 
       <div class="mbc-folio">
-        <span class="mbc-status is-${t}">${esc(b.status)}</span>
+        <span class="mbc-status is-${t}">${esc(b.status)}</span>${b.supplierDemo ? `<span class="mbc-demo" title="Mock TripJack data — not a real supplier confirmation">DEMO</span>` : ''}
         <b class="mbc-total">${esc(money(b.total))}</b>
         <div class="mbc-actions">
           ${b.kind === 'cab'

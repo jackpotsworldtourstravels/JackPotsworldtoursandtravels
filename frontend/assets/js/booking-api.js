@@ -409,6 +409,13 @@ const BookingApi = (function () {
   const startCabCheckout = (ref, idempotencyKey) => post(`${cabRef(ref)}/checkout`, { idempotency_key: idempotencyKey });
   const reconcileCabBooking = (ref, handler) => post(`${cabRef(ref)}/reconcile`, handler || {});
 
+  /* TripJack — the second cab supplier (see cab_supplier_service.py). Never
+     called from the browser with an API key: these hit OUR backend, which
+     holds the TripJack credential and re-prices everything server-side. */
+  const tripjackLocations = (q) => get('/api/customer/cabs/tripjack/locations', { q });
+  const tripjackQuotes = (trip) => post('/api/customer/cabs/tripjack/quotes', trip);
+  const createTripjackCabBooking = (payload) => post('/api/customer/cab-bookings/tripjack', payload);
+
   /* reconcilePackageBooking() asks OUR server to ask the PROVIDER where the
      payment actually stands, and returns the booking status that came back.
 
@@ -578,6 +585,7 @@ const BookingApi = (function () {
     cabLocations, cabOptions, searchCabs, quoteCab, validateCabCoupon, cabCoupons,
     createCabBooking, listCabBookings, getCabBooking, cabCancellationQuote, cancelCabBooking,
     startCabCheckout, reconcileCabBooking,
+    tripjackLocations, tripjackQuotes, createTripjackCabBooking,
     packageAddons, quotePackage, createPackageBooking, listPackageBookings,
     getPackageBooking, payPackageBooking, cancelPackageBooking,
     packagePayload, packageAddonPayload,
