@@ -73,8 +73,12 @@
     booking_creation_unknown: 'Vendor booking status unknown', creating: 'Creating vendor booking…',
     booking_created: 'Vendor booking created', price_increase_pending_consent: 'Awaiting price-increase consent',
     payment_pending: 'Awaiting supplier payment', paying: 'Paying supplier…', payment_failed: 'Supplier payment failed — retry',
-    payment_unknown: 'Supplier payment unknown', payment_awaiting_manual_verification: 'Supplier paid — awaiting confirmation',
-    paid: 'Supplier confirmed', failed_permanent: 'Supplier booking failed',
+    payment_unknown: 'Supplier payment unknown',
+    //: Neither phrase below claims TripJack confirmed the ride itself —
+    //: nothing in this lifecycle (mock or real) ever establishes that. Both
+    //: describe the SUPPLIER PAYMENT only. See the Phase 3 audit.
+    payment_awaiting_manual_verification: 'Supplier payment received — verification pending',
+    paid: 'Supplier payment verified', failed_permanent: 'Supplier booking failed',
   };
   const supplierBadge = b => {
     if (b.source_supplier !== 'tripjack') return '';

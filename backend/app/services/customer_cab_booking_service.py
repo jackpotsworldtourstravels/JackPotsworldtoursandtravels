@@ -707,12 +707,14 @@ _TJ_CUSTOMER_STATUS = {
     "paying": "processing",
     "payment_failed": "processing",
     "payment_unknown": "processing",
-    #: Supplier payment succeeded but a human has not yet verified and
-    #: confirmed it with TripJack — distinct from "confirmed" (``paid``),
-    #: so a customer never sees a demo/mock payment shown as the final
-    #: supplier confirmation. Still no internal state name leaked.
-    "payment_awaiting_manual_verification": "payment received — confirming booking",
-    "paid": "confirmed",
+    #: Supplier payment succeeded but a human has not yet verified it with
+    #: TripJack directly — distinct from ``paid`` below. Neither of these
+    #: two phrases claims the RIDE itself is confirmed/assigned: nothing in
+    #: this lifecycle (mock or real) ever establishes that — see the Phase 3
+    #: audit. ``paid`` means only that a human verified the SUPPLIER
+    #: PAYMENT; it is never worded as a booking/ride confirmation.
+    "payment_awaiting_manual_verification": "Supplier payment received – verification pending",
+    "paid": "Supplier payment verified",
     "failed_permanent": "unable to confirm — contact support",
 }
 
