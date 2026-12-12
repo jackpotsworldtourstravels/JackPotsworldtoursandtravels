@@ -46,6 +46,7 @@ from app.models_customer import (
     CustomerPaymentStatus,
     CustomerRefundAttempt,
 )
+from app.services import cab_supplier_service
 from app.services import customer_audit_service
 from app.services import customer_cab_booking_service as cab_bookings
 from app.services import customer_cab_fleet_admin_service as fleet
@@ -564,11 +565,19 @@ def _payment_state(statuses: list[str]) -> str:
     return statuses[0] if statuses else "unpaid"
 
 
+#: Whether the current CAB_SUPPLIER setting makes this a demo (mock) run,
+#: not a real TripJack call — shown alongside every TripJack-sourced
+#: booking so a mock confirmation is never mistaken for a live one.
+def _is_demo_run() -> bool:
+    return cab_supplier_service.active_provider() == cab_supplier_service.MOCK
+
+
 def list_bookings(db: Session, *, search: str | None = None, status: str | None = None,
                   trip_type: str | None = None, category: str | None = None, supplier_id: int | None = None,
                   driver_id: int | None = None, vehicle_id: int | None = None, unassigned: bool = False,
                   pickup_from: dt.date | None = None, pickup_to: dt.date | None = None,
-                  payment_status: str | None = None, page: int = 1, page_size: int = 25) -> dict:
+                  payment_status: str | None = None, source_supplier: str | None = None,
+                  page: int = 1, page_size: int = 25) -> dict:
     B = CustomerCabBooking
     q = select(B, Customer).join(Customer, Customer.customer_id == B.customer_id)
     if status:
@@ -579,6 +588,8 @@ def list_bookings(db: Session, *, search: str | None = None, status: str | None 
         q = q.where(B.category == category)
     if supplier_id:
         q = q.where(B.supplier_id == supplier_id)
+    if source_supplier:
+        q = q.where(B.source_supplier == source_supplier)
     if driver_id:
         q = q.where(B.driver_id == driver_id)
     if vehicle_id:
@@ -619,10 +630,12 @@ def list_bookings(db: Session, *, search: str | None = None, status: str | None 
                                   .where(CustomerCabBookingPayment.cab_booking_id.in_(ids))
                                   .order_by(CustomerCabBookingPayment.created_at.desc())).all():
             pays.setdefault(bid, []).append(str(getattr(st, "value", st)))
+    demo_run = _is_demo_run()
     items = []
     for b, c in rows:
         driver = db.get(CustomerCabDriver, b.driver_id) if b.driver_id else None
         vehicle = db.get(CustomerCabVehicle, b.vehicle_id) if b.vehicle_id else None
+        source_supplier_value = getattr(b, "source_supplier", None) or "fleet"
         items.append({
             "booking_ref": b.booking_ref, "status": b.status, "trip_type": b.trip_type,
             "pickup_name": b.pickup_name, "drop_name": b.drop_name, "pickup_at": b.pickup_at,
@@ -635,6 +648,17 @@ def list_bookings(db: Session, *, search: str | None = None, status: str | None 
             "vehicle": ({"id": vehicle.customer_cab_vehicle_id, "registration_no": vehicle.registration_no}
                         if vehicle else None),
             "created_at": b.created_at,
+            "source_supplier": source_supplier_value,
+            "tripjack_booking_status": getattr(b, "tripjack_booking_status", None),
+            "tripjack_booking_id": getattr(b, "tripjack_booking_id", None),
+            "pending_tripjack_confirmation": (
+                source_supplier_value == "tripjack"
+                and getattr(b, "tripjack_booking_status", None) in (None, "not_started", "creation_failed")
+            ),
+            #: True only when a TripJack-sourced row's vendor side ran against
+            #: the mock supplier, never a real TripJack call — see
+            #: ``_is_demo_run``. Never set for a fleet booking.
+            "tripjack_demo": source_supplier_value == "tripjack" and demo_run,
         })
     return {"items": items, "total": total, "page": page, "page_size": page_size,
             "total_pages": max(1, math.ceil(total / page_size))}
@@ -669,9 +693,20 @@ def get_booking(db: Session, booking_ref: str) -> dict:
                           .where(CustomerCancellationRequest.booking_ref == b.booking_ref)
                           .order_by(CustomerCancellationRequest.created_at.desc())).all()
     start, end = trip_window(db, b)
+    source_supplier_value = getattr(b, "source_supplier", None) or "fleet"
     return {
         "booking_ref": b.booking_ref, "status": b.status, "trip_type": b.trip_type,
         "trip_label": pricing.TRIP_LABELS.get(b.trip_type, b.trip_type),
+        "source_supplier": source_supplier_value,
+        "tripjack_booking_status": getattr(b, "tripjack_booking_status", None),
+        "tripjack_booking_id": getattr(b, "tripjack_booking_id", None),
+        "pending_tripjack_confirmation": (
+            source_supplier_value == "tripjack"
+            and getattr(b, "tripjack_booking_status", None) in (None, "not_started", "creation_failed")
+        ),
+        #: See the identical field on list_bookings' items — never set for a
+        #: fleet booking, and never means the vendor call was real.
+        "tripjack_demo": source_supplier_value == "tripjack" and _is_demo_run(),
         "pickup": {"code": b.pickup_code, "name": b.pickup_name, "address": b.pickup_address},
         "drop": {"code": b.drop_code, "name": b.drop_name, "address": b.drop_address},
         "airport_direction": b.airport_direction, "pickup_at": b.pickup_at, "return_date": b.return_date,

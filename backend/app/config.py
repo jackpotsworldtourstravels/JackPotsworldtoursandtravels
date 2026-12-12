@@ -771,6 +771,51 @@ class Settings(BaseSettings):
     # end-to-end verification — NEVER for production.
     hotel_supplier: str = "catalogue"
 
+    # --------------------------------------------------- CAB SUPPLIER -------
+    # The cab SUPPLIER switch — the analogue of FLIGHT_SUPPLIER/HOTEL_SUPPLIER.
+    # "fleet" (the default) is the site's own fleet, priced from the database
+    # rate card: unchanged. "tripjack" activates the live adapter under
+    # integrations/tripjack_cab, and ONLY then are TripJack credentials read.
+    # "mock" returns credential-free, clearly-labelled supplier-shaped results
+    # for local/CI end-to-end verification — NEVER for production. A customer
+    # always sees ONE supplier's cards; the two are never merged.
+    cab_supplier: str = "fleet"
+    #: NEVER logged, NEVER echoed and NEVER reach a browser.
+    tripjack_cab_api_key: str | None = None
+    tripjack_cab_env: str = "uat"
+    #: PLACEHOLDERS. Set the real UAT/production host in backend/.env before
+    #: ever setting CAB_SUPPLIER=tripjack with a live key — these defaults are
+    #: never dialled in "mock" mode (cab_supplier_service._MockClient takes
+    #: over instead, with no network call at all).
+    tripjack_cab_uat_base_url: str = "https://apitest-cabs.tripjack.com"
+    tripjack_cab_prod_base_url: str = "https://tripjack.com"
+    tripjack_cab_timeout_seconds: float = 30.0
+    #: A clean, retryable refusal (5xx, or anything unrecognised) is retried up
+    #: to this many times before tripjack_cab_booking_lifecycle gives up and
+    #: marks the booking failed_permanent.
+    tripjack_cab_max_retry_attempts: int = 5
+    #: Identify OUR agency to TripJack on confirm_vendor_booking — never the
+    #: customer's own contact details, which travel separately as `passenger`.
+    tripjack_agent_email: str | None = None
+    tripjack_agent_phone: str | None = None
+    #: int | str, not just str: every downstream call site that takes an agent
+    #: id (cab_supplier_service.confirm_vendor_booking, tripjack_cab_certification's
+    #: own config, the Booking API payload builder in integrations/tripjack_cab/schemas.py)
+    #: already types it ``int | str`` — TripJack's own doc gives a numeric-looking
+    #: example ("617306") but the API itself has not been independently confirmed
+    #: to require one type over the other, so this stays as permissive as the
+    #: rest of the integration.
+    tripjack_agent_id: int | str | None = None
+    #: The ``paymentStatus`` value on TripJack's Get Booking Details response that
+    #: means "the wallet debit actually succeeded". Left unset on purpose: the
+    #: doc's only example shows "PENDING", never a success value, so nothing may
+    #: be auto-confirmed as paid until a real UAT response establishes it. While
+    #: this is None, every TripJack payment stops at payment_awaiting_manual_verification.
+    tripjack_cab_payment_confirmation_value: str | None = None
+    #: TripJack's own wallet/ledger user id for the Payment API call — distinct
+    #: from the customer's HDFC payment, which never touches this module.
+    tripjack_pay_user_id: str | None = None
+
     # ------------------------------------------------- GOOGLE SIGN-IN -------
     # "Continue with Google" for the customer portal, an ADDITIONAL method
     # beside OTP — never a replacement. The frontend uses Google Identity
@@ -808,13 +853,15 @@ class Settings(BaseSettings):
             for var, value in (
                 ("FLIGHT_SUPPLIER", (self.flight_supplier or "").strip().lower()),
                 ("HOTEL_SUPPLIER", (self.hotel_supplier or "").strip().lower()),
+                ("CAB_SUPPLIER", (self.cab_supplier or "").strip().lower()),
             ):
                 if value == "mock":
                     raise ValueError(
                         f"{var}=mock is not permitted when DEPLOYED=true. The mock "
                         "supplier is credential-free and for local/CI only. Set "
                         f"{var} to a real provider (flights: demo/tbo; "
-                        "hotels: catalogue/tbo) or unset it to use the default."
+                        "hotels: catalogue/tbo; cabs: fleet/tripjack) or unset it "
+                        "to use the default."
                     )
         return self
 

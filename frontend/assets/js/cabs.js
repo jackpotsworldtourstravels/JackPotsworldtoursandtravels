@@ -541,6 +541,10 @@
 
   /* ========================================================== 2. RESULTS */
   const resultState = { cats: [], seats: 0, ac: 'any', maxPrice: 0, sort: 'price_asc', open: null, _key: '' };
+  /* TripJack has no has_ac/rating data (see mapper.py's quote_card), so this
+     carries no `ac` field and `paintTjResults` offers no AC filter or rating
+     sort — nothing here is guessed to fill the gap. */
+  const tjResultState = { cats: [], seats: 0, maxPrice: 0, sort: 'price_asc', open: null, _key: '' };
   function tripLine(c) {
     const La = loc(c.pickup), Lb = loc(c.drop);
     const pkg = pkgBy(c.rentalPkg);
@@ -683,7 +687,13 @@
     const row = (k, v, cls) => '<div class="cb-kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b></div>';
     const n = v => Number(v) || 0;
     const kmLabel = (f.rental_package_code ? 'Package km' : 'Distance') + (f.billable_km != null ? ' (' + esc(f.billable_km) + ' km' + (f.per_km != null ? ' × ₹' + esc(f.per_km) : '') + ')' : '');
-    let h = row('Base fare', inr(f.base_fare)) + row(kmLabel, inr(f.km_charge));
+    /* A TripJack-sourced booking has no per-km split at all -- the vendor
+       gives one flat price, folded whole into base_fare (see mapper.py's
+       booking_snapshot), so km_charge is always exactly 0 for it. Showing
+       "Distance ... ₹0" there reads as a priced line that is wrong, not an
+       honestly-absent one, so it is left out rather than shown as free. */
+    let h = row('Base fare', inr(f.base_fare));
+    if (n(f.km_charge)) h += row(kmLabel, inr(f.km_charge));
     if (n(f.driver_allowance)) h += row('Driver allowance' + (f.days > 1 ? ' (' + esc(f.days) + ' days)' : ''), inr(f.driver_allowance));
     if (n(f.night_charge)) h += row('Night charges', inr(f.night_charge));
     if (n(f.toll_charge)) h += row('Tolls &amp; state tax (est.)', inr(f.toll_charge));
@@ -835,6 +845,419 @@
         if (Math.round(b.fare.total) !== Math.round(fare.total)) {
           toast('The fare was updated to ' + inr(b.fare.total) + ' when your booking was written. That is the amount to pay.');
         }
+        try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* off */ }
+        go('pay/' + encodeURIComponent(b.booking_ref));
+      } catch (e) {
+        if (e && e.status === 401) { openSignIn(); }
+        err.textContent = errText(e, 'We could not create your booking. Please check the details and try again.');
+        err.hidden = false;
+        btn.disabled = false; btn.textContent = 'Book and continue to payment';
+        busy = false;
+      }
+    });
+  }
+
+  /* ==================================================== 2b/3b. TRIPJACK
+     The second cab supplier (see cab_supplier_service.py). A customer only
+     ever reaches this with p=tripjack in the query -- the homepage's own
+     autocomplete panel (booking-card.js, cabsPanel) builds that query AFTER
+     it validated the trip and confirmed the customer is signed in, so this
+     never shows its own sign-in gate on the happy path. The fare, the
+     vehicle groups and every id below are whatever TripJack's own /quotes
+     call returned moments ago -- nothing here is computed locally, and
+     these cards are never merged with the fleet's own cb-cab cards. */
+  function tjCritFromQuery(q) {
+    return {
+      journeyType: q.get('jt') || 'outstation', tripType: q.get('tt') || 'oneway',
+      fromId: q.get('fid') || '', fromLabel: q.get('flab') || '',
+      toId: q.get('tid') || '', toLabel: q.get('tlab') || '',
+      pickupAt: q.get('at') || '', returnAt: q.get('ret') || '',
+      passengers: Math.max(1, Math.min(10, +q.get('pax') || 1)),
+    };
+  }
+  function tjCritToQuery(c) {
+    const o = { p: 'tripjack', jt: c.journeyType, tt: c.tripType, fid: c.fromId, flab: c.fromLabel,
+      tid: c.toId, tlab: c.toLabel, at: c.pickupAt, pax: c.passengers };
+    if (c.tripType === 'roundtrip') o.ret = c.returnAt;
+    return o;
+  }
+  function tjValidate(c) {
+    const errs = [];
+    if (!c.fromId) errs.push('Choose a pickup location from the list.');
+    if (!c.toId) errs.push('Choose a drop location from the list.');
+    const at = parseT(c.pickupAt);
+    if (!at) errs.push('Choose a pickup date and time.');
+    else if (at.getTime() < Date.now() + 120 * 60000) errs.push('Pickup must be at least 2 hours from now.');
+    if (c.tripType === 'roundtrip') {
+      const ret = parseT(c.returnAt);
+      if (!ret) errs.push('Choose a return date and time.');
+      else if (at && ret.getTime() < at.getTime() + 30 * 60000) errs.push('Return must be at least 30 minutes after pickup.');
+    }
+    if (!(c.passengers >= 1 && c.passengers <= 10)) errs.push('Passengers must be between 1 and 10.');
+    return errs;
+  }
+  function tjQuoteBody(c) {
+    return {
+      origin: { place_id: c.fromId, display_address: c.fromLabel },
+      destination: { place_id: c.toId, display_address: c.toLabel },
+      trip_type: c.tripType, journey_type: c.journeyType,
+      pickup_at: c.pickupAt, return_at: c.tripType === 'roundtrip' ? c.returnAt : null,
+      passengers: c.passengers,
+    };
+  }
+  const TJ_TRIP_TYPES = [{ code: 'oneway', label: 'One way' }, { code: 'roundtrip', label: 'Round trip' }];
+  /* Same "Modify search" collapsible-form pattern as the fleet's own
+     searchForm()/bindSearch(), but scoped to what TripJack booking creation
+     actually supports: outstation only, one way or round trip (see
+     create_tripjack_booking's refusal of airport_transfer/local) -- so there
+     is no trip-type tab for Airport transfer or Hourly rental here, not an
+     oversight. Locations use TripJack's own async place search (the same
+     /cabs/tripjack/locations call the homepage panel uses), never the
+     fleet's static location catalogue. */
+  function tjSearchForm(c, opts) {
+    const o = opts || {};
+    const date = c.pickupAt ? c.pickupAt.slice(0, 10) : '';
+    const time = c.pickupAt ? c.pickupAt.slice(11, 16) : '09:00';
+    const retDate = c.returnAt ? c.returnAt.slice(0, 10) : '';
+    const retTime = c.returnAt ? c.returnAt.slice(11, 16) : '09:00';
+    const locField = (name, label, icon, id, value, placeholder) =>
+      '<div class="mkt-field cb-ac" data-tj-ac="' + name + '">'
+      + '<span id="cbTj-' + name + '-l">' + esc(label) + '</span>'
+      + '<div class="cb-inp">' + ic[icon] + '<input type="text" id="cbTj-' + name + '" role="combobox" aria-autocomplete="list" aria-expanded="false"'
+      + ' aria-controls="cbTj-' + name + '-list" aria-labelledby="cbTj-' + name + '-l" placeholder="' + esc(placeholder) + '"'
+      + ' value="' + esc(value) + '" data-id="' + esc(id) + '" data-label="' + esc(value) + '" autocomplete="off"></div>'
+      + '<ul class="cb-ac-list" id="cbTj-' + name + '-list" role="listbox" hidden></ul></div>';
+    const maxPax = 10;
+    let fields = locField('from', 'Pickup location', 'pin', c.fromId, c.fromLabel, 'City, area or airport')
+      + locField('to', 'Drop location', 'flag', c.toId, c.toLabel, 'City, area or airport')
+      + '<label class="mkt-field"><span>Pickup date</span><input type="date" id="cbTj-date" min="' + todayStr() + '" value="' + esc(date) + '"></label>'
+      + '<label class="mkt-field"><span>Pickup time</span><input type="time" id="cbTj-time" step="900" value="' + esc(time) + '"></label>';
+    if (c.tripType === 'roundtrip') {
+      fields += '<label class="mkt-field"><span>Return date</span><input type="date" id="cbTj-retdate" min="' + esc(date || todayStr()) + '" value="' + esc(retDate) + '"></label>'
+        + '<label class="mkt-field"><span>Return time</span><input type="time" id="cbTj-rettime" step="900" value="' + esc(retTime) + '"></label>';
+    }
+    fields += '<label class="mkt-field"><span>Passengers</span><div class="cb-inp">' + ic.seat + '<select id="cbTj-pax">'
+      + Array.from({ length: maxPax }, (_, i) => i + 1).map(n => '<option value="' + n + '"' + (n === +c.passengers ? ' selected' : '') + '>' + n + (n === 1 ? ' passenger' : ' passengers') + '</option>').join('') + '</select></div></label>';
+    return '<form class="mkt-search-card cb-search' + (o.compact ? ' cb-search--compact' : '') + '" id="cbTjSearch" novalidate autocomplete="off">'
+      + '<div class="cb-trips" role="tablist" aria-label="Trip type">'
+      + TJ_TRIP_TYPES.map(tt => '<button type="button" role="tab" aria-selected="' + (tt.code === c.tripType) + '" class="cb-trip' + (tt.code === c.tripType ? ' is-on' : '') + '" data-tj-trip="' + esc(tt.code) + '">' + esc(tt.label) + '</button>').join('')
+      + '</div>'
+      + '<div class="cb-grid cb-grid--' + esc(c.tripType) + '">' + fields
+      + '<button class="mkt-search-btn cb-go" type="submit">' + (o.compact ? 'Update search' : 'Search cabs') + '</button></div>'
+      + '<p class="cb-err" id="cbTjErr" role="alert" hidden></p>'
+      + '</form>';
+  }
+  /* The fleet's bindAutocomplete() matches a static, already-loaded location
+     list; TripJack has no such list, so every keystroke asks the server --
+     same debounced call the homepage panel makes, not a new design. */
+  function tjBindAutocomplete(wrap) {
+    const input = wrap.querySelector('input'), list = wrap.querySelector('.cb-ac-list');
+    let items = [], at = -1, timer = null;
+    const close = () => { list.hidden = true; input.setAttribute('aria-expanded', 'false'); at = -1; };
+    const paint = () => {
+      if (!items.length) { list.innerHTML = '<li class="cb-ac-empty">No matching place. Try a city, landmark or airport.</li>'; }
+      else list.innerHTML = items.map((p, i) => '<li role="option" id="' + input.id + '-o' + i + '" class="cb-ac-opt' + (i === at ? ' is-on' : '') + '" data-i="' + i + '" aria-selected="' + (i === at) + '"><span><b>' + esc(p.label) + '</b></span></li>').join('');
+      list.hidden = false; input.setAttribute('aria-expanded', 'true');
+    };
+    const search = q => {
+      if (timer) clearTimeout(timer);
+      if (!q || q.trim().length < 2) { items = []; close(); return; }
+      timer = setTimeout(() => {
+        A.tripjackLocations(q.trim()).then(res => { items = Array.isArray(res) ? res : []; at = -1; paint(); })
+          .catch(() => { items = []; close(); });
+      }, 250);
+    };
+    const pick = i => {
+      const p = items[i]; if (!p) return;
+      input.value = p.label; input.dataset.id = p.place_id || ''; input.dataset.label = p.label;
+      close(); input.dispatchEvent(new Event('change'));
+    };
+    input.addEventListener('focus', () => { if (input.value) search(input.value); });
+    input.addEventListener('input', () => { input.dataset.id = ''; input.dataset.label = ''; at = -1; search(input.value); });
+    input.addEventListener('keydown', e => {
+      if (list.hidden && e.key === 'ArrowDown') { search(input.value); return; }
+      if (e.key === 'ArrowDown') { at = Math.min(items.length - 1, at + 1); paint(); e.preventDefault(); }
+      else if (e.key === 'ArrowUp') { at = Math.max(0, at - 1); paint(); e.preventDefault(); }
+      else if (e.key === 'Enter' && !list.hidden && items.length) { pick(at < 0 ? 0 : at); e.preventDefault(); }
+      else if (e.key === 'Escape') close();
+    });
+    list.addEventListener('mousedown', e => { const li = e.target.closest('.cb-ac-opt'); if (li) { e.preventDefault(); pick(+li.dataset.i); } });
+    input.addEventListener('blur', () => setTimeout(close, 120));
+  }
+  function tjReadForm(form, prev) {
+    const c = Object.assign({}, prev);
+    const idOf = name => { const el = form.querySelector('#cbTj-' + name); return el ? (el.dataset.id || '') : ''; };
+    const labelOf = name => { const el = form.querySelector('#cbTj-' + name); return el ? el.value : ''; };
+    c.fromId = idOf('from'); c.fromLabel = labelOf('from');
+    c.toId = idOf('to'); c.toLabel = labelOf('to');
+    const d = form.querySelector('#cbTj-date').value, tm = form.querySelector('#cbTj-time').value || '09:00';
+    c.pickupAt = d ? d + 'T' + tm : '';
+    if (c.tripType === 'roundtrip') {
+      const rd = form.querySelector('#cbTj-retdate').value, rt = form.querySelector('#cbTj-rettime').value || '09:00';
+      c.returnAt = rd ? rd + 'T' + rt : '';
+    } else { c.returnAt = ''; }
+    c.passengers = +form.querySelector('#cbTj-pax').value;
+    return c;
+  }
+  function tjBindSearch(c, onSubmit) {
+    const form = $('#cbTjSearch');
+    let crit = Object.assign({}, c);
+    const rerender = () => { form.outerHTML = tjSearchForm(crit, { compact: form.classList.contains('cb-search--compact') }); tjBindSearch(crit, onSubmit); };
+    form.querySelectorAll('[data-tj-trip]').forEach(b => b.addEventListener('click', () => {
+      crit = tjReadForm(form, crit);
+      crit.tripType = b.dataset.tjTrip;
+      rerender();
+    }));
+    form.querySelectorAll('[data-tj-ac]').forEach(tjBindAutocomplete);
+    form.addEventListener('submit', e => {
+      e.preventDefault();
+      const next = tjReadForm(form, crit);
+      const errs = tjValidate(next);
+      const err = form.querySelector('#cbTjErr');
+      if (errs.length) { err.textContent = errs[0]; err.hidden = false; return; }
+      err.hidden = true;
+      onSubmit(next);
+    });
+  }
+  function tjFindQuote(res, vid, qid, cid) {
+    return (res.results || []).find(x => String(x.quote_key.vendor_id) === String(vid)
+      && x.quote_key.quotation_id === qid && x.quote_key.quote_child_id === cid);
+  }
+  function tjHeadline(c) { return esc(c.fromLabel) + ' <i class="cb-dash"></i> ' + esc(c.toLabel); }
+  /* TripJack's own fare shape (subtotal/gst/discount/total -- see mapper.py
+     quote_card) has no per-km or allowance breakdown to show; fareRows()
+     above is the fleet's shape and does not apply here. */
+  function tjFareRows(f) {
+    const row = (k, v, cls) => '<div class="cb-kv' + (cls ? ' ' + cls : '') + '"><span>' + k + '</span><b>' + v + '</b></div>';
+    let h = row('Fare', inr(f.subtotal)) + row('GST (' + esc(f.gst_pct) + '%)', inr(f.gst));
+    if (Number(f.discount)) h += row('Discount', '− ' + inr(f.discount), 'cb-kv--save');
+    h += row('Total payable', inr(f.total), 'cb-kv--total');
+    return h;
+  }
+
+  function viewTjResults(q) {
+    const c = tjCritFromQuery(q);
+    const errs = tjValidate(c);
+    const backHref = '/';
+    if (errs.length) {
+      page(hero('Search', 'Let’s fix your search', '', true),
+        '<p class="cb-err">' + errs.map(esc).join('<br>') + '</p><p><a class="cb-btn" href="' + backHref + '">Back to search</a></p>');
+      return;
+    }
+    const headline = tjHeadline(c).replace(/<i class="cb-dash"><\/i>/, '→').replace(/<[^>]+>/g, '');
+    page(hero('TripJack cabs', headline, '', true), steps(1) + loadingCard('Finding cab plans…'));
+    const seq = ++searchSeq;
+    A.tripjackQuotes(tjQuoteBody(c)).then(res => {
+      if (seq !== searchSeq) return;
+      paintTjResults(q, c, res);
+    }).catch(err => {
+      if (seq !== searchSeq) return;
+      page(hero('TripJack cabs', headline, '', true), steps(1)
+        + errorCard(errText(err, 'We could not get cab plans for this trip.'), '<a class="cb-btn" href="' + backHref + '">Back to search</a>'));
+    });
+  }
+
+  /* TripJack's own cancellation_policy is a list of {minHours,
+     refundPercentage, description} (see mapper.py) — a different shape from
+     the fleet's single policy() object, so it gets its own, plain rendering. */
+  function tjPolicyLines(rules) {
+    return (rules || []).map(r => r.description || (
+      'Free up to ' + (r.minHours != null ? r.minHours : '?') + ' hours before pickup, '
+      + (r.refundPercentage != null ? r.refundPercentage : '?') + '% refund.'
+    )).join(' ');
+  }
+
+  /* Same card chrome as the fleet's cabCard() (image, category badge, specs,
+     inclusions, fare, Select/View details) — a "TripJack" tag replaces the
+     AC/fuel/rating badges the vendor's data does not carry (see mapper.py's
+     quote_card: no has_ac, fuel or rating field exists to show honestly). */
+  function tjCard(x, trip) {
+    const f = x.fare, open = tjResultState.open === x.code;
+    const catLbl = x.category ? x.category.charAt(0).toUpperCase() + x.category.slice(1) : '';
+    return '<article class="cb-cab' + (open ? ' is-open' : '') + '" data-card="' + esc(x.code) + '">'
+      + '<div class="cb-cab-main"><div class="cb-cab-img">' + carSvg(x.category, x.name)
+      + '<span class="cb-cat cb-cat--' + esc(x.category) + '">' + esc(catLbl) + '</span></div>'
+      + '<div class="cb-cab-info"><h3>' + esc(x.name) + ' <small class="cb-tj-tag">TripJack</small></h3>'
+      + '<div class="cb-specs"><span>' + ic.seat + esc(x.seats) + ' seats</span><span>' + ic.bag + esc(x.luggage) + ' bag' + (x.luggage > 1 ? 's' : '') + '</span></div>'
+      + '<ul class="cb-incl">' + (x.inclusions || []).slice(0, 3).map(t => '<li>' + ic.check + esc(t) + '</li>').join('') + '</ul></div>'
+      + '<div class="cb-cab-price">' + (trip && trip.distance_km ? '<small>' + esc(trip.distance_km) + ' km · ' + fmtDuration(trip.duration_min) + '</small>' : '')
+      + '<b>' + inr(f.total) + '</b><small>incl. GST, vendor-priced</small>'
+      + '<button type="button" class="mkt-search-btn cb-select" data-tj-select data-vid="' + esc(x.quote_key.vendor_id) + '" data-qid="' + esc(x.quote_key.quotation_id) + '" data-cid="' + esc(x.quote_key.quote_child_id) + '">Select cab</button>'
+      + '<button type="button" class="cb-link" data-details="' + esc(x.code) + '" aria-expanded="' + open + '" aria-controls="cbd-' + esc(x.code) + '">' + (open ? 'Hide details' : 'View details') + '</button></div></div>'
+      + (open ? '<div class="cb-details" id="cbd-' + esc(x.code) + '" tabindex="-1"><div><h4>Fare breakup</h4>' + tjFareRows(f) + '</div>'
+        + '<div><h4>Included</h4><ul class="cb-li">' + (x.inclusions || []).map(t => '<li class="ok">' + ic.check + esc(t) + '</li>').join('') + '</ul></div>'
+        + '<div><h4>Not included</h4><ul class="cb-li">' + (x.exclusions || []).map(t => '<li class="no">' + ic.x + esc(t) + '</li>').join('') + '</ul>'
+        + '<h4>Cancellation</h4><p class="cb-mini">' + esc(tjPolicyLines(x.cancellation_policy)) + '</p></div></div>' : '')
+      + '</article>';
+  }
+
+  function paintTjResults(q, c, res) {
+    const all = res.results || [];
+    const trip = res.trip || {};
+    const headline = tjHeadline(c).replace(/<i class="cb-dash"><\/i>/, '→').replace(/<[^>]+>/g, '');
+    if (!all.length) {
+      page(hero('TripJack cabs', headline, '', true), steps(1) + '<div id="cbTjModifyBox">' + tjSearchForm(c, { compact: true }) + '</div>'
+        + '<div class="cb-empty"><b>No TripJack cab plans are available for this trip.</b><p>Try another time or route.</p><p><a class="cb-btn" href="/">Back to search</a></p></div>');
+      tjBindSearch(c, next => go('results', tjCritToQuery(next)));
+      return;
+    }
+    const prices = all.map(x => x.fare.total);
+    const lo = Math.min.apply(null, prices), hi = Math.max.apply(null, prices);
+    if (!tjResultState.maxPrice || tjResultState.maxPrice < lo || tjResultState._key !== location.hash) { tjResultState.maxPrice = hi; tjResultState._key = location.hash; }
+    /* The category vocabulary comes from what TripJack actually returned,
+       never a fixed list — a vendor's own categories do not have to match
+       the fleet's CATEGORIES (see mapper.py: whatever vehicleCategoryId
+       TripJack sends, lower-cased, unchanged). */
+    const cats = Array.from(new Set(all.map(x => x.category).filter(Boolean))).sort();
+    const meta = [esc(fmtDate(c.pickupAt)) + ', ' + esc(fmtTime(c.pickupAt)), esc(c.passengers) + (c.passengers === 1 ? ' passenger' : ' passengers')];
+    page(hero('TripJack cabs', headline, '', true),
+      steps(1)
+      + '<div class="cb-modbar"><div class="cb-modbar-trip"><b>' + tjHeadline(c) + '</b><small>' + meta.join(' · ') + '</small></div>'
+      + '<button type="button" class="cb-btn cb-btn--line" id="cbTjModify" aria-expanded="false">Modify search</button></div>'
+      + '<div id="cbTjModifyBox" hidden>' + tjSearchForm(c, { compact: true }) + '</div>'
+      + '<div class="cb-res">'
+      + '<aside class="cb-filters" aria-label="Filters"><div class="cb-fh"><h2>Filters</h2><button type="button" class="cb-link" id="cbTjClear">Clear all</button></div>'
+      + (cats.length > 1 ? '<fieldset class="cb-fg"><legend>Cab category</legend>' + cats.map(cat => {
+          const n = all.filter(x => x.category === cat).length;
+          const lbl = cat.charAt(0).toUpperCase() + cat.slice(1);
+          return '<label class="cb-fo"><input type="checkbox" value="' + esc(cat) + '" data-tf="cat"' + (tjResultState.cats.indexOf(cat) !== -1 ? ' checked' : '') + '><span>' + esc(lbl) + '</span><em>' + n + '</em></label>';
+        }).join('') + '</fieldset>' : '')
+      + '<fieldset class="cb-fg"><legend>Seating capacity</legend>' + [[0, 'Any'], [4, '4 seats or more'], [6, '6 seats or more'], [7, '7 seats']].map(s =>
+        '<label class="cb-fo"><input type="radio" name="cbTjSeats" value="' + s[0] + '" data-tf="seats"' + (tjResultState.seats === s[0] ? ' checked' : '') + '><span>' + s[1] + '</span></label>').join('') + '</fieldset>'
+      + '<fieldset class="cb-fg"><legend>Maximum fare</legend><input type="range" id="cbTjPrice" min="' + lo + '" max="' + hi + '" step="10" value="' + tjResultState.maxPrice + '" aria-label="Maximum fare">'
+      + '<div class="cb-range"><span>' + inr(lo) + '</span><b id="cbTjPriceVal">' + inr(tjResultState.maxPrice) + '</b></div></fieldset>'
+      + '</aside>'
+      + '<section class="cb-list" aria-label="Available TripJack cab plans">'
+      + (trip.distance_km ? '<div class="cb-tripstrip"><span>' + ic.road + ' <b>' + esc(trip.distance_km) + ' km</b> estimated</span>'
+        + '<span>' + ic.clock + ' <b>' + fmtDuration(trip.duration_min) + '</b> approx. drive</span>'
+        + '<span class="cb-tripstrip-note">Fares are vendor-priced through TripJack and include GST.</span></div>' : '')
+      + '<div class="cb-sortbar"><span id="cbTjCount" aria-live="polite"></span><label>Sort by <select id="cbTjSort">'
+      + [['price_asc', 'Price: low to high'], ['price_desc', 'Price: high to low'], ['seats_desc', 'Seats: most first']].map(o => '<option value="' + o[0] + '"' + (tjResultState.sort === o[0] ? ' selected' : '') + '>' + o[1] + '</option>').join('')
+      + '</select></label><button type="button" class="cb-btn cb-btn--line cb-filter-toggle" id="cbTjFilterToggle">Filters</button></div>'
+      + '<div id="cbTjCards"></div></section></div>');
+
+    const paintCards = () => {
+      let list = all.filter(x => (!tjResultState.cats.length || tjResultState.cats.indexOf(x.category) !== -1)
+        && x.seats >= tjResultState.seats && x.fare.total <= tjResultState.maxPrice);
+      const sorters = { price_asc: (a, b) => a.fare.total - b.fare.total, price_desc: (a, b) => b.fare.total - a.fare.total,
+        seats_desc: (a, b) => b.seats - a.seats || a.fare.total - b.fare.total };
+      list = list.slice().sort(sorters[tjResultState.sort]);
+      $('#cbTjCount').textContent = list.length + ' of ' + all.length + ' cabs';
+      $('#cbTjCards').innerHTML = list.length ? list.map(x => tjCard(x, trip)).join('')
+        : '<div class="cb-empty"><b>No cabs match these filters.</b><p>Try another category, fewer seats or a higher maximum fare.</p><button type="button" class="cb-btn" id="cbTjClear2">Clear filters</button></div>';
+      const cl2 = $('#cbTjClear2'); if (cl2) cl2.addEventListener('click', clearAll);
+      $$('[data-details]').forEach(b => b.addEventListener('click', () => {
+        tjResultState.open = tjResultState.open === b.dataset.details ? null : b.dataset.details;
+        paintCards();
+        const card = $('[data-card="' + b.dataset.details + '"]'); if (card && tjResultState.open) card.querySelector('.cb-details').focus();
+      }));
+      $$('[data-tj-select]').forEach(b => b.addEventListener('click', () => go('review', Object.assign(tjCritToQuery(c),
+        { vid: b.dataset.vid, qid: b.dataset.qid, cid: b.dataset.cid }))));
+    };
+    const clearAll = () => { tjResultState.cats = []; tjResultState.seats = 0; tjResultState.maxPrice = hi; paintTjResults(q, c, res); };
+    $$('[data-tf]').forEach(inp => inp.addEventListener('change', () => {
+      if (inp.dataset.tf === 'cat') tjResultState.cats = $$('[data-tf="cat"]').filter(x => x.checked).map(x => x.value);
+      if (inp.dataset.tf === 'seats') tjResultState.seats = +inp.value;
+      paintCards();
+    }));
+    $('#cbTjPrice').addEventListener('input', e => { tjResultState.maxPrice = +e.target.value; $('#cbTjPriceVal').textContent = inr(tjResultState.maxPrice); paintCards(); });
+    $('#cbTjSort').addEventListener('change', e => { tjResultState.sort = e.target.value; paintCards(); });
+    $('#cbTjClear').addEventListener('click', clearAll);
+    $('#cbTjFilterToggle').addEventListener('click', () => $('.cb-filters').classList.toggle('is-open'));
+    $('#cbTjModify').addEventListener('click', e => { const box = $('#cbTjModifyBox'); box.hidden = !box.hidden; e.currentTarget.setAttribute('aria-expanded', String(!box.hidden)); });
+    tjBindSearch(c, next => go('results', tjCritToQuery(next)));
+    paintCards();
+  }
+
+  function viewTjReview(q) {
+    const c = tjCritFromQuery(q);
+    const vid = q.get('vid'), qid = q.get('qid'), cid = q.get('cid');
+    const errs = tjValidate(c);
+    if (!vid || !qid || !cid || errs.length) { go('results', tjCritToQuery(c)); return; }
+    page(hero('Review booking', 'Review and <em>confirm your cab</em>', '', true), steps(2) + loadingCard('Getting your fare…'));
+    A.tripjackQuotes(tjQuoteBody(c)).then(res => {
+      const quote = tjFindQuote(res, vid, qid, cid);
+      if (!quote) {
+        page(hero('Review booking', 'Review and <em>confirm your cab</em>', '', true), steps(2)
+          + errorCard('That cab plan is no longer available at the quoted price. Please search again.',
+            '<a class="cb-btn" href="#/results?' + new URLSearchParams(tjCritToQuery(c)) + '">Back to cab plans</a>'));
+        return;
+      }
+      paintTjReview(q, c, vid, qid, cid, quote);
+    }).catch(err => {
+      page(hero('Review booking', 'Review and <em>confirm your cab</em>', '', true), steps(2)
+        + errorCard(errText(err, 'This cab could not be priced for your trip.'), '<a class="cb-btn" href="#/results?' + new URLSearchParams(tjCritToQuery(c)) + '">Back to cab plans</a>'));
+    });
+  }
+
+  function paintTjReview(q, c, vid, qid, cid, quote) {
+    const draft = readDraft();
+    const mine = draft.key === location.hash;
+    const prof = (typeof getCustomerAuth === 'function' && getCustomerAuth()) || {};
+    const cust = (mine && draft.customer) || { name: prof.name || '', phone: '', email: prof.email || '' };
+    const f = quote.fare;
+    page(hero('Review booking', 'Review and <em>confirm your cab</em>', '', true),
+      steps(2)
+      + '<div class="cb-review"><div class="cb-review-main">'
+      + '<section class="cb-card"><div class="cb-card-h"><h2>Trip summary</h2><a class="cb-link" href="#/results?' + new URLSearchParams(tjCritToQuery(c)) + '">Change cab</a></div>'
+      + '<div class="cb-card-b"><div class="cb-trip-sum"><div><small>Pickup</small><b>' + esc(c.fromLabel) + '</b></div>'
+      + '<div class="cb-trip-mid"><span>TripJack</span><i></i><span>' + esc(fmtDate(c.pickupAt)) + ' · ' + esc(fmtTime(c.pickupAt)) + '</span></div>'
+      + '<div><small>Drop</small><b>' + esc(c.toLabel) + '</b>' + (c.tripType === 'roundtrip' ? '<span class="cb-when">Return ' + esc(fmtDate(c.returnAt)) + '</span>' : '') + '</div></div>'
+      + '<div class="cb-sel-cab">' + carSvg(quote.category, quote.name) + '<div><b>' + esc(quote.name) + '</b>'
+      + '<div class="cb-specs"><span>' + ic.seat + esc(quote.seats) + ' seats</span><span>' + ic.bag + esc(quote.luggage) + ' bags</span><span>' + ic.seat + esc(c.passengers) + ' travelling</span></div></div></div>'
+      + '<p class="cb-note cb-note--info">' + ic.info + ' Vendor-priced through TripJack. Driver and vehicle details are shared before your pickup.</p></div></section>'
+      + '<section class="cb-card"><div class="cb-card-h"><h2>Inclusions &amp; exclusions</h2></div><div class="cb-card-b cb-two">'
+      + '<ul class="cb-li">' + (quote.inclusions || []).map(t => '<li class="ok">' + ic.check + esc(t) + '</li>').join('') + '</ul>'
+      + '<ul class="cb-li">' + (quote.exclusions || []).map(t => '<li class="no">' + ic.x + esc(t) + '</li>').join('') + '</ul></div></section>'
+      + '<form class="cb-card" id="cbPax" novalidate><div class="cb-card-h"><h2>Passenger &amp; contact details</h2></div><div class="cb-card-b">'
+      + '<div class="cb-form-grid">'
+      + '<label class="mkt-field"><span>Lead passenger name *</span><input id="pxName" autocomplete="name" maxlength="120" value="' + esc(cust.name) + '" required></label>'
+      + '<label class="mkt-field"><span>Mobile number *</span><input id="pxPhone" type="tel" inputmode="tel" autocomplete="tel" placeholder="10-digit mobile" value="' + esc(cust.phone) + '" required></label>'
+      + '<label class="mkt-field"><span>Email *</span><input id="pxEmail" type="email" autocomplete="email" maxlength="255" value="' + esc(cust.email) + '" required></label>'
+      + '<label class="mkt-field cb-wide"><span>Exact pickup address *</span><input id="pxAddr" maxlength="400" placeholder="House / building, street, landmark" value="' + esc(mine ? draft.pickupAddress || '' : '') + '" required></label>'
+      + '<label class="mkt-field cb-wide"><span>Special requests (optional)</span><textarea id="pxNotes" rows="2" maxlength="1000">' + esc(mine ? draft.notes || '' : '') + '</textarea></label>'
+      + '</div><p class="cb-err" id="pxErr" role="alert" hidden></p></div></form>'
+      + '</div>'
+      + '<aside class="cb-review-side"><section class="cb-card cb-sticky"><div class="cb-card-h"><h2>Fare summary</h2></div><div class="cb-card-b">'
+      + '<div id="cbFare">' + tjFareRows(f) + '</div>'
+      + '<p class="cb-err" id="cbBookErr" role="alert" hidden></p>'
+      + '<button type="button" class="mkt-search-btn cb-pay-go" id="cbProceed">' + (signedIn() ? 'Book and continue to payment' : 'Sign in to book') + '</button>'
+      + '<p class="cb-mini cb-center">' + ic.shield + ' You pay on the next step through our secure checkout.</p>'
+      + '</div></section></aside></div>');
+
+    let busy = false;
+    const persist = () => saveDraft(Object.assign(readDraft(), { key: location.hash,
+      customer: { name: $('#pxName').value.trim(), phone: $('#pxPhone').value.trim(), email: $('#pxEmail').value.trim() },
+      pickupAddress: $('#pxAddr').value.trim(), notes: $('#pxNotes').value.trim() }));
+    $$('#cbPax input, #cbPax textarea').forEach(i => { i.addEventListener('change', persist); i.addEventListener('input', () => { $('#pxErr').hidden = true; }); });
+
+    $('#cbProceed').addEventListener('click', async () => {
+      if (busy) return;
+      if (!signedIn()) { persist(); openSignIn(); return; }
+      const name = $('#pxName').value.trim(), phone = $('#pxPhone').value.replace(/[\s-]/g, ''), email = $('#pxEmail').value.trim(), addr = $('#pxAddr').value.trim();
+      const errs2 = [];
+      if (name.length < 2) errs2.push('Enter the lead passenger’s name.');
+      if (!/^(\+?91)?[6-9]\d{9}$/.test(phone)) errs2.push('Enter a valid 10-digit Indian mobile number.');
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(email)) errs2.push('Enter a valid email address.');
+      if (addr.length < 5) errs2.push('Enter the exact pickup address.');
+      const box = $('#pxErr');
+      if (errs2.length) { box.innerHTML = errs2.map(esc).join('<br>'); box.hidden = false; box.scrollIntoView({ block: 'center', behavior: 'smooth' }); return; }
+      box.hidden = true;
+      persist();
+      const payload = Object.assign(tjQuoteBody(c), {
+        vendor_id: +vid, quotation_id: qid, quote_child_id: cid,
+        contact_name: name, contact_phone: '+91' + phone.slice(-10), contact_email: email,
+        pickup_address: addr, drop_address: null, notes: $('#pxNotes').value.trim() || null,
+      });
+      const sig = JSON.stringify(payload);
+      const d = readDraft();
+      const key = d.idemSig === sig && d.idem ? d.idem : newKey();
+      saveDraft(Object.assign(d, { idem: key, idemSig: sig }));
+      busy = true;
+      const btn = $('#cbProceed'), err = $('#cbBookErr');
+      btn.disabled = true; btn.textContent = 'Booking your cab…'; err.hidden = true;
+      try {
+        const b = await A.createTripjackCabBooking(Object.assign({ idempotency_key: key }, payload));
         try { sessionStorage.removeItem(DRAFT_KEY); } catch (e) { /* off */ }
         go('pay/' + encodeURIComponent(b.booking_ref));
       } catch (e) {
@@ -1107,7 +1530,14 @@
     const run = () => {
       if (seq !== renderSeq) return;
       try {
-        if (v === 'results') viewResults(q);
+        /* A TripJack-sourced search carries p=tripjack (see tjCritToQuery) --
+           set only by the homepage's own autocomplete panel, which already
+           gated this on sign-in before ever linking here. Everything else
+           (payment, done, bookings) is supplier-agnostic: a TripJack booking
+           is a row in the same table the fleet path writes. */
+        if (v === 'results' && q.get('p') === 'tripjack') viewTjResults(q);
+        else if (v === 'results') viewResults(q);
+        else if (v === 'review' && q.get('p') === 'tripjack') viewTjReview(q);
         else if (v === 'review') viewReview(q);
         else if (v === 'pay' && parts[1]) viewPay(decodeURIComponent(parts[1]), q);
         else if (v === 'done' && parts[1]) viewDone(decodeURIComponent(parts[1]));

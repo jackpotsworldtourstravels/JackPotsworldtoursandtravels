@@ -718,6 +718,239 @@ const BookingCard = (function () {
   }
   Object.keys(SERVICE_FORMS).forEach(k => { PANELS[k] = () => servicePanel(k); });
 
+  /* CABS -- promoted from a plain-text enquiry (servicePanel('cabs') above)
+     to a real, validated search ONLY when TripJack is the active cab
+     supplier (CAB_SUPPLIER=tripjack|mock -- see cab_supplier_service.py,
+     exposed to the browser as /api/customer/cabs/options.tripjack_enabled).
+     On a fleet-only deployment this falls back to the original plain-text
+     panel, unchanged: nothing here touches that path.
+
+     Pickup/drop are comboboxes fed by the server's own place search; only a
+     place the dropdown offered can be picked -- the stored id is cleared on
+     every keystroke, so typed text that was never selected can never pass
+     validation (see cabGoClick). Selecting a plan hands the trip to /cabs's
+     own results page (cabs.js, provider=tripjack), which is where the
+     fare, the vehicle and the booking itself are decided -- nothing here
+     prices anything or talks to TripJack directly. */
+  let cabFeature = null; /* null = not checked yet; else {tripjackEnabled} */
+  function loadCabFeature() {
+    if (cabFeature !== null || typeof BookingApi === 'undefined') return;
+    cabFeature = { tripjackEnabled: false, pending: true };
+    BookingApi.cabOptions().then(o => {
+      cabFeature = { tripjackEnabled: !!(o && o.tripjack_enabled), pending: false };
+      if (cabFeature.tripjackEnabled) repaintCabsPanel();
+    }).catch(() => { cabFeature = { tripjackEnabled: false, pending: false }; });
+  }
+  function repaintCabsPanel() {
+    const el = root && root.querySelector('[data-panel="cabs"]');
+    if (!el) return;
+    el.outerHTML = cabsPanel();
+    bindCabsPanel();
+  }
+  const CAB_TRIP_PILLS = [
+    { label: 'Airport transfer', journeyType: 'airport_transfer', tripType: 'oneway' },
+    { label: 'One way', journeyType: 'outstation', tripType: 'oneway' },
+    { label: 'Round trip', journeyType: 'outstation', tripType: 'roundtrip', needsReturn: true },
+    { label: 'Hourly rental', journeyType: 'local', tripType: 'oneway' },
+  ];
+  /* Shown before anything is typed, same shape and purpose as the hotels
+     panel's "Recent searches"/"Trending destinations" groups (destinations.js)
+     -- but these are real, pickable TripJack places, not a static seed:
+     RECENT rows were themselves picked from a live /cabs/tripjack/locations
+     result and keep that place_id, so reselecting one needs no network call.
+     TRENDING rows are just city names worth suggesting first; picking one
+     looks the city up for real (see resolveTrending below) rather than
+     inventing a place_id for it. */
+  const CAB_RECENT_KEY = 'jpc_recent_cab_places';
+  const CAB_RECENT_MAX = 5;
+  const CAB_TRENDING = ['Hyderabad', 'Vijayawada', 'Visakhapatnam', 'Bengaluru', 'Goa', 'Tirupati'];
+  function cabRecent() {
+    try {
+      const raw = JSON.parse(localStorage.getItem(CAB_RECENT_KEY) || '[]');
+      return Array.isArray(raw) ? raw.filter(r => r && r.place_id && r.label).slice(0, CAB_RECENT_MAX) : [];
+    } catch { return []; }
+  }
+  function cabRemember(place) {
+    if (!place || !place.place_id) return;
+    try {
+      const next = [place].concat(cabRecent().filter(r => r.place_id !== place.place_id)).slice(0, CAB_RECENT_MAX);
+      localStorage.setItem(CAB_RECENT_KEY, JSON.stringify(next));
+    } catch { /* private mode -- recents are a convenience, not a requirement */ }
+  }
+  function cabLocField(id, label, placeholder) {
+    const fid = 'svc-cabs-' + id;
+    return '<div class="field bc-svc-field bc-cab-ac" data-cab-ac="' + id + '">'
+      + '<label for="' + fid + '">' + esc(label) + '</label>'
+      + '<input id="' + fid + '" type="text" placeholder="' + esc(placeholder) + '" autocomplete="off" data-cab-ac-input="' + id + '">'
+      + '<ul class="tx-ap-list" data-cab-ac-list="' + id + '" hidden></ul>'
+      + '</div>';
+  }
+  function cabsPanel() {
+    loadCabFeature();
+    if (!cabFeature || !cabFeature.tripjackEnabled) return servicePanel('cabs');
+    const pillsHtml = '<div class="bc-pills" role="radiogroup" aria-label="Trip type" data-cab-pills>'
+      + CAB_TRIP_PILLS.map((o, i) => '<button type="button" class="bc-pill' + (i ? '' : ' is-on') + '" role="radio"'
+        + ' aria-checked="' + !i + '" tabindex="' + (i ? '-1' : '0') + '" data-value="' + esc(o.label) + '">' + esc(o.label) + '</button>').join('')
+      + '</div>';
+    return panelOpen('cabs') + pillsHtml
+      + '<div class="search-fields bc-svc-fields bc-cabs-fields">'
+      + cabLocField('pickup', 'Pickup location', 'Search city, area or airport')
+      + cabLocField('drop', 'Drop location', 'Search city, area or airport')
+      + '<div class="field bc-svc-field"><label for="svc-cabs-date">Pickup date</label><input id="svc-cabs-date" type="date" data-svc-date data-cab-date autocomplete="off"></div>'
+      + '<div class="field bc-svc-field"><label for="svc-cabs-time">Pickup time</label><input id="svc-cabs-time" type="time" value="09:00" data-cab-time autocomplete="off"></div>'
+      + '<div class="field bc-svc-field" data-cab-return hidden><label for="svc-cabs-return">Return date</label><input id="svc-cabs-return" type="date" data-svc-date data-cab-return-date autocomplete="off"></div>'
+      + '<div class="field bc-svc-field"><label for="svc-cabs-pax">Passengers</label><select id="svc-cabs-pax" data-cab-pax>'
+      + Array.from({ length: 10 }, (_, i) => i + 1).map(n => '<option' + (n === 2 ? ' selected' : '') + '>' + n + '</option>').join('')
+      + '</select></div>'
+      + '<div class="field bc-svc-go-cell"><p class="bc-cab-msg" data-cab-msg hidden></p>'
+      + '<button type="button" class="bc-enquire-go bc-svc-go" data-cab-go>Search Cabs</button></div>'
+      + '</div></div>';
+  }
+  PANELS.cabs = cabsPanel;
+
+  function bindCabsPanel() {
+    const panel = root && root.querySelector('[data-panel="cabs"]');
+    if (!panel || !panel.querySelector('[data-cab-go]')) return; /* fleet-only fallback panel: nothing to bind */
+    const pillGroup = panel.querySelector('[data-cab-pills]');
+    const returnField = panel.querySelector('[data-cab-return]');
+    const msg = panel.querySelector('[data-cab-msg]');
+    const showMsg = (text) => { msg.textContent = text || ''; msg.hidden = !text; };
+    const activePill = () => {
+      const on = pillGroup.querySelector('.bc-pill.is-on');
+      return CAB_TRIP_PILLS.find(p => p.label === (on && on.dataset.value)) || CAB_TRIP_PILLS[0];
+    };
+    const syncReturnVisibility = () => { returnField.hidden = !activePill().needsReturn; };
+    pillGroup.querySelectorAll('.bc-pill').forEach(b => b.addEventListener('click', () => {
+      pillGroup.querySelectorAll('.bc-pill').forEach(x => { const on = x === b; x.classList.toggle('is-on', on); x.setAttribute('aria-checked', String(on)); x.tabIndex = on ? 0 : -1; });
+      syncReturnVisibility();
+    }));
+    syncReturnVisibility();
+
+    panel.querySelectorAll('[data-cab-ac]').forEach(wrap => {
+      const which = wrap.dataset.cabAc;
+      const input = wrap.querySelector('[data-cab-ac-input]');
+      const list = wrap.querySelector('[data-cab-ac-list]');
+      anchorDropdown(input, list);
+      let items = [], at = -1, timer = null;
+      const close = () => { list.hidden = true; at = -1; };
+      /* Recent searches first (already-real places this box picked before),
+         then a short list of cities worth suggesting -- same two-group shape
+         as the hotels destination box (destinations.js), minus a "Popular"
+         group: there is no static catalogue of every place TripJack serves
+         to draw one from honestly. */
+      const pretypeItems = () => {
+        const recents = cabRecent().map(r => Object.assign({}, r, { group: 'Recent searches' }));
+        const taken = new Set(recents.map(r => r.label.toLowerCase()));
+        const trending = CAB_TRENDING
+          .filter(name => !taken.has(name.toLowerCase()))
+          .map(name => ({ label: name, place_id: '', pending: true, group: 'Trending destinations' }));
+        return recents.concat(trending);
+      };
+      const paintList = () => {
+        if (!items.length) { list.innerHTML = '<li class="tx-ap-empty">No matching place. Try a city, landmark or airport.</li>'; }
+        else {
+          let lastGroup = null;
+          list.innerHTML = items.map((p, i) => {
+            const head = p.group && p.group !== lastGroup ? '<li class="tx-ap-group">' + esc(p.group) + '</li>' : '';
+            lastGroup = p.group || lastGroup;
+            return head + '<li class="tx-ap-opt' + (i === at ? ' is-active' : '') + '" data-i="' + i + '">'
+              + '<b>' + esc(p.label) + '</b></li>';
+          }).join('');
+        }
+        list.hidden = false;
+      };
+      const openPretype = () => { items = pretypeItems(); at = -1; paintList(); };
+      const search = (q) => {
+        if (timer) clearTimeout(timer);
+        if (!q || q.trim().length < 2) { openPretype(); return; }
+        timer = setTimeout(() => {
+          BookingApi.tripjackLocations(q.trim()).then(res => {
+            items = (Array.isArray(res) ? res : []).map(p => Object.assign({}, p, { group: '' }));
+            at = -1;
+            paintList();
+          }).catch(() => { items = []; paintList(); });
+        }, 250);
+      };
+      const choose = (p) => {
+        input.value = p.label; input.dataset.placeId = p.place_id; input.dataset.label = p.label;
+        cabRemember({ place_id: p.place_id, label: p.label });
+        close();
+      };
+      const pick = i => {
+        const p = items[i]; if (!p) return;
+        if (!p.pending) { choose(p); return; }
+        /* A trending chip names a city, not yet a resolved place -- look it
+           up for real instead of inventing a place_id for it. */
+        input.value = p.label;
+        list.innerHTML = '<li class="tx-ap-empty">Finding ' + esc(p.label) + '…</li>';
+        BookingApi.tripjackLocations(p.label).then(res => {
+          const rows = Array.isArray(res) ? res : [];
+          const hit = rows.find(r => r.label.toLowerCase() === p.label.toLowerCase()) || rows[0];
+          if (hit) choose(hit);
+          else { items = []; paintList(); }
+        }).catch(() => { items = []; paintList(); });
+      };
+      input.addEventListener('focus', () => {
+        const filled = input.dataset.placeId && input.value === input.dataset.label;
+        if (!input.value.trim() || filled) openPretype(); else search(input.value);
+      });
+      input.addEventListener('input', () => {
+        input.dataset.placeId = ''; input.dataset.label = ''; at = -1;
+        if (!input.value.trim()) openPretype(); else search(input.value);
+      });
+      input.addEventListener('keydown', e => {
+        if (list.hidden) return;
+        if (e.key === 'ArrowDown') { at = Math.min(items.length - 1, at + 1); paintList(); e.preventDefault(); }
+        else if (e.key === 'ArrowUp') { at = Math.max(0, at - 1); paintList(); e.preventDefault(); }
+        else if (e.key === 'Enter' && items.length) { pick(at < 0 ? 0 : at); e.preventDefault(); }
+        else if (e.key === 'Escape') close();
+      });
+      list.addEventListener('mousedown', e => { const li = e.target.closest('.tx-ap-opt'); if (li) { e.preventDefault(); pick(+li.dataset.i); } });
+      input.addEventListener('blur', () => setTimeout(close, 120));
+    });
+
+    panel.querySelector('[data-cab-go]').addEventListener('click', () => {
+      const pill = activePill();
+      const from = panel.querySelector('[data-cab-ac-input="pickup"]');
+      const to = panel.querySelector('[data-cab-ac-input="drop"]');
+      const date = panel.querySelector('[data-cab-date]').value;
+      const time = panel.querySelector('[data-cab-time]').value || '09:00';
+      const ret = panel.querySelector('[data-cab-return-date]').value;
+      const pax = +panel.querySelector('[data-cab-pax]').value || 1;
+      const errs = [];
+      if (!from.dataset.placeId) errs.push('Choose a pickup location from the list.');
+      if (!to.dataset.placeId) errs.push('Choose a drop location from the list.');
+      if (!date) errs.push('Choose a pickup date.');
+      const at = date ? new Date(date + 'T' + time) : null;
+      if (at && at.getTime() < Date.now() + 120 * 60000) errs.push('Pickup must be at least 2 hours from now.');
+      if (pill.needsReturn) {
+        if (!ret) errs.push('Choose a return date.');
+        else if (at && new Date(ret + 'T' + time).getTime() < at.getTime() + 30 * 60000) errs.push('Return must be after the pickup date.');
+      }
+      if (errs.length) { showMsg(errs[0]); return; }
+      /* VALIDATED. Now the login gate: this page owns the real sign-in
+         modal (app.js), so there is no redirect-and-back dance -- the
+         form is simply never touched by signing in, which is why nothing
+         here needs to persist the trip before opening it. The customer
+         must click Search again after signing in (see the spec this
+         implements), which this satisfies by doing nothing automatic. */
+      if (typeof BookingApi === 'undefined' || !BookingApi.isSignedIn()) {
+        showMsg('Please login first to search for cabs.');
+        if (typeof openAuth === 'function') openAuth('login');
+        return;
+      }
+      showMsg('');
+      const qs = new URLSearchParams({
+        p: 'tripjack', jt: pill.journeyType, tt: pill.tripType,
+        fid: from.dataset.placeId, flab: from.dataset.label,
+        tid: to.dataset.placeId, tlab: to.dataset.label,
+        at: date + 'T' + time, pax: pax,
+      });
+      if (pill.needsReturn) qs.set('ret', ret + 'T' + time);
+      window.location.href = '/cabs#/results?' + qs.toString();
+    });
+  }
+
   /** The tabs this card draws: all eleven services on the landing card, the
    *  four products everywhere else. */
   const tabList = () => (state.services ? SERVICE_TABS : TABS);
@@ -2190,6 +2423,7 @@ const BookingCard = (function () {
       const qs = q.toString();
       window.location.href = f.href + (qs ? '?' + qs : '');
     }));
+    bindCabsPanel();
 
     tabBtns.forEach(btn => {
       btn.addEventListener('click', () => {

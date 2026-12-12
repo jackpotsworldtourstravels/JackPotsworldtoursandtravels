@@ -192,13 +192,16 @@ _REF = iter(range(500000, 599999))
 
 def _booking(e, customer=None, *, status="confirmed", pickup_in=dt.timedelta(days=3), category="sedan",
              model_code="dzire", model_name="Swift Dzire", passengers=2, trip_type="oneway", duration_min=120,
-             total=Decimal("1050"), paid=None, provider="mock", return_date=None, rental="8h80"):
+             total=Decimal("1050"), paid=None, provider="mock", return_date=None, rental="8h80",
+             source_supplier=None, tripjack_booking_status=None, tripjack_booking_id=None):
     customer = customer or _customer(e)
     subtotal = total - (total * Decimal("5") / Decimal("105")).quantize(Decimal("1"))
     gst = total - subtotal
     with e.Session() as s:
         b = m.CustomerCabBooking(
             booking_ref=f"JPC{next(_REF)}", customer_id=customer.customer_id, status=status, trip_type=trip_type,
+            source_supplier=source_supplier, tripjack_booking_status=tripjack_booking_status,
+            tripjack_booking_id=tripjack_booking_id,
             pickup_code="hyd-city", pickup_name="Hyderabad",
             drop_code=None if trip_type == "rental" else "tg-warangal",
             drop_name=None if trip_type == "rental" else "Warangal",
@@ -1162,3 +1165,173 @@ def test_generic_approval_keeps_an_amount_the_desk_entered_and_unpaid_stays_unse
     e.client.patch(f"{CX}/{c2}", json={"action": "approve"}, headers=e.as_("desk"))
     assert Decimal(str(_cab_requests(e, paid.booking_ref)[0].refund_amount)) == 500
     assert _cab_requests(e, unpaid.booking_ref)[0].refund_amount is None
+
+
+# ===========================================================================
+# TripJack supplier visibility (demo) — admin list/detail, RBAC, no fleet regression
+# ===========================================================================
+def test_admin_list_shows_tripjack_supplier_fields_and_pending_flag(env, monkeypatch):
+    e = env
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    fleet_row = _booking(e, source_supplier="fleet")
+    pending = _booking(e, source_supplier="tripjack", tripjack_booking_status="not_started")
+    confirmed = _booking(e, source_supplier="tripjack", tripjack_booking_status="paid",
+                         tripjack_booking_id="TJ-DEMO-1")
+    items = {i["booking_ref"]: i for i in e.client.get(f"{A}/bookings", headers=e.as_("viewer")).json()["items"]}
+
+    fleet_item = items[fleet_row.booking_ref]
+    assert fleet_item["source_supplier"] == "fleet"
+    assert fleet_item["tripjack_booking_status"] is None
+    assert fleet_item["pending_tripjack_confirmation"] is False
+    assert fleet_item["tripjack_demo"] is False
+
+    pending_item = items[pending.booking_ref]
+    assert pending_item["source_supplier"] == "tripjack"
+    assert pending_item["pending_tripjack_confirmation"] is True
+    assert pending_item["tripjack_demo"] is True, "mock supplier -> must be flagged as demo"
+
+    confirmed_item = items[confirmed.booking_ref]
+    assert confirmed_item["tripjack_booking_status"] == "paid"
+    assert confirmed_item["tripjack_booking_id"] == "TJ-DEMO-1"
+    assert confirmed_item["pending_tripjack_confirmation"] is False
+    assert confirmed_item["tripjack_demo"] is True
+
+
+def test_admin_list_source_supplier_filter(env):
+    e = env
+    _booking(e, source_supplier="fleet")
+    tj = _booking(e, source_supplier="tripjack", tripjack_booking_status="not_started")
+    r = e.client.get(f"{A}/bookings", params={"source_supplier": "tripjack"}, headers=e.as_("viewer"))
+    refs = [i["booking_ref"] for i in r.json()["items"]]
+    assert refs == [tj.booking_ref]
+
+
+def test_admin_detail_shows_tripjack_fields(env, monkeypatch):
+    e = env
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    b = _booking(e, source_supplier="tripjack", tripjack_booking_status="not_started")
+    body = e.client.get(f"{A}/bookings/{b.booking_ref}", headers=e.as_("viewer")).json()
+    assert body["source_supplier"] == "tripjack"
+    assert body["tripjack_booking_status"] == "not_started"
+    assert body["pending_tripjack_confirmation"] is True
+    assert body["tripjack_demo"] is True
+
+
+def test_admin_detail_fleet_booking_unaffected(env):
+    e = env
+    b = _booking(e, source_supplier="fleet")
+    body = e.client.get(f"{A}/bookings/{b.booking_ref}", headers=e.as_("viewer")).json()
+    assert body["source_supplier"] == "fleet"
+    assert body["pending_tripjack_confirmation"] is False
+    assert body["tripjack_demo"] is False
+    # Pre-existing fleet response shape unchanged — spot-check a few fields.
+    assert body["status"] == "confirmed" and "assignment" in body and "fare" in body
+
+
+def test_admin_tripjack_visibility_respects_existing_rbac(env):
+    e = env
+    b = _booking(e, source_supplier="tripjack", tripjack_booking_status="not_started")
+    assert e.client.get(f"{A}/bookings/{b.booking_ref}").status_code in (401, 403)
+    assert e.client.get(f"{A}/bookings/{b.booking_ref}", headers=e.as_("b2b_admin")).status_code == 403
+    assert e.client.get(f"{A}/bookings/{b.booking_ref}", headers=e.as_("viewer")).status_code == 200
+
+
+# ===========================================================================
+# TripJack supplier LIFECYCLE admin actions (Phase 3) — HDFC payment gate,
+# supplier-payment wiring, RBAC, idempotency, fleet non-interference.
+# ===========================================================================
+def _tj_book(e, *, source_supplier="tripjack", tripjack_booking_status="not_started", paid=None):
+    return _booking(e, source_supplier=source_supplier, tripjack_booking_status=tripjack_booking_status, paid=paid)
+
+
+def test_tripjack_lifecycle_actions_refused_until_customer_payment_captured(env, monkeypatch):
+    e = env
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    unpaid = _tj_book(e)  # no CustomerCabBookingPayment row at all
+    for action, body in (("book", {}), ("pay", {}), ("confirm", {"note": "x"})):
+        r = e.client.post(f"{A}/bookings/{unpaid.booking_ref}/tripjack/{action}", json=body,
+                          headers=e.as_("manager"))
+        assert r.status_code == 409, (action, r.text)
+        assert "payment" in r.json()["detail"].lower()
+
+
+def test_tripjack_booking_creation_permitted_once_payment_captured(env, monkeypatch):
+    e = env
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    b = _tj_book(e, paid=True)
+    r = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/book", json={}, headers=e.as_("manager"))
+    assert r.status_code == 200, r.text
+    assert r.json()["tripjack_booking_status"] == "payment_pending"
+    assert r.json()["tripjack_booking_id"]
+
+
+def test_tripjack_full_supplier_lifecycle_reaches_paid_and_is_idempotent(env, monkeypatch):
+    e = env
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    b = _tj_book(e, paid=True)
+    r1 = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/book", json={}, headers=e.as_("manager"))
+    assert r1.json()["tripjack_booking_status"] == "payment_pending"
+    # Duplicate "book" — must not create a second vendor booking / change anything.
+    r1b = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/book", json={}, headers=e.as_("manager"))
+    assert r1b.json()["tripjack_booking_id"] == r1.json()["tripjack_booking_id"]
+
+    r2 = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/pay", json={}, headers=e.as_("manager"))
+    assert r2.json()["tripjack_booking_status"] == "payment_awaiting_manual_verification"
+    # Duplicate "pay" — no-op, never a second wallet debit.
+    r2b = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/pay", json={}, headers=e.as_("manager"))
+    assert r2b.json()["tripjack_booking_status"] == "payment_awaiting_manual_verification"
+
+    r3 = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/confirm", json={"note": "Verified via mock demo."},
+                       headers=e.as_("manager"))
+    assert r3.status_code == 200, r3.text
+    assert r3.json()["tripjack_booking_status"] == "paid"
+    # Duplicate "confirm" once already paid — safe no-op, not a 409.
+    r3b = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/confirm", json={"note": "again"},
+                        headers=e.as_("manager"))
+    assert r3b.status_code == 200
+    assert r3b.json()["tripjack_booking_status"] == "paid"
+
+    detail = e.client.get(f"{A}/bookings/{b.booking_ref}", headers=e.as_("viewer")).json()
+    assert detail["tripjack_booking_status"] == "paid"
+    assert detail["pending_tripjack_confirmation"] is False
+
+
+def test_tripjack_confirm_before_pay_is_refused(env, monkeypatch):
+    e = env
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    b = _tj_book(e, tripjack_booking_status="payment_pending", paid=True)
+    with e.Session() as s:
+        row = s.query(m.CustomerCabBooking).filter_by(customer_cab_booking_id=b.customer_cab_booking_id).one()
+        row.tripjack_booking_id = "TJMOCK1"
+        s.commit()
+    r = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/confirm", json={"note": "too early"},
+                      headers=e.as_("manager"))
+    assert r.status_code == 409, r.text
+
+
+def test_tripjack_lifecycle_actions_require_manage_not_just_view(env, monkeypatch):
+    e = env
+    import app.config
+    monkeypatch.setattr(app.config.settings, "cab_supplier", "mock")
+    b = _tj_book(e, paid=True)
+    for action, body in (("book", {}), ("pay", {}), ("confirm", {"note": "x"})):
+        r = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/{action}", json=body, headers=e.as_("viewer"))
+        assert r.status_code == 403, (action, r.text)
+    # MANAGE can execute the first permitted step.
+    r = e.client.post(f"{A}/bookings/{b.booking_ref}/tripjack/book", json={}, headers=e.as_("manager"))
+    assert r.status_code == 200
+
+
+def test_tripjack_lifecycle_actions_refused_for_a_fleet_booking(env):
+    e = env
+    fleet_b = _booking(e, source_supplier="fleet", paid=True)
+    for action, body in (("book", {}), ("pay", {}), ("confirm", {"note": "x"})):
+        r = e.client.post(f"{A}/bookings/{fleet_b.booking_ref}/tripjack/{action}", json=body,
+                          headers=e.as_("manager"))
+        assert r.status_code == 400, (action, r.text)

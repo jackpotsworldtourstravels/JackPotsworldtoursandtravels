@@ -700,6 +700,32 @@ def _run_confirmation_outbox() -> None:
 
 
 @app.on_event("startup")
+def reconcile_stale_tripjack_cab_attempts() -> None:
+    """One-shot, at boot only (0113, remediation plan Phase 1): any TripJack
+    booking left ``creating``/``paying`` with an EXPIRED claim lease was
+    interrupted by the PREVIOUS process dying somewhere between claiming the
+    operation and recording its result — a crash, not a timeout our own code
+    ever saw. It is treated exactly like a timeout, never assumed to have
+    succeeded or failed: pushed into the matching ``*_unknown`` state (see
+    ``tripjack_cab_booking_lifecycle.reconcile_expired_leases``) for a human
+    to resolve. ``reconcile_expired_leases`` itself commits; this wrapper
+    only rolls back and logs on failure, so a DB hiccup here cannot block
+    startup."""
+    from app.services import tripjack_cab_booking_lifecycle as lifecycle
+
+    db = SessionLocal()
+    try:
+        tally = lifecycle.reconcile_expired_leases(db)
+        if tally.get("flagged"):
+            logger.warning("TripJack cab: reconciled expired leases at boot: %s", tally)
+    except Exception:  # noqa: BLE001
+        db.rollback()
+        logger.exception("TripJack cab lease reconciliation failed at boot; will not retry until next boot.")
+    finally:
+        db.close()
+
+
+@app.on_event("startup")
 def log_b2c_audit_readiness() -> None:
     """Announce whether the B2C admin audit store is usable (Stage 3 M0).
 

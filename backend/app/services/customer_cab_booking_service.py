@@ -30,6 +30,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session, selectinload
 
 from app.models_customer import (
+    CAB_CATEGORIES,
     Customer,
     CustomerCabBooking,
     CustomerCabBookingEvent,
@@ -239,6 +240,140 @@ def create_booking(db: Session, customer: Customer, payload: dict) -> tuple[Cust
 
     add_event(db, booking, "created", actor_type="customer", to_status="pending",
               actor_name=customer.full_name, note="Booking created; awaiting payment.")
+    db.flush()
+    return booking, True
+
+
+#: journey_type -> fleet trip_type. Only outstation maps cleanly onto the
+#: existing CHECK vocabulary: 'airport' requires airport_direction (a
+#: to/from-airport fact TripJack's own data does not carry) and 'rental'
+#: requires a rental_package_code (one of OUR fleet packages, which a vendor
+#: trip has no equivalent of). Those two stay unsupported here rather than
+#: faked — see the error raised below.
+_TJ_OUTSTATION_TRIP_TYPE = {"oneway": "oneway", "roundtrip": "round"}
+
+
+def _tj_category(value: str) -> str:
+    """``customer_cab_bookings.category`` keeps the fleet's own CHECK
+    vocabulary (it is a display/filter dimension, not booking identity — the
+    vendor_id/quotation_id/quote_child_id in ``fare_breakdown`` are what
+    actually identify the vehicle TripJack quoted). A vendor category outside
+    that vocabulary — the mock supplier's "standard"/"economy" included —
+    falls back to a safe default rather than failing the booking."""
+    v = (value or "").strip().lower()
+    return v if v in CAB_CATEGORIES else "sedan"
+
+
+def create_tripjack_booking(db: Session, customer: Customer, payload: dict) -> tuple[CustomerCabBooking, bool]:
+    """The customer's side of a TripJack-sourced booking: a local ``pending``
+    row they pay for through the existing HDFC checkout, exactly like a fleet
+    booking (see ``cab_supplier_service``'s module docstring). The vendor
+    itself is booked later, by an admin action, through the state machine in
+    ``tripjack_cab_booking_lifecycle`` — nothing here calls TripJack's own
+    create-booking API.
+
+    THE FARE IS THE SERVER'S, SAME AS THE FLEET PATH: the (vendor_id,
+    quotation_id, quote_child_id) the customer picked is re-matched against a
+    FRESH TripJack quotes call (``cab_supplier_service.reprice``) — a
+    client-sent fare is never trusted.
+    """
+    from app.schemas.customer_cab_booking import tripjack_quote_criteria
+    from app.services import cab_supplier_service as cab_supplier
+
+    key = (payload.get("idempotency_key") or "").strip()
+    if not 8 <= len(key) <= 64:
+        raise CabBookingError("A booking needs an idempotency key of 8 to 64 characters.")
+
+    existing = find_by_idempotency_key(db, customer, key)
+    if existing is not None:
+        return existing, False
+
+    journey_type = payload.get("journey_type")
+    fleet_trip_type = _TJ_OUTSTATION_TRIP_TYPE.get(payload.get("trip_type")) if journey_type == "outstation" else None
+    if fleet_trip_type is None:
+        raise CabBookingError(
+            "TripJack bookings are only available for outstation trips (one way or round trip) right now."
+        )
+    return_at = payload.get("return_at")
+    if fleet_trip_type == "round" and not return_at:
+        raise CabBookingError("Choose a return date for a round trip.")
+
+    try:
+        criteria = tripjack_quote_criteria(payload)
+        snapshot = cab_supplier.reprice(
+            criteria, payload["vendor_id"], payload["quotation_id"], payload["quote_child_id"],
+        )
+    except cab_supplier.CabSupplierError as exc:
+        raise CabBookingError(str(exc)) from exc
+
+    passengers = int(payload.get("passengers") or 1)
+    if not 1 <= passengers <= 7:
+        raise CabBookingError("Cab bookings take 1 to 7 passengers.")
+    if passengers > int(snapshot["seats"]):
+        raise CabBookingError("This cab seats fewer passengers than you selected. Please choose a bigger vehicle.")
+
+    contact_name = _clean(payload.get("contact_name"), 120) or _clean(customer.full_name, 120)
+    contact_phone = _clean(payload.get("contact_phone"), 30) or _clean(customer.mobile, 30)
+    contact_email = _clean(payload.get("contact_email"), 255) or _clean(customer.email, 255)
+    if not contact_name:
+        raise CabBookingError("Enter the passenger's name.")
+    if not contact_phone:
+        raise CabBookingError("Enter a phone number the driver can call.")
+
+    origin, destination = criteria["origin"], criteria["destination"]
+    pickup_at = pricing.to_ist(payload["pickup_at"])
+
+    booking = CustomerCabBooking(
+        booking_ref=next_booking_ref(db),
+        customer_id=customer.customer_id,
+        status="pending",
+        idempotency_key=key,
+        source_supplier="tripjack",
+        tripjack_booking_status="not_started",
+        trip_type=fleet_trip_type,
+        pickup_code=_clean(payload["origin"]["place_id"], 40),
+        pickup_name=_clean(payload["origin"]["display_address"], 150) or "Pickup location",
+        pickup_address=_clean(payload.get("pickup_address"), 400) or _clean(payload["origin"]["display_address"], 400),
+        pickup_lat=Decimal(origin.lat), pickup_lng=Decimal(origin.long),
+        drop_code=_clean(payload["destination"]["place_id"], 40),
+        drop_name=_clean(payload["destination"]["display_address"], 150) or "Drop location",
+        drop_address=_clean(payload["destination"]["display_address"], 400),
+        drop_lat=Decimal(destination.lat), drop_lng=Decimal(destination.long),
+        airport_direction=None,
+        pickup_at=pickup_at,
+        return_date=pricing.to_ist(return_at).date() if return_at else None,
+        rental_package_code=None,
+        passengers=passengers,
+        model_code=snapshot["model_code"], model_name=snapshot["model_name"],
+        category=_tj_category(snapshot["category"]), seats=snapshot["seats"],
+        contact_name=contact_name, contact_phone=contact_phone, contact_email=contact_email,
+        notes=_clean(payload.get("notes"), 1000),
+        distance_km=snapshot["distance_km"], billable_km=snapshot["billable_km"],
+        duration_min=snapshot["duration_min"],
+        base_fare=snapshot["base_fare"], km_charge=snapshot["km_charge"],
+        driver_allowance=snapshot["driver_allowance"], night_charge=snapshot["night_charge"],
+        toll_charge=snapshot["toll_charge"], airport_fee=snapshot["airport_fee"],
+        subtotal=snapshot["subtotal"], gst_pct=snapshot["gst_pct"], gst=snapshot["gst"],
+        discount=snapshot["discount"], total_amount=snapshot["total_amount"], currency=snapshot["currency"],
+        coupon_code=None, pricing_version=None,
+        fare_breakdown=snapshot["fare_breakdown"], cancellation_policy=snapshot["cancellation_policy"],
+        # Frozen at booking time, same basis TripJack's own booking response
+        # is later checked against (tripjack_cab_booking_lifecycle rule 2) —
+        # never total_amount, which also carries agent_markup_amount.
+        vendor_total_fare=snapshot["total_amount"], agent_markup_amount=Decimal("0"),
+    )
+    db.add(booking)
+    try:
+        db.flush()
+    except IntegrityError:
+        db.rollback()
+        won = find_by_idempotency_key(db, customer, key)
+        if won is not None:
+            return won, False
+        raise
+
+    add_event(db, booking, "created", actor_type="customer", to_status="pending",
+              actor_name=customer.full_name, note="Booking created (TripJack); awaiting payment.")
     db.flush()
     return booking, True
 
@@ -555,11 +690,56 @@ def payment_summary(booking: CustomerCabBooking) -> dict | None:
             "provider": p.provider, "paid_at": p.paid_at}
 
 
+#: Internal tripjack_booking_status -> a short, customer-safe phrase. Never
+#: the raw internal name (never "creating", "booking_created", a lease token,
+#: or anything attempt/vendor-identifier shaped) — just enough to explain
+#: where things stand. Anything not listed (a transient or terminal-failure
+#: state the customer should never need to act on) falls back to "processing".
+_TJ_CUSTOMER_STATUS = {
+    None: "awaiting supplier confirmation",
+    "not_started": "awaiting supplier confirmation",
+    "creation_failed": "awaiting supplier confirmation",
+    "booking_creation_unknown": "awaiting supplier confirmation",
+    "creating": "processing",
+    "booking_created": "processing",
+    "price_increase_pending_consent": "processing",
+    "payment_pending": "processing",
+    "paying": "processing",
+    "payment_failed": "processing",
+    "payment_unknown": "processing",
+    #: Supplier payment succeeded but a human has not yet verified and
+    #: confirmed it with TripJack — distinct from "confirmed" (``paid``),
+    #: so a customer never sees a demo/mock payment shown as the final
+    #: supplier confirmation. Still no internal state name leaked.
+    "payment_awaiting_manual_verification": "payment received — confirming booking",
+    "paid": "confirmed",
+    "failed_permanent": "unable to confirm — contact support",
+}
+
+
+def _tripjack_customer_status(booking: CustomerCabBooking) -> dict | None:
+    """Only for a TripJack-sourced booking — never a fleet one. Carries no
+    internal attempt detail, lease token, vendor identifier or vendor
+    payload — see ``_TJ_CUSTOMER_STATUS``. ``demo`` is true only when the
+    vendor side ran against the mock supplier, never a real TripJack call,
+    so a demo confirmation is never shown as a real one."""
+    if getattr(booking, "source_supplier", None) != "tripjack":
+        return None
+    from app.services import cab_supplier_service as cab_supplier  # noqa: PLC0415 - import cycle
+
+    status = getattr(booking, "tripjack_booking_status", None)
+    return {
+        "status": _TJ_CUSTOMER_STATUS.get(status, "processing"),
+        "demo": cab_supplier.active_provider() == cab_supplier.MOCK,
+    }
+
+
 def to_customer_dict(db: Session, booking: CustomerCabBooking, *, detail: bool = False) -> dict:
     """A booking as its owner may see it. Supplier ids, internal notes and
     other customers never appear; a driver appears only once assigned."""
     out = {
         "booking_ref": booking.booking_ref, "status": booking.status, "product": PRODUCT,
+        "supplier_status": _tripjack_customer_status(booking),
         "trip_type": booking.trip_type,
         "pickup": {"code": booking.pickup_code, "name": booking.pickup_name, "address": booking.pickup_address},
         "drop": ({"code": booking.drop_code, "name": booking.drop_name, "address": booking.drop_address}

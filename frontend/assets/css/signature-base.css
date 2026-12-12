@@ -287,6 +287,18 @@ body.sig .sg-dock .fld-sub {
   display: block; margin-top: 4px; font: 500 13px var(--sg-sans); color: var(--muted);
   white-space: nowrap; overflow: hidden; text-overflow: ellipsis;
 }
+
+/* -- Cabs: TripJack place autocomplete --------------------------------------
+   The dropdown itself is SearchWidgets' shared tx-ap-list/tx-ap-opt markup
+   (booking-card.css), portalled to <body> by anchorDropdown -- same as the
+   flight and hotel pickers on this same card, so it looks and behaves like
+   them rather than carrying its own one-off skin. Only the field wrapper and
+   the inline validation message are cabs-specific. */
+body.sig .sg-dock .bc-cab-ac { position: relative; }
+body.sig .sg-dock .bc-cab-msg {
+  display: block; margin: 0 0 10px; font: 700 13.5px var(--sg-sans); color: #c0392b;
+}
+html[data-sig-theme="dark"] body.sig .sg-dock .bc-cab-msg { color: #ff8a80; }
 /* The design's boxes are label and value only: the field glyphs are
    decorative (each box is labelled) and the value needs their 34px. The
    calendar glyph is a control (it opens the picker), so it stays, small, in

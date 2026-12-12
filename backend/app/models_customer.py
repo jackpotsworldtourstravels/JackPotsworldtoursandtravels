@@ -2796,6 +2796,24 @@ CAB_DRIVER_AVAILABILITY = ("available", "on_trip", "off_duty", "inactive")
 CAB_EVENT_ACTORS = ("customer", "admin", "system")
 CAB_CANCELLED_BY = ("customer", "admin", "system")
 CAB_AIRPORT_DIRECTIONS = ("to_airport", "from_airport")
+#: 0112/0113 — the TripJack vendor-booking state machine
+#: (``app.services.tripjack_cab_booking_lifecycle``). NULL/``'fleet'`` for
+#: every own-fleet booking, forever.
+CAB_SOURCE_SUPPLIERS = ("fleet", "tripjack")
+CAB_TRIPJACK_BOOKING_STATUSES = (
+    "not_started", "creation_failed", "booking_creation_unknown", "creating", "booking_created",
+    "price_increase_pending_consent", "payment_pending", "paying", "payment_failed", "payment_unknown",
+    "payment_awaiting_manual_verification", "paid", "failed_permanent",
+)
+CAB_TRIPJACK_CANCELLATION_STATUSES = (
+    "cancellation_pending", "cancelled", "vendor_cancellation_failed",
+    "vendor_cancellation_unknown", "failed_permanent",
+)
+CAB_TRIPJACK_ATTEMPT_OPERATIONS = (
+    "create_booking", "create_payment", "get_booking_details",
+    "amendment_charges", "amendment_cancellation",
+)
+CAB_TRIPJACK_ATTEMPT_OUTCOMES = ("started", "success", "refused", "timeout", "transport_error", "unknown")
 
 
 def _cab_in(column: str, values: tuple[str, ...]) -> str:
@@ -3117,6 +3135,19 @@ class CustomerCabBooking(Base):
             "total_amount = subtotal + gst - discount", name="ck_customer_cab_bookings_total_sum",
         ),
         CheckConstraint("gst_pct >= 0 AND gst_pct <= 100", name="ck_customer_cab_bookings_gst_pct"),
+        CheckConstraint(
+            _cab_in("source_supplier", CAB_SOURCE_SUPPLIERS), name="ck_customer_cab_bookings_source_supplier",
+        ),
+        CheckConstraint(
+            "tripjack_booking_status IS NULL OR " + _cab_in("tripjack_booking_status", CAB_TRIPJACK_BOOKING_STATUSES),
+            name="ck_customer_cab_bookings_tripjack_booking_status",
+        ),
+        CheckConstraint(
+            "tripjack_cancellation_status IS NULL OR "
+            + _cab_in("tripjack_cancellation_status", CAB_TRIPJACK_CANCELLATION_STATUSES),
+            name="ck_customer_cab_bookings_tripjack_cancellation_status",
+        ),
+        CheckConstraint("agent_markup_amount >= 0", name="ck_customer_cab_bookings_agent_markup_non_negative"),
         Index("ix_customer_cab_bookings_customer_created", "customer_id", "created_at"),
         Index("ix_customer_cab_bookings_status", "status"),
         Index("ix_customer_cab_bookings_pickup_at", "pickup_at"),
@@ -3127,6 +3158,11 @@ class CustomerCabBooking(Base):
             "uq_customer_cab_bookings_idempotency", "customer_id", "idempotency_key", unique=True,
             postgresql_where=text("idempotency_key IS NOT NULL"),
             sqlite_where=text("idempotency_key IS NOT NULL"),
+        ),
+        Index(
+            "uq_customer_cab_bookings_tripjack_booking_id", "tripjack_booking_id", unique=True,
+            postgresql_where=text("tripjack_booking_id IS NOT NULL"),
+            sqlite_where=text("tripjack_booking_id IS NOT NULL"),
         ),
     )
 
@@ -3216,6 +3252,32 @@ class CustomerCabBooking(Base):
     cancel_reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
     created_at: Mapped[dt.datetime] = _cab_ts()
     updated_at: Mapped[dt.datetime] = _cab_uts()
+
+    # -- TripJack vendor booking (0112/0113) -------------------------------
+    #: Which supplier sourced the car. NULL-free, defaults to ``'fleet'`` in
+    #: Python (the DB's own server_default did the one-time backfill and was
+    #: then dropped — see 0112's migration docstring).
+    source_supplier: Mapped[str] = mapped_column(String(20), nullable=False, default="fleet")
+    tripjack_booking_id: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    tripjack_booking_status: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    tripjack_payment_status: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    tripjack_payment_ref: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    tripjack_confirmed_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    tripjack_cancellation_status: Mapped[Optional[str]] = mapped_column(String(30), nullable=True)
+    tripjack_next_retry_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: TripJack's own frozen quote total — what ``advance_booking_creation``
+    #: compares a booking response's price against (never ``total_amount``,
+    #: the customer's selling price, which also carries ``agent_markup_amount``).
+    vendor_total_fare: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+    agent_markup_amount: Mapped[float] = mapped_column(Numeric(12, 2), nullable=False, default=0)
+    tripjack_payment_amount: Mapped[Optional[float]] = mapped_column(Numeric(12, 2), nullable=True)
+    tripjack_admin_note: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    tripjack_payment_verified_by: Mapped[Optional[str]] = mapped_column(String(120), nullable=True)
+    tripjack_payment_verified_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
+    #: A compare-and-swap lease (``tripjack_cab_booking_lifecycle._claim``):
+    #: who currently owns an in-flight TripJack call, and until when.
+    tripjack_lease_token: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    tripjack_lease_expires_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
 
     @property
     def product_type(self) -> str:
@@ -3310,3 +3372,40 @@ class CustomerCabBookingEvent(Base):
     created_at: Mapped[dt.datetime] = _cab_ts()
 
     booking: Mapped["CustomerCabBooking"] = relationship(back_populates="events")
+
+
+class CustomerCabTripJackAttempt(Base):
+    """One row per TripJack API call made for a vendor-sourced cab booking
+    (0113). An outcome of ``timeout``/``transport_error`` is never treated as
+    a failure — it means the result is unknown, and only a human resolves it
+    (see ``app.services.tripjack_cab_booking_lifecycle`` and
+    ``docs/tripjack-cab-reconciliation-runbook.md``)."""
+
+    __tablename__ = "customer_cab_tripjack_attempts"
+    __table_args__ = (
+        CheckConstraint(
+            _cab_in("operation", CAB_TRIPJACK_ATTEMPT_OPERATIONS),
+            name="ck_customer_cab_tripjack_attempts_operation",
+        ),
+        CheckConstraint(
+            _cab_in("outcome", CAB_TRIPJACK_ATTEMPT_OUTCOMES), name="ck_customer_cab_tripjack_attempts_outcome",
+        ),
+        Index("ix_customer_cab_tripjack_attempts_booking", "cab_booking_id", "operation", "attempt_number"),
+        Index("ix_customer_cab_tripjack_attempts_stuck", "outcome", "started_at"),
+    )
+
+    customer_cab_tripjack_attempt_id: Mapped[int] = mapped_column(BigInteger, primary_key=True)
+    cab_booking_id: Mapped[int] = mapped_column(
+        BigInteger,
+        ForeignKey("customer_cab_bookings.customer_cab_booking_id", ondelete="CASCADE"),
+        nullable=False,
+    )
+    operation: Mapped[str] = mapped_column(String(30), nullable=False)
+    attempt_number: Mapped[int] = mapped_column(SmallInteger, nullable=False, default=1)
+    outcome: Mapped[str] = mapped_column(String(20), nullable=False, default="started")
+    lease_token: Mapped[Optional[str]] = mapped_column(String(64), nullable=True)
+    request_json: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    response_json: Mapped[Optional[dict[str, Any]]] = mapped_column(JSONB, nullable=True)
+    error_detail: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    started_at: Mapped[dt.datetime] = _cab_ts()
+    finished_at: Mapped[Optional[dt.datetime]] = mapped_column(DateTime(timezone=True), nullable=True)
