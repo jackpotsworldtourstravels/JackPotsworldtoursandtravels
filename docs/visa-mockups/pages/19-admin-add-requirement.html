@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8"><meta name="viewport" content="width=1440">
+<title>Document Requirements — Visa Admin Mockup</title>
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&display=swap" rel="stylesheet">
+<style>/* ============================================================================
+   JackpotsWorld — B2C Admin Portal · Mockup design system
+   A faithful reproduction of the LIVE portal's tokens (jp-ds.css): violet
+   accent (#6D5DF6), near-black navy rail (#0B1020), white cards on a light
+   canvas, Montserrat. Desktop-first, 1440px. Mockup-only — no JS, static data.
+   ============================================================================ */
+:root{
+  --violet-50:#F1EFFE; --violet-100:#E4E0FD; --violet-200:#C9C2FB; --violet-300:#A78BFA;
+  --violet-400:#8B7BF8; --violet-500:#6D5DF6; --violet-600:#5B4AE3; --violet-700:#4A39C4;
+  --success:#22C55E; --success-ink:#15803D; --success-bg:rgba(34,197,94,.11);
+  --warning:#F59E0B; --warning-ink:#B45309; --warning-bg:rgba(245,158,11,.13);
+  --danger:#EF4444;  --danger-ink:#DC2626;  --danger-bg:rgba(239,68,68,.10);
+  --info:#38BDF8;    --info-ink:#0369A1;    --info-bg:rgba(56,189,248,.12);
+  --teal:#0EA5A5;    --teal-bg:rgba(14,165,165,.11);
+  --indigo:#6366F1;  --indigo-bg:rgba(99,102,241,.11);
+
+  --canvas:#F6F7FB; --canvas-2:#EEF0F7; --surface:#FFFFFF; --surface-2:#F9FAFC; --surface-3:#F2F4F9;
+  --border:rgba(11,16,32,.09); --border-strong:rgba(11,16,32,.16);
+  --text:#0B1020; --text-2:#475569; --muted:#64748B;
+  --accent:var(--violet-500); --accent-ink:var(--violet-600); --accent-soft:var(--violet-50);
+  --accent-line:rgba(109,93,246,.28);
+
+  --rail:#0B1020; --rail-2:#080C18; --rail-text:rgba(226,232,240,.68);
+  --rail-text-hi:#FFFFFF; --rail-text-dim:rgba(226,232,240,.54);
+  --rail-line:rgba(255,255,255,.07); --rail-active:rgba(109,93,246,.22);
+
+  --r-sm:10px; --r-md:14px; --r-lg:18px; --r-pill:999px;
+  --shadow-card:0 1px 2px rgba(11,16,32,.04), 0 6px 20px rgba(11,16,32,.05);
+  --shadow-pop:0 20px 60px rgba(11,16,32,.28);
+  --sidebar-w:252px;
+}
+*{box-sizing:border-box;}
+html,body{margin:0;padding:0;}
+body{
+  font-family:'Montserrat',system-ui,-apple-system,Segoe UI,Roboto,sans-serif;
+  background:var(--canvas); color:var(--text); font-size:14px; line-height:1.45;
+  -webkit-font-smoothing:antialiased;
+}
+a{color:inherit;text-decoration:none;}
+.icon{width:18px;height:18px;flex:0 0 auto;stroke:currentColor;stroke-width:2;fill:none;
+  stroke-linecap:round;stroke-linejoin:round;}
+
+/* ---------- layout ---------- */
+.layout{display:flex;min-height:100vh;}
+.sidebar{
+  width:var(--sidebar-w);flex:0 0 var(--sidebar-w);background:linear-gradient(180deg,var(--rail),var(--rail-2));
+  color:var(--rail-text);padding:22px 14px 16px;display:flex;flex-direction:column;gap:2px;
+  position:sticky;top:0;height:100vh;overflow-y:auto;
+}
+.sidebar::-webkit-scrollbar{width:8px;} .sidebar::-webkit-scrollbar-thumb{background:rgba(255,255,255,.12);border-radius:8px;}
+.brand{display:flex;align-items:center;gap:10px;padding:2px 8px 18px;}
+.brand-logo{width:34px;height:34px;border-radius:9px;background:
+  conic-gradient(from 210deg,var(--violet-400),var(--violet-600),var(--violet-300));
+  display:flex;align-items:center;justify-content:center;color:#fff;font-weight:900;font-size:15px;
+  box-shadow:0 4px 14px rgba(109,93,246,.4);}
+.brand-name{font-weight:800;font-size:14.5px;color:#fff;line-height:1.1;}
+.brand-name small{display:block;font-weight:500;font-size:10.5px;color:var(--rail-text-dim);letter-spacing:.02em;}
+.brand-badge{margin-left:auto;font-size:9.5px;font-weight:800;letter-spacing:.09em;text-transform:uppercase;
+  color:var(--violet-200);background:var(--rail-active);border:1px solid var(--rail-line);padding:3px 8px;border-radius:var(--r-pill);}
+
+.nav-mode{margin-top:4px;}
+.nav-mode-toggle{display:flex;align-items:center;gap:11px;width:100%;border:0;cursor:default;
+  background:var(--rail-active);color:#fff;font-family:inherit;font-weight:700;font-size:13px;
+  padding:11px 12px;border-radius:var(--r-md);text-align:left;border:1px solid var(--accent-line);}
+.nav-mode-toggle .chev{margin-left:auto;transform:rotate(90deg);opacity:.8;}
+.nav-group-label{font-size:10px;font-weight:800;letter-spacing:.1em;text-transform:uppercase;
+  color:var(--rail-text-dim);padding:14px 12px 5px;}
+.nav-item{display:flex;align-items:center;gap:11px;padding:9px 12px;border-radius:var(--r-md);
+  color:var(--rail-text);font-size:13px;font-weight:500;cursor:default;position:relative;}
+.nav-item:hover{background:rgba(255,255,255,.05);color:var(--rail-text-hi);}
+.nav-item .icon{width:17px;height:17px;opacity:.9;}
+.nav-item.active{background:var(--rail-active);color:#fff;font-weight:700;
+  box-shadow:inset 2px 0 0 var(--violet-400);}
+.nav-item.active .icon{opacity:1;color:var(--violet-300);}
+.nav-badge{margin-left:auto;background:var(--violet-500);color:#fff;font-size:10.5px;font-weight:800;
+  min-width:19px;height:19px;border-radius:var(--r-pill);display:inline-flex;align-items:center;justify-content:center;padding:0 6px;}
+.nav-spacer{flex:1;}
+.nav-item.logout{color:#FCA5A5;}
+
+/* ---------- main / topbar ---------- */
+.main{flex:1;min-width:0;display:flex;flex-direction:column;}
+.topbar{display:flex;align-items:center;gap:16px;padding:18px 28px;background:var(--surface);
+  border-bottom:1px solid var(--border);position:sticky;top:0;z-index:5;}
+.topbar h1{margin:0;font-size:20px;font-weight:800;letter-spacing:-.01em;}
+.topbar .crumb{font-size:11.5px;color:var(--muted);font-weight:600;margin-bottom:2px;}
+.topbar-right{margin-left:auto;display:flex;align-items:center;gap:10px;}
+.pill-ctl{display:inline-flex;align-items:center;gap:7px;background:var(--surface-3);border:1px solid var(--border);
+  border-radius:var(--r-pill);padding:7px 13px;font-size:12.5px;font-weight:600;color:var(--text-2);}
+.icon-btn{width:38px;height:38px;border-radius:var(--r-md);border:1px solid var(--border);background:var(--surface-3);
+  display:inline-flex;align-items:center;justify-content:center;color:var(--text-2);position:relative;}
+.icon-btn .dot{position:absolute;top:8px;right:9px;width:8px;height:8px;border-radius:50%;background:var(--danger);border:2px solid var(--surface);}
+.admin-chip{display:inline-flex;align-items:center;gap:9px;padding:5px 12px 5px 6px;border-radius:var(--r-pill);
+  border:1px solid var(--border);background:var(--surface-3);}
+.admin-avatar{width:30px;height:30px;border-radius:50%;background:linear-gradient(135deg,var(--violet-500),var(--violet-700));
+  color:#fff;font-weight:800;font-size:12px;display:flex;align-items:center;justify-content:center;}
+.admin-chip-name{font-size:12.5px;font-weight:700;line-height:1.1;}
+.admin-chip-role{font-size:10.5px;color:var(--muted);}
+
+.content{padding:24px 28px 40px;flex:1;}
+
+/* ---------- panel ---------- */
+.panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);
+  padding:20px 22px;box-shadow:var(--shadow-card);margin-bottom:20px;}
+.panel.flush{padding:0;overflow:hidden;}
+.panel-head{display:flex;align-items:center;gap:12px;margin-bottom:16px;}
+.panel-head h2{margin:0;font-size:16.5px;font-weight:800;}
+.panel-sub,.ops-sub{color:var(--muted);font-size:12.5px;font-weight:500;}
+.panel-head .spacer{flex:1;}
+
+/* ---------- buttons ---------- */
+.btn{display:inline-flex;align-items:center;gap:7px;font-family:inherit;font-weight:700;font-size:13px;
+  padding:9px 15px;border-radius:var(--r-md);border:1px solid transparent;cursor:default;white-space:nowrap;line-height:1;}
+.btn .icon{width:15px;height:15px;}
+.btn-sm{padding:7px 12px;font-size:12px;}
+.btn-primary,.btn-navy{background:var(--accent);color:#fff;box-shadow:0 2px 10px rgba(109,93,246,.3);}
+.btn-ghost{background:var(--surface);border-color:var(--border-strong);color:var(--text-2);}
+.btn-ghost:hover{background:var(--surface-3);}
+.btn-danger{background:var(--danger);color:#fff;}
+.btn-success{background:var(--success);color:#fff;}
+.btn-soft{background:var(--accent-soft);color:var(--accent-ink);border-color:var(--accent-line);}
+
+/* ---------- filter bar ---------- */
+.filter-bar{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin:4px 0 16px;}
+.filter-bar input[type=text],.filter-bar input[type=search],.input{flex:1;min-width:230px;max-width:360px;
+  padding:9px 13px 9px 34px;border:1px solid var(--border-strong);border-radius:var(--r-md);background:var(--surface);
+  font-family:inherit;font-size:13px;color:var(--text);background-image:
+  url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%2364748B' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m15 15-4-4'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:11px center;}
+.select,select.status-select{padding:9px 30px 9px 13px;border:1px solid var(--border-strong);border-radius:var(--r-md);
+  background:var(--surface);font-family:inherit;font-size:13px;color:var(--text);appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='14' height='14' fill='none' stroke='%2364748B' stroke-width='2'%3E%3Cpath d='m3 5 4 4 4-4'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 11px center;min-width:120px;}
+.filter-bar input[type=date]{padding:9px 12px;border:1px solid var(--border-strong);border-radius:var(--r-md);
+  background:var(--surface);font-family:inherit;font-size:13px;color:var(--text-2);}
+
+/* ---------- tabs ---------- */
+.ops-tabs{display:flex;gap:4px;border-bottom:1px solid var(--border);margin:6px 0 2px;flex-wrap:wrap;}
+.ops-tab{padding:9px 15px;font-size:13px;font-weight:700;color:var(--muted);border-bottom:2px solid transparent;
+  cursor:default;display:inline-flex;align-items:center;gap:7px;}
+.ops-tab.active{color:var(--accent-ink);border-bottom-color:var(--accent);}
+.ops-tab .cnt{background:var(--surface-3);border-radius:var(--r-pill);font-size:11px;padding:1px 7px;font-weight:800;}
+.ops-tab.active .cnt{background:var(--accent-soft);color:var(--accent-ink);}
+.type-toggle{display:flex;gap:8px;margin:12px 0 0;}
+
+/* ---------- tables ---------- */
+.table-wrap{border:1px solid var(--border);border-radius:var(--r-md);overflow:hidden;margin-top:6px;}
+table{width:100%;border-collapse:collapse;font-size:12.8px;}
+thead th{background:var(--surface-3);text-align:left;font-weight:800;font-size:11px;letter-spacing:.04em;
+  text-transform:uppercase;color:var(--muted);padding:11px 14px;white-space:nowrap;border-bottom:1px solid var(--border);}
+thead th.num,td.num{text-align:right;}
+tbody td{padding:12px 14px;border-bottom:1px solid var(--border);vertical-align:middle;color:var(--text-2);}
+tbody tr:last-child td{border-bottom:0;}
+tbody tr:hover{background:var(--surface-2);}
+td strong{color:var(--text);font-weight:700;}
+.cell-sub{display:block;color:var(--muted);font-size:11px;font-weight:500;margin-top:2px;}
+.row-actions{display:flex;gap:6px;justify-content:flex-end;}
+
+/* ---------- badges ---------- */
+.badge{display:inline-flex;align-items:center;gap:5px;font-size:11px;font-weight:700;padding:3px 10px;
+  border-radius:var(--r-pill);background:var(--surface-3);color:var(--text-2);border:1px solid var(--border);white-space:nowrap;}
+.badge.confirmed,.badge.active,.badge.success,.badge.approved,.badge.paid{background:var(--success-bg);color:var(--success-ink);border-color:transparent;}
+.badge.pending,.badge.awaiting,.badge.warn{background:var(--warning-bg);color:var(--warning-ink);border-color:transparent;}
+.badge.cancelled,.badge.blocked,.badge.failed,.badge.danger,.badge.rejected{background:var(--danger-bg);color:var(--danger-ink);border-color:transparent;}
+.badge.completed,.badge.info,.badge.new{background:var(--info-bg);color:var(--info-ink);border-color:transparent;}
+.badge.accent{background:var(--accent-soft);color:var(--accent-ink);border-color:transparent;}
+.badge.inactive,.badge.hidden{background:var(--surface-3);color:var(--muted);}
+.badge .b-dot{width:6px;height:6px;border-radius:50%;background:currentColor;}
+.stars{color:var(--warning);letter-spacing:1px;font-size:13px;}
+.stars .off{color:var(--border-strong);}
+
+/* ---------- pagination ---------- */
+.pagination{display:flex;align-items:center;gap:6px;margin-top:16px;justify-content:flex-end;}
+.pagination .pg{min-width:32px;height:32px;border:1px solid var(--border-strong);border-radius:var(--r-sm);
+  display:inline-flex;align-items:center;justify-content:center;font-size:12.5px;font-weight:700;color:var(--text-2);background:var(--surface);padding:0 6px;}
+.pagination .pg.active{background:var(--accent);color:#fff;border-color:var(--accent);}
+.pagination .pg-info{margin-right:auto;color:var(--muted);font-size:12px;}
+
+/* ---------- KPI cards ---------- */
+.kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:16px;}
+.kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px;
+  box-shadow:var(--shadow-card);display:flex;flex-direction:column;gap:9px;}
+.kpi-ic{width:42px;height:42px;border-radius:12px;display:flex;align-items:center;justify-content:center;}
+.kpi-ic.blue{background:var(--info-bg);color:var(--info-ink);}
+.kpi-ic.green{background:var(--success-bg);color:var(--success-ink);}
+.kpi-ic.teal{background:var(--teal-bg);color:var(--teal);}
+.kpi-ic.indigo{background:var(--indigo-bg);color:var(--indigo);}
+.kpi-ic.amber{background:var(--warning-bg);color:var(--warning-ink);}
+.kpi-ic.red{background:var(--danger-bg);color:var(--danger-ink);}
+.kpi-label{font-size:12px;color:var(--muted);font-weight:600;}
+.kpi-val{font-size:26px;font-weight:800;letter-spacing:-.02em;}
+.kpi-val.is-money{font-size:21px;}
+.kpi-delta{font-size:11.5px;font-weight:700;}
+.kpi-delta.up{color:var(--success-ink);} .kpi-delta.down{color:var(--danger-ink);}
+
+/* ---------- content cards grid (dashboard/coupons/suppliers) ---------- */
+.cards{display:grid;grid-template-columns:1fr 1fr;gap:16px;margin-top:16px;}
+.card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);padding:18px;box-shadow:var(--shadow-card);}
+.card-head{display:flex;align-items:center;gap:10px;margin-bottom:14px;}
+.card-head h3{margin:0;font-size:14.5px;font-weight:800;}
+.card-ic{width:34px;height:34px;border-radius:10px;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:12px;}
+.card-ic.blue{background:var(--info-bg);color:var(--info-ink);} .card-ic.green{background:var(--success-bg);color:var(--success-ink);}
+.card-ic.teal{background:var(--teal-bg);color:var(--teal);} .card-ic.indigo{background:var(--indigo-bg);color:var(--indigo);}
+.card-ic.amber{background:var(--warning-bg);color:var(--warning-ink);}
+.card-link{margin-left:auto;font-size:12px;font-weight:700;color:var(--accent-ink);}
+.card-note{color:var(--muted);font-size:11.5px;margin:6px 0 0;}
+
+/* donut */
+.donut{display:flex;gap:26px;align-items:center;}
+.donut svg{width:160px;height:160px;flex:0 0 auto;}
+.donut-num{font-size:30px;font-weight:800;fill:var(--text);text-anchor:middle;}
+.donut-cap{font-size:11px;fill:var(--muted);text-anchor:middle;font-weight:600;}
+.legend{list-style:none;margin:0;padding:0;flex:1;display:flex;flex-direction:column;gap:4px;}
+.legend li{display:flex;align-items:center;gap:10px;padding:8px 10px;border-radius:var(--r-sm);}
+.legend li:hover{background:var(--surface-2);}
+.legend .dot{width:10px;height:10px;border-radius:50%;}
+.legend .lab{font-size:12.5px;font-weight:600;color:var(--text-2);}
+.legend .val{margin-left:auto;font-weight:800;font-size:13px;}
+.legend .shr{color:var(--muted);font-size:11.5px;width:38px;text-align:right;}
+.t-green{color:var(--success);}.t-amber{color:var(--warning);}.t-blue{color:var(--info);}.t-red{color:var(--danger);}
+.bg-green{background:var(--success);}.bg-amber{background:var(--warning);}.bg-blue{background:var(--info);}.bg-red{background:var(--danger);}
+
+/* support tiles */
+.tiles{display:grid;grid-template-columns:repeat(3,1fr);gap:12px;}
+.tile{border:1px solid var(--border);border-radius:var(--r-md);padding:16px;text-align:center;background:var(--surface-2);}
+.tile-val{font-size:28px;font-weight:800;}
+.tile-label{font-size:11.5px;color:var(--muted);font-weight:600;margin-top:2px;}
+.tile.blue .tile-val{color:var(--info-ink);} .tile.amber .tile-val{color:var(--warning-ink);} .tile.red .tile-val{color:var(--danger-ink);}
+
+/* mini KPI row (coupons/suppliers) */
+.mini-kpis{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;}
+.mini-kpi{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-md);padding:14px 16px;display:flex;flex-direction:column;gap:7px;box-shadow:var(--shadow-card);}
+.mini-kpi .mk-ic{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;}
+.mini-kpi .mk-lab{font-size:11.5px;color:var(--muted);font-weight:600;}
+.mini-kpi .mk-val{font-size:20px;font-weight:800;}
+
+/* form fields */
+.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:14px;}
+.field{display:flex;flex-direction:column;gap:5px;margin-bottom:12px;}
+.field.col-2{grid-column:1 / -1;}
+.field label{font-size:11.5px;font-weight:700;color:var(--text-2);text-transform:uppercase;letter-spacing:.03em;}
+.field input,.field select,.field textarea{padding:10px 12px;border:1px solid var(--border-strong);border-radius:var(--r-md);
+  font-family:inherit;font-size:13px;color:var(--text);background:var(--surface);width:100%;}
+.field .hint{font-size:11px;color:var(--muted);font-weight:500;text-transform:none;letter-spacing:0;}
+.pill-group{display:flex;gap:6px;flex-wrap:wrap;}
+.pill{padding:7px 13px;border-radius:var(--r-md);border:1px solid var(--border-strong);font-size:12px;font-weight:700;
+  background:var(--surface);color:var(--text-2);}
+.pill.on{background:var(--accent);color:#fff;border-color:var(--accent);}
+.toggle{width:40px;height:23px;border-radius:var(--r-pill);background:var(--accent);position:relative;flex:0 0 auto;}
+.toggle::after{content:"";position:absolute;top:2px;right:2px;width:19px;height:19px;border-radius:50%;background:#fff;}
+.toggle.off{background:var(--border-strong);} .toggle.off::after{right:auto;left:2px;}
+
+/* modal */
+.overlay{position:fixed;inset:0;background:rgba(11,16,32,.55);backdrop-filter:blur(2px);display:flex;
+  align-items:flex-start;justify-content:center;padding:40px 20px;z-index:50;overflow:auto;}
+.modal{background:var(--surface);border-radius:var(--r-lg);box-shadow:var(--shadow-pop);width:100%;max-width:720px;overflow:hidden;}
+.modal.lg{max-width:860px;} .modal.md{max-width:560px;}
+.modal-head{display:flex;align-items:center;gap:12px;padding:18px 22px;border-bottom:1px solid var(--border);}
+.modal-head h3{margin:0;font-size:16px;font-weight:800;}
+.modal-close{margin-left:auto;width:32px;height:32px;border-radius:9px;border:1px solid var(--border);background:var(--surface-3);
+  display:flex;align-items:center;justify-content:center;font-size:18px;color:var(--muted);}
+.modal-body{padding:22px;}
+.modal-foot{display:flex;gap:10px;justify-content:flex-end;padding:16px 22px;border-top:1px solid var(--border);background:var(--surface-2);}
+.section-title{font-size:12px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--muted);margin:2px 0 12px;}
+.detail-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:14px 20px;margin-bottom:18px;}
+.info-item label{display:block;font-size:10.5px;font-weight:700;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);margin-bottom:3px;}
+.info-item .v{font-size:13px;font-weight:600;color:var(--text);}
+
+/* misc */
+.empty{color:var(--muted);text-align:center;padding:26px;font-size:13px;}
+.note-box{background:var(--accent-soft);border:1px solid var(--accent-line);border-radius:var(--r-md);padding:12px 14px;
+  font-size:12.5px;color:var(--accent-ink);font-weight:600;margin-bottom:16px;display:flex;gap:9px;align-items:flex-start;}
+.note-box.warn{background:var(--warning-bg);border-color:transparent;color:var(--warning-ink);}
+.dashed-code{border:1.5px dashed var(--accent);border-radius:11px;padding:12px;text-align:center;background:var(--accent-soft);margin-bottom:12px;}
+.dashed-code .code{font-size:21px;font-weight:800;letter-spacing:.08em;color:var(--accent-ink);}
+.dashed-code .sub{font-size:12px;color:var(--muted);}
+.soc{display:inline-flex;align-items:center;gap:7px;padding:8px 13px;border-radius:var(--r-md);font-size:12.5px;font-weight:700;color:#fff;}
+.soc.wa{background:#25D366;}.soc.fb{background:#1877F2;}.soc.x{background:#111;}
+.checklist{display:flex;flex-direction:column;gap:9px;}
+.checklist .ck{display:flex;gap:9px;align-items:center;font-size:12.8px;color:var(--text-2);}
+.checklist .ck .icon{color:var(--success);}
+.price-row{display:flex;justify-content:space-between;padding:8px 0;border-bottom:1px solid var(--border);font-size:13px;}
+.price-row .lab{color:var(--muted);} .price-row .v{font-weight:700;}
+.price-row.total{border-bottom:0;padding-top:11px;} .price-row.total .lab{font-weight:800;color:var(--text);} .price-row.total .v{font-weight:800;font-size:15px;color:var(--accent-ink);}
+
+.badge.new{background:var(--info-bg);color:var(--info-ink)}
+.badge.review{background:var(--indigo-bg);color:var(--indigo)}
+.badge.docs{background:var(--warning-bg);color:var(--warning-ink)}
+.badge.recv{background:var(--teal-bg);color:var(--teal)}
+.badge.proc{background:var(--accent-soft);color:var(--accent-ink)}
+.badge.ok{background:var(--success-bg);color:var(--success-ink)}
+.badge.rej{background:var(--danger-bg);color:var(--danger-ink)}
+.badge.can{background:var(--surface-3);color:var(--muted)}
+.kpis.k7{grid-template-columns:repeat(7,1fr);gap:12px}
+.kpis.k7 .kpi{padding:14px}.kpis.k7 .kpi-val{font-size:24px}
+.flag{width:22px;height:15px;border-radius:3px;object-fit:cover;vertical-align:-3px;margin-right:7px;box-shadow:0 0 0 1px rgba(0,0,0,.08)}
+.bar-row{display:flex;align-items:center;gap:12px;padding:7px 0;font-size:12.5px}
+.bar-row .nm{width:150px;font-weight:600;color:var(--text-2);display:flex;align-items:center}
+.bar-row .tr{flex:1;height:10px;border-radius:6px;background:var(--surface-3);overflow:hidden}
+.bar-row .tr span{display:block;height:100%;border-radius:6px;background:linear-gradient(90deg,var(--violet-400),var(--violet-600))}
+.bar-row .n{width:34px;text-align:right;font-weight:800}
+.feed{display:flex;flex-direction:column}
+.feed-i{display:flex;gap:11px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12.5px;color:var(--text-2)}
+.feed-i:last-child{border-bottom:0}
+.feed-i .av{width:30px;height:30px;border-radius:50%;flex:0 0 auto;display:flex;align-items:center;justify-content:center;font-weight:800;font-size:11px}
+.feed-i b{color:var(--text)} .feed-i small{display:block;color:var(--muted);font-size:11px;margin-top:2px}
+.cards.c3{grid-template-columns:1.65fr 1fr 1fr}
+.sidebar{height:auto!important;min-height:100vh;position:relative!important;align-self:stretch}
+.thumb{width:58px;height:38px;border-radius:8px;object-fit:cover;background:var(--surface-3)}
+.thumb.ph{display:inline-flex;align-items:center;justify-content:center;font-size:9px;color:var(--muted);font-weight:700;border:1px dashed var(--border-strong)}
+.d-layout{display:grid;grid-template-columns:1fr 360px;gap:20px;align-items:start}
+.sec-panel{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-card);margin-bottom:16px;overflow:hidden}
+.sec-panel .sh{display:flex;align-items:center;gap:10px;padding:13px 18px;border-bottom:1px solid var(--border);background:var(--surface-2)}
+.sec-panel .sh .no{width:24px;height:24px;border-radius:7px;background:var(--accent-soft);color:var(--accent-ink);font-weight:800;font-size:11.5px;display:flex;align-items:center;justify-content:center}
+.sec-panel .sh h3{margin:0;font-size:14px;font-weight:800}
+.sec-panel .sh .r{margin-left:auto}
+.sec-panel .sb{padding:16px 18px}
+.detail-grid.g4{grid-template-columns:repeat(4,1fr);margin-bottom:0}
+.docrow{display:flex;align-items:center;gap:12px;padding:10px 0;border-bottom:1px solid var(--border);font-size:12.8px}
+.docrow:last-child{border-bottom:0}
+.docrow .fi{width:34px;height:34px;border-radius:9px;display:flex;align-items:center;justify-content:center;background:var(--accent-soft);color:var(--accent-ink);font-size:10px;font-weight:800}
+.docrow b{color:var(--text)} .docrow small{display:block;color:var(--muted);font-size:11px}
+.docrow .rr{margin-left:auto;display:flex;gap:6px;align-items:center}
+.status-card{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-card);padding:18px;margin-bottom:16px}
+.status-card h3{margin:0 0 12px;font-size:14px;font-weight:800}
+.pipe{display:flex;flex-direction:column;gap:2px;margin-bottom:12px}
+.pipe .p{display:flex;align-items:center;gap:10px;padding:7px 10px;border-radius:10px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.pipe .p i{width:18px;height:18px;border-radius:50%;border:2px solid var(--border-strong);flex:0 0 auto;font-style:normal;display:flex;align-items:center;justify-content:center;font-size:10px;color:#fff}
+.pipe .p.done{color:var(--text-2)} .pipe .p.done i{background:var(--success);border-color:var(--success)}
+.pipe .p.cur{background:var(--warning-bg);color:var(--warning-ink);font-weight:800} .pipe .p.cur i{border-color:var(--warning);background:var(--warning)}
+.hist{position:relative;padding-left:20px}
+.hist::before{content:"";position:absolute;left:6px;top:4px;bottom:4px;width:2px;background:var(--border)}
+.hist .h{position:relative;padding-bottom:12px;font-size:12.3px;color:var(--text-2)}
+.hist .h::before{content:"";position:absolute;left:-19px;top:4px;width:10px;height:10px;border-radius:50%;background:var(--surface);border:2px solid var(--violet-400)}
+.hist .h b{color:var(--text)} .hist .h small{display:block;color:var(--muted);font-size:11px}
+.notebox{border:1px solid var(--border);border-radius:var(--r-md);padding:11px 13px;margin-bottom:10px;background:var(--surface-2);font-size:12.5px;color:var(--text-2)}
+.notebox .who{font-size:11px;color:var(--muted);font-weight:700;margin-bottom:4px;display:flex;gap:6px;align-items:center}
+.notebox.internal{border-left:3px solid var(--violet-400)}
+.notebox.customer{border-left:3px solid var(--warning)}
+textarea.na{width:100%;min-height:74px;border:1px solid var(--border-strong);border-radius:var(--r-md);padding:10px 12px;font-family:inherit;font-size:12.5px;resize:none}
+.req-grid{display:grid;grid-template-columns:260px 1fr;gap:18px;align-items:start}
+.tree{background:var(--surface);border:1px solid var(--border);border-radius:var(--r-lg);box-shadow:var(--shadow-card);padding:12px}
+.tree .t{display:flex;align-items:center;gap:8px;padding:8px 10px;border-radius:10px;font-size:12.8px;font-weight:600;color:var(--text-2)}
+.tree .t.sub{padding-left:34px;font-weight:500;font-size:12.3px}
+.tree .t.on{background:var(--accent-soft);color:var(--accent-ink);font-weight:800}
+.tree .t .c{margin-left:auto;font-size:11px;color:var(--muted);font-weight:700}
+.drawer{position:fixed;top:0;right:0;bottom:0;width:520px;background:var(--surface);box-shadow:-20px 0 60px rgba(11,16,32,.25);z-index:60;display:flex;flex-direction:column}
+.drawer .modal-body{overflow:auto;flex:1}
+.mand{display:inline-flex;border:1px solid var(--border-strong);border-radius:9px;overflow:hidden;font-size:11px;font-weight:800}
+.mand span{padding:5px 10px;color:var(--muted)} .mand span.on{background:var(--accent);color:#fff}
+.mand.opt span.on{background:var(--surface-3);color:var(--text-2)}
+body{position:relative}.overlay{position:absolute!important}.drawer{position:absolute!important}
+body{min-height:1000px}.ic{width:18px;height:18px;stroke:currentColor;stroke-width:2;fill:none;stroke-linecap:round;stroke-linejoin:round}</style>
+</head><body><div class="layout"><nav class="sidebar">
+<div class="brand"><div class="brand-logo">JW</div><div class="brand-name">JackpotsWorld<small>Tours &amp; Travels</small></div><span class="brand-badge">Admin</span></div>
+<div class="nav-mode"><button class="nav-mode-toggle"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>B2C Management</span><svg class="icon chev" viewBox="0 0 24 24"><path d="m6 9 6 6 6-6"/></svg></button></div>
+<div class="nav-group-label">B2C Overview</div>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="3" width="7" height="9" rx="1"/><rect x="14" y="3" width="7" height="5" rx="1"/><rect x="14" y="12" width="7" height="9" rx="1"/><rect x="3" y="16" width="7" height="5" rx="1"/></svg><span>B2C Dashboard</span></a>
+<div class="nav-group-label">Customer Management</div>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/><path d="M22 21v-2a4 4 0 0 0-3-3.9M16 3.1a4 4 0 0 1 0 7.8"/></svg><span>Customers</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6M9 13h6M9 17h6"/></svg><span>Bookings</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M3 12a9 9 0 1 0 3-6.7"/><path d="M3 4v5h5"/></svg><span>Cancellations &amp; Refunds</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M12 2l2.9 6.6 7.1.6-5.4 4.7 1.7 7-6.3-3.9L5.7 21l1.7-7-5.4-4.7 7.1-.6z"/></svg><span>Reviews &amp; Ratings</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg><span>Tour Package Enquiries</span><span class="nav-badge">3</span></a>
+<div class="nav-group-label">Visa Management <span style="background:#C9482F;color:#fff;border-radius:999px;padding:1px 6px;font-size:8.5px;margin-left:4px">NEW</span></div>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><rect x="4" y="2.5" width="16" height="19" rx="2.5"/><circle cx="12" cy="10" r="3.6"/><path d="M8.4 10h7.2M12 6.4c1.2 1 1.2 6.2 0 7.2M12 6.4c-1.2 1-1.2 6.2 0 7.2"/><path d="M8.5 17.5h7"/></svg><span>Visa Dashboard</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M4 4h16v12H5.2L4 17.2z"/><path d="M8 9h8M8 12h5"/></svg><span>Visa Enquiries</span><span class="nav-badge">14</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M3 12h18M12 3a15 15 0 0 1 0 18 15 15 0 0 1 0-18Z"/></svg><span>Visa Destinations</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg><span>Visa Types</span></a>
+<a class="nav-item active"><svg class="icon" viewBox="0 0 24 24"><path d="M11 6h10M11 12h10M11 18h10"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg><span>Document Requirements</span></a>
+<div class="nav-group-label">Support</div>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M21 11.5a8.4 8.4 0 0 1-9 8.4 9 9 0 0 1-3.9-.9L3 21l1.9-5A8.4 8.4 0 0 1 12 3.1a8.4 8.4 0 0 1 9 8.4z"/></svg><span>Live Support</span><span class="nav-badge">2</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M3 8l7.89 5.26a2 2 0 0 0 2.22 0L21 8M5 19h14a2 2 0 0 0 2-2V7a2 2 0 0 0-2-2H5a2 2 0 0 0-2 2v10a2 2 0 0 0 2 2Z"/></svg><span>Communication</span></a>
+<div class="nav-group-label">Payments &amp; Finance</div>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><rect x="2" y="5" width="20" height="14" rx="2"/><line x1="2" y1="10" x2="22" y2="10"/></svg><span>Customer Payments</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M9 11l3 3L22 4"/><path d="M21 12v7a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h11"/></svg><span>Payment Reconciliation</span></a>
+<div class="nav-group-label">Catalogue Management</div>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M17.8 19.2 16 11l3.5-3.5a2.1 2.1 0 0 0-3-3L13 8 4.8 6.2a.5.5 0 0 0-.5.8l3.5 4-2 2-2.4-.6a.5.5 0 0 0-.5.8L5 16l1.8 2.6a.5.5 0 0 0 .8-.5l-.6-2.4 2-2 4 3.5a.5.5 0 0 0 .8-.5Z"/></svg><span>Flights</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M2 21V7a2 2 0 0 1 2-2h10a2 2 0 0 1 2 2v14"/><path d="M22 21V11a2 2 0 0 0-2-2h-4"/><line x1="2" y1="21" x2="22" y2="21"/><path d="M6 9h.01M6 13h.01M10 9h.01M10 13h.01"/></svg><span>Hotels</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M20.9 19.8 17 13V5h1a1 1 0 0 0 0-2H6a1 1 0 0 0 0 2h1v8l-3.9 6.8A1.5 1.5 0 0 0 4.4 22h15.2a1.5 1.5 0 0 0 1.3-2.2Z"/></svg><span>Tour Packages</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M20 10c0 6-8 12-8 12s-8-6-8-12a8 8 0 0 1 16 0Z"/><circle cx="12" cy="10" r="3"/></svg><span>Destinations</span></a>
+<div class="nav-group-label">Reports &amp; Analytics</div>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><path d="M14 2H6a2 2 0 0 0-2 2v16a2 2 0 0 0 2 2h12a2 2 0 0 0 2-2V8Z"/><path d="M14 2v6h6"/><line x1="9" y1="13" x2="15" y2="13"/><line x1="9" y1="17" x2="15" y2="17"/></svg><span>Reports</span></a>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><line x1="3" y1="21" x2="21" y2="21"/><rect x="5" y="11" width="4" height="8" rx="1"/><rect x="11" y="6" width="4" height="13" rx="1"/><rect x="17" y="14" width="4" height="5" rx="1"/></svg><span>Analytics</span></a>
+<div class="nav-spacer"></div><div class="nav-group-label">Account</div>
+<a class="nav-item"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg><span>Profile</span></a><a class="nav-item logout"><svg class="icon" viewBox="0 0 24 24"><path d="M9 21H5a2 2 0 0 1-2-2V5a2 2 0 0 1 2-2h4"/><path d="M16 17l5-5-5-5"/><path d="M21 12H9"/></svg><span>Sign Out</span></a></nav><div class="main"><div class="topbar"><div><div class="crumb">B2C Management › Visa Management</div><h1>Document Requirements</h1></div>
+  <div class="topbar-right"><span class="pill-ctl"><svg class="icon" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2.5"/><path d="M3 9h18M8 2v4M16 2v4"/></svg> 4 Dec 2026</span><span class="icon-btn"><svg class="icon" viewBox="0 0 24 24"><path d="M18 8a6 6 0 1 0-12 0c0 7-3 9-3 9h18s-3-2-3-9"/><path d="M13.7 21a2 2 0 0 1-3.4 0"/></svg><span class="dot"></span></span>
+  <span class="admin-chip"><span class="admin-avatar">RS</span><span><span class="admin-chip-name">Rahul Sharma</span><br><span class="admin-chip-role">Operations Admin</span></span></span></div></div><div class="content"><div class="req-grid"><div class="tree"><div class="section-title" style="padding:6px 10px 4px">Destination › visa type</div>
+  <div class="t on"><img class="flag" src="https://flagcdn.com/w40/sg.png">Singapore<span class="c">3</span></div>
+  <div class="t sub on" style="background:var(--violet-100)">Tourist 30D · Single</div><div class="t sub">Tourist 30D · Multiple</div><div class="t sub">Business 30D · Single</div>
+  <div class="t"><img class="flag" src="https://flagcdn.com/w40/ae.png">Dubai (UAE)<span class="c">3</span></div><div class="t"><img class="flag" src="https://flagcdn.com/w40/th.png">Thailand<span class="c">1</span></div>
+  <div class="t"><img class="flag" src="https://flagcdn.com/w40/gb.png">United Kingdom<span class="c">1</span></div><div class="t"><img class="flag" src="https://flagcdn.com/w40/au.png">Australia<span class="c">1</span></div>
+  <div class="t"><img class="flag" src="https://flagcdn.com/w40/my.png">Malaysia<span class="c">2</span></div><div class="t"><img class="flag" src="https://flagcdn.com/w40/id.png">Bali (Indonesia)<span class="c">1</span></div>
+  <div style="border-top:1px solid var(--border);margin-top:8px;padding:10px 10px 4px"><div class="t" style="padding:0"><svg class="icon" viewBox="0 0 24 24"><path d="M11 6h10M11 12h10M11 18h10"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg>Default set (all visas)</div></div></div><div class="panel">
+  <div class="panel-head"><div><h2><img class="flag" src="https://flagcdn.com/w40/sg.png">Singapore · Tourist 30 Days · Single Entry</h2><div class="panel-sub">These slots appear in Section 7 of the customer form, in this order.</div></div><span class="spacer"></span><span class="btn btn-ghost"><svg class="icon" viewBox="0 0 24 24"><path d="m12 2 10 5-10 5L2 7z"/><path d="m2 17 10 5 10-5M2 12l10 5 10-5"/></svg>Copy from…</span><span class="btn btn-primary"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add requirement</span></div>
+  <div class="note-box"><svg class="icon" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 11v5M12 8h.01"/></svg><span>Mandatory documents show a red “Required” tag; customers can still submit without them — the enquiry then lands in <b>Documents Pending</b>.</span></div>
+  <div class="table-wrap"><table><thead><tr><th class=""></th><th class="">Document</th><th class="">Requirement</th><th class="">Formats</th><th class="">Max size</th><th class="">Enabled</th><th class="num"></th></tr></thead><tbody><tr><td class=""><span style="color:var(--muted)"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span></td><td class=""><strong>Passport front page</strong><span class="cell-sub">Bio-data page, colour scan</span></td><td class=""><span class="mand"><span class="on">Mandatory</span><span class="">Optional</span></span></td><td class="">PDF, JPG, PNG</td><td class="">5 MB</td><td class=""><span class="toggle" style="display:inline-block"></span></td><td class=""><div class="row-actions"><span class="btn btn-ghost btn-sm"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></div></td></tr><tr><td class=""><span style="color:var(--muted)"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span></td><td class=""><strong>Passport back page</strong><span class="cell-sub">Last page with address</span></td><td class=""><span class="mand"><span class="on">Mandatory</span><span class="">Optional</span></span></td><td class="">PDF, JPG, PNG</td><td class="">5 MB</td><td class=""><span class="toggle" style="display:inline-block"></span></td><td class=""><div class="row-actions"><span class="btn btn-ghost btn-sm"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></div></td></tr><tr><td class=""><span style="color:var(--muted)"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span></td><td class=""><strong>Applicant photograph</strong><span class="cell-sub">35×45 mm, white background</span></td><td class=""><span class="mand"><span class="on">Mandatory</span><span class="">Optional</span></span></td><td class="">JPG, PNG</td><td class="">2 MB</td><td class=""><span class="toggle" style="display:inline-block"></span></td><td class=""><div class="row-actions"><span class="btn btn-ghost btn-sm"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></div></td></tr><tr><td class=""><span style="color:var(--muted)"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span></td><td class=""><strong>Bank statement</strong><span class="cell-sub">Last 3 months, bank-stamped</span></td><td class=""><span class="mand"><span class="on">Mandatory</span><span class="">Optional</span></span></td><td class="">PDF</td><td class="">10 MB</td><td class=""><span class="toggle" style="display:inline-block"></span></td><td class=""><div class="row-actions"><span class="btn btn-ghost btn-sm"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></div></td></tr><tr><td class=""><span style="color:var(--muted)"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span></td><td class=""><strong>Flight ticket / itinerary</strong><span class="cell-sub">Return or onward ticket</span></td><td class=""><span class="mand opt"><span class="">Mandatory</span><span class="on">Optional</span></span></td><td class="">PDF, JPG, PNG</td><td class="">5 MB</td><td class=""><span class="toggle" style="display:inline-block"></span></td><td class=""><div class="row-actions"><span class="btn btn-ghost btn-sm"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></div></td></tr><tr><td class=""><span style="color:var(--muted)"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span></td><td class=""><strong>Hotel booking</strong><span class="cell-sub">All nights of stay</span></td><td class=""><span class="mand opt"><span class="">Mandatory</span><span class="on">Optional</span></span></td><td class="">PDF, JPG, PNG</td><td class="">5 MB</td><td class=""><span class="toggle" style="display:inline-block"></span></td><td class=""><div class="row-actions"><span class="btn btn-ghost btn-sm"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></div></td></tr><tr><td class=""><span style="color:var(--muted)"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span></td><td class=""><strong>Employment proof</strong><span class="cell-sub">Salary slip / employer letter</span></td><td class=""><span class="mand opt"><span class="">Mandatory</span><span class="on">Optional</span></span></td><td class="">PDF</td><td class="">5 MB</td><td class=""><span class="toggle off" style="display:inline-block"></span></td><td class=""><div class="row-actions"><span class="btn btn-ghost btn-sm"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></div></td></tr><tr><td class=""><span style="color:var(--muted)"><svg class="icon" viewBox="0 0 24 24"><circle cx="9" cy="6" r="1"/><circle cx="15" cy="6" r="1"/><circle cx="9" cy="12" r="1"/><circle cx="15" cy="12" r="1"/><circle cx="9" cy="18" r="1"/><circle cx="15" cy="18" r="1"/></svg></span></td><td class=""><strong>Additional documents</strong><span class="cell-sub">Anything else that helps</span></td><td class=""><span class="mand opt"><span class="">Mandatory</span><span class="on">Optional</span></span></td><td class="">PDF, JPG, PNG</td><td class="">5 MB</td><td class=""><span class="toggle" style="display:inline-block"></span></td><td class=""><div class="row-actions"><span class="btn btn-ghost btn-sm"><svg class="icon" viewBox="0 0 24 24"><path d="M12 20h9"/><path d="M16.5 3.5a2.1 2.1 0 0 1 3 3L7 19l-4 1 1-4Z"/></svg>Edit</span></div></td></tr></tbody></table></div>
+  <div style="display:flex;gap:10px;justify-content:flex-end;margin-top:16px"><span class="btn btn-ghost">Discard changes</span><span class="btn btn-primary"><svg class="icon" viewBox="0 0 24 24"><path d="M20 6 9 17l-5-5"/></svg>Save requirements</span></div></div></div></div></div></div><div class="overlay"><div class="modal md">
+  <div class="modal-head"><span class="card-ic indigo"><svg class="icon" viewBox="0 0 24 24"><path d="M11 6h10M11 12h10M11 18h10"/><path d="m3 6 1.5 1.5L7 5M3 12l1.5 1.5L7 11M3 18l1.5 1.5L7 17"/></svg></span><div><h3>Add document requirement</h3><div class="panel-sub">Singapore · Tourist 30 Days · Single Entry</div></div><span class="modal-close">×</span></div>
+  <div class="modal-body">
+    <div class="field"><label>Document name</label><input value="Cover letter"></div>
+    <div class="field"><label>Help text shown to customer</label><input value="Signed letter stating purpose and dates of travel"></div>
+    <div class="field"><label>Requirement</label><div class="pill-group"><span class="pill on">Mandatory</span><span class="pill">Optional</span></div></div>
+    <div class="form-grid"><div class="field"><label>Allowed formats</label><div class="pill-group"><span class="pill on">PDF</span><span class="pill on">JPG</span><span class="pill on">JPEG</span><span class="pill on">PNG</span></div></div>
+      <div class="field"><label>Max file size</label><select><option>5 MB</option></select></div></div>
+    <div class="field"><label>Apply to</label><div class="pill-group"><span class="pill on">This visa type only</span><span class="pill">All Singapore visas</span><span class="pill">All destinations</span></div></div>
+    <div style="display:flex;align-items:center;gap:10px"><span class="toggle"></span><b style="font-size:13px">Enabled</b></div></div>
+  <div class="modal-foot"><span class="btn btn-ghost">Cancel</span><span class="btn btn-primary"><svg class="icon" viewBox="0 0 24 24"><path d="M12 5v14M5 12h14"/></svg>Add requirement</span></div></div></div></body></html>

@@ -1,0 +1,350 @@
+<!DOCTYPE html>
+<html lang="en"><head><meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Visa landing v2 (rails of photo cards) — Visa Service Mockup</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link href="https://fonts.googleapis.com/css2?family=Montserrat:wght@400;500;600;700;800;900&family=Playfair+Display:ital,wght@0,400;0,500;0,600;1,500&display=swap" rel="stylesheet">
+<link rel="stylesheet" href="../assets/site.css">
+<!--
+  MOCKUP ONLY (2026-12-05). Proposed redesign of the /visa landing page:
+  tighter spacing, rails of large photo cards in white panels, an honest trust
+  strip, a compact "how it works" row. Layout idea borrowed from large OTA visa
+  pages; design, copy and photos are our own. Country data = the LIVE catalogue
+  (names, processing times, "from" prices) as served on 2026-12-05.
+-->
+<style>
+  .v2-hero{background:radial-gradient(1200px 400px at 85% 0%,#1d2a45 0%,transparent 60%),linear-gradient(180deg,#0A1120,#111b30);color:#fff;padding:38px 0 96px}
+  .v2-hero h1{font-family:var(--serif);font-weight:500;font-size:44px;line-height:1.1;margin:10px 0 10px;letter-spacing:-.01em}
+  .v2-hero h1 em{color:var(--gold-text);font-style:italic}
+  .v2-hero p{max-width:560px;color:rgba(255,255,255,.78);margin:0;font-size:14.5px}
+  .v2-wrap{max-width:1180px;margin:0 auto;padding:0 32px}
+
+  /* search card overlaps the hero */
+  .v2-search{background:#fff;border-radius:var(--r-lg);box-shadow:var(--sh-pop);padding:22px 24px 18px;margin-top:-70px;position:relative}
+  .v2-search h2{font-family:var(--serif);font-weight:500;font-size:22px;margin:0 0 14px}
+  .v2-row{display:grid;grid-template-columns:1.6fr 1fr auto;gap:14px;align-items:end}
+  .v2-lab{display:block;font-size:10px;font-weight:800;letter-spacing:.16em;text-transform:uppercase;color:var(--gold-ink);margin-bottom:6px}
+  .v2-inp{display:flex;align-items:center;gap:10px;border:1px solid var(--line);border-radius:var(--r-sm);padding:13px 14px;color:var(--muted);background:var(--paper)}
+  .v2-inp b{color:var(--ink);font-weight:600}
+  .v2-btn{display:inline-flex;align-items:center;justify-content:center;gap:8px;background:linear-gradient(135deg,var(--gold-1),var(--gold-2));color:#fff;font-weight:800;font-size:12px;letter-spacing:.12em;text-transform:uppercase;border-radius:var(--r-sm);padding:15px 26px;white-space:nowrap}
+  .v2-sub{display:flex;justify-content:space-between;align-items:center;margin-top:12px;font-size:12px;color:var(--muted)}
+  .v2-sub a{color:var(--terra);font-weight:700}
+  .v2-chips{display:flex;gap:8px;flex-wrap:wrap}
+  .v2-chips span{border:1px solid var(--line);border-radius:var(--r-pill);padding:5px 11px;font-size:11.5px;font-weight:600;color:var(--ink);background:#fff}
+
+  /* rails */
+  .v2-panel{background:#fff;border-radius:var(--r-lg);box-shadow:var(--sh-card);border:1px solid var(--line-2);padding:22px 24px 24px;margin-top:26px}
+  .v2-head{display:flex;justify-content:space-between;align-items:flex-end;gap:16px}
+  .v2-head h3{font-family:var(--serif);font-weight:500;font-size:23px;margin:4px 0 2px}
+  .v2-head p{margin:0;color:var(--muted);font-size:12.5px}
+  .v2-nav{display:flex;gap:8px}
+  .v2-nav button{width:36px;height:36px;border-radius:50%;border:1px solid var(--line);background:#fff;cursor:pointer;display:grid;place-items:center;color:var(--ink)}
+  .v2-nav button:hover{border-color:var(--gold-2);color:var(--gold-ink)}
+  .v2-tabs{display:flex;gap:6px;margin:16px 0 16px;border-bottom:1px solid var(--line);flex-wrap:wrap}
+  .v2-tabs button{background:none;border:0;border-bottom:2px solid transparent;padding:9px 12px 10px;font:600 12.5px var(--sans);color:var(--muted);cursor:pointer;margin-bottom:-1px}
+  .v2-tabs button.on{color:var(--ink);border-bottom-color:var(--gold-2)}
+  .v2-tabs button i{font-style:normal;font-size:10.5px;background:var(--gold-soft);color:var(--gold-ink);border-radius:var(--r-pill);padding:1px 7px;margin-left:6px}
+  .v2-track{display:flex;gap:16px;overflow-x:auto;scroll-snap-type:x mandatory;scroll-behavior:smooth;padding-bottom:4px;scrollbar-width:none}
+  .v2-track::-webkit-scrollbar{display:none}
+
+  .v2-card{flex:0 0 200px;height:268px;border-radius:16px;overflow:hidden;position:relative;scroll-snap-align:start;color:#fff;background:#24324d center/cover no-repeat;box-shadow:0 8px 22px rgba(10,17,32,.12);transition:transform .2s,box-shadow .2s;cursor:pointer}
+  .v2-card:hover{transform:translateY(-4px);box-shadow:0 16px 34px rgba(10,17,32,.2)}
+  .v2-card::after{content:"";position:absolute;inset:0;background:linear-gradient(180deg,rgba(10,17,32,0) 35%,rgba(10,17,32,.86) 100%)}
+  .v2-card > *{position:relative;z-index:1}
+  .v2-code{position:absolute;top:12px;left:12px;background:rgba(255,255,255,.92);color:var(--navy);font-weight:800;font-size:10.5px;letter-spacing:.08em;border-radius:6px;padding:4px 7px}
+  .v2-tag{position:absolute;top:12px;right:12px;background:var(--gold-2);color:#fff;font-weight:700;font-size:10px;letter-spacing:.06em;border-radius:var(--r-pill);padding:4px 9px}
+  .v2-body{position:absolute;left:0;right:0;bottom:0;padding:14px 14px 13px}
+  .v2-name{font-family:var(--serif);font-size:20px;font-weight:500;line-height:1.15}
+  .v2-tl{font-size:11px;color:rgba(255,255,255,.75);margin:3px 0 10px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .v2-meta{display:flex;justify-content:space-between;gap:8px;border-top:1px solid rgba(255,255,255,.22);padding-top:9px}
+  .v2-meta small{display:block;font-size:9.5px;letter-spacing:.08em;text-transform:uppercase;color:rgba(255,255,255,.65);font-weight:700}
+  .v2-meta b{font-size:12px;font-weight:700}
+  .v2-meta div:last-child{text-align:right}
+
+  /* trust strip */
+  .v2-trust{display:grid;grid-template-columns:repeat(3,1fr);gap:0;margin-top:26px;background:var(--navy);border-radius:var(--r-lg);color:#fff;overflow:hidden}
+  .v2-trust div{display:flex;gap:14px;align-items:center;padding:20px 24px}
+  .v2-trust div + div{border-left:1px solid rgba(255,255,255,.1)}
+  .v2-trust .ic{width:30px;height:30px;color:var(--gold-text);stroke-width:1.5}
+  .v2-trust b{display:block;font-size:13.5px}
+  .v2-trust span{font-size:12px;color:rgba(255,255,255,.7)}
+
+  /* steps */
+  .v2-steps{display:grid;grid-template-columns:repeat(4,1fr);gap:14px;margin-top:16px}
+  .v2-step{display:flex;gap:12px;align-items:flex-start;background:var(--paper);border:1px solid var(--line);border-radius:var(--r-md);padding:14px}
+  .v2-step i{font-style:normal;flex:0 0 26px;height:26px;border-radius:50%;background:linear-gradient(135deg,var(--gold-1),var(--gold-2));color:#fff;font-weight:800;font-size:12px;display:grid;place-items:center}
+  .v2-step b{display:block;font-size:13px;margin-bottom:2px}
+  .v2-step span{font-size:11.5px;color:var(--muted);line-height:1.45}
+
+  .v2-countries{display:flex;flex-wrap:wrap;gap:8px;margin-top:14px}
+  .v2-countries span{display:inline-flex;align-items:center;gap:7px;background:#fff;border:1px solid var(--line);border-radius:var(--r-pill);padding:6px 12px 6px 6px;font-size:12px;font-weight:600}
+  .v2-countries em{font-style:normal;background:var(--navy);color:#fff;font-size:9.5px;font-weight:800;letter-spacing:.06em;border-radius:5px;padding:3px 5px}
+  .v2-note{margin:26px 0 40px;font-size:11.5px;color:var(--muted);text-align:center}
+
+  /* talk-to-an-expert band */
+  .v2-expert{position:relative;display:grid;grid-template-columns:auto 1fr auto;gap:22px;align-items:center;margin-top:26px;padding:22px 28px;border-radius:var(--r-lg);color:var(--ink);background:linear-gradient(115deg,#FCF7EE 0%,#F5E7CC 100%);border:1px solid #EBD9B6}
+  .v2-expert-art{width:68px;height:68px;border-radius:50%;background:#fff;box-shadow:0 6px 16px rgba(169,121,54,.18);display:grid;place-items:center}
+  .v2-expert-art svg{width:44px;height:44px;fill:none;stroke:var(--gold-2);stroke-width:2.4;stroke-linecap:round;stroke-linejoin:round}
+  .v2-expert h3{font-family:var(--serif);font-weight:500;font-size:24px;margin:3px 0 4px}
+  .v2-expert p{margin:0;color:var(--muted);font-size:13px}
+  .v2-expert .eyebrow.light{color:var(--gold-ink)}
+  .v2-expert .v2-btn{border:0;cursor:pointer}
+
+  /* expert popup */
+  .xp-overlay{position:fixed;inset:0;background:rgba(10,17,32,.55);display:grid;place-items:center;padding:16px;z-index:50;animation:xpf .18s ease}
+  .xp-overlay[hidden]{display:none}
+  @keyframes xpf{from{opacity:0}to{opacity:1}}
+  .xp-card{position:relative;width:min(400px,100%);background:#fff;border-radius:22px;box-shadow:var(--sh-pop);padding:28px 26px 24px;text-align:center;animation:xpu .22s ease}
+  @keyframes xpu{from{transform:translateY(14px);opacity:0}to{transform:none;opacity:1}}
+  .xp-close{position:absolute;top:10px;right:12px;width:32px;height:32px;border-radius:50%;border:0;background:var(--cream);font-size:20px;line-height:1;cursor:pointer;color:var(--ink)}
+  .xp-art svg{width:170px;height:136px;fill:none;stroke:var(--navy);stroke-width:2.2;stroke-linecap:round;stroke-linejoin:round}
+  .xp-art .bg{fill:var(--gold-soft);stroke:none}
+  .xp-art .bub rect{fill:#fff;stroke:var(--gold-2)} .xp-art .bub circle{fill:var(--gold-2);stroke:none} .xp-art .bub path{stroke:var(--gold-2)}
+  .xp-card h3{font-family:var(--serif);font-weight:500;font-size:25px;margin:6px 0 4px}
+  .xp-kicker{font-size:11px;font-weight:800;letter-spacing:.2em;text-transform:uppercase;color:var(--gold-ink);margin-bottom:10px}
+  .xp-card p{color:var(--muted);font-size:13.5px;margin:0 0 18px}
+  .xp-full{width:100%;border:0;cursor:pointer;padding:15px}
+  .xp-step[data-step="2"]{text-align:left}
+  .xp-step[data-step="2"] h3{text-align:left;margin-top:0}
+  .xp-small{font-size:12px!important;margin-bottom:14px!important}
+  .xp-f{display:block;margin-bottom:12px}
+  .xp-f span{display:block;font-size:10px;font-weight:800;letter-spacing:.14em;text-transform:uppercase;color:var(--gold-ink);margin-bottom:6px}
+  .xp-f select,.xp-f input{width:100%;border:1px solid var(--line);border-radius:var(--r-sm);padding:12px 13px;font:500 14px var(--sans);background:var(--paper);color:var(--ink)}
+  .xp-f select:focus,.xp-f input:focus{outline:2px solid var(--gold-1);outline-offset:1px}
+  .xp-tel{display:flex;border:1px solid var(--line);border-radius:var(--r-sm);background:var(--paper);overflow:hidden}
+  .xp-tel b{padding:12px 12px;border-right:1px solid var(--line);font-size:14px;color:var(--ink)}
+  .xp-tel input{border:0;border-radius:0;background:transparent}
+  .xp-err{background:var(--err-bg);color:var(--err);font-size:12.5px;font-weight:600;border-radius:8px;padding:8px 11px;margin-bottom:12px}
+  .xp-fine{font-size:11px!important;text-align:center;margin:10px 0 0!important}
+  .xp-tick{width:76px;height:76px;margin:8px auto 10px;border-radius:50%;background:var(--ok-bg);display:grid;place-items:center;animation:xpp .35s cubic-bezier(.2,1.4,.4,1)}
+  .xp-tick svg{width:40px;height:40px;fill:none;stroke:var(--ok);stroke-width:3;stroke-linecap:round;stroke-linejoin:round;stroke-dasharray:30;stroke-dashoffset:30;animation:xpd .45s .15s ease forwards}
+  @keyframes xpp{from{transform:scale(.4)}to{transform:none}}
+  @keyframes xpd{to{stroke-dashoffset:0}}
+
+  /* review annotations (not part of the design) */
+  .ann{display:inline-block;background:#FFF4D6;border:1px dashed #C79A3B;color:#7a5414;font:600 10.5px var(--sans);border-radius:6px;padding:3px 8px;margin-left:10px;vertical-align:middle}
+
+  @media (max-width:760px){
+    .v2-wrap{padding:0 16px}
+    .v2-hero{padding:24px 0 84px}
+    .v2-hero h1{font-size:30px}
+    .v2-row{grid-template-columns:1fr}
+    .v2-sub{flex-direction:column;align-items:flex-start;gap:10px}
+    .v2-panel{padding:18px 16px 18px;margin-top:18px}
+    .v2-nav{display:none}
+    .v2-card{flex-basis:158px;height:220px}
+    .v2-name{font-size:17px}
+    .v2-trust{grid-template-columns:1fr;margin-top:18px}
+    .v2-trust div + div{border-left:0;border-top:1px solid rgba(255,255,255,.1)}
+    .v2-steps{grid-template-columns:1fr 1fr}
+    .v2-expert{grid-template-columns:auto 1fr;padding:20px 18px;margin-top:18px}
+    .v2-expert .v2-btn{grid-column:1 / -1}
+    .v2-expert h3{font-size:20px}
+    .ann{display:none}
+    .hdr .wrap{padding:0 16px}.hdr-nav{display:none}.svc-dir ul{padding:0 8px;overflow-x:auto;justify-content:flex-start}
+  }
+</style>
+</head><body>
+<header class="hdr"><div class="wrap">
+  <img class="hdr-logo" src="../../../frontend/assets/images/jackpots-logo-full.png" alt="JackPots World Tours &amp; Travels">
+  <nav class="hdr-nav"><span>FLIGHTS</span><span>HOTELS</span><span>TOUR PACKAGES</span><span>CONTACT</span></nav>
+  <div class="hdr-right"><span class="hdr-pill solid"><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="8" r="4"/><path d="M4 21v-1a8 8 0 0 1 16 0v1"/></svg> LOGIN / CREATE</span></div>
+</div></header>
+<nav class="svc-dir"><ul><li>Flights</li><li>Hotels</li><li>Villas &amp;<br>Homestays</li><li>Holiday<br>Packages</li><li>Trains</li><li>Buses</li><li>Cabs</li><li>Tours &amp;<br>Attractions</li><li class="on">Visa</li><li>Forex Card &amp;<br>Currency</li><li>Travel Insurance</li></ul></nav>
+
+<section class="v2-hero"><div class="v2-wrap">
+  <div class="eyebrow light">Visa services</div>
+  <h1>Visa assistance, <em>handled by people.</em></h1>
+  <p>Tell us where you're going. Our visa desk checks your documents, prepares your application and keeps you updated until the decision.</p>
+</div></section>
+
+<main class="v2-wrap">
+  <!-- 1. Search (unchanged behaviour, tighter) -->
+  <div class="v2-search">
+    <h2>Where do you need a visa for?</h2>
+    <div class="v2-row">
+      <div><span class="v2-lab">Destination country</span><div class="v2-inp"><svg class="ic" viewBox="0 0 24 24"><circle cx="11" cy="11" r="7"/><path d="m21 21-4.3-4.3"/></svg>Type a country, e.g. Singapore</div></div>
+      <div><span class="v2-lab">Travellers</span><div class="v2-inp"><svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H6a4 4 0 0 0-4 4v2"/><circle cx="9" cy="7" r="4"/></svg><b>1 Traveller</b></div></div>
+      <span class="v2-btn">Check visa options</span>
+    </div>
+    <div class="v2-sub">
+      <div class="v2-chips"><span>Singapore</span><span>Dubai</span><span>Thailand</span><span>Bali</span><span>United Kingdom</span></div>
+      <div>Already sent an enquiry? <a>Track it here</a></div>
+    </div>
+  </div>
+
+  <!-- 2. Rail: by processing time -->
+  <section class="v2-panel" data-rail>
+    <div class="v2-head">
+      <div><div class="eyebrow">Plan by your dates</div><h3>Find a visa by when you travel <span class="ann">tabs sort themselves from processing time</span></h3><p>Typical processing times from our visa desk. Tap a country to see its visa types.</p></div>
+      <div class="v2-nav"><button data-dir="-1" aria-label="Scroll left"><svg class="ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><button data-dir="1" aria-label="Scroll right"><svg class="ic" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div>
+    </div>
+    <div class="v2-tabs" data-group="time">
+      <button class="on" data-filter="all">All <i>11</i></button>
+      <button data-filter="fast">Ready within a week <i>7</i></button>
+      <button data-filter="slow">Allow 3–6 weeks <i>4</i></button>
+    </div>
+    <div class="v2-track" data-cards="time"></div>
+  </section>
+
+  <!-- 3. Trust strip (only promises we keep) -->
+  <section class="v2-trust">
+    <div><svg class="ic" viewBox="0 0 24 24"><path d="M16 21v-2a4 4 0 0 0-4-4H8a4 4 0 0 0-4 4v2"/><circle cx="10" cy="7" r="4"/><path d="m16 11 2 2 4-4"/></svg><p style="margin:0"><b>Every file checked by a person</b><span>A visa specialist reviews each document before submission.</span></p></div>
+    <div><svg class="ic" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/></svg><p style="margin:0"><b>Track your enquiry anytime</b><span>One reference number, live status and document requests.</span></p></div>
+    <div><svg class="ic" viewBox="0 0 24 24"><rect x="5" y="11" width="14" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/></svg><p style="margin:0"><b>Documents kept secure</b><span>Uploads are stored privately and seen only by our visa desk.</span></p></div>
+  </section>
+
+  <!-- 3b. Talk to an expert (callback request -> Admin: Visa Management > Visa Support) -->
+  <section class="v2-expert">
+    <div class="v2-expert-art" aria-hidden="true">
+      <svg viewBox="0 0 64 64"><circle cx="32" cy="24" r="10"/><path d="M14 56c0-10 8-17 18-17s18 7 18 17"/><path d="M19 25a13 13 0 0 1 26 0"/><rect x="15" y="23" width="6" height="10" rx="3"/><rect x="43" y="23" width="6" height="10" rx="3"/><path d="M46 33c0 5-4 8-9 8h-3"/></svg>
+    </div>
+    <div class="v2-expert-txt">
+      <div class="eyebrow light">Not sure which visa you need?</div>
+      <h3>Talk to a visa expert</h3>
+      <p>Tell us where you're going and we'll call you back. No forms to fill in, no documents needed yet.</p>
+    </div>
+    <button class="v2-btn" type="button" data-open-expert>Talk to an expert</button>
+    <span class="ann" style="position:absolute;right:16px;bottom:-12px">click it</span>
+  </section>
+
+  <!-- 4. Rail: by region -->
+  <section class="v2-panel" data-rail>
+    <div class="v2-head">
+      <div><div class="eyebrow">Explore</div><h3>Browse by region <span class="ann">uses the region already stored per country</span></h3><p>From quick Asian getaways to long-haul trips.</p></div>
+      <div class="v2-nav"><button data-dir="-1" aria-label="Scroll left"><svg class="ic" viewBox="0 0 24 24"><path d="m15 6-6 6 6 6"/></svg></button><button data-dir="1" aria-label="Scroll right"><svg class="ic" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg></button></div>
+    </div>
+    <div class="v2-tabs" data-group="region">
+      <button class="on" data-filter="Asia">Asia <i>6</i></button>
+      <button data-filter="Middle East">Middle East <i>1</i></button>
+      <button data-filter="Europe">Europe <i>2</i></button>
+      <button data-filter="Americas">Americas <i>1</i></button>
+      <button data-filter="Oceania">Oceania <i>1</i></button>
+    </div>
+    <div class="v2-track" data-cards="region"></div>
+  </section>
+
+  <!-- 5. How it works, compact -->
+  <section class="v2-panel">
+    <div class="eyebrow">How it works</div><h3 class="serif" style="font-size:23px;margin:4px 0 0">Four steps, one visa desk</h3>
+    <div class="v2-steps">
+      <div class="v2-step"><i>1</i><div><b>Choose your visa</b><span>Pick the country and the visa type that fits your trip.</span></div></div>
+      <div class="v2-step"><i>2</i><div><b>Send your enquiry</b><span>Share traveller and trip details and upload your documents.</span></div></div>
+      <div class="v2-step"><i>3</i><div><b>We review it</b><span>A visa specialist checks everything and tells you if anything is missing.</span></div></div>
+      <div class="v2-step"><i>4</i><div><b>Application &amp; updates</b><span>We guide the submission and keep you posted until the decision.</span></div></div>
+    </div>
+  </section>
+
+  <!-- 6. All countries -->
+  <section class="v2-panel">
+    <div class="eyebrow">All destinations</div><h3 class="serif" style="font-size:23px;margin:4px 0 0">Countries we assist with</h3>
+    <div class="v2-countries" data-chips></div>
+  </section>
+
+  <p class="v2-note">An enquiry, not a government application. Approval is always decided by the destination country's authorities.</p>
+</main>
+
+<!-- Expert-help popup: 3 steps in one dialog -->
+<div class="xp-overlay" id="xp" hidden>
+  <div class="xp-card" role="dialog" aria-modal="true" aria-labelledby="xpTitle">
+    <button class="xp-close" type="button" data-close-expert aria-label="Close">×</button>
+
+    <!-- step 1: intro -->
+    <div class="xp-step" data-step="1">
+      <div class="xp-art" aria-hidden="true">
+        <svg viewBox="0 0 120 96"><circle cx="60" cy="50" r="40" class="bg"/><circle cx="60" cy="42" r="12"/><path d="M38 84c0-12 10-20 22-20s22 8 22 20"/><path d="M44 43a16 16 0 0 1 32 0"/><rect x="40" y="40" width="7" height="12" rx="3.5"/><rect x="73" y="40" width="7" height="12" rx="3.5"/><path d="M77 52c0 6-5 9-11 9h-3"/>
+          <g class="bub"><rect x="6" y="10" width="26" height="18" rx="9"/><circle cx="14" cy="19" r="1.6"/><circle cx="19" cy="19" r="1.6"/><circle cx="24" cy="19" r="1.6"/></g>
+          <g class="bub"><rect x="88" y="8" width="26" height="18" rx="5"/><path d="m89 10 12 8 12-8"/></g></svg>
+      </div>
+      <h3 id="xpTitle">Have questions?</h3>
+      <div class="xp-kicker">Get help</div>
+      <p>Speak with our visa desk. A specialist will look at your trip, answer your questions and tell you exactly what to prepare.</p>
+      <button class="v2-btn xp-full" type="button" data-go="2">Get expert visa help</button>
+    </div>
+
+    <!-- step 2: form -->
+    <form class="xp-step" data-step="2" hidden novalidate>
+      <h3>Request a call back</h3>
+      <p class="xp-small">Our visa desk calls during working hours (Mon–Sat, 10 am – 7 pm IST).</p>
+      <label class="xp-f"><span>Country you're travelling to</span>
+        <select required data-country><option value="">Select a country</option></select></label>
+      <label class="xp-f"><span>Full name</span><input required maxlength="80" placeholder="As on your passport" data-name></label>
+      <label class="xp-f"><span>Mobile number</span>
+        <div class="xp-tel"><b>+91</b><input required inputmode="numeric" maxlength="10" placeholder="10-digit mobile" data-mobile></div></label>
+      <div class="xp-err" data-err hidden></div>
+      <button class="v2-btn xp-full" type="submit">Submit</button>
+      <p class="xp-fine">We use these details only to call you about your visa.</p>
+    </form>
+
+    <!-- step 3: done -->
+    <div class="xp-step xp-done" data-step="3" hidden>
+      <div class="xp-tick"><svg viewBox="0 0 24 24"><path d="m5 12.5 4.5 4.5L19 7.5"/></svg></div>
+      <h3>Thank you!</h3>
+      <p>Our visa expert will get in touch with you soon.</p>
+      <button class="v2-btn xp-full" type="button" data-close-expert>Done</button>
+    </div>
+  </div>
+</div>
+
+<script>
+/* Mockup data = live catalogue on 2026-12-05 (processing from the first visa type). */
+const IMG = s => `../../../frontend/assets/destinations/${s}-480.webp`;
+const D = [
+  {n:'Singapore',c:'SG',img:'singapore',r:'Asia',p:'3–5 working days',price:3499,t:'Marina Bay, Sentosa & Gardens by the Bay',fast:1,hot:1},
+  {n:'Dubai (UAE)',c:'AE',img:'dubai',r:'Middle East',p:'3–4 working days',price:6999,t:'Skylines, desert safaris & shopping',fast:1,hot:1},
+  {n:'Thailand',c:'TH',img:'thailand',r:'Asia',p:'5–7 working days',t:'Temples, island hopping & street food',fast:1,hot:1},
+  {n:'Bali',c:'ID',img:'bali',r:'Asia',p:'3–5 working days',t:'Rice terraces, cliff temples & beaches',fast:1},
+  {n:'Maldives',c:'MV',img:'maldives',r:'Asia',p:'2–3 working days',t:'Overwater villas & coral lagoons',fast:1},
+  {n:'Malaysia',c:'MY',img:'malaysia',r:'Asia',p:'3–5 working days',t:'Kuala Lumpur, Langkawi & Penang',fast:1},
+  {n:'Sri Lanka',c:'LK',img:'sri-lanka',r:'Asia',p:'2–3 working days',t:'Tea country, safaris & beaches',fast:1},
+  {n:'United Kingdom',c:'GB',img:'uk',r:'Europe',p:'15–20 working days',t:'London, the Highlands & historic cities'},
+  {n:'France',c:'FR',img:'france',r:'Europe',p:'15–20 working days',t:'Paris, the Riviera & wine country'},
+  {n:'United States',c:'US',img:'usa',r:'Americas',p:'Interview based',t:'New York, national parks & road trips'},
+  {n:'Australia',c:'AU',img:'australia',r:'Oceania',p:'20–30 working days',t:'Sydney, the reef & the outback'},
+];
+const inr = v => '₹' + v.toLocaleString('en-IN');
+const card = d => `<a class="v2-card" style="background-image:url('${IMG(d.img)}')">
+  <span class="v2-code">${d.c}</span>${d.hot ? '<span class="v2-tag">Popular</span>' : ''}
+  <div class="v2-body"><div class="v2-name">${d.n}</div><div class="v2-tl">${d.t}</div>
+  <div class="v2-meta"><div><small>Visa in</small><b>${d.p.replace(' working days',' days')}</b></div>
+  <div><small>${d.price ? 'From' : 'Fee'}</small><b>${d.price ? inr(d.price) : 'On request'}</b></div></div></div></a>`;
+function fill(group, f){
+  const list = group === 'time'
+    ? D.filter(d => f === 'all' || (f === 'fast' ? d.fast : !d.fast))
+    : D.filter(d => d.r === f);
+  document.querySelector(`[data-cards="${group}"]`).innerHTML = list.map(card).join('');
+}
+fill('time','all'); fill('region','Asia');
+document.querySelectorAll('.v2-tabs').forEach(tabs => tabs.addEventListener('click', e => {
+  const b = e.target.closest('button'); if (!b) return;
+  tabs.querySelectorAll('button').forEach(x => x.classList.toggle('on', x === b));
+  fill(tabs.dataset.group, b.dataset.filter);
+}));
+document.querySelectorAll('[data-rail]').forEach(p => p.querySelectorAll('.v2-nav button').forEach(b =>
+  b.addEventListener('click', () => { const t = p.querySelector('.v2-track'); t.scrollBy({left: +b.dataset.dir * (t.clientWidth * .8)}); })));
+document.querySelector('[data-chips]').innerHTML = D.map(d => `<span><em>${d.c}</em>${d.n}</span>`).join('');
+
+/* Expert-help popup (mockup: nothing is sent; in the build this POSTs to the visa desk). */
+const xp = document.getElementById('xp');
+const sel = xp.querySelector('[data-country]');
+sel.insertAdjacentHTML('beforeend', D.map(d => `<option>${d.n}</option>`).join('') + '<option>Other / not sure yet</option>');
+const show = n => xp.querySelectorAll('.xp-step').forEach(s => { s.hidden = s.dataset.step !== String(n); });
+const openXp = () => { xp.querySelector('form').reset(); xp.querySelector('[data-err]').hidden = true; show(1); xp.hidden = false; };
+const closeXp = () => { xp.hidden = true; };
+document.querySelectorAll('[data-open-expert]').forEach(b => b.addEventListener('click', openXp));
+xp.addEventListener('click', e => {
+  if (e.target === xp || e.target.closest('[data-close-expert]')) closeXp();
+  const go = e.target.closest('[data-go]'); if (go) { show(go.dataset.go); sel.focus(); }
+});
+document.addEventListener('keydown', e => { if (e.key === 'Escape' && !xp.hidden) closeXp(); });
+xp.querySelector('form').addEventListener('submit', e => {
+  e.preventDefault();
+  const name = xp.querySelector('[data-name]').value.trim(), mob = xp.querySelector('[data-mobile]').value.trim();
+  const err = !sel.value ? 'Please choose the country you are travelling to.'
+    : name.length < 2 ? 'Please enter your full name.'
+    : !/^[6-9]\d{9}$/.test(mob) ? 'Please enter a valid 10-digit Indian mobile number.' : '';
+  const box = xp.querySelector('[data-err]'); box.textContent = err; box.hidden = !err;
+  if (!err) show(3);
+});
+</script>
+</body></html>
